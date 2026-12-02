@@ -701,11 +701,8 @@
     "exportWithoutLinks": "Export without internal links",
     "editContent": "Edit",
     "validateContent": "Validate",
-    "lockedBy": "Edited by {{name}}",
-    "unsavedChangesTitle": "Unsaved changes",
-    "unsavedChangesMessage": "This section has unsaved changes. Do you want to save them before leaving?",
-    "unsavedSave": "Save",
-    "unsavedDiscard": "Discard"
+    "cancelContent": "Cancel",
+    "lockedBy": "Edited by {{name}}"
   },
   "suggestions": {
     "analyze": "Analyze dossier",

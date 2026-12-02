@@ -702,11 +702,8 @@
     "exportWithoutLinks": "Exporter sans liens internes",
     "editContent": "Modifier",
     "validateContent": "Valider",
-    "lockedBy": "Édité par {{name}}",
-    "unsavedChangesTitle": "Modifications non enregistrées",
-    "unsavedChangesMessage": "Cette section contient des modifications non enregistrées. Voulez-vous les sauvegarder avant de quitter ?",
-    "unsavedSave": "Sauvegarder",
-    "unsavedDiscard": "Abandonner"
+    "cancelContent": "Annuler",
+    "lockedBy": "Édité par {{name}}"
   },
   "suggestions": {
     "analyze": "Analyser le dossier",

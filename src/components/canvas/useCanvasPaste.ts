@@ -285,9 +285,13 @@ export function useCanvasPaste({
         return;
       }
 
-      // PRIORITY 2: Internal copied elements (marker present)
+      // PRIORITY 2: Internal copied elements. Never inside a rich text editor
+      // (report), and only if nothing else was copied since: text without the
+      // marker means the system clipboard holds a newer external copy.
+      // An empty clipboard text still pastes (writeText may have failed).
       const clip = useClipboardStore.getState();
-      if (clip.elements.length > 0 && currentDossier) {
+      const newerExternalCopy = clipboardText !== '' && !hasInternalCopyMarker;
+      if (!inRichText && !newerExternalCopy && clip.elements.length > 0 && currentDossier) {
         event.preventDefault();
 
         const { newElements, newLinks } = cloneClipboardForPaste(clip, currentDossier.id, centerX, centerY);

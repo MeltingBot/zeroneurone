@@ -702,11 +702,8 @@
     "exportWithoutLinks": "Esporta senza link interni",
     "editContent": "Modifica",
     "validateContent": "Convalida",
-    "lockedBy": "Modificato da {{name}}",
-    "unsavedChangesTitle": "Modifiche non salvate",
-    "unsavedChangesMessage": "Questa sezione contiene modifiche non salvate. Vuoi salvarle prima di uscire?",
-    "unsavedSave": "Salva",
-    "unsavedDiscard": "Scarta"
+    "cancelContent": "Annulla",
+    "lockedBy": "Modificato da {{name}}"
   },
   "suggestions": {
     "analyze": "Analizza il fascicolo",

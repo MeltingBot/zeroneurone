@@ -703,11 +703,8 @@
     "exportWithoutLinks": "Eksportuj bez linków wewnętrznych",
     "editContent": "Edytuj",
     "validateContent": "Zatwierdź",
-    "lockedBy": "Edytowane przez {{name}}",
-    "unsavedChangesTitle": "Niezapisane zmiany",
-    "unsavedChangesMessage": "Ta sekcja zawiera niezapisane zmiany. Czy chcesz je zapisać przed wyjściem?",
-    "unsavedSave": "Zapisz",
-    "unsavedDiscard": "Odrzuć"
+    "cancelContent": "Anuluj",
+    "lockedBy": "Edytowane przez {{name}}"
   },
   "suggestions": {
     "analyze": "Analizuj sprawę",

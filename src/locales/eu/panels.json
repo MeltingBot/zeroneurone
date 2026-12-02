@@ -701,11 +701,8 @@
     "exportWithoutLinks": "Esportatu barne-esteekarik gabe",
     "editContent": "Editatu",
     "validateContent": "Balidatu",
-    "lockedBy": "{{name}}(e)k editatzen",
-    "unsavedChangesTitle": "Gorde gabeko aldaketak",
-    "unsavedChangesMessage": "Atal honek gorde gabeko aldaketak ditu. Irten aurretik gorde nahi dituzu?",
-    "unsavedSave": "Gorde",
-    "unsavedDiscard": "Baztertu"
+    "cancelContent": "Utzi",
+    "lockedBy": "{{name}}(e)k editatzen"
   },
   "suggestions": {
     "analyze": "Espedientea aztertu",

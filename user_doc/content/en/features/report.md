@@ -59,7 +59,9 @@ Each section has a pencil/check button:
 | ✓ Check | Write | Text is editable |
 
 - **Read mode**: View the Markdown rendering. Links to elements are clickable and take you to the canvas.
-- **Write mode**: Edit the content. Click ✓ to validate and sync changes.
+- **Write mode**: Edit the content. Click ✓ to finish, or ✕ to cancel and go back to the text from before the section was opened.
+
+Leaving the section while writing (for instance to copy an element on the canvas) saves the text without closing the editor: come back to paste, then finish with ✓.
 
 ### Collaborative editing
 
@@ -67,7 +69,7 @@ When working with others:
 - A **lock indicator** appears when another user is editing a section
 - The locking user's name and color are displayed below the editor
 - Wait for them to finish (click ✓) before you can edit that section
-- Changes sync automatically after validation
+- Changes sync on validation, and each time the editor leaves the section
 
 ### Markdown syntax
 
@@ -174,6 +176,8 @@ Links are replaced by the label only. Example:
 ### Paste from canvas
 
 Copy elements on the canvas (Ctrl+C) then paste in the report (Ctrl+V). References are automatically inserted as `[[Label|uuid]]` links.
+
+A link between elements copies the same way, on its own (Ctrl+C or the link's context menu, "Copy"). A link without a label is inserted as "Source → Target".
 
 ### Copy from report
 

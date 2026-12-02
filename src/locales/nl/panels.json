@@ -701,11 +701,8 @@
     "exportWithoutLinks": "Exporteren zonder interne links",
     "editContent": "Bewerken",
     "validateContent": "Bevestigen",
-    "lockedBy": "Bewerkt door {{name}}",
-    "unsavedChangesTitle": "Niet-opgeslagen wijzigingen",
-    "unsavedChangesMessage": "Deze sectie bevat niet-opgeslagen wijzigingen. Wilt u deze opslaan voordat u vertrekt?",
-    "unsavedSave": "Opslaan",
-    "unsavedDiscard": "Verwerpen"
+    "cancelContent": "Annuleren",
+    "lockedBy": "Bewerkt door {{name}}"
   },
   "suggestions": {
     "analyze": "Dossier analyseren",

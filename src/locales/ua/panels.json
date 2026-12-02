@@ -703,11 +703,8 @@
     "exportWithoutLinks": "Експорт без внутрішніх посилань",
     "editContent": "Редагувати",
     "validateContent": "Підтвердити",
-    "lockedBy": "Редагує {{name}}",
-    "unsavedChangesTitle": "Незбережені зміни",
-    "unsavedChangesMessage": "Цей розділ містить незбережені зміни. Бажаєте зберегти їх перед виходом?",
-    "unsavedSave": "Зберегти",
-    "unsavedDiscard": "Відхилити"
+    "cancelContent": "Скасувати",
+    "lockedBy": "Редагує {{name}}"
   },
   "suggestions": {
     "analyze": "Аналізувати справу",
