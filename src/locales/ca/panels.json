@@ -701,11 +701,8 @@
     "exportWithoutLinks": "Exportar sense enllaços interns",
     "editContent": "Editar",
     "validateContent": "Validar",
-    "lockedBy": "Editat per {{name}}",
-    "unsavedChangesTitle": "Canvis no desats",
-    "unsavedChangesMessage": "Aquesta secció conté canvis no desats. Voleu desar-los abans de sortir?",
-    "unsavedSave": "Desar",
-    "unsavedDiscard": "Descartar"
+    "cancelContent": "Cancel·lar",
+    "lockedBy": "Editat per {{name}}"
   },
   "suggestions": {
     "analyze": "Analitzar l'expedient",

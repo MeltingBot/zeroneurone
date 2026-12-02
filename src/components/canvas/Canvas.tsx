@@ -248,8 +248,11 @@ export function Canvas() {
   // Build clipboard data with element/link info for cross-component paste
   const buildClipboardData = useCallback((elementIds: string[], linkIds: string[] = []) => {
     const copiedElements = elements.filter(el => elementIds.includes(el.id));
+    // Links picked explicitly always go; links between copied elements only with a label
     const copiedLinks = links.filter(l => linkIds.includes(l.id) ||
       (elementIds.includes(l.fromId) && elementIds.includes(l.toId) && l.label));
+    // An unlabeled link reads as "Source → Target" in the report
+    const elementLabel = (id: string) => elements.find(el => el.id === id)?.label || `#${id.slice(-6)}`;
 
     const data = {
       // Sanitize labels to escape special characters (| and ]]) that would break link format
@@ -257,12 +260,10 @@ export function Canvas() {
         id: el.id,
         label: sanitizeLinkLabel(el.label, el.id),
       })),
-      links: copiedLinks
-        .filter(l => l.label)
-        .map(l => ({
-          id: l.id,
-          label: sanitizeLinkLabel(l.label || '', l.id),
-        })),
+      links: copiedLinks.map(l => ({
+        id: l.id,
+        label: sanitizeLinkLabel(l.label || `${elementLabel(l.fromId)} → ${elementLabel(l.toId)}`, l.id),
+      })),
     };
 
     return `${CLIPBOARD_MARKER}:${JSON.stringify(data)}`;
@@ -271,8 +272,10 @@ export function Canvas() {
   // Write elements (and the links between them) to the global clipboard + system
   // clipboard marker. Links are captured now (not rebuilt at paste time) so paste
   // works even in another dossier where the source links are no longer loaded.
+  // Links alone (no element) only feed the report: the in-memory clipboard is
+  // emptied so a later canvas paste does not bring back older elements.
   const writeClipboard = useCallback((elsToCopy: Element[], linkIds: string[] = []) => {
-    if (elsToCopy.length === 0) return;
+    if (elsToCopy.length === 0 && linkIds.length === 0) return;
     const idSet = new Set(elsToCopy.map((el) => el.id));
     const linksToCopy = links.filter((l) => idSet.has(l.fromId) && idSet.has(l.toId));
     setClipboard(elsToCopy, linksToCopy, currentDossier?.id ?? null);
@@ -3555,6 +3558,7 @@ export function Canvas() {
                 const menuLink = linkMap.get(linkContextMenu.linkId)!;
                 selectElements([menuLink.fromId, menuLink.toId]);
               }}
+              onCopy={() => writeClipboard([], [linkContextMenu.linkId])}
               onDelete={() => {
                 const linkToDelete = links.find((l) => l.id === linkContextMenu.linkId);
                 if (linkToDelete) {

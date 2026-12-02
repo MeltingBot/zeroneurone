@@ -701,11 +701,8 @@
     "exportWithoutLinks": "Exportar sin enlaces internos",
     "editContent": "Editar",
     "validateContent": "Validar",
-    "lockedBy": "Editado por {{name}}",
-    "unsavedChangesTitle": "Cambios sin guardar",
-    "unsavedChangesMessage": "Esta sección tiene cambios sin guardar. ¿Desea guardarlos antes de salir?",
-    "unsavedSave": "Guardar",
-    "unsavedDiscard": "Descartar"
+    "cancelContent": "Cancelar",
+    "lockedBy": "Editado por {{name}}"
   },
   "suggestions": {
     "analyze": "Analizar el expediente",

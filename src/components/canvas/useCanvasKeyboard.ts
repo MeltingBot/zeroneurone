@@ -158,7 +158,7 @@ export function useCanvasKeyboard({
 
       if (event.key === 'c' && isCtrlOrMeta) {
         const selectedEls = getSelectedElementIds();
-        if (selectedEls.length > 0) {
+        if (selectedEls.length > 0 || selectedLinkIds.size > 0) {
           writeClipboard(elements.filter(el => selectedEls.includes(el.id)), [...selectedLinkIds]);
         }
       }

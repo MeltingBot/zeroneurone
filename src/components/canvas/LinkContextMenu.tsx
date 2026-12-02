@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { ArrowLeftRight, MousePointerClick, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Copy, MousePointerClick, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ContextMenuExtension, MenuContext } from '../../types/plugins';
 import type { Element, Link } from '../../types';
@@ -22,6 +22,8 @@ interface LinkContextMenuProps {
   onReverse?: () => void;
   /** Select the two elements the link joins */
   onSelectEnds?: () => void;
+  /** Copy the link as a reference for the report */
+  onCopy: () => void;
   onDelete: () => void;
   onClose: () => void;
   pluginExtensions?: readonly ContextMenuExtension[];
@@ -39,6 +41,7 @@ function LinkContextMenuComponent({
   onResetRoute,
   onReverse,
   onSelectEnds,
+  onCopy,
   onDelete,
   onClose,
   pluginExtensions,
@@ -65,6 +68,7 @@ function LinkContextMenuComponent({
             : []),
           onReverse && { id: 'reverse', label: cm('reverseLink'), icon: ArrowLeftRight, onSelect: onReverse },
         ],
+        [{ id: 'copy', label: cm('copy'), icon: Copy, shortcut: 'Ctrl+C', onSelect: onCopy }],
         [onSelectEnds && { id: 'select-ends', label: cm('selectLinkEnds'), icon: MousePointerClick, onSelect: onSelectEnds }],
         pluginItems,
         [{ id: 'delete', label: cm('deleteLink'), icon: Trash2, danger: true, onSelect: onDelete }],

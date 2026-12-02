@@ -701,11 +701,8 @@
     "exportWithoutLinks": "Exportar sem links internos",
     "editContent": "Editar",
     "validateContent": "Validar",
-    "lockedBy": "Editado por {{name}}",
-    "unsavedChangesTitle": "Alterações não guardadas",
-    "unsavedChangesMessage": "Esta secção tem alterações não guardadas. Deseja guardá-las antes de sair?",
-    "unsavedSave": "Guardar",
-    "unsavedDiscard": "Descartar"
+    "cancelContent": "Cancelar",
+    "lockedBy": "Editado por {{name}}"
   },
   "suggestions": {
     "analyze": "Analisar o dossiê",

@@ -1,9 +1,8 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pencil, Check, Lock } from 'lucide-react';
+import { Pencil, Check, Lock, X } from 'lucide-react';
 import { ElementAutocomplete } from './ElementAutocomplete';
 import { ReportMarkdownPreview } from './ReportMarkdownPreview';
-import { Modal, Button } from '../common';
 import { sanitizeLinkLabel } from '../../utils';
 import { useDossierStore, useSelectionStore, useViewStore, useSyncStore } from '../../stores';
 import { useShallow } from 'zustand/react/shallow';
@@ -381,7 +380,6 @@ export function ReportMarkdownEditor({
   const [localContent, setLocalContent] = useState(value); // Local buffer for editing (synced only on validate)
   const [autocomplete, setAutocomplete] = useState<AutocompleteState | null>(null);
   const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
-  const [showUnsavedModal, setShowUnsavedModal] = useState(false);
   const editorRef = useRef<HTMLDivElement>(null);
   const isUpdatingRef = useRef(false);
   const justClickedLinkRef = useRef(false);
@@ -393,6 +391,8 @@ export function ReportMarkdownEditor({
   // until `value` moves off that stale one, the preview keeps what was sent
   const lastSentContentRef = useRef<string | null>(null);
   const valueBeforeSendRef = useRef<string | null>(null);
+  // Content when write mode was entered: what Cancel puts back
+  const contentAtEntryRef = useRef(value);
   // Track localContent in a ref to avoid effect dependencies causing re-triggers
   const localContentRef = useRef(localContent);
   localContentRef.current = localContent;
@@ -624,7 +624,24 @@ export function ReportMarkdownEditor({
     }
   }, [autocomplete]);
 
-  // Handle blur - check for unsaved changes when leaving write mode
+  // Cancel: put back the content from before write mode (already saved on blur,
+  // so it is sent again) and leave write mode
+  const handleCancelWriteMode = useCallback(() => {
+    const entry = contentAtEntryRef.current;
+    setEditingLinkId(null);
+    updateEditingReportSection(null);
+    setLocalContent(entry);
+    if (entry !== value) {
+      lastSentContentRef.current = entry;
+      valueBeforeSendRef.current = value;
+      onChange(entry);
+    }
+    onEditingChange?.(false);
+    setIsWriteMode(false);
+  }, [value, onChange, onEditingChange, updateEditingReportSection]);
+
+  // Handle blur: save what was written and stay in write mode, so the user
+  // can go and copy on the canvas and come back to paste. The check mark ends it.
   const handleBlur = useCallback((e: React.FocusEvent) => {
     const relatedTarget = e.relatedTarget as HTMLElement | null;
     if (relatedTarget?.closest('[data-autocomplete]')) {
@@ -635,45 +652,13 @@ export function ReportMarkdownEditor({
       setEditingLinkId(null);
     }
 
-    // If in write mode, check for unsaved changes
     if (isWriteMode && editorRef.current) {
       const currentContent = serializeContent(editorRef.current);
       if (currentContent !== value) {
-        setShowUnsavedModal(true);
+        onChange(currentContent);
       }
     }
-  }, [editingLinkId, isWriteMode, value]);
-
-  // Unsaved modal actions
-  const handleUnsavedSave = useCallback(() => {
-    setShowUnsavedModal(false);
-    const currentContent = editorRef.current ? serializeContent(editorRef.current) : value;
-    setLocalContent(currentContent);
-    setEditingLinkId(null);
-    updateEditingReportSection(null);
-    if (currentContent !== value) {
-      lastSentContentRef.current = currentContent;
-      valueBeforeSendRef.current = value;
-      onChange(currentContent);
-    }
-    onEditingChange?.(false);
-    setIsWriteMode(false);
-  }, [value, onChange, onEditingChange, updateEditingReportSection]);
-
-  const handleUnsavedDiscard = useCallback(() => {
-    setShowUnsavedModal(false);
-    setLocalContent(value);
-    setEditingLinkId(null);
-    updateEditingReportSection(null);
-    onEditingChange?.(false);
-    setIsWriteMode(false);
-  }, [value, onEditingChange, updateEditingReportSection]);
-
-  const handleUnsavedContinue = useCallback(() => {
-    setShowUnsavedModal(false);
-    // Re-focus the editor to continue editing
-    setTimeout(() => editorRef.current?.focus(), 0);
-  }, []);
+  }, [editingLinkId, isWriteMode, value, onChange]);
 
   const navigateToElement = useCallback(
     (id: string) => {
@@ -777,6 +762,7 @@ export function ReportMarkdownEditor({
       onEditingChange?.(false);
     } else {
       // Entering write mode - acquire the collaborative lock
+      contentAtEntryRef.current = value;
       updateEditingReportSection(sectionId);
       onEditingChange?.(true);
       // Allow one DOM build in the sync effect to populate the contentEditable
@@ -1004,6 +990,18 @@ export function ReportMarkdownEditor({
 
   return (
     <div className="relative">
+      {isWriteMode && (
+        <button
+          // Keep the focus: a blur would save the text being cancelled
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleCancelWriteMode}
+          className="absolute top-1 right-7 z-10 p-1 rounded transition-colors bg-bg-tertiary text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+          title={t('report.cancelContent')}
+          aria-label={t('report.cancelContent')}
+        >
+          <X size={14} />
+        </button>
+      )}
       <button
         onClick={handleToggleWriteMode}
         disabled={isLockedByOther}
@@ -1039,7 +1037,7 @@ export function ReportMarkdownEditor({
           onPaste={handlePaste}
           onCopy={handleCopy}
           data-placeholder={placeholder}
-          className="w-full px-3 py-2 pr-8 text-sm bg-bg-secondary border border-border-default rounded text-text-primary whitespace-pre-wrap overflow-auto focus:outline-none focus:border-accent resize-y empty:before:content-[attr(data-placeholder)] empty:before:text-text-tertiary"
+          className="w-full px-3 py-2 pr-14 text-sm bg-bg-secondary border border-border-default rounded text-text-primary whitespace-pre-wrap overflow-auto focus:outline-none focus:border-accent resize-y empty:before:content-[attr(data-placeholder)] empty:before:text-text-tertiary"
           style={{ minHeight: `${minRows * 24}px` }}
           suppressContentEditableWarning
         />
@@ -1084,27 +1082,6 @@ export function ReportMarkdownEditor({
         />
       )}
 
-      {/* Unsaved changes modal */}
-      <Modal
-        isOpen={showUnsavedModal}
-        onClose={handleUnsavedContinue}
-        title={t('report.unsavedChangesTitle')}
-        width="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={handleUnsavedDiscard}>
-              {t('report.unsavedDiscard')}
-            </Button>
-            <Button variant="primary" onClick={handleUnsavedSave}>
-              {t('report.unsavedSave')}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-text-secondary">
-          {t('report.unsavedChangesMessage')}
-        </p>
-      </Modal>
     </div>
   );
 }

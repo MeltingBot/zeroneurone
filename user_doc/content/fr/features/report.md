@@ -59,7 +59,9 @@ Chaque section dispose d'un bouton crayon/check :
 | ✓ Check | Écriture | Le texte est modifiable |
 
 - **Mode lecture** : Visualisez le rendu Markdown. Les liens vers les éléments sont cliquables et vous amènent sur le canvas.
-- **Mode écriture** : Éditez le contenu. Cliquez sur ✓ pour valider et synchroniser.
+- **Mode écriture** : Éditez le contenu. Cliquez sur ✓ pour terminer, ou sur ✕ pour annuler et revenir au texte d'avant l'ouverture de la section.
+
+Quitter la section en cours d'écriture (par exemple pour aller copier un élément sur le canvas) enregistre le texte sans fermer l'éditeur : revenez coller, puis terminez avec ✓.
 
 ### Édition collaborative
 
@@ -67,7 +69,7 @@ En travail collaboratif :
 - Un **indicateur de verrouillage** apparaît quand un autre utilisateur édite une section
 - Le nom et la couleur de l'utilisateur sont affichés sous l'éditeur
 - Attendez qu'il termine (clic sur ✓) avant de pouvoir éditer cette section
-- Les modifications se synchronisent automatiquement après validation
+- Les modifications se synchronisent à la validation, et chaque fois que l'éditeur quitte la section
 
 ### Syntaxe Markdown
 
@@ -174,6 +176,8 @@ Les liens sont remplacés par le label seul. Exemple :
 ### Coller depuis le canvas
 
 Copiez des éléments sur le canvas (Ctrl+C) puis collez dans le rapport (Ctrl+V). Les références sont automatiquement insérées au format `[[Label|uuid]]`.
+
+Une relation se copie de la même façon, seule (Ctrl+C ou menu contextuel de la relation, « Copier »). Une relation sans libellé est insérée sous la forme « Source → Cible ».
 
 ### Copier depuis le rapport
 

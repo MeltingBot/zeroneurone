@@ -701,11 +701,8 @@
     "exportWithoutLinks": "Ohne interne Links exportieren",
     "editContent": "Bearbeiten",
     "validateContent": "Bestätigen",
-    "lockedBy": "Bearbeitet von {{name}}",
-    "unsavedChangesTitle": "Ungespeicherte Änderungen",
-    "unsavedChangesMessage": "Dieser Abschnitt enthält ungespeicherte Änderungen. Möchten Sie diese vor dem Verlassen speichern?",
-    "unsavedSave": "Speichern",
-    "unsavedDiscard": "Verwerfen"
+    "cancelContent": "Abbrechen",
+    "lockedBy": "Bearbeitet von {{name}}"
   },
   "suggestions": {
     "analyze": "Akte analysieren",
