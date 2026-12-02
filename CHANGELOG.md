@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.96.5
+
+### Corrections
+
+- **Collage dans le rapport** — après une copie d'éléments, coller du
+  texte dans une section du rapport recollait ces éléments sur le
+  canvas au lieu d'insérer le texte. Les éléments copiés ne sont plus
+  recollés dans un champ de texte enrichi, ni quand le presse-papier
+  contient une copie plus récente.
+- **Copier une relation** — une relation seule se copie (Ctrl+C ou
+  menu de la relation) et se colle dans le rapport en référence
+  cliquable. Sans libellé, elle s'affiche « Source → Cible ».
+- **Écriture dans le rapport** — quitter une section en cours
+  d'écriture (pour aller copier sur le canvas, par exemple) enregistre
+  le texte et laisse la section ouverte, au lieu d'ouvrir la fenêtre
+  « Modifications non enregistrées » à chaque aller-retour. Un bouton
+  Annuler, à côté de la coche, revient au texte d'avant l'ouverture.
+
 ## 2.96.4
 
 ### Documentation
