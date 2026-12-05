@@ -2,6 +2,7 @@ import { db } from '../database';
 import { generateUUID } from '../../utils';
 import type { Link, LinkId, LinkVisual, ElementId, DossierId } from '../../types';
 import { DEFAULT_LINK_VISUAL } from '../../types';
+import { deleteDossierRowsNotIn, rehydrateDateRange, touchDossier } from './repositoryHelpers';
 
 // Helper to rehydrate dates from IndexedDB (they come back as strings)
 // Also migrates old curveOffset format (number) to new format ({ x, y })
@@ -19,11 +20,7 @@ function rehydrateLink(link: Link): Link {
     ...link,
     tags: link.tags || [], // Ensure tags array exists for old links
     date: link.date ? new Date(link.date) : null,
-    dateRange: link.dateRange ? {
-      ...link.dateRange, // keeps precision / approximate
-      start: link.dateRange.start ? new Date(link.dateRange.start) : null,
-      end: link.dateRange.end ? new Date(link.dateRange.end) : null,
-    } : null,
+    dateRange: rehydrateDateRange(link.dateRange),
     curveOffset,
     assetIds: Array.isArray(link.assetIds) ? link.assetIds : [],
     createdAt: new Date(link.createdAt),
@@ -77,7 +74,7 @@ export const linkRepository = {
     Object.assign(link, options);
 
     await db.links.add(link);
-    await db.dossiers.update(dossierId, { updatedAt: new Date() });
+    await touchDossier(dossierId);
 
     return link;
   },
@@ -134,9 +131,7 @@ export const linkRepository = {
       updatedAt: new Date(),
     });
 
-    await db.dossiers.update(link.dossierId, {
-      updatedAt: new Date(),
-    });
+    await touchDossier(link.dossierId);
   },
 
   async addAsset(id: LinkId, assetId: string): Promise<void> {
@@ -161,9 +156,7 @@ export const linkRepository = {
     if (!link) return;
 
     await db.links.delete(id);
-    await db.dossiers.update(link.dossierId, {
-      updatedAt: new Date(),
-    });
+    await touchDossier(link.dossierId);
   },
 
   async deleteMany(ids: LinkId[]): Promise<void> {
@@ -176,9 +169,7 @@ export const linkRepository = {
       const dossierId = first.dossierId;
 
       await db.links.where('id').anyOf(ids).delete();
-      await db.dossiers.update(dossierId, {
-        updatedAt: new Date(),
-      });
+      await touchDossier(dossierId);
     });
   },
 
@@ -205,12 +196,6 @@ export const linkRepository = {
    * Used for syncing deletions from Y.Doc to IndexedDB
    */
   async deleteNotIn(dossierId: DossierId, keepIds: LinkId[]): Promise<void> {
-    const keepSet = new Set(keepIds);
-    const allLinks = await db.links.where({ dossierId }).toArray();
-    const toDelete = allLinks.filter(lk => !keepSet.has(lk.id)).map(lk => lk.id);
-
-    if (toDelete.length > 0) {
-      await db.links.where('id').anyOf(toDelete).delete();
-    }
+    await deleteDossierRowsNotIn(db.links, dossierId, keepIds);
   },
 };

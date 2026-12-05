@@ -1,18 +1,8 @@
 import { db } from '../database';
 import { generateUUID } from '../../utils';
+import { rehydrateTimestamps } from './repositoryHelpers';
 import { DEFAULT_TAG_SETS } from '../../data/defaultTagSets';
 import type { TagSet, TagSetId } from '../../types';
-
-/**
- * Rehydrate TagSet dates (IndexedDB stores as strings)
- */
-function rehydrateTagSet(tagSet: TagSet): TagSet {
-  return {
-    ...tagSet,
-    createdAt: new Date(tagSet.createdAt),
-    updatedAt: new Date(tagSet.updatedAt),
-  };
-}
 
 export const tagSetRepository = {
   /**
@@ -20,7 +10,7 @@ export const tagSetRepository = {
    */
   async getAll(): Promise<TagSet[]> {
     const tagSets = await db.tagSets.toArray();
-    return tagSets.map(rehydrateTagSet);
+    return tagSets.map(rehydrateTimestamps);
   },
 
   /**
@@ -28,7 +18,7 @@ export const tagSetRepository = {
    */
   async getById(id: TagSetId): Promise<TagSet | undefined> {
     const tagSet = await db.tagSets.get(id);
-    return tagSet ? rehydrateTagSet(tagSet) : undefined;
+    return tagSet ? rehydrateTimestamps(tagSet) : undefined;
   },
 
   /**
@@ -38,7 +28,7 @@ export const tagSetRepository = {
     const normalized = name.toLowerCase().trim();
     const tagSets = await db.tagSets.toArray();
     const found = tagSets.find(t => t.name.toLowerCase() === normalized);
-    return found ? rehydrateTagSet(found) : undefined;
+    return found ? rehydrateTimestamps(found) : undefined;
   },
 
   /**
@@ -106,16 +96,5 @@ export const tagSetRepository = {
       return true;
     }
     return false;
-  },
-
-  /**
-   * Check if a tag name already exists
-   */
-  async nameExists(name: string, excludeId?: TagSetId): Promise<boolean> {
-    const normalized = name.toLowerCase().trim();
-    const tagSets = await db.tagSets.toArray();
-    return tagSets.some(
-      t => t.name.toLowerCase() === normalized && t.id !== excludeId
-    );
   },
 };
