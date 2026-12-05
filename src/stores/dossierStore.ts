@@ -5,6 +5,7 @@ import { canvasMoves, followedRoutes } from '../utils/routeFollow';
 import type {
   Dossier,
   DossierId,
+  DossierSettings,
   Element,
   ElementId,
   ElementVisual,
@@ -697,6 +698,14 @@ function assertWritable(get: () => DossierState) {
   if (reason) refuseWrite(reason);
 }
 
+/** The Y.Doc of the open dossier, to write to: throws when writing is refused or no Y.Doc is open */
+function writableYDoc(get: () => DossierState): Y.Doc {
+  const ydoc = dossierYDoc(get().currentDossier?.id);
+  assertWritable(get);
+  if (!ydoc) throw new Error('Y.Doc not available');
+  return ydoc;
+}
+
 function lockReasonOf(state: Pick<DossierState, 'currentDossier' | 'isReadOnly' | 'isShareReadOnly'>): DossierLockReason | null {
   if (state.isShareReadOnly) return 'readOnlyLink';
   if (state.currentDossier?.closedAt) return 'closed';
@@ -1078,6 +1087,24 @@ async function setOwnerAssetIds(get: StoreGet, set: StoreSet, owner: AssetOwner,
 /** The shown dossier's Y.Doc (see dossierYDoc), for stores that write into it */
 export function currentDossierYDoc(): Y.Doc | null {
   return dossierYDoc(useDossierStore.getState().currentDossier?.id);
+}
+
+/**
+ * Saves one setting of the open dossier, then shows it: in the state only
+ * while that dossier is still the one open (the save is awaited).
+ */
+async function saveDossierSetting<K extends keyof DossierSettings>(
+  get: StoreGet,
+  set: StoreSet,
+  key: K,
+  value: DossierSettings[K],
+): Promise<void> {
+  const { currentDossier } = get();
+  if (!currentDossier) return;
+  await dossierRepository.update(currentDossier.id, { settings: { ...currentDossier.settings, [key]: value } });
+  set((state) => (state.currentDossier?.id === currentDossier.id
+    ? { currentDossier: { ...state.currentDossier, settings: { ...state.currentDossier.settings, [key]: value } } }
+    : state));
 }
 
 export const useDossierStore = create<DossierState>((set, get) => ({
@@ -1838,11 +1865,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
   },
 
   updateElement: async (id: ElementId, changes: ElementChanges) => {
-    const ydoc = dossierYDoc(get().currentDossier?.id);
-    assertWritable(get);
-    if (!ydoc) {
-      throw new Error('Y.Doc not available');
-    }
+    const ydoc = writableYDoc(get);
 
     const { elements: elementsMap } = getYMaps(ydoc);
     const ymap = elementsMap.get(id) as Y.Map<unknown> | undefined;
@@ -1910,11 +1933,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
   deleteElement: (id: ElementId) => get().deleteElements([id]),
 
   deleteElements: (ids: ElementId[]) => trackDeletion((async () => {
-    const ydoc = dossierYDoc(get().currentDossier?.id);
-    assertWritable(get);
-    if (!ydoc) {
-      throw new Error('Y.Doc not available');
-    }
+    const ydoc = writableYDoc(get);
 
     const { elements: elementsMap, links: linksMap } = getYMaps(ydoc);
 
@@ -1957,11 +1976,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
   })()),
 
   updateElementPosition: async (id: ElementId, position: Position) => {
-    const ydoc = dossierYDoc(get().currentDossier?.id);
-    assertWritable(get);
-    if (!ydoc) {
-      throw new Error('Y.Doc not available');
-    }
+    const ydoc = writableYDoc(get);
 
     const { elements: elementsMap } = getYMaps(ydoc);
     const ymap = elementsMap.get(id) as Y.Map<unknown> | undefined;
@@ -1985,11 +2000,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
   },
 
   updateElementPositions: async (updates: { id: ElementId; position: Position }[]) => {
-    const ydoc = dossierYDoc(get().currentDossier?.id);
-    assertWritable(get);
-    if (!ydoc) {
-      throw new Error('Y.Doc not available');
-    }
+    const ydoc = writableYDoc(get);
 
     const { elements: elementsMap } = getYMaps(ydoc);
 
@@ -2089,11 +2100,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
   },
 
   updateLink: async (id: LinkId, changes: LinkChanges) => {
-    const ydoc = dossierYDoc(get().currentDossier?.id);
-    assertWritable(get);
-    if (!ydoc) {
-      throw new Error('Y.Doc not available');
-    }
+    const ydoc = writableYDoc(get);
 
     const { links: linksMap } = getYMaps(ydoc);
     const ymap = linksMap.get(id) as Y.Map<unknown> | undefined;
@@ -2127,11 +2134,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
   },
 
   deleteLink: async (id: LinkId) => {
-    const ydoc = dossierYDoc(get().currentDossier?.id);
-    assertWritable(get);
-    if (!ydoc) {
-      throw new Error('Y.Doc not available');
-    }
+    const ydoc = writableYDoc(get);
 
     // Update Zustand FIRST (synchronous) for instant UI response
     set((state) => ({
@@ -2151,11 +2154,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
   },
 
   deleteLinks: async (ids: LinkId[]) => {
-    const ydoc = dossierYDoc(get().currentDossier?.id);
-    assertWritable(get);
-    if (!ydoc) {
-      throw new Error('Y.Doc not available');
-    }
+    const ydoc = writableYDoc(get);
 
     // Update Zustand FIRST (synchronous) for instant UI response
     const idsSet = new Set(ids);
@@ -2180,11 +2179,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
   // ============================================================================
 
   updateElements: async (ids: ElementId[], changes: ElementChanges) => {
-    const ydoc = dossierYDoc(get().currentDossier?.id);
-    assertWritable(get);
-    if (!ydoc) {
-      throw new Error('Y.Doc not available');
-    }
+    const ydoc = writableYDoc(get);
 
     const { elements: elementsMap } = getYMaps(ydoc);
 
@@ -2209,11 +2204,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
   },
 
   updateLinks: async (ids: LinkId[], changes: LinkChanges) => {
-    const ydoc = dossierYDoc(get().currentDossier?.id);
-    assertWritable(get);
-    if (!ydoc) {
-      throw new Error('Y.Doc not available');
-    }
+    const ydoc = writableYDoc(get);
 
     const { links: linksMap } = getYMaps(ydoc);
 
@@ -3132,138 +3123,21 @@ export const useDossierStore = create<DossierState>((set, get) => ({
   // DISPLAY SETTINGS
   // ============================================================================
 
-  toggleConfidenceIndicator: async () => {
-    const { currentDossier } = get();
-    if (!currentDossier) return;
+  toggleConfidenceIndicator: () =>
+    saveDossierSetting(get, set, 'showConfidenceIndicator', !get().currentDossier?.settings.showConfidenceIndicator),
 
-    const newValue = !currentDossier.settings.showConfidenceIndicator;
-
-    await dossierRepository.update(currentDossier.id, {
-      settings: {
-        ...currentDossier.settings,
-        showConfidenceIndicator: newValue,
-      },
-    });
-
-    set((state) => {
-      if (!state.currentDossier) return state;
-      return {
-        currentDossier: {
-          ...state.currentDossier,
-          settings: {
-            ...state.currentDossier.settings,
-            showConfidenceIndicator: newValue,
-          },
-        },
-      };
-    });
+  togglePropertyDisplay: (propertyKey: string) => {
+    const displayed = get().currentDossier?.settings.displayedProperties || [];
+    return saveDossierSetting(get, set, 'displayedProperties', displayed.includes(propertyKey)
+      ? displayed.filter(k => k !== propertyKey)
+      : [...displayed, propertyKey]);
   },
 
-  togglePropertyDisplay: async (propertyKey: string) => {
-    const { currentDossier } = get();
-    if (!currentDossier) return;
+  clearDisplayedProperties: () => saveDossierSetting(get, set, 'displayedProperties', []),
 
-    const currentDisplayed = currentDossier.settings.displayedProperties || [];
-    const isDisplayed = currentDisplayed.includes(propertyKey);
-    const newDisplayed = isDisplayed
-      ? currentDisplayed.filter(k => k !== propertyKey)
-      : [...currentDisplayed, propertyKey];
+  setTagDisplayMode: (mode: 'none' | 'icons' | 'labels' | 'both') => saveDossierSetting(get, set, 'tagDisplayMode', mode),
 
-    await dossierRepository.update(currentDossier.id, {
-      settings: {
-        ...currentDossier.settings,
-        displayedProperties: newDisplayed,
-      },
-    });
-
-    set((state) => {
-      if (!state.currentDossier) return state;
-      return {
-        currentDossier: {
-          ...state.currentDossier,
-          settings: {
-            ...state.currentDossier.settings,
-            displayedProperties: newDisplayed,
-          },
-        },
-      };
-    });
-  },
-
-  clearDisplayedProperties: async () => {
-    const { currentDossier } = get();
-    if (!currentDossier) return;
-
-    await dossierRepository.update(currentDossier.id, {
-      settings: {
-        ...currentDossier.settings,
-        displayedProperties: [],
-      },
-    });
-
-    set((state) => {
-      if (!state.currentDossier) return state;
-      return {
-        currentDossier: {
-          ...state.currentDossier,
-          settings: {
-            ...state.currentDossier.settings,
-            displayedProperties: [],
-          },
-        },
-      };
-    });
-  },
-
-  setTagDisplayMode: async (mode: 'none' | 'icons' | 'labels' | 'both') => {
-    const { currentDossier } = get();
-    if (!currentDossier) return;
-
-    await dossierRepository.update(currentDossier.id, {
-      settings: {
-        ...currentDossier.settings,
-        tagDisplayMode: mode,
-      },
-    });
-
-    set((state) => {
-      if (!state.currentDossier) return state;
-      return {
-        currentDossier: {
-          ...state.currentDossier,
-          settings: {
-            ...state.currentDossier.settings,
-            tagDisplayMode: mode,
-          },
-        },
-      };
-    });
-  },
-
-  setTagDisplaySize: async (size: 'small' | 'medium' | 'large') => {
-    const { currentDossier } = get();
-    if (!currentDossier) return;
-
-    await dossierRepository.update(currentDossier.id, {
-      settings: {
-        ...currentDossier.settings,
-        tagDisplaySize: size,
-      },
-    });
-
-    set((state) => {
-      if (!state.currentDossier) return state;
-      return {
-        currentDossier: {
-          ...state.currentDossier,
-          settings: {
-            ...state.currentDossier.settings,
-            tagDisplaySize: size,
-          },
-        },
-      };
-    });
-  },
+  setTagDisplaySize: (size: 'small' | 'medium' | 'large') => saveDossierSetting(get, set, 'tagDisplaySize', size),
 
   setLinkAnchorMode: async (mode: 'auto' | 'manual') => {
     const { currentDossier } = get();
@@ -3280,111 +3154,22 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       }
     }
 
-    await dossierRepository.update(currentDossier.id, {
-      settings: {
-        ...currentDossier.settings,
-        linkAnchorMode: mode,
-      },
-    });
-
-    set((state) => {
-      if (!state.currentDossier) return state;
-      return {
-        currentDossier: {
-          ...state.currentDossier,
-          settings: {
-            ...state.currentDossier.settings,
-            linkAnchorMode: mode,
-          },
-        },
-      };
-    });
+    await saveDossierSetting(get, set, 'linkAnchorMode', mode);
   },
 
-  setLinkMultiplicity: async (mode: 'multiple' | 'single' | 'directed') => {
-    const { currentDossier } = get();
-    if (!currentDossier) return;
-    const settings = { ...currentDossier.settings, linkMultiplicity: mode };
-    await dossierRepository.update(currentDossier.id, { settings });
-    set((state) => (state.currentDossier?.id === currentDossier.id
-      ? { currentDossier: { ...state.currentDossier, settings: { ...state.currentDossier.settings, linkMultiplicity: mode } } }
-      : state));
-  },
+  setLinkMultiplicity: (mode: 'multiple' | 'single' | 'directed') => saveDossierSetting(get, set, 'linkMultiplicity', mode),
 
-  setLinkJumps: async (enabled: boolean) => {
-    const { currentDossier } = get();
-    if (!currentDossier) return;
-    const settings = { ...currentDossier.settings, linkJumps: enabled };
-    await dossierRepository.update(currentDossier.id, { settings });
-    set((state) => (state.currentDossier?.id === currentDossier.id
-      ? { currentDossier: { ...state.currentDossier, settings: { ...state.currentDossier.settings, linkJumps: enabled } } }
-      : state));
-  },
+  setLinkJumps: (enabled: boolean) => saveDossierSetting(get, set, 'linkJumps', enabled),
 
-  setShowLinkDates: async (enabled: boolean) => {
-    const { currentDossier } = get();
-    if (!currentDossier) return;
-    const settings = { ...currentDossier.settings, showLinkDates: enabled };
-    await dossierRepository.update(currentDossier.id, { settings });
-    set((state) => (state.currentDossier?.id === currentDossier.id
-      ? { currentDossier: { ...state.currentDossier, settings: { ...state.currentDossier.settings, showLinkDates: enabled } } }
-      : state));
-  },
+  setShowLinkDates: (enabled: boolean) => saveDossierSetting(get, set, 'showLinkDates', enabled),
 
-  setShowLinkFiles: async (enabled: boolean) => {
-    const { currentDossier } = get();
-    if (!currentDossier) return;
-    const settings = { ...currentDossier.settings, showLinkFiles: enabled };
-    await dossierRepository.update(currentDossier.id, { settings });
-    set((state) => (state.currentDossier?.id === currentDossier.id
-      ? { currentDossier: { ...state.currentDossier, settings: { ...state.currentDossier.settings, showLinkFiles: enabled } } }
-      : state));
-  },
+  setShowLinkFiles: (enabled: boolean) => saveDossierSetting(get, set, 'showLinkFiles', enabled),
 
-  setSizeByDegree: async (enabled: boolean) => {
-    const { currentDossier } = get();
-    if (!currentDossier) return;
-    const settings = { ...currentDossier.settings, sizeByDegree: enabled };
-    await dossierRepository.update(currentDossier.id, { settings });
-    set((state) => (state.currentDossier?.id === currentDossier.id
-      ? { currentDossier: { ...state.currentDossier, settings: { ...state.currentDossier.settings, sizeByDegree: enabled } } }
-      : state));
-  },
+  setSizeByDegree: (enabled: boolean) => saveDossierSetting(get, set, 'sizeByDegree', enabled),
 
-  setShowTagIcons: async (enabled: boolean) => {
-    const { currentDossier } = get();
-    if (!currentDossier) return;
-    const settings = { ...currentDossier.settings, showTagIcons: enabled };
-    await dossierRepository.update(currentDossier.id, { settings });
-    set((state) => (state.currentDossier?.id === currentDossier.id
-      ? { currentDossier: { ...state.currentDossier, settings: { ...state.currentDossier.settings, showTagIcons: enabled } } }
-      : state));
-  },
+  setShowTagIcons: (enabled: boolean) => saveDossierSetting(get, set, 'showTagIcons', enabled),
 
-  setLinkCurveMode: async (mode: 'straight' | 'curved' | 'orthogonal') => {
-    const { currentDossier } = get();
-    if (!currentDossier) return;
-
-    await dossierRepository.update(currentDossier.id, {
-      settings: {
-        ...currentDossier.settings,
-        linkCurveMode: mode,
-      },
-    });
-
-    set((state) => {
-      if (!state.currentDossier) return state;
-      return {
-        currentDossier: {
-          ...state.currentDossier,
-          settings: {
-            ...state.currentDossier.settings,
-            linkCurveMode: mode,
-          },
-        },
-      };
-    });
-  },
+  setLinkCurveMode: (mode: 'straight' | 'curved' | 'orthogonal') => saveDossierSetting(get, set, 'linkCurveMode', mode),
 
   // ============================================================================
   // INTERNAL: SYNC FROM Y.DOC
