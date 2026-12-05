@@ -39,7 +39,10 @@ const SORTS = [
   { id: 'links', Icon: Waypoints },
 ] as const;
 import { NeighborhoodGraph } from './NeighborhoodGraph';
-import { AddProperty, ElementTags, LabelEditor, NotesSection, PropertyRows } from './ElementEditors';
+import { AddProperty, ElementGrading, ElementTags, LabelEditor, NotesSection, PropertyRows } from './ElementEditors';
+import { GradingCode, GradingEditor } from './Grading';
+import { isElementGraded, nullableGrading } from './grading';
+import { withGrading } from '../utils/propertyRows';
 import { DirectionIcon, LinkCreator } from './LinkCreator';
 import { DIRECTIONS } from './linkDirections';
 import { TabMembership, TabsBar, TabsManager } from './Tabs';
@@ -693,7 +696,7 @@ function ElementDetail({ element, s, renaming, onRenamed, onOpen, onDeleted, tab
         </div>
       )}
 
-      {(element.properties.length > 0 || collected || period || element.source || geo || !s.data.locked) && (
+      {(element.properties.length > 0 || collected || period || element.source || geo || isElementGraded(element, s.data.evaluationModel) || !s.data.locked) && (
         <section className="space-y-1.5">
           <div className="flex items-center">
             <h2 className={`${sectionTitle} flex-1`}>{t('element.details')}</h2>
@@ -750,6 +753,7 @@ function ElementDetail({ element, s, renaming, onRenamed, onOpen, onDeleted, tab
                 ) : null}
               />
             )}
+            <ElementGrading element={element} s={s} writable={!s.data.locked} />
             <PropertyRows element={element} s={s} writable={!s.data.locked} />
             {addingProperty && !s.data.locked && (
               <AddProperty element={element} s={s} onClose={() => setAddingProperty(false)} />
@@ -890,6 +894,7 @@ function LinkRow({ link, self, other, onOpen, s }: {
             <span className="block text-sm truncate">{other?.label || t('element.untitled')}</span>
             {link.label && <span className="block text-xs text-text-tertiary truncate">{link.label}</span>}
           </span>
+          <GradingCode confidence={link.confidence} evaluation={link.evaluation} model={s.data.evaluationModel} />
           {other && <ChevronRight size={16} className="text-text-tertiary flex-shrink-0" />}
         </button>
         {!s.data.locked && (
@@ -936,14 +941,18 @@ function LinkEditor({ link, outgoing, other, s, onDone }: {
   const seen = outgoing ? link.direction : flip(link.direction);
   const [direction, setDirection] = useState<LinkDirection>(seen);
   const [confirming, setConfirming] = useState(false);
+  const [grading, setGrading] = useState({ confidence: link.confidence ?? undefined, evaluation: link.evaluation ?? undefined });
   const write = (run: (ydoc: Y.Doc) => void) => {
     const ydoc = s.ydoc;
     if (ydoc) void s.track(() => run(ydoc));
   };
   const commit = () => {
-    const changes: { label?: string; direction?: LinkDirection } = {};
+    const changes: Parameters<typeof updateLink>[3] = {};
     if (label.trim() !== link.label) changes.label = label.trim();
     if (direction !== seen) changes.direction = outgoing ? direction : flip(direction);
+    // Only the field of the dossier's model is touched (the other keeps its value)
+    if (grading.confidence !== (link.confidence ?? undefined)) Object.assign(changes, nullableGrading({ confidence: grading.confidence }));
+    if (grading.evaluation !== (link.evaluation ?? undefined)) Object.assign(changes, nullableGrading({ evaluation: grading.evaluation }));
     if (Object.keys(changes).length > 0) write((ydoc) => updateLink(ydoc, s.dossierId, link.id, changes, s.syncState.connected));
     onDone();
   };
@@ -956,6 +965,12 @@ function LinkEditor({ link, outgoing, other, s, onDone }: {
         onChange={(e) => setLabel(e.target.value)}
         placeholder={t('links.label')}
         aria-label={t('links.label')}
+      />
+      <GradingEditor
+        model={s.data.evaluationModel}
+        confidence={grading.confidence}
+        evaluation={grading.evaluation}
+        onChange={(patch) => setGrading(withGrading(grading, patch))}
       />
       <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label={t('links.direction')}>
         {DIRECTIONS.map((d) => (

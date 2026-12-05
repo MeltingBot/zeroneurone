@@ -123,11 +123,12 @@ For graded properties and events:
 | Format | Grading |
 |--------|---------|
 | **ZeroNeurone ZIP / JSON** | Dossier model and gradings preserved. An empty dossier created for the import adopts the file's model; an existing dossier keeps its own. |
-| **CSV** | Columns `cotation_echelle`, `cotation_source`, `cotation_info` (also read as `evaluation_scale`, `evaluation_source`, `evaluation_info`) |
+| **CSV** | Columns `cotation_echelle`, `cotation_source`, `cotation_info` (also read as `evaluation_scale`, `evaluation_source`, `evaluation_info`), also filled on event rows. A graded property is followed by a "Phone (cotation)" column (`B2`, `70%`), read back on import |
+| **Matrix (CSV, xlsx, ods)** | Grading column; a graded property is followed by a "Phone (cotation)" column |
 | **GEXF, GeoJSON** | Attributes `evaluation` and `evaluation_scale` |
 | **ANX (i2 Analyst's Notebook)** | Source in `GradeOneIndex`, information in `GradeTwoIndex` (position of the code in the grid, A = 1). A graded event carries its grades on its card; a graded property is followed by a "Phone (cotation)" attribute holding the code |
 
-The grading of properties and events is only kept by the ZeroNeurone and ANX formats.
+The grading of properties and events is kept by the ZeroNeurone, ANX and CSV formats; the other formats do not export it.
 
 {{< hint info >}}
 The ANX export does not write grade labels: i2 shows the positions with its own labels. When importing an ANX file, grades are read according to the dossier model: with the ZeroNeurone model, grade 1 gives the confidence (and grade 2 a property); with the Europol or Admiralty model, grades 1 and 2 give the grading. The same goes for a card's grades, which come back on the event; a "(cotation)" attribute comes back on its property. An i2 file only stores a position in the grid: when the chart declares grade labels, each must start with a code of the dossier's grid (`B`, `B - …`), otherwise the grades are read as with the ZeroNeurone model, so they do not change meaning.

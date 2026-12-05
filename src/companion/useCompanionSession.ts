@@ -7,7 +7,8 @@
 import { isReadOnly } from '../services/writeAccess';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Y from 'yjs';
-import type { CanvasTab, Comment, Element, Link } from '../types';
+import type { CanvasTab, Comment, Element, EvaluationModel, Link } from '../types';
+import { getEvaluationModel } from '../utils/evaluation';
 import { DEFAULT_SYNC_STATE, getYMaps, type SyncState } from '../types/yjs';
 import { syncService } from '../services/syncService';
 import { yMapToElement } from '../services/yjs/elementMapper';
@@ -81,9 +82,11 @@ export interface CompanionData {
   assets: Map<string, AssetEntry>;
   /** Canvas tabs, in their order */
   tabs: CanvasTab[];
+  /** Grading model of the dossier (meta.evaluationModel) */
+  evaluationModel: EvaluationModel;
 }
 
-const EMPTY_DATA: CompanionData = { name: '', closed: false, readOnly: false, locked: false, elements: [], links: [], comments: [], assets: new Map(), tabs: [] };
+const EMPTY_DATA: CompanionData = { name: '', closed: false, readOnly: false, locked: false, elements: [], links: [], comments: [], assets: new Map(), tabs: [], evaluationModel: 'zeroneurone' };
 
 function readData(ydoc: Y.Doc, dossierId: string, readOnly: boolean): CompanionData {
   const maps = getYMaps(ydoc);
@@ -121,6 +124,7 @@ function readData(ydoc: Y.Doc, dossierId: string, readOnly: boolean): CompanionD
     comments,
     assets,
     tabs,
+    evaluationModel: getEvaluationModel({ evaluationModel: maps.meta.get('evaluationModel') as EvaluationModel | undefined }),
   };
 }
 

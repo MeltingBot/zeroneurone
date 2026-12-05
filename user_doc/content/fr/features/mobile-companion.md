@@ -121,6 +121,7 @@ Tags, note, photos (toucher pour agrandir), informations, liens, commentaires.
 - **+** à droite d'**Informations** : choisir un nom déjà utilisé dans le dossier (son type est repris) ou en saisir un nouveau, puis le type (texte, nombre ou date) et la valeur
 - **Événements** : listés par date ; le **+** en ajoute un (libellé, date et heure, pré-remplies à maintenant, description, source, position du téléphone ou choisie sur la carte), le crayon d'un événement le modifie ou le supprime. Ils alimentent la chronologie, et la carte s'ils ont une position. Une date d'événement laissée telle quelle garde sa précision (année, mois)
 - **Onglets** : toucher un onglet range l'élément dedans ou l'en retire
+- **Cotation** : le code (`B2`, `70%`) s'affiche à côté de l'élément, de chaque propriété, de chaque événement et de chaque lien. L'icône de jauge de la ligne **Cotation** cote l'élément ; une propriété se cote en la touchant, un événement ou un lien depuis son crayon (voir [évaluation]({{< relref "evaluation" >}}))
 - **+** à droite des **Liens** : choisir l'autre élément (recherche, ou création sur place, qui reçoit la date de collecte), le sens, le libellé et la source
 - **Modifier un lien** : le crayon d'une ligne de lien change son libellé et son sens, vu depuis l'élément affiché, ou le supprime (corbeille, deux appuis)
 - **Supprimer** : **Supprimer l'élément**, en bas de la fiche, le supprime avec ses liens, après confirmation
@@ -161,7 +162,7 @@ Safari peut effacer les données d'un site non ouvert depuis 7 jours, captures e
 ## Limites
 
 - Ouvrir un dossier sur le téléphone télécharge son contenu et les miniatures des pièces jointes. Les fichiers ajoutés depuis un poste ne sont téléchargés qu'à leur ouverture, et seulement si un poste du dossier est en ligne ; les fichiers partagés avant la 2.93.2 et les captures du téléphone restent dans la copie
-- Depuis le téléphone, un élément existant se modifie par son libellé, sa note, ses tags, ses propriétés, ses onglets et ses liens
+- Depuis le téléphone, un élément existant se modifie par son libellé, sa note, ses tags, ses propriétés, sa cotation, ses onglets et ses liens
 - Le téléphone ne crée pas de tag : il propose ceux déjà posés sur des éléments du dossier. Les jeux de tags restent sur chaque poste : un tag jamais utilisé dans le dossier n'est pas proposé, et un tag ajouté depuis le téléphone ne change pas l'apparence de l'élément
 - Une note, des tags ou des propriétés modifiées hors ligne remplacent, à la reconnexion, la version entière : si le poste a modifié la même note, les tags ou les propriétés du même élément entre-temps, une seule des deux versions reste. Évitez de modifier le même élément des deux côtés pendant que le téléphone est hors ligne
 - Un dossier clôturé est en lecture seule ; la rétention, propre à chaque poste, ne s'applique pas au téléphone

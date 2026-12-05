@@ -1,13 +1,13 @@
 import JSZip from 'jszip';
 import { reportExportProgress, yieldForPaint } from './exportProgress';
-import type { Dossier, Element, Link, Asset, Report, CanvasTab, View, SavedQuery, Comment, TagSetDefaultVisual, SuggestedProperty, Property } from '../types';
+import type { Dossier, Element, Link, Asset, Report, CanvasTab, View, SavedQuery, Comment, TagSetDefaultVisual, SuggestedProperty, Property, Evaluation, EvaluationModel } from '../types';
 import { isCustomIconName, customIconIdFromName } from '../types';
 import { useTagSetStore, useCustomIconStore } from '../stores';
 import { getPlugins } from '../plugins/pluginRegistry';
 import { fileService } from './fileService';
 import { generateUUID, getExtension, stripLocalOnlyDossierFields } from '../utils';
 import { isGeoPolygon, getGeoCenter } from '../utils/geo';
-import { formatEvaluation } from '../utils/evaluation';
+import { formatEvaluation, getEvaluationModel, gradingCode, GRADING_COLUMN_SUFFIX } from '../utils/evaluation';
 import { encryptZip } from './encryption/zipEncryption';
 import { buildANXExport, type ANXExportOptions } from './exportANX';
 import type { AnxImage } from './anxImages';
@@ -41,6 +41,8 @@ export interface CSVExportOptions {
   delimiter?: ',' | ';' | '\t';
   /** UTF-8 byte order mark: Excel then reads accents right. */
   excel?: boolean;
+  /** Model the gradings of properties are written in ("<key> (cotation)" columns) */
+  evaluationModel?: EvaluationModel;
 }
 
 export type ExportFormat = 'json' | 'csv' | 'graphml' | 'gexf' | 'gml' | 'dot' | 'geojson' | 'anx' | 'obsidian' | 'zip';
@@ -395,6 +397,24 @@ class ExportService {
     rowLinks.forEach((link) => link.properties?.forEach((p) => propertyKeys.add(p.key)));
     rowElements.forEach((el) => el.events?.forEach((ev) => ev.properties?.forEach((p) => propertyKeys.add(p.key))));
     const sortedPropertyKeys = Array.from(propertyKeys).sort((a, b) => a.localeCompare(b, 'fr'));
+    // A graded property gets a "<key> (cotation)" column right after its own
+    const model = options.evaluationModel ?? 'zeroneurone';
+    const gradedKeys = new Set<string>();
+    for (const item of [...rowElements, ...rowLinks]) {
+      for (const p of item.properties ?? []) if (gradingCode(p, model)) gradedKeys.add(p.key);
+    }
+    const propertyColumns = sortedPropertyKeys.flatMap((key) =>
+      gradedKeys.has(key) ? [key, `${key}${GRADING_COLUMN_SUFFIX}`] : [key]
+    );
+    const propertyCells = (props: Property[] | undefined, graded: boolean): string[] => {
+      const byKey = new Map(props?.map((p) => [p.key, p]) ?? []);
+      return sortedPropertyKeys.flatMap((key) => {
+        const prop = byKey.get(key);
+        const value = esc(prop ? propertyValueToCSV(prop) : '');
+        if (!gradedKeys.has(key)) return [value];
+        return [value, graded && prop ? esc(gradingCode(prop, model)) : ''];
+      });
+    };
 
     const baseHeaders = [
       'type',
@@ -423,7 +443,7 @@ class ExportService {
       'cotation_info',
       'fuseau',
     ];
-    const headers = [...baseHeaders, ...sortedPropertyKeys];
+    const headers = [...baseHeaders, ...propertyColumns];
 
     const rows: string[][] = [];
 
@@ -453,10 +473,7 @@ class ExportService {
         ...this.evaluationCSV(el),
         '', // fuseau (no dated bounds on element rows)
       ];
-      const propsMap = new Map(el.properties?.map((p) => [p.key, propertyValueToCSV(p)]) ?? []);
-      for (const key of sortedPropertyKeys) {
-        baseRow.push(esc(propsMap.get(key) ?? ''));
-      }
+      baseRow.push(...propertyCells(el.properties, true));
       rows.push(baseRow);
     }
 
@@ -486,10 +503,7 @@ class ExportService {
         ...this.evaluationCSV(link),
         link.dateRange?.timeZone ?? '', // fuseau
       ];
-      const propsMap = new Map(link.properties?.map((p) => [p.key, propertyValueToCSV(p)]) ?? []);
-      for (const key of sortedPropertyKeys) {
-        baseRow.push(esc(propsMap.get(key) ?? ''));
-      }
+      baseRow.push(...propertyCells(link.properties, true));
       rows.push(baseRow);
     }
 
@@ -503,7 +517,7 @@ class ExportService {
           '', // vers
           esc(ev.description ?? ''),
           '', // tags
-          '', // confiance
+          ev.confidence?.toString() ?? '', // confiance
           esc(ev.source ?? ''),
           ev.date ? formatPreciseDateKey(new Date(ev.date), ev.precision, ev.approximate, ev.timeZone) : '',
           '', // date_debut
@@ -518,13 +532,10 @@ class ExportService {
           '', // style
           '', // est_groupe
           '', // groupe_parent
-          '', '', '', // cotation_echelle, cotation_source, cotation_info
+          ...this.evaluationCSV(ev),
           ev.timeZone ?? '', // fuseau
         ];
-        const propsMap = new Map(ev.properties?.map((p) => [p.key, propertyValueToCSV(p)]) ?? []);
-        for (const key of sortedPropertyKeys) {
-          baseRow.push(esc(propsMap.get(key) ?? ''));
-        }
+        baseRow.push(...propertyCells(ev.properties, false));
         rows.push(baseRow);
       }
     }
@@ -543,7 +554,7 @@ class ExportService {
   }
 
   /** Grading columns of a CSV row: scale, source code, information code */
-  private evaluationCSV(item: Element | Link): string[] {
+  private evaluationCSV(item: { evaluation?: Evaluation | null }): string[] {
     const evaluation = item.evaluation;
     if (!evaluation) return ['', '', ''];
     return [evaluation.scale, evaluation.source ?? '', evaluation.info ?? ''];
@@ -929,7 +940,7 @@ ${edges}
       }
       case 'csv': {
         // Export unified CSV with elements and links
-        const csv = this.exportToCSV(elements, links, csvOptions);
+        const csv = this.exportToCSV(elements, links, { evaluationModel: getEvaluationModel(dossier), ...csvOptions });
         this.download(csv, `${baseName}.csv`, 'text/csv;charset=utf-8');
         break;
       }

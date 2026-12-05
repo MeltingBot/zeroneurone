@@ -17,7 +17,7 @@ import type { Element, Link, Confidence, EvaluationModel, Property } from '../..
 import type { SheetCell, SheetData } from '../../utils/spreadsheetWriter';
 import { dateFromInputKeys, dateInputKeys, formatPropertyValue, parsePropertyDate, toLocalDateKey, toLocalTimeKey } from '../../utils/dates';
 import { parseFlexibleDate } from '../../utils';
-import { evaluationStrength, formatEvaluation, getModelScale, isInModel, sanitizeEvaluation } from '../../utils/evaluation';
+import { evaluationStrength, formatEvaluation, getModelScale, gradingCode, GRADING_COLUMN_SUFFIX, isInModel, sanitizeEvaluation } from '../../utils/evaluation';
 import { useEvaluationModel } from '../../hooks/useEvaluationModel';
 import { joinSourceLines, sourceToPlainText } from '../../utils/sourceLinks';
 import { useTabFilterIds } from '../../hooks/useTabFilterIds';
@@ -207,6 +207,12 @@ function getCellValue(row: MatrixRow, colKey: string, ctx: RowContext): string {
     default:
       return getPropertyValue(row, colKey) || '—';
   }
+}
+
+/** Codes of the values of a property cell ("B2", "70%"), as the cell joins its values; '' when none is graded */
+function getPropertyGrading(row: MatrixRow, key: string, model: EvaluationModel): string {
+  const codes = propertiesOf(row.properties, key).map((p) => gradingCode(p, model));
+  return codes.some(Boolean) ? codes.join(VALUES_SEPARATOR) : '';
 }
 
 /**
@@ -896,12 +902,23 @@ function MatrixTable({ kind, active, onKindChange, registerSheet, onWorkbook }: 
     };
   }, [contextMenu, closeContextMenu]);
 
+  // Exported columns: a property with graded values is followed by its "<key> (cotation)" column
+  const exportCols = useMemo(() => {
+    const properties = new Set(propertyKeys);
+    return visibleCols.flatMap((col) => {
+      const cell = { label: col.label, text: (row: MatrixRow) => getCellValue(row, col.key, ctx), value: (row: MatrixRow) => getExportValue(row, col.key, ctx) };
+      if (!properties.has(col.key) || !sortedRows.some((row) => getPropertyGrading(row, col.key, ctx.model))) return [cell];
+      const grading = (row: MatrixRow) => getPropertyGrading(row, col.key, ctx.model);
+      return [cell, { label: `${col.label}${GRADING_COLUMN_SUFFIX}`, text: grading, value: (row: MatrixRow) => grading(row) || null }];
+    });
+  }, [visibleCols, propertyKeys, sortedRows, ctx]);
+
   const handleExportCSV = useCallback(() => {
     const escape = (v: string) => escapeCsvField(v);
-    const headers = visibleCols.map((c) => escape(c.label)).join(',');
+    const headers = exportCols.map((c) => escape(c.label)).join(',');
     const rows = sortedRows.map((el) =>
-      visibleCols.map((col) => {
-        const v = getCellValue(el, col.key, ctx);
+      exportCols.map((col) => {
+        const v = col.text(el);
         return escape(v === '—' ? '' : v);
       }).join(',')
     );
@@ -913,17 +930,17 @@ function MatrixTable({ kind, active, onKindChange, registerSheet, onWorkbook }: 
     const ts = `${pad(now.getDate())}${pad(now.getMonth() + 1)}${now.getFullYear()}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
     downloadBlob(blob, `${slug}_${isLinks ? 'matrice-liens' : 'matrice'}_${ts}.csv`);
     emitExport('matrix-csv', { rows: kind });
-  }, [sortedRows, visibleCols, ctx, dossierName, isLinks, kind]);
+  }, [sortedRows, exportCols, dossierName, isLinks, kind]);
 
   // This table as a workbook sheet: its columns, sort and filters, typed values
   useEffect(() => {
     registerSheet(kind, () => ({
       name: isLinks ? t('matrix.sheetLinks') : t('matrix.sheetElements'),
-      columns: visibleCols.map((c) => c.label),
-      rows: sortedRows.map((row) => visibleCols.map((col) => getExportValue(row, col.key, ctx))),
+      columns: exportCols.map((c) => c.label),
+      rows: sortedRows.map((row) => exportCols.map((col) => col.value(row))),
     }));
     return () => registerSheet(kind, null);
-  }, [registerSheet, kind, isLinks, t, visibleCols, sortedRows, ctx]);
+  }, [registerSheet, kind, isLinks, t, exportCols, sortedRows]);
 
   // Keyboard shortcuts (Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y / Ctrl+C)
   useEffect(() => {

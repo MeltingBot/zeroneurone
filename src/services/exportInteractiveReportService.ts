@@ -9,8 +9,7 @@
  */
 
 import type { Element, Link, Asset, Dossier, Report, Evaluation, EvaluationModel } from '../types';
-import { getEvaluationModel } from '../utils/evaluation';
-import { gradingCode } from './reportService';
+import { getEvaluationModel, gradingCode } from '../utils/evaluation';
 import { fileService } from './fileService';
 import { computeLinkRoutes, computeNodeLayout, resolveExportColor } from './svgExportService';
 import { arrowPolygon } from '../utils/edgeRouting';

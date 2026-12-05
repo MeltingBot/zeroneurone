@@ -1,5 +1,5 @@
 import type { Dossier, Element, Link, Asset, EvaluationModel, Evaluation } from '../types';
-import { evaluationSortKey, formatEvaluation, getEvaluationBadge, getEvaluationModel, isInModel } from '../utils/evaluation';
+import { evaluationSortKey, formatEvaluation, getEvaluationModel, gradingCode, isInModel } from '../utils/evaluation';
 import { getGeoCenter, isGeoPolygon } from '../utils/geo';
 import { safeColor, safeDataImageUrl, escapeHtml } from '../utils/escapeHtml';
 import { insightsService } from './insightsService';
@@ -36,17 +36,6 @@ export function normalizeSectionOrder(order: unknown): ReportSection[] {
 /** Where the synthesis says it comes from */
 export const ZERONEURONE_URL = 'https://zeroneurone.com';
 
-/**
- * Code of a graded property or event ("70%", "B2"), '' when ungraded or graded
- * in another scale than the model (as for elements, which show '-').
- */
-export function gradingCode(
-  item: { confidence?: number | null; evaluation?: Evaluation | null },
-  model: EvaluationModel,
-): string {
-  const badge = getEvaluationBadge(item.confidence, item.evaluation, model);
-  return badge && !badge.muted ? badge.text : '';
-}
 
 export interface ReportOptions {
   title: string;

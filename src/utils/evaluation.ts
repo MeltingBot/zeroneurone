@@ -5,6 +5,7 @@ import type {
   EvaluationModel,
   EvaluationScale,
   Link,
+  Property,
 } from '../types';
 
 /**
@@ -178,4 +179,61 @@ export function getEvaluationBadge(
   }
   const text = formatEvaluation(evaluation);
   return text ? { text, muted: !isInModel(evaluation, model) } : null;
+}
+
+/**
+ * Suffix of the column (CSV, spreadsheet) or attribute (ANX) that carries the
+ * grading of a property: "Phone (cotation)" holds the code of "Phone". Fixed,
+ * whatever the language, so that an import recognises it.
+ */
+export const GRADING_COLUMN_SUFFIX = ' (cotation)';
+
+/**
+ * Code of a graded property or event ("70%", "B2"), '' when ungraded or graded
+ * in another scale than the model (as for elements, which show '-').
+ */
+export function gradingCode(
+  item: { confidence?: number | null; evaluation?: Evaluation | null },
+  model: EvaluationModel,
+): string {
+  const badge = getEvaluationBadge(item.confidence, item.evaluation, model);
+  return badge && !badge.muted ? badge.text : '';
+}
+
+/** "NN%" or a code of the model's grid ("B2", "B-", "-2") back to a grading, null when it is neither */
+export function parseGradingCode(text: string, model: EvaluationModel): Grading | null {
+  const value = text.trim();
+  const pct = /^(\d{1,3})\s?%$/.exec(value);
+  if (pct) {
+    const n = parseInt(pct[1], 10);
+    return n <= 100 ? { confidence: n } : null;
+  }
+  const scale = getModelScale(model);
+  if (!scale || value.length !== 2) return null;
+  const grid = EVALUATION_GRIDS[scale];
+  const source = value[0] === '-' ? null : value[0].toUpperCase();
+  const info = value[1] === '-' ? null : value[1];
+  if (source === null && info === null) return null;
+  if ((source !== null && !grid.sources.includes(source)) || (info !== null && !grid.infos.includes(info))) return null;
+  return { evaluation: { scale, source, info } };
+}
+
+/**
+ * Properties read from a file where "<X> (cotation)" carries the grading of
+ * the property X of the same item: that grading goes onto X and the column is
+ * dropped. One that grades nothing (no X, or no readable code) stays a property.
+ */
+export function withGradingColumns(props: Property[], model: EvaluationModel): Property[] {
+  const graded = new Set<Property>();
+  const out: Property[] = props.map((p) => ({ ...p }));
+  return out.filter((prop) => {
+    if (!prop.key.endsWith(GRADING_COLUMN_SUFFIX)) return true;
+    const key = prop.key.slice(0, -GRADING_COLUMN_SUFFIX.length);
+    const target = out.find((p) => p.key === key && !graded.has(p));
+    const grading = target ? parseGradingCode(String(prop.value ?? ''), model) : null;
+    if (!target || !grading) return true;
+    Object.assign(target, grading);
+    graded.add(target);
+    return false;
+  });
 }

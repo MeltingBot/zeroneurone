@@ -54,7 +54,7 @@ import type {
   DatePrecision, Dossier, Element, Evaluation, EvaluationModel, Link, Position, PropertyType, Property,
 } from '../types';
 import { getGeoCenter } from '../utils/geo';
-import { EVALUATION_GRIDS, getEvaluationBadge, getEvaluationModel, getModelScale } from '../utils/evaluation';
+import { EVALUATION_GRIDS, getEvaluationBadge, getEvaluationModel, getModelScale, GRADING_COLUMN_SUFFIX } from '../utils/evaluation';
 import { effectivePrecision, parseDateValue, toLocalDateKey } from '../utils/dates';
 import { flattenSourceLines, sourceToPlainText } from '../utils/sourceLinks';
 import { getSourceSchemeNames } from '../plugins/sourceSchemes';
@@ -378,7 +378,6 @@ const ATTR_LON = 'Longitude';
 const ATTR_DATE_START = 'Date start';
 const ATTR_DATE_END = 'Date end';
 /** Companion attribute of a graded property: "<key> (cotation)" holds its grading code. Fixed, not translated, so importANX recognises it. */
-const ATTR_GRADING_SUFFIX = ' (cotation)';
 
 // ============================================================================
 // EMITTER
@@ -571,7 +570,7 @@ export function buildANXExport(
       // Grading in the dossier's model; out-of-scale gradings are not carried
       const badge = getEvaluationBadge(prop.confidence, prop.evaluation, model);
       if (badge && !badge.muted) {
-        const gradeDef = declareAttr(`${prop.key.trim()}${ATTR_GRADING_SUFFIX}`, 'text');
+        const gradeDef = declareAttr(`${prop.key.trim()}${GRADING_COLUMN_SUFFIX}`, 'text');
         out.push(
           `        <Attribute AttributeClass="${escapeAttr(gradeDef.name)}" Value="${escapeAttr(badge.text)}" AttributeClassReference="${gradeDef.id}" />`,
         );

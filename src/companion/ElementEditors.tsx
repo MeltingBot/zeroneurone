@@ -12,6 +12,9 @@ import type { Element, Property, PropertyType } from '../types';
 import { dateFromInputKeys, dateInputKeys, dateLocale, formatPropertyValue } from '../utils/dates';
 import { getCountryName, getLocalizedCountries } from '../data/countries';
 import { updateElementFields } from './actions';
+import { GradingCode, GradingEditor, GradingToggle } from './Grading';
+import { isElementGraded, nullableGrading } from './grading';
+import { updatePropertyAt, withGrading, type GradingPatch } from '../utils/propertyRows';
 import { dossierPropertyKeys, dossierTags, findKey, type KnownKey } from './vocabulary';
 import type { useCompanionSession } from './useCompanionSession';
 import { choiceButton, inputClass, sectionTitle } from './ui';
@@ -22,7 +25,7 @@ type Session = ReturnType<typeof useCompanionSession>;
 const MarkdownPreview = lazy(() =>
   import('../components/common/MarkdownEditor').then((m) => ({ default: m.MarkdownPreview })));
 
-function save(s: Session, elementId: string, changes: { label?: string; notes?: string; properties?: Property[]; source?: string; tags?: string[] }) {
+function save(s: Session, elementId: string, changes: Parameters<typeof updateElementFields>[3]) {
   const ydoc = s.ydoc;
   if (!ydoc) return;
   void s.track(() => updateElementFields(ydoc, s.dossierId, elementId, changes, s.syncState.connected));
@@ -149,6 +152,39 @@ export function NotesSection({ element, s, writable }: { element: Element; s: Se
 }
 
 // ============================================================================
+// GRADING
+// ============================================================================
+
+/** The element's own grading: its code, and the input of the dossier's model when editable */
+export function ElementGrading({ element, s, writable }: { element: Element; s: Session; writable: boolean }) {
+  const { t } = useTranslation('common');
+  const [open, setOpen] = useState(false);
+  const model = s.data.evaluationModel;
+  const graded = isElementGraded(element, model);
+  if (!graded && !writable) return null;
+  return (
+    <div className="py-1.5 space-y-2" data-testid="companion-element-grading">
+      <div className="flex items-center gap-3">
+        <span className="w-1/3 flex-shrink-0 text-text-secondary text-xs">{t('evaluation.label')}</span>
+        <span className="flex-1 min-w-0">
+          <GradingCode confidence={element.confidence} evaluation={element.evaluation} model={model} />
+          {!graded && <span className="text-text-tertiary">—</span>}
+        </span>
+        {writable && <GradingToggle open={open} onToggle={() => setOpen(!open)} label={element.label} />}
+      </div>
+      {open && writable && (
+        <GradingEditor
+          model={model}
+          confidence={element.confidence}
+          evaluation={element.evaluation}
+          onChange={(patch) => save(s, element.id, nullableGrading(patch))}
+        />
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
 // PROPERTIES
 // ============================================================================
 
@@ -195,7 +231,10 @@ export function PropertyRows({ element, s, writable }: { element: Element; s: Se
 
   const write = (properties: Property[]) => save(s, element.id, { properties });
   const setValue = (index: number, value: Property['value']) =>
-    write(element.properties.map((p, i) => (i === index ? { ...p, value } : p)));
+    write(updatePropertyAt(element.properties, index, (p) => ({ ...p, value })));
+  const setGrading = (index: number, patch: GradingPatch) =>
+    write(updatePropertyAt(element.properties, index, (p) => withGrading(p, patch)));
+  const model = s.data.evaluationModel;
 
   const locale = dateLocale(i18n.language);
   const display = (p: Property) => {
@@ -212,6 +251,12 @@ export function PropertyRows({ element, s, writable }: { element: Element; s: Se
           return (
             <div key={`${p.key}-${i}`} className="py-2 space-y-2">
               <div className="text-xs text-text-secondary">{p.key}</div>
+              <GradingEditor
+                model={model}
+                confidence={p.confidence}
+                evaluation={p.evaluation}
+                onChange={(patch) => setGrading(i, patch)}
+              />
               {editable(p) ? (
                 <ValueEditor
                   property={p}
@@ -237,6 +282,7 @@ export function PropertyRows({ element, s, writable }: { element: Element; s: Se
             <span className="flex-1 min-w-0 break-words">
               {display(p) || <span className="text-text-tertiary">—</span>}
             </span>
+            <GradingCode confidence={p.confidence} evaluation={p.evaluation} model={model} />
             {writable && <Pencil size={13} className="text-text-tertiary flex-shrink-0 mt-1" />}
           </button>
         );

@@ -121,6 +121,7 @@ Tags, note, photos (tap to enlarge), details, links, comments.
 - **+** right of **Details**: pick a name already used in the dossier (its type is kept) or type a new one, then the type (text, number or date) and the value
 - **Events**: listed by date; the **+** adds one (label, date and time, filled with now, description, source, the phone's position or one picked on the map), the pencil on an event edits or deletes it. They feed the timeline, and the map when they have a position. An event date left as it is keeps its precision (year, month)
 - **Tabs**: tap a tab to put the element in it or take it out
+- **Grading**: the code (`B2`, `70%`) is shown next to the element, each property, each event and each link. The gauge icon of the **Grading** row grades the element; a property is graded by tapping it, an event or a link from its pencil (see [evaluation]({{< relref "evaluation" >}}))
 - **+** right of **Links**: pick the other element (search, or create it on the spot, with the collection date), the direction, the label and the source
 - **Edit a link**: the pencil on a link row changes its label and its direction, as seen from the element shown, or deletes it (bin, tapped twice)
 - **Delete**: **Delete element**, at the bottom of the page, deletes it with its links, after confirmation
@@ -161,7 +162,7 @@ Safari may erase the data of a site not opened for 7 days, pending captures incl
 ## Limits
 
 - Opening a dossier on the phone downloads its content and the attachments' thumbnails. Files added from a computer are downloaded only when opened, and only if a computer of the dossier is online; files shared before 2.93.2 and the phone's captures stay in the copy
-- From the phone, an existing element is edited through its label, note, tags, properties, tabs and links
+- From the phone, an existing element is edited through its label, note, tags, properties, grading, tabs and links
 - The phone does not create tags: it offers those already set on the dossier's elements. Tag sets stay on each computer: a tag never used in the dossier is not offered, and a tag added from the phone does not change the element's appearance
 - A note, tags or properties edited offline replace the whole version on reconnection: if the computer edited the same note, or the same element's tags or properties, meanwhile, only one of the two versions stays. Avoid editing the same element on both sides while the phone is offline
 - A closed dossier is read only; retention, set per computer, does not apply to the phone

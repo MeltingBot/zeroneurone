@@ -12,6 +12,8 @@ import { dateFromInputKeys, dateInputKeys, effectivePrecision, formatPreciseDate
 import { updateElementFields } from './actions';
 import { dossierPoints, locateOnce } from './geolocate';
 import { PositionPicker } from './PositionPicker';
+import { GradingCode, GradingEditor } from './Grading';
+import { withGrading } from '../utils/propertyRows';
 import { IconAction } from './IconAction';
 import type { useCompanionSession } from './useCompanionSession';
 import { inputClass, sectionTitle } from './ui';
@@ -82,6 +84,8 @@ export function EventsSection({ element, s, writable, focusedEventId }: {
                 <div className="text-xs text-text-tertiary">
                   {formatPreciseDate(ev.date, ev.precision, ev.approximate, i18n.language)}
                   {ev.dateEnd && ` → ${formatPreciseDate(ev.dateEnd, ev.precision, ev.approximate, i18n.language)}`}
+                  {' '}
+                  <GradingCode confidence={ev.confidence} evaluation={ev.evaluation} model={s.data.evaluationModel} />
                 </div>
                 <div className="text-sm">{ev.label}</div>
                 {ev.description && <div className="text-xs text-text-secondary whitespace-pre-wrap break-words">{ev.description}</div>}
@@ -134,6 +138,7 @@ function EventEditor({ element, s, event, onDone }: {
   const [description, setDescription] = useState(event?.description ?? '');
   const [source, setSource] = useState(event?.source ?? '');
   const [geo, setGeo] = useState<GeoData | undefined>(event?.geo);
+  const [grading, setGrading] = useState({ confidence: event?.confidence, evaluation: event?.evaluation });
   const [locating, setLocating] = useState(false);
   const [geoFailed, setGeoFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -154,7 +159,7 @@ function EventEditor({ element, s, event, onDone }: {
   const save = () => {
     if (!canSave) return;
     const dateChanged = !event || dateKey !== initial.date || timeKey !== initial.time;
-    const next: ElementEvent = {
+    const base: ElementEvent = {
       ...(event ?? { id: crypto.randomUUID() }),
       label: label.trim(),
       description: description.trim() || undefined,
@@ -163,6 +168,7 @@ function EventEditor({ element, s, event, onDone }: {
       date: event && !dateChanged ? event.date : dateFromInputKeys(dateKey, timeKey || '00:00', event?.timeZone),
       precision: event && !dateChanged ? event.precision : timeKey ? 'minute' : 'day',
     };
+    const next = withGrading(base, grading);
     const all = element.events ?? [];
     writeEvents(s, element, event ? all.map((e) => (e.id === event.id ? next : e)) : [...all, next]);
     onDone();
@@ -215,6 +221,12 @@ function EventEditor({ element, s, event, onDone }: {
         onChange={(e) => setSource(e.target.value)}
         placeholder={t('capture.source')}
         aria-label={t('capture.source')}
+      />
+      <GradingEditor
+        model={s.data.evaluationModel}
+        confidence={grading.confidence}
+        evaluation={grading.evaluation}
+        onChange={(patch) => setGrading(withGrading(grading, patch))}
       />
       {point ? (
         <div className="flex items-center gap-2 text-sm">
