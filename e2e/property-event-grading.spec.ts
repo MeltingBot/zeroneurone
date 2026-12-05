@@ -1,22 +1,39 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
 
+declare global {
+  interface Window {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    __znImport(path: string): Promise<any>;
+  }
+}
+
 /**
  * Optional grading of a property and an event, through the badge at the end of
- * their row: kept across a reload (it lives in the Y.Doc) and shown next to
- * them in the synthesis report.
+ * their row: kept across a reload (it lives in the Y.Doc), shown next to them
+ * in the synthesis report and kept by a ZeroNeurone archive.
  */
-test('a property and an event graded through their badge survive a reload and reach the synthesis', async ({ page }) => {
-  test.setTimeout(120_000);
+
+/** A dossier with one element: a "Phone" property and a "Meeting" event, ungraded */
+async function openDossier(page: Page, evaluationModel?: string) {
+  // Import an app module as the app loaded it (a reused dev server adds `?t=`)
+  await page.addInitScript(() => {
+    window.__znImport = (path: string) => {
+      const loaded = performance.getEntriesByType('resource').map((e) => e.name)
+        .filter((name) => new URL(name).pathname === path);
+      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : path);
+    };
+  });
   await setupCleanEnvironment(page);
   await waitForAppLoad(page);
   const now = new Date().toISOString();
   const file = join(mkdtempSync(join(tmpdir(), 'zn-')), 'grading.json');
   writeFileSync(file, JSON.stringify({
     version: '1.0.0',
+    ...(evaluationModel ? { dossier: { name: 'grading', evaluationModel } } : {}),
     elements: [{
       id: 'a', label: 'Alice', notes: '', tags: [],
       properties: [{ key: 'Phone', value: '0600000000', type: 'text' }],
@@ -31,30 +48,21 @@ test('a property and an event graded through their badge survive a reload and re
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
   await page.waitForSelector('.react-flow__node');
+}
 
-  const grade = async (rowName: RegExp, value: string) => {
-    await page.getByRole('button', { name: rowName }).click();
-    await page.getByTestId('grading-confidence').fill(value);
-    await page.getByTestId('grading-confidence').press('Enter');
-  };
-  const openSections = async () => {
-    await page.locator('.react-flow__node').first().click();
-    await page.getByRole('button', { name: /^(Properties|Propriétés)/i }).first().click();
-    await page.getByRole('button', { name: /^(Events|Événements)/i }).first().click();
-  };
+async function openSections(page: Page) {
+  await page.locator('.react-flow__node').first().click();
+  await page.getByRole('button', { name: /^(Properties|Propriétés)/i }).first().click();
+  await page.getByRole('button', { name: /^(Events|Événements)/i }).first().click();
+}
 
-  await openSections();
-  await grade(/ - Phone$/, '70');
-  await grade(/ - Meeting$/, '40');
-  await expect(page.getByRole('button', { name: / - Phone$/ })).toHaveText('70%');
-  await expect(page.getByRole('button', { name: / - Meeting$/ })).toHaveText('40%');
+async function expectBadges(page: Page, phone: string, meeting: string) {
+  await expect(page.getByRole('button', { name: / - Phone$/ })).toHaveText(phone);
+  await expect(page.getByRole('button', { name: / - Meeting$/ })).toHaveText(meeting);
+}
 
-  await page.reload();
-  await page.waitForSelector('.react-flow__node');
-  await openSections();
-  await expect(page.getByRole('button', { name: / - Phone$/ })).toHaveText('70%');
-  await expect(page.getByRole('button', { name: / - Meeting$/ })).toHaveText('40%');
-
+/** HTML synthesis with the detailed sheets, where events are listed */
+async function synthesisHtml(page: Page) {
   await page.keyboard.press('Escape');
   await page.getByTitle('Summary', { exact: true }).click();
   const dialog = page.getByRole('dialog');
@@ -63,7 +71,71 @@ test('a property and an event graded through their badge survive a reload and re
     page.waitForEvent('download'),
     dialog.getByRole('button', { name: 'HTML' }).click(),
   ]);
-  const html = readFileSync((await download.path())!).toString('utf8');
+  return readFileSync((await download.path())!).toString('utf8');
+}
+
+test('a confidence graded through the badge survives a reload, the synthesis and an archive', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openDossier(page);
+
+  const grade = async (row: RegExp, value: string) => {
+    await page.getByRole('button', { name: row }).click();
+    await page.getByTestId('grading-confidence').fill(value);
+    await page.getByTestId('grading-confidence').press('Enter');
+  };
+  await openSections(page);
+  await grade(/ - Phone$/, '70');
+  await grade(/ - Meeting$/, '40');
+  await expectBadges(page, '70%', '40%');
+
+  await page.reload();
+  await page.waitForSelector('.react-flow__node');
+  await openSections(page);
+  await expectBadges(page, '70%', '40%');
+
+  const html = await synthesisHtml(page);
   expect(html).toMatch(/0600000000\s*<span[^>]*>\(70%\)<\/span>/);
   expect(html).toContain('(40%)');
+
+  const reimported = await page.evaluate(async () => {
+    const { useDossierStore } = await window.__znImport('/src/stores/dossierStore.ts');
+    const { exportService } = await window.__znImport('/src/services/exportService.ts');
+    const { importService } = await window.__znImport('/src/services/importService.ts');
+    const { db } = await window.__znImport('/src/db/database.ts');
+    const { currentDossier, elements, links } = useDossierStore.getState();
+    const blob = await exportService.exportToZip(currentDossier, elements, links, []);
+    const id = crypto.randomUUID();
+    const now = new Date();
+    await db.dossiers.add({ id, name: 'copy', description: '', createdAt: now, updatedAt: now });
+    await importService.importFromZip(new File([blob], 'grading.zip'), id);
+    const [el] = await db.elements.where({ dossierId: id }).toArray();
+    return { property: el?.properties[0]?.confidence, event: el?.events[0]?.confidence };
+  });
+  expect(reimported).toEqual({ property: 70, event: 40 });
+});
+
+test('a Europol grading picked in the badge survives a reload and reaches the synthesis', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openDossier(page, 'europol');
+
+  const grade = async (row: RegExp, source: string, info: string) => {
+    await page.getByRole('button', { name: row }).click();
+    const popover = page.getByTestId('grading-popover');
+    await popover.getByLabel('Source reliability').selectOption(source);
+    await popover.getByLabel('Information accuracy').selectOption(info);
+    await page.keyboard.press('Escape');
+  };
+  await openSections(page);
+  await grade(/ - Phone$/, 'B', '2');
+  await grade(/ - Meeting$/, 'A', '3');
+  await expectBadges(page, 'B2', 'A3');
+
+  await page.reload();
+  await page.waitForSelector('.react-flow__node');
+  await openSections(page);
+  await expectBadges(page, 'B2', 'A3');
+
+  const html = await synthesisHtml(page);
+  expect(html).toMatch(/0600000000\s*<span[^>]*>\(B2\)<\/span>/);
+  expect(html).toContain('(A3)');
 });

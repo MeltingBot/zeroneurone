@@ -111,7 +111,7 @@ Si des cotations sont concernées, ZeroNeurone indique leur nombre et demande un
 Pour les propriétés et les événements cotés :
 
 - **Filtres** : la cotation d'un événement compte à part. Un événement coté hors du filtre disparaît de la frise et de la carte ; un événement non coté suit son élément. La cotation d'une propriété ne filtre rien.
-- **Synthèse et rapports** : le code s'affiche à côté de la propriété ou de l'événement (HTML, impression, DOCX, Markdown, rapport interactif).
+- **Synthèse et rapports** : le code s'affiche à côté de la propriété ou de l'événement (HTML, impression, DOCX, Markdown) ; le rapport interactif, qui ne liste pas les événements, l'affiche pour les propriétés.
 - **Requêtes** : suffixes `.confidence`, `.evaluation`, `.evaluation.source`, `.evaluation.info` sur le nom d'une propriété, et champs `event.confidence`, `event.evaluation`… (voir [requêtes]({{< relref "queries" >}})).
 
 ---

@@ -111,7 +111,7 @@ When gradings are affected, ZeroNeurone states how many and asks for confirmatio
 For graded properties and events:
 
 - **Filters**: an event's grading counts on its own. A graded event outside the filter disappears from the timeline and the map; an ungraded event follows its element. A property's grading filters nothing.
-- **Synthesis and reports**: the code is shown next to the property or event (HTML, print, DOCX, Markdown, interactive report).
+- **Synthesis and reports**: the code is shown next to the property or event (HTML, print, DOCX, Markdown); the interactive report, which does not list events, shows it for properties.
 - **Queries**: suffixes `.confidence`, `.evaluation`, `.evaluation.source`, `.evaluation.info` on a property name, and fields `event.confidence`, `event.evaluation`… (see [queries]({{< relref "queries" >}})).
 
 ---

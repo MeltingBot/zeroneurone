@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Evaluation, EvaluationScale } from '../../types';
 import { EVALUATION_GRIDS, formatEvaluation, isInModel } from '../../utils/evaluation';
@@ -20,6 +21,7 @@ const selectClass =
  */
 export function EvaluationInput({ value, scale, onChange }: EvaluationInputProps) {
   const { t } = useTranslation('common');
+  const id = useId();
   const grid = EVALUATION_GRIDS[scale];
   const inModel = isInModel(value, scale);
   const current = inModel ? value! : null;
@@ -61,8 +63,9 @@ export function EvaluationInput({ value, scale, onChange }: EvaluationInputProps
       )}
 
       <div className="space-y-1">
-        <label className="text-xs text-text-secondary">{t('evaluation.sourceLabel')}</label>
+        <label htmlFor={`${id}-source`} className="text-xs text-text-secondary">{t('evaluation.sourceLabel')}</label>
         <select
+          id={`${id}-source`}
           value={current?.source ?? ''}
           onChange={(e) => update('source', e.target.value)}
           title={current?.source ? t(`evaluation.${scale}.sourcesHelp.${current.source}`) : undefined}
@@ -78,8 +81,9 @@ export function EvaluationInput({ value, scale, onChange }: EvaluationInputProps
       </div>
 
       <div className="space-y-1">
-        <label className="text-xs text-text-secondary">{t('evaluation.infoLabel')}</label>
+        <label htmlFor={`${id}-info`} className="text-xs text-text-secondary">{t('evaluation.infoLabel')}</label>
         <select
+          id={`${id}-info`}
           value={current?.info ?? ''}
           onChange={(e) => update('info', e.target.value)}
           title={current?.info ? t(`evaluation.${scale}.infosHelp.${current.info}`) : undefined}
