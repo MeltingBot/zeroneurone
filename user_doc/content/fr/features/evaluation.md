@@ -81,6 +81,8 @@ Une propriété (ex. un numéro de téléphone) ou un événement peut être cot
 
 La cotation suit le modèle du dossier, comme celle des éléments : elle garde son échelle si le modèle change et s'affiche alors en grisé. Les propriétés du dossier et les propriétés d'un événement ne se cotent pas.
 
+Modifier la valeur d'une propriété, y compris en sélection multiple, garde sa cotation : retirez-la si la nouvelle valeur vient d'une autre source.
+
 {{< hint warning >}}
 **Collaboration** : un participant qui utilise encore une version antérieure à la 2.98.0 efface les cotations des propriétés d'un élément dès qu'il modifie l'une de ses propriétés, et celles de ses événements dès qu'il modifie l'un de ses événements. Faites mettre à jour tous les participants avant de coter.
 {{< /hint >}}
@@ -128,5 +130,5 @@ Pour les propriétés et les événements cotés :
 La cotation des propriétés et des événements n'est conservée que par les formats ZeroNeurone et ANX.
 
 {{< hint info >}}
-L'export ANX n'écrit pas les libellés de grades : i2 affiche les positions avec ses propres libellés. À l'import d'un fichier ANX, les grades des éléments et des liens restent lus comme aujourd'hui (grade 1 en confiance, grade 2 en propriété). Les grades d'une fiche reviennent sur l'événement, et un attribut « (cotation) » revient sur sa propriété.
+L'export ANX n'écrit pas les libellés de grades : i2 affiche les positions avec ses propres libellés. À l'import d'un fichier ANX, les grades sont lus selon le modèle du dossier : en modèle ZeroNeurone, le grade 1 donne la confiance (et le grade 2 une propriété) ; en modèle Europol ou Amirauté, les grades 1 et 2 donnent la cotation. Il en va de même pour les grades d'une fiche, qui reviennent sur l'événement ; un attribut « (cotation) » revient sur sa propriété.
 {{< /hint >}}

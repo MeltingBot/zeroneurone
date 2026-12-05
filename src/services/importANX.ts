@@ -120,7 +120,7 @@ function mapGradeToConfidence(grade: number): Confidence | null {
 /** Companion attribute of a graded property, as written by exportANX */
 const GRADING_SUFFIX = ' (cotation)';
 
-/** Event grades: GradeOne/GradeTwo are 1-based grid positions in the grading models, a 1-5 grade otherwise. */
+/** Grades of a card or a chart item: GradeOne/GradeTwo are 1-based grid positions in the grading models, a 1-5 grade otherwise. */
 function gradesToGrading(
   one: number,
   two: number,
@@ -450,17 +450,18 @@ export async function importANX(
         }
       }
 
-      // ── Confidence ──
+      // ── Grading ── confidence in the confidence model, the grid's grading in the others
       const gradeOne = parseInt(ci.getAttribute('GradeOneIndex') || '0', 10);
-      const confidence = mapGradeToConfidence(gradeOne);
+      const gradeTwo = parseInt(ci.getAttribute('GradeTwoIndex') || '0', 10);
+      const grading = gradesToGrading(gradeOne, gradeTwo, evalModel);
+      const confidence = (grading.confidence ?? null) as Confidence | null;
 
       // ── Properties ──
       const properties: Property[] = [];
 
-      // Grade 2 & 3
-      const gradeTwo = parseInt(ci.getAttribute('GradeTwoIndex') || '0', 10);
+      // Grade 2 (read into the grading in the grid models) & 3
       const gradeThree = parseInt(ci.getAttribute('GradeThreeIndex') || '0', 10);
-      if (gradeTwo > 0) properties.push({ key: 'i2_info_reliability', value: gradeTwo, type: 'number' });
+      if (gradeTwo > 0 && !getModelScale(evalModel)) properties.push({ key: 'i2_info_reliability', value: gradeTwo, type: 'number' });
       if (gradeThree > 0) properties.push({ key: 'i2_handling_code', value: gradeThree, type: 'number' });
 
       // DatabaseProperties
@@ -550,6 +551,7 @@ export async function importANX(
         tags,
         properties,
         confidence,
+        ...(grading.evaluation ? { evaluation: grading.evaluation } : {}),
         source,
         date,
         events,
@@ -646,8 +648,12 @@ export async function importANX(
       if (typeName) linkTags.push(typeName);
       if (strengthName) linkTags.push(strengthName);
 
-      // ── Confidence ──
-      const gradeOne = parseInt(ci.getAttribute('GradeOneIndex') || '0', 10);
+      // ── Grading ── as for entities
+      const linkGrading = gradesToGrading(
+        parseInt(ci.getAttribute('GradeOneIndex') || '0', 10),
+        parseInt(ci.getAttribute('GradeTwoIndex') || '0', 10),
+        evalModel,
+      );
 
       // ── Link properties ──
       const linkProperties: Property[] = [];
@@ -696,7 +702,8 @@ export async function importANX(
         notes: linkNotes,
         tags: linkTags,
         properties: linkProperties,
-        confidence: mapGradeToConfidence(gradeOne),
+        confidence: (linkGrading.confidence ?? null) as Confidence | null,
+        ...(linkGrading.evaluation ? { evaluation: linkGrading.evaluation } : {}),
         source: linkSource,
         date: linkDate,
         // The timeline reads dateRange, not `date`. A card date is an instant: end = start, since

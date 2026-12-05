@@ -445,7 +445,10 @@ Ne sont pas importés : les ports (`a:nord`, le lien part de l'élément), les l
 | Icône propre intégrée (CustomImage) | Média joint (PNG) |
 | DatabaseProperty[] | Propriétés typées |
 | Attribute[] | Propriétés typées |
-| GradeOneIndex (1-5) | Confiance (20-100) |
+| GradeOneIndex (1-5) | Confiance (20-100), en modèle ZeroNeurone |
+| GradeOneIndex + GradeTwoIndex | Cotation source + information (position dans la grille, A = 1), en modèle Europol ou Amirauté |
+| Grades d'une fiche (Card) | Cotation de l'événement, selon le modèle |
+| Attribut « X (cotation) » | Cotation de la propriété X |
 | Card.DateTime | Date + Événement |
 | Card.SourceType + SourceReference | Source |
 | Card.Text | Notes (complément) |
@@ -464,6 +467,7 @@ Ne sont pas importés : les ports (`a:nord`, le lien part de l'élément), les l
 | Strength.Name | Tag |
 | DatabaseProperty[] | Propriétés |
 | Attribute[] | Propriétés typées |
+| GradeOneIndex, GradeTwoIndex | Confiance ou cotation, comme pour les entités |
 | Card.DateTime | Date |
 | CornerCollection (coins) | Points de cassure (visibles en courbure **droit**) |
 

@@ -809,6 +809,35 @@ describe('ANX — grading of events and properties', () => {
     });
   }
 
+  for (const model of ['europol', 'zeroneurone'] as const) {
+    it(`reads the grades of elements and links back in the ${model} model`, async () => {
+      await target(model);
+      const dossier = { ...DOSSIER, evaluationModel: model } as Dossier;
+      const grading = { confidence: 60, evaluation: { scale: 'europol', source: 'C', info: '1' } } as const;
+      await importANX(buildANXExport(dossier, [
+        makeElement({ ...grading }),
+        makeElement({ id: 'e2', label: 'Vortex' }),
+      ], [makeLink({ ...grading })]), 'd-target' as never);
+      const els = await db.elements.where({ dossierId: 'd-target' }).toArray();
+      const [link] = await db.links.where({ dossierId: 'd-target' }).toArray();
+      const graded = els.find((e) => e.label !== 'Vortex')!;
+      const plain = els.find((e) => e.label === 'Vortex')!;
+      expect(plain.evaluation ?? null).toBeNull();
+      expect(plain.confidence).toBeNull();
+      for (const item of [graded, link]) {
+        if (model === 'europol') {
+          expect(item.evaluation).toEqual(grading.evaluation);
+          expect(item.confidence).toBeNull();
+          expect(item.properties.some((p) => p.key === 'i2_info_reliability')).toBe(false);
+        } else {
+          // A 1-5 grade: 60 is grade 3, back as 60
+          expect(item.confidence).toBe(60);
+          expect(item.evaluation ?? null).toBeNull();
+        }
+      }
+    });
+  }
+
   it('keeps a companion attribute as a plain property when it grades nothing', async () => {
     await target('europol');
     const source = [makeElement({ properties: [{ key: 'Autre (cotation)', value: 'B2', type: 'text' }] as never })];

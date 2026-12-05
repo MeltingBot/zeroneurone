@@ -81,6 +81,8 @@ A property (e.g. a phone number) or an event can be graded on its own, when its 
 
 The grading follows the dossier model, like the elements' grading: it keeps its scale when the model changes and is then shown greyed out. Dossier properties and the properties of an event cannot be graded.
 
+Changing a property's value, multiple selection included, keeps its grading: remove it if the new value comes from another source.
+
 {{< hint warning >}}
 **Collaboration**: a participant still on a version older than 2.98.0 erases the gradings of an element's properties as soon as they edit one of its properties, and those of its events as soon as they edit one of its events. Have every participant update before grading.
 {{< /hint >}}
@@ -128,5 +130,5 @@ For graded properties and events:
 The grading of properties and events is only kept by the ZeroNeurone and ANX formats.
 
 {{< hint info >}}
-The ANX export does not write grade labels: i2 shows the positions with its own labels. When importing an ANX file, the grades of elements and links are read as before (grade 1 as confidence, grade 2 as a property). A card's grades come back on the event, and a "(cotation)" attribute comes back on its property.
+The ANX export does not write grade labels: i2 shows the positions with its own labels. When importing an ANX file, grades are read according to the dossier model: with the ZeroNeurone model, grade 1 gives the confidence (and grade 2 a property); with the Europol or Admiralty model, grades 1 and 2 give the grading. The same goes for a card's grades, which come back on the event; a "(cotation)" attribute comes back on its property.
 {{< /hint >}}
