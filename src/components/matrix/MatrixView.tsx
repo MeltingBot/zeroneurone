@@ -1,5 +1,6 @@
 import { useMemo, useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { propertiesOf, VALUES_SEPARATOR } from '../../utils/propertyRows';
+import { compareSortValues, propertiesSortValue, type SortDirection, type SortValue } from './matrixSort';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpDown, ArrowUp, ArrowDown, Columns3, Check, Filter, GripVertical, RotateCcw, Upload, Pin, Copy, Rows3, Search } from 'lucide-react';
 import { matrixFiltersToQuery } from '../../utils/matrixFilterQuery';
@@ -26,7 +27,6 @@ import { downloadBlob } from '../../utils/download';
 import { escapeCsvField } from '../../utils/csv';
 import { useShallow } from 'zustand/react/shallow';
 
-type SortDirection = 'asc' | 'desc';
 interface SortState {
   column: string;
   direction: SortDirection;
@@ -150,7 +150,7 @@ function parsePropertyEdit(text: string, prop: Property | undefined): Property['
 }
 
 /** Get a sortable raw value (number-aware) */
-function getSortValue(row: MatrixRow, column: string, ctx: RowContext): string | number {
+function getSortValue(row: MatrixRow, column: string, ctx: RowContext, direction: SortDirection): SortValue {
   const link = row as Link;
   switch (column) {
     case 'label':
@@ -173,13 +173,9 @@ function getSortValue(row: MatrixRow, column: string, ctx: RowContext): string |
       return linkEnd(link) ? new Date(linkEnd(link)!).getTime() : '';
     case 'link:direction':
       return directionText(link).toLowerCase();
-    default: {
-      const prop = row.properties.find((p) => p.key === column);
-      if (!prop || prop.value == null) return '';
-      if (typeof prop.value === 'number') return prop.value;
-      if (prop.value instanceof Date || isDateProperty(prop)) return parsePropertyDate(prop.value)?.getTime() ?? '';
-      return String(prop.value).toLowerCase();
-    }
+    default:
+      // Every value of the key, as the cell shows them
+      return propertiesSortValue(propertiesOf(row.properties, column), direction);
   }
 }
 
@@ -595,14 +591,7 @@ function MatrixTable({ kind, active, onKindChange, registerSheet, onWorkbook }: 
   const sortedRows = useMemo(() => {
     const sorted = [...filteredRows];
     sorted.sort((a, b) => {
-      const aVal = getSortValue(a, sort.column, ctx);
-      const bVal = getSortValue(b, sort.column, ctx);
-      let cmp: number;
-      if (typeof aVal === 'number' && typeof bVal === 'number') {
-        cmp = aVal - bVal;
-      } else {
-        cmp = String(aVal).localeCompare(String(bVal));
-      }
+      const cmp = compareSortValues(getSortValue(a, sort.column, ctx, sort.direction), getSortValue(b, sort.column, ctx, sort.direction));
       return sort.direction === 'asc' ? cmp : -cmp;
     });
     return sorted;
