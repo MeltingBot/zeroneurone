@@ -75,7 +75,7 @@ En sélection multiple, la section **Cotation** applique la même cotation à to
 
 Une propriété (ex. un numéro de téléphone) ou un événement peut être coté à part, quand sa source n'est pas celle de l'élément. Cette cotation est **facultative** : une propriété ou un événement non coté n'a rien de plus.
 
-1. Dans le panneau de détail d'un élément ou d'un lien, repérez la pastille au bout de la ligne de la propriété ou de l'événement
+1. Dans le panneau de détail d'un élément ou d'un lien, repérez la pastille (icône de jauge) : à côté du type, sur la ligne du nom d'une propriété ; à droite du libellé d'un événement
 2. Cliquez dessus : en modèle ZeroNeurone, saisissez un pourcentage ; en modèle Europol ou Amirauté, choisissez la source et l'information
 3. Une fois coté, la pastille affiche le code (`B2`, `70%`). Videz les champs pour retirer la cotation
 

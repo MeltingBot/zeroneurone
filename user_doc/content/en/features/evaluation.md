@@ -75,7 +75,7 @@ With a multiple selection, the **Grading** section applies the same grading to e
 
 A property (e.g. a phone number) or an event can be graded on its own, when its source is not the element's. This grading is **optional**: an ungraded property or event shows nothing more.
 
-1. In the detail panel of an element or a link, find the badge at the end of the property or event row
+1. In the detail panel of an element or a link, find the badge (gauge icon): next to the type, on the name line of a property; right of the label of an event
 2. Click it: with the ZeroNeurone model, type a percentage; with the Europol or Admiralty model, pick the source and the information
 3. Once graded, the badge shows the code (`B2`, `70%`). Empty the fields to remove the grading
 
