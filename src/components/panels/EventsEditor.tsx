@@ -255,7 +255,7 @@ const EventItem = memo(function EventItem({
   return (
     <div className="bg-bg-secondary border border-border-default rounded p-2 space-y-2">
       {/* Event header - always visible */}
-      <div className="group/grading flex items-center gap-2">
+      <div className="flex items-center gap-2">
         <input
           type="text"
           value={label}
@@ -285,7 +285,6 @@ const EventItem = memo(function EventItem({
             evaluation={event.evaluation}
             onChange={onUpdate}
             label={label || undefined}
-            revealOnRowHover
           />
           <button
             type="button"

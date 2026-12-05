@@ -541,7 +541,7 @@ function PropertyRow({ property, onUpdate, onUpdateTimeZone, onRemove, onUpdateG
   }, [choicesInput, onUpdateChoices]);
 
   return (
-    <div className="group/grading flex items-start gap-2">
+    <div className="flex items-start gap-2">
       {/* Display toggle checkbox */}
       {onToggleDisplay && (
         <button
@@ -571,7 +571,6 @@ function PropertyRow({ property, onUpdate, onUpdateTimeZone, onRemove, onUpdateG
               evaluation={property.evaluation}
               onChange={onUpdateGrading}
               label={property.key}
-              revealOnRowHover
             />
           )}
         </div>
