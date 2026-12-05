@@ -84,7 +84,7 @@ function buildReadOnlyStore(useStore: StoreHook): StoreHook {
 // ─── Read-only repositories ─────────────────────────────────
 
 function buildReadOnlyRepositories(repos: ScopedPluginAPI['repositories']): ScopedPluginAPI['repositories'] {
-  const readMethods = new Set(['getByDossier', 'getByInvestigation', 'getById', 'getAll']);
+  const readMethods = new Set(['getByDossier', 'getByInvestigation', 'getById', 'getAll', 'getAllTags', 'getStats']);
 
   function makeReadOnly<T extends object>(repo: T): T {
     const filtered: Record<string, unknown> = {};
@@ -101,11 +101,13 @@ function buildReadOnlyRepositories(repos: ScopedPluginAPI['repositories']): Scop
     return filtered as T;
   }
 
+  // The dossier repository writes too (delete, setTags, toggleArchive…)
+  const dossierRepository = makeReadOnly(repos.dossierRepository);
   return {
     elementRepository: makeReadOnly(repos.elementRepository),
     linkRepository: makeReadOnly(repos.linkRepository),
-    dossierRepository: repos.dossierRepository, // already read-only by nature
-    investigationRepository: repos.dossierRepository, // legacy alias
+    dossierRepository,
+    investigationRepository: dossierRepository, // legacy alias
   };
 }
 
