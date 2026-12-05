@@ -8,6 +8,7 @@ import type { TabMembershipSnapshot } from '../../stores/historyStore';
 import type { Element, Link, Asset } from '../../types';
 import { generateUUID } from '../../utils';
 import { computeElementDimensions } from '../../utils/elementDimensions';
+import { displayedIcon } from '../../utils/elementIcon';
 import { scaleByDegree, type buildDegreeMap } from '../../utils/degreeSize';
 import { addElementsToGroup, gatherGroup, groupElements } from '../../utils/groupElements';
 import { buildMermaidExport } from '../../services/exportMermaid';
@@ -704,7 +705,9 @@ export function useCanvasSelectionActions({
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const el of selectedElements) {
       const firstAssetId = el.assetIds?.[0];
-      const hasImage = Boolean(firstAssetId && assetMap.get(firstAssetId)) && el.visual.hideMedia !== true;
+      // Drawn as its icon: the footprint of an image
+      const hasImage = (Boolean(firstAssetId && assetMap.get(firstAssetId)) && el.visual.hideMedia !== true)
+        || displayedIcon(el, useDossierStore.getState().currentDossier?.settings?.showTagIcons) !== null;
       const shown = degreeMap ? scaleByDegree(el, degreeMap.get(el.id) ?? 0, hasImage) : el;
       const { width: w, height: h } = computeElementDimensions(shown.visual, el.label || t('empty.unnamed'), hasImage);
       minX = Math.min(minX, shown.position.x);

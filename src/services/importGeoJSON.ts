@@ -285,7 +285,7 @@ export async function importFromGeoJSON(
           ...DEFAULT_ELEMENT_VISUAL,
           color,
           shape,
-          ...(tagVisual?.icon ? { icon: tagVisual.icon } : {}),
+          ...(tagVisual?.icon ? { icon: tagVisual.icon, iconColor: tagVisual.iconColor ?? null } : {}),
         },
         assetIds: [],
         parentGroupId: null,

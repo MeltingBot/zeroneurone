@@ -138,9 +138,9 @@ Right-click a link:
 - **Reverse direction**: the arrow turns round, as with the Direction setting of the Detail panel. The link's source and target stay the same. The entry only shows on a one-arrow link
 - **Select both ends**: selects the two linked elements
 
-To give a hand-drawn link (drag from one element to another, linked element) an arrow towards the target from the start, check **Arrow on new links by default** in the dossier's **Options** (dossier panel). Accepted suggestions, imports and plugins ignore it.
+To give a hand-drawn link (drag from one element to another, linked element) an arrow towards the target from the start, turn on the arrow of the **Arrow and labels** group (Links) in the **Views** panel ([Canvas display]({{< relref "filters-views" >}}) section). Accepted suggestions, imports and plugins ignore it.
 
-To make long labels wrap, check **Wrap link labels** in the same **Options**, then set the number of characters per line (20 by default, from 5 to 200). Lines break at spaces: a word longer than the width stays whole. It applies to every link of the dossier, on the canvas and in the SVG, PNG and interactive report exports.
+To make long labels wrap, turn on wrapping in the same place, then set the number of characters per line (20 by default, from 5 to 200). Lines break at spaces: a word longer than the width stays whole. It applies to every link of the dossier, on the canvas and in the SVG, PNG and interactive report exports.
 
 ### Link Appearance
 

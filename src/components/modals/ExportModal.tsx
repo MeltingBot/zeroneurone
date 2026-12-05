@@ -17,6 +17,7 @@ import { isExportedNode, isExportedRedactedNode, withLayersAt } from '../canvas/
 import { emitExport } from '../../plugins/pluginEventBus';
 import { downloadBlob } from '../../utils/download';
 import { useShallow } from 'zustand/react/shallow';
+import { displayedIcon, elementIconColor, iconSvgMarkup } from '../../utils/elementIcon';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -288,7 +289,8 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
     // Drawn as on the canvas: larger with more links when the option is on
     const shownElements = currentDossier.settings?.sizeByDegree
       ? scaleElementsByDegree(data.elements, data.links, (el) =>
-        Boolean(el.assetIds?.[0] && assetDataUrls.has(el.assetIds[0])) && el.visual.hideMedia !== true)
+        (Boolean(el.assetIds?.[0] && assetDataUrls.has(el.assetIds[0])) && el.visual.hideMedia !== true)
+        || displayedIcon(el, settings?.showTagIcons) !== null)
       : data.elements;
     if (pixelsPerUnit) {
       // Largest frame each image is drawn in on the sheet, in print pixels
@@ -328,8 +330,19 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       // A redacted drawing writes no dates on the links, as the anonymous mode of the canvas
       linkDatesLanguage: settings?.showLinkDates && !redact ? i18n.language : undefined,
       background,
+      // As on the canvas: a hidden legend is not exported
+      legend: currentDossier.options?.showLegend && currentDossier.legend?.length
+        ? { title: i18n.t('pages:dossier.legend.title'), entries: currentDossier.legend }
+        : undefined,
+      // As on the canvas: elements drawn as their icon when the option is on
+      iconMarkup: settings?.showTagIcons
+        ? (el, size) => {
+          const name = displayedIcon(el, true);
+          return name ? iconSvgMarkup(name, elementIconColor(el.visual, false), size) : null;
+        }
+        : undefined,
     });
-  }, [currentDossier, elements, links, redact, i18n.language]);
+  }, [currentDossier, elements, links, redact, i18n]);
 
   const handleExportSvg = useCallback(async () => {
     if (!currentDossier) return;

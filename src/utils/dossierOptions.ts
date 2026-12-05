@@ -9,7 +9,7 @@ export function isDossierOptions(value: unknown): value is DossierOptions {
   const wrap = v.linkLabelWrap;
   const isWrap = wrap === undefined
     || (typeof wrap === 'number' && Number.isInteger(wrap) && wrap >= LABEL_WRAP_MIN && wrap <= LABEL_WRAP_MAX);
-  return isFlag('linkArrowByDefault') && isFlag('blurMediaOnOpen') && isWrap;
+  return isFlag('linkArrowByDefault') && isFlag('blurMediaOnOpen') && isFlag('showLegend') && isWrap;
 }
 
 /**

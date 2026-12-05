@@ -102,7 +102,7 @@ A **view** captures the current state of your workspace:
 - Active filters, including the date properties kept and the periods
 - The dim / hide choice
 - The query applied (Query panel)
-- Viewport position (zoom, pan)
+- Viewport position (zoom, pan); on the map, its framing: centre, zoom, tilt and rotation
 - Hidden elements
 - (Optional) Element positions
 
@@ -119,7 +119,7 @@ A view saved before ZeroNeurone 2.71 changes neither the dim / hide choice nor t
 
 | Option | Description |
 |--------|-------------|
-| **Include positions** | Also saves each element's position |
+| **Include positions** | Also saves each element's position on the canvas (not offered on the map) |
 
 ### Load a View
 
@@ -187,6 +187,19 @@ Each option is an icon; its name shows on hover.
 **Dates** writes the period of the relation under each link's label: `Mar 12, 2019 → Jan 05, 2020`, at the precision entered (year, month, day, time) and behind `~` when approximate. An unknown bound reads `…` (`Mar 12, 2019 → …` for a relation still going on). An undated link shows nothing. The dates are hidden in anonymous mode, in a redacted export and on a line merging several links. Off by default; kept in the SVG and PDF exports and in the interactive report.
 
 **Files** shows under a link's label a paperclip and the number of [files attached]({{< relref "attachments" >}}) to that link. On by default; kept in the interactive report.
+
+### Dossier options (shared)
+
+The settings above only apply to your device. Those marked with a small people icon are stored with the dossier: in a shared session, changing them changes them for every collaborator, and they apply to the exports.
+
+| Option | Description |
+|--------|-------------|
+| **Blur media on open** | See [Attachments]({{< relref "attachments" >}}) |
+| **Show legend** | Shows the dossier legend on the canvas, on the map and in the exports |
+| **Arrow and labels → arrow** (Links) | Hand-drawn links get an arrow towards the target (see [Elements and links]({{< relref "elements-links" >}})) |
+| **Arrow and labels → wrap** (Links) | Link labels wrap past the number of characters given |
+
+**Legend** — its entries are edited in the **Legend** section of the dossier detail. Each entry ties a visual to a meaning: an element colour and/or shape (a red circle = suspect, or every red one), the colour of a map zone, a link colour and/or style. The visuals used in the dossier are offered; when a tag family sets that visual, the entry takes the tag's name (the tags icon adds them all). On the canvas and on the map, the box can be moved and only shows the named entries. It is kept in the PNG export where it sits, drawn under the graph in the SVG and PDF exports, and under the graph image in the synthesis report; the map SVG exports draw it under the map.
 
 
 ---

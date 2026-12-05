@@ -1,4 +1,4 @@
-import { useCallback, useEffect, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import * as maplibregl from 'maplibre-gl';
 
 import type { useSelectionStore } from '../../stores';
@@ -26,7 +26,16 @@ export interface MapLinkLayersParams {
   queryFilterActive: boolean;
   queryMatchLinkIds: ReadonlySet<string>;
   showDensity: boolean;
+  /** Link labels drawn */
+  showLabels: boolean;
   selectLink: SelectionStore['selectLink'];
+  /** Drawn with an accent outline */
+  selectedLinkIds: ReadonlySet<string>;
+  /**
+   * Set here, called while a marker is dragged: the element's links follow it
+   * (lines, arrows, labels) before its new position is saved on release
+   */
+  linkDragPreviewRef: RefObject<(elementId: string, dLng: number, dLat: number) => void>;
 }
 
 /**
@@ -51,8 +60,13 @@ export function useMapLinkLayers({
   queryFilterActive,
   queryMatchLinkIds,
   showDensity,
+  showLabels,
   selectLink,
+  selectedLinkIds,
+  linkDragPreviewRef,
 }: MapLinkLayersParams) {
+  // Lines as last drawn, the base of the drag preview
+  const drawnRef = useRef<{ lines: GeoJSON.Feature<GeoJSON.LineString>[]; arrows: GeoJSON.Feature<GeoJSON.Point>[] }>({ lines: [], arrows: [] });
   const getVisibleLngLat = useCallback((elementId: string): [number, number] | null => {
     const firstKey = elementIdToFirstMarkerKeyRef.current.get(elementId) ?? elementId;
     const state = clusterStateRef.current.get(firstKey);
@@ -89,6 +103,42 @@ export function useMapLinkLayers({
 
   useEffect(() => { selectLinkRef.current = selectLink; }, [selectLink, selectLinkRef]);
 
+  // Drag preview: the ends on the dragged element shifted by the drag, the
+  // rest as last drawn (the whole layer is rebuilt once the drag is saved)
+  useEffect(() => {
+    linkDragPreviewRef.current = (elementId, dLng, dLat) => {
+      const map = mapRef.current;
+      if (!map) return;
+      const shift = (p: GeoJSON.Position): [number, number] => [p[0] + dLng, p[1] + dLat];
+      const moved = new Map<string, [[number, number], [number, number]]>();
+      const lines = drawnRef.current.lines.map((f) => {
+        const { from, to, linkId } = f.properties ?? {};
+        if (from !== elementId && to !== elementId) return f;
+        const [a, b] = f.geometry.coordinates;
+        const ends: [[number, number], [number, number]] = [
+          from === elementId ? shift(a) : [a[0], a[1]],
+          to === elementId ? shift(b) : [b[0], b[1]],
+        ];
+        moved.set(linkId, ends);
+        return { ...f, geometry: { type: 'LineString' as const, coordinates: ends } };
+      });
+      if (moved.size === 0) return;
+      const arrows = drawnRef.current.arrows.map((f) => {
+        const ends = moved.get(f.properties?.linkId);
+        if (!ends) return f;
+        const { ratio, turn } = f.properties as { ratio: number; turn: number };
+        return {
+          ...f,
+          geometry: { type: 'Point' as const, coordinates: getPointOnLine(ends[0], ends[1], ratio) },
+          properties: { ...f.properties, rotate: -calculateAngle(ends[0], ends[1]) + turn },
+        };
+      });
+      (map.getSource(LINK_LINES_SOURCE) as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: lines });
+      (map.getSource(LINK_ARROWS_SOURCE) as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: arrows });
+      for (const [linkId, ends] of moved) linkLabelMarkersRef.current.get(linkId)?.setLngLat(getPointOnLine(ends[0], ends[1], 0.5));
+    };
+  }, [linkDragPreviewRef, mapRef, linkLabelMarkersRef, calculateAngle, getPointOnLine]);
+
   // Update links: one feature per link in the line source, one per arrow in
   // the arrow source; labels are DOM overlays kept in step by id
   useEffect(() => {
@@ -108,7 +158,7 @@ export function useMapLinkLayers({
 
     const lineFeatures: GeoJSON.Feature<GeoJSON.LineString>[] = [];
     const arrowFeatures: GeoJSON.Feature<GeoJSON.Point>[] = [];
-    const labels = new Map<string, { text: string; at: [number, number] }>();
+    const labels = new Map<string, { text: string; at: [number, number]; selected: boolean }>();
 
     geoLinks.forEach((link) => {
       let fromLngLat = getVisibleLngLat(link.fromId);
@@ -146,29 +196,31 @@ export function useMapLinkLayers({
       lineFeatures.push({
         type: 'Feature',
         geometry: { type: 'LineString', coordinates: [fromLngLat, toLngLat] },
-        properties: { linkId: link.id, color, width, opacity, style, halo: showDensity ? 0 : 1 },
+        properties: { linkId: link.id, from: link.fromId, to: link.toId, color, width, opacity, style, halo: showDensity ? 0 : 1, selected: selectedLinkIds.has(link.id) ? 1 : 0 },
       });
       if (showDensity) return;
 
-      const arrow = (ratio: number, rotate: number) => {
+      const arrow = (ratio: number, turn: number) => {
         arrowFeatures.push({
           type: 'Feature',
           geometry: { type: 'Point', coordinates: getPointOnLine(fromLngLat!, toLngLat!, ratio) },
-          properties: { icon: ensureArrowImage(map, safeColor(color, '#a8a29e')), rotate, opacity },
+          properties: { icon: ensureArrowImage(map, safeColor(color, '#a8a29e')), rotate: -angle + turn, opacity, linkId: link.id, ratio, turn },
         });
       };
       // Same screen rotation as the former DOM arrows
-      if (direction === 'forward' || direction === 'both') arrow(0.92, -angle + 90);
-      if (direction === 'backward' || direction === 'both') arrow(0.08, -angle - 90);
+      if (direction === 'forward' || direction === 'both') arrow(0.92, 90);
+      if (direction === 'backward' || direction === 'both') arrow(0.08, -90);
 
-      if (link.label) {
+      if (link.label && showLabels) {
         labels.set(link.id, {
           text: anonymousMode ? '\u2588\u2588\u2588' : link.label,
           at: getPointOnLine(fromLngLat, toLngLat, 0.5),
+          selected: selectedLinkIds.has(link.id),
         });
       }
     });
 
+    drawnRef.current = { lines: lineFeatures, arrows: arrowFeatures };
     (map.getSource(LINK_LINES_SOURCE) as maplibregl.GeoJSONSource | undefined)
       ?.setData({ type: 'FeatureCollection', features: lineFeatures });
     (map.getSource(LINK_ARROWS_SOURCE) as maplibregl.GeoJSONSource | undefined)
@@ -181,17 +233,18 @@ export function useMapLinkLayers({
         labelMarkers.delete(id);
       }
     });
-    labels.forEach(({ text, at }, id) => {
+    labels.forEach(({ text, at, selected }, id) => {
       const existing = labelMarkers.get(id);
       if (existing) {
         existing.setLngLat(at);
         existing.getElement().textContent = text;
+        existing.getElement().classList.toggle('selected', selected);
         return;
       }
       const labelEl = document.createElement('div');
-      labelEl.className = 'link-label-overlay';
+      labelEl.className = selected ? 'link-label-overlay selected' : 'link-label-overlay';
       labelEl.textContent = text;
       labelMarkers.set(id, new maplibregl.Marker({ element: labelEl, anchor: 'center' }).setLngLat(at).addTo(map));
     });
-  }, [geoLinks, clusteringVersion, getVisibleLngLat, areInSameCluster, calculateAngle, getPointOnLine, anonymousMode, effectiveDimmedIds, effectiveGeoElements, queryFilterActive, queryMatchLinkIds, showDensity, linkLabelMarkersRef, mapLoadedRef, mapRef]);
+  }, [geoLinks, clusteringVersion, getVisibleLngLat, areInSameCluster, calculateAngle, getPointOnLine, anonymousMode, effectiveDimmedIds, effectiveGeoElements, queryFilterActive, queryMatchLinkIds, showDensity, showLabels, selectedLinkIds, linkLabelMarkersRef, mapLoadedRef, mapRef]);
 }

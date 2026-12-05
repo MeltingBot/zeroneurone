@@ -3,7 +3,7 @@ import { propertiesOf, VALUES_SEPARATOR } from '../../utils/propertyRows';
 import { useTranslation } from 'react-i18next';
 import { ReactFlow, ReactFlowProvider, useReactFlow, useStoreApi as useFlowStoreApi, applyNodeChanges, type Connection, type Node, type Edge, type OnNodesChange, type OnEdgesChange, type NodeMouseHandler, type OnConnect, type OnConnectStart, type OnReconnect, type HandleType, SelectionMode, ConnectionMode, type NodeChange } from '@xyflow/react';
 
-import { Grid3x3, Magnet, Map as MapIcon, Box, Link2, X, Eye, EyeOff } from 'lucide-react';
+import { Grid3x3, Magnet, Map as MapIcon, Box, Link2, X, Eye, EyeOff, List } from 'lucide-react';
 import '@xyflow/react/dist/style.css';
 
 import { ElementNode, LowDetailContext } from './ElementNode';
@@ -11,6 +11,7 @@ import { LowDetailHandleRepair } from './lowDetailHandles';
 import { GroupNode } from './GroupNode';
 import { AnnotationNode } from './AnnotationNode';
 import { DraggableMinimap } from './DraggableMinimap';
+import { CanvasLegend } from './CanvasLegend';
 import { CanvasGrid } from './CanvasGrid';
 import { SuggestionPreviewLines } from './SuggestionPreviewLines';
 import { AlignmentGuides, computeGuides } from './AlignmentGuides';
@@ -30,6 +31,8 @@ import { ImportPlacementOverlay } from './ImportPlacementOverlay';
 import { OverviewLayer, type OverviewHandle } from './overview/OverviewLayer';
 import { LinksLayer } from './overview/LinksLayer';
 import { buildOverviewScene, linkFlagsOf, nodeFootprint } from './overview/overviewScene';
+import { displayedIcon } from '../../utils/elementIcon';
+import { setDragShift } from './dragShift';
 import { hitLink, linksTouching } from './overview/overviewHitTest';
 import { NODE_GHOST, type OverviewScene } from './overview/overviewTypes';
 import { linkVisualState, type LinkVisualContext } from '../../utils/linkVisualState';
@@ -536,6 +539,12 @@ export function Canvas() {
   const toggleAlignGuides = useUIStore((state) => state.toggleAlignGuides);
   const showMinimap = useUIStore((state) => state.showMinimap);
   const toggleMinimap = useUIStore((state) => state.toggleMinimap);
+  const showLegend = currentDossier?.options?.showLegend === true;
+  const toggleLegend = useCallback(() => {
+    if (!currentDossier) return;
+    const options = { ...currentDossier.options, showLegend: !showLegend };
+    useDossierStore.getState().updateDossier(currentDossier.id, { options }).catch(() => {});
+  }, [currentDossier, showLegend]);
 
   // Import placement mode
   const importPlacementMode = useUIStore((state) => state.importPlacementMode);
@@ -827,6 +836,9 @@ export function Canvas() {
   const tagDisplaySize = useDossierStore(
     (state) => state.currentDossier?.settings?.tagDisplaySize ?? 'small'
   );
+  const showTagIcons = useDossierStore(
+    (state) => state.currentDossier?.settings?.showTagIcons === true
+  );
   const linkAnchorMode = useDossierStore(
     (state) => state.currentDossier?.settings?.linkAnchorMode ?? 'manual'
   );
@@ -972,7 +984,8 @@ export function Canvas() {
       visible = filtered.map((el) => {
         const degree = degreeMap.get(el.id) ?? 0;
         const firstAssetId = el.assetIds?.[0];
-        const hasImage = Boolean(firstAssetId && assetMap.get(firstAssetId)) && el.visual.hideMedia !== true;
+        // Drawn as its icon: the footprint of an image
+        const hasImage = (Boolean(firstAssetId && assetMap.get(firstAssetId)) && el.visual.hideMedia !== true) || displayedIcon(el, showTagIcons) !== null;
         const prev = scaledCache.get(el.id);
         let entry = prev;
         if (!prev || prev.src !== el || prev.degree !== degree || prev.hasImage !== hasImage) {
@@ -1019,7 +1032,7 @@ export function Canvas() {
     }
 
     return result;
-  }, [elements, degreeMap, viewHiddenIds, temporalHiddenElementIds, assetMap, commentCountMap, filters.badgePropertyKey, displayedProperties, propertyDateLocale, activeTabId, tabMemberSet, localGhostIds]);
+  }, [elements, degreeMap, viewHiddenIds, temporalHiddenElementIds, assetMap, commentCountMap, filters.badgePropertyKey, displayedProperties, propertyDateLocale, activeTabId, tabMemberSet, localGhostIds, showTagIcons]);
 
   // --- Measured dimensions cache ---
   // --- Phase B: Final node assembly (incremental patching for performance) ---
@@ -1037,6 +1050,7 @@ export function Canvas() {
   const prevShowConfRef = useRef(confidenceDisplay);
   const prevTagModeRef = useRef(tagDisplayMode);
   const prevTagSizeRef = useRef(tagDisplaySize);
+  const prevTagIconsRef = useRef(showTagIcons);
   const prevThemeRef = useRef(themeMode);
   const prevTabMemberSetRef = useRef(tabMemberSet);
   const prevActiveTabIdRef = useRef(activeTabId);
@@ -1061,6 +1075,7 @@ export function Canvas() {
       prevShowConfRef.current !== confidenceDisplay ||
       prevTagModeRef.current !== tagDisplayMode ||
       prevTagSizeRef.current !== tagDisplaySize ||
+      prevTagIconsRef.current !== showTagIcons ||
       prevThemeRef.current !== themeMode;
 
     const buildNode = (ns: typeof nodeStructures[number]) => {
@@ -1098,6 +1113,7 @@ export function Canvas() {
         linkedNodeIds.has(ns.el.id),
         temporalEventSummaries.get(ns.el.id),
         focusedElementId === ns.el.id,
+        showTagIcons,
       );
       // Restore measured dimensions so React Flow's MiniMap nodeHasDimensions() returns true
       const dims = measuredDimensionsRef.current.get(ns.el.id);
@@ -1134,6 +1150,7 @@ export function Canvas() {
       prevShowConfRef.current = confidenceDisplay;
       prevTagModeRef.current = tagDisplayMode;
       prevTagSizeRef.current = tagDisplaySize;
+      prevTagIconsRef.current = showTagIcons;
       prevThemeRef.current = themeMode;
       prevTabMemberSetRef.current = tabMemberSet;
       prevActiveTabIdRef.current = activeTabId;
@@ -1290,7 +1307,7 @@ export function Canvas() {
 
     prevNodesRef.current = result;
     return result;
-  }, [nodeStructures, selectedElementIds, dimmedElementIds, emphasizedElementIds, temporalEventSummaries, focusedElementId, editingElementId, stopEditing, confidenceDisplay, tagDisplayMode, tagDisplaySize, themeMode, remoteUsersByElement, activeTabId, tabMemberSet, elementMap, linkedNodeIds]);
+  }, [nodeStructures, selectedElementIds, dimmedElementIds, emphasizedElementIds, temporalEventSummaries, focusedElementId, editingElementId, stopEditing, confidenceDisplay, tagDisplayMode, tagDisplaySize, showTagIcons, themeMode, remoteUsersByElement, activeTabId, tabMemberSet, elementMap, linkedNodeIds]);
 
   // A dossier opens on the view left last time. When that view shows none of
   // its elements (added elsewhere since, or zoomed into an empty corner), it
@@ -1858,6 +1875,10 @@ export function Canvas() {
   linksLayerSceneRef.current = linksLayerScene;
 
   const dragStartPositionsRef = useRef<Map<string, Position>>(new Map());
+  /** Drawn position of each dragged node when its drag started (see dragShift) */
+  const dragDrawnStartRef = useRef<Map<string, Position>>(new Map());
+  /** Elements moving with the drag, kept while the dragged set stays the same */
+  const dragMovingRef = useRef<{ key: string; moving: Set<string> } | null>(null);
 
   // Throttle for position sync during drag (for collaboration)
   const lastDragSyncRef = useRef<number>(0);
@@ -1956,12 +1977,36 @@ export function Canvas() {
             if (element) {
               dragStartPositionsRef.current.set(change.id, { ...element.position });
             }
+            // Where the node is drawn when the drag starts (off its stored position when enlarged by its links)
+            const drawn = nodesRef.current.find((n) => n.id === change.id);
+            if (drawn) dragDrawnStartRef.current.set(change.id, { ...drawn.position });
           }
         }
       }
 
       const wasDragging = isDraggingRef.current;
       const isNowDragging = nowDragging.size > 0;
+
+      // Hand-drawn routes of the links whose two ends are dragged together follow the drag
+      // (the store moves them for good on drop)
+      const moved = draggingChangesWithPosition.find((c) => dragDrawnStartRef.current.has(c.id));
+      if (moved) {
+        const start = dragDrawnStartRef.current.get(moved.id)!;
+        const key = [...nowDragging].sort().join(',');
+        if (dragMovingRef.current?.key !== key) {
+          // The dragged elements and everything inside a dragged group
+          const moving = new Set(nowDragging);
+          for (const el of elementMap.values()) {
+            let parent = el.parentGroupId;
+            for (let depth = 0; parent && depth < 32; depth++) {
+              if (nowDragging.has(parent)) { moving.add(el.id); break; }
+              parent = elementMap.get(parent)?.parentGroupId ?? null;
+            }
+          }
+          dragMovingRef.current = { key, moving };
+        }
+        setDragShift({ moving: dragMovingRef.current.moving, delta: { x: moved.position.x - start.x, y: moved.position.y - start.y } });
+      }
 
       // Apply changes to local nodes only during drag/resize (for smooth visual updates).
       // When not dragging, displayNodes uses `nodes` directly → avoids double render.
@@ -2085,7 +2130,9 @@ export function Canvas() {
 
         for (const update of updates) {
           dragStartPositionsRef.current.delete(update.id);
+          dragDrawnStartRef.current.delete(update.id);
         }
+        dragMovingRef.current = null;
 
         draggingNodeIdsRef.current.clear();
 
@@ -2094,6 +2141,8 @@ export function Canvas() {
         // Update store FIRST (synchronous), then release isDraggingRef.
         // This ensures displayNodes = nodes has the final positions when the switch happens.
         updateElementPositions(updates);
+        // The routes moved in the store: drawn from there again
+        setDragShift(null);
         isDraggingRef.current = false;
 
         // Trigger edge recomputation now that drag is done (cancel any pending debounce)
@@ -3091,6 +3140,13 @@ export function Canvas() {
                 <Magnet size={16} />
               </button>
               <button
+                onClick={toggleLegend}
+                className={`p-1.5 rounded transition-colors ${showLegend ? 'bg-accent/10 text-accent' : 'text-text-secondary hover:bg-bg-tertiary'}`}
+                title={tPages('dossier.toolbar.legend')}
+              >
+                <List size={16} />
+              </button>
+              <button
                 onClick={toggleMinimap}
                 className={`p-1.5 rounded transition-colors ${showMinimap ? 'bg-accent/10 text-accent' : 'text-text-secondary hover:bg-bg-tertiary'}`}
                 title={tPages('dossier.toolbar.minimap')}
@@ -3268,6 +3324,7 @@ export function Canvas() {
               {/* With the overview layer, drawn from a scene on a canvas: React Flow's
                   minimap skips hidden nodes and costs one component per node */}
               <DraggableMinimap scene={overviewActive ? overviewScene : minimapScene} />
+              <CanvasLegend />
               <ImportPlacementOverlay />
               <SuggestionPreviewLines />
             </ReactFlow>

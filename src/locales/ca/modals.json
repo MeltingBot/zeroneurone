@@ -237,7 +237,9 @@
       "fuzzy": "Aproximada",
       "exact": "Exacta",
       "fuzzyDesc": "Admet errors, n'hi ha prou amb una paraula",
-      "exactDesc": "Totes les paraules, sense errors"
+      "exactDesc": "Totes les paraules, sense errors",
+      "regex": "Regex",
+      "regexDesc": "Expressió regular; /…/i ignora les majúscules"
     },
     "placeholder": "Cercar elements i enllaços...",
     "noResults": "Sense resultats per a \"{{query}}\"",
@@ -248,7 +250,8 @@
     "select": "seleccionar",
     "close": "tancar",
     "showTags": "Mostrar etiquetes",
-    "queryHint": "consulta"
+    "queryHint": "consulta",
+    "regexTimeout": "Expressió massa lenta, aturada"
   },
   "shortcuts": {
     "title": "Dreceres de teclat",
@@ -345,7 +348,9 @@
       "country": "País",
       "geo": "Coordenades",
       "link": "Enllaç"
-    }
+    },
+    "iconColorOption": "Color icona",
+    "autoOption": "Automàtic"
   },
   "about": {
     "title": "Quant a",

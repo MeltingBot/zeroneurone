@@ -4,6 +4,7 @@
  * zones from their sources, markers, clusters and link labels from where the
  * page placed them.
  */
+import { markerShape } from './markerShape';
 
 import type * as maplibregl from 'maplibre-gl';
 import { LINK_LINES_SOURCE, LINK_ARROWS_SOURCE, LINK_OUTLINE_LAYER, LINK_LINE_LAYERS } from './mapLayers';
@@ -89,6 +90,7 @@ async function readLinks(map: maplibregl.Map): Promise<{ lines: MapSvgLine[]; ar
       opacity: num(p.opacity, 1),
       style,
       halo: num(p.halo, 1) > 0,
+      selected: num(p.selected, 0) > 0,
     });
   }
   const arrows: MapSvgArrow[] = [];
@@ -141,18 +143,24 @@ function readMarkers(markers: Map<string, maplibregl.Marker>, frame: DOMRect, hi
     }
     const simple = root.querySelector<HTMLElement>('.map-marker-simple');
     if (simple) {
-      // The dot is the 16 px disc; the pill follows it
-      const dot = Array.from(simple.children).find((c) => (c as HTMLElement).style.width === '16px') as HTMLElement | undefined;
-      if (!dot) continue;
-      const pill = dot.nextElementSibling;
-      const cs = getComputedStyle(dot);
+      // The dot is the 16 px shape; the pill follows it
+      const dot = simple.querySelector<HTMLElement>('.map-marker-shape');
+      const drawn = dot?.querySelector('svg > *');
+      if (!dot || !drawn) continue;
+      // No pill when the names are hidden
+      const pill = simple.querySelector('.map-marker-label');
+      // The element's icon in its shape, written as drawn (built by utils/elementIcon)
+      const iconNode = dot.querySelector<HTMLElement>('.map-marker-icon > svg');
+      const cs = getComputedStyle(drawn);
       out.push({
         kind: 'dot',
         dot: boxOf(dot, frame),
-        fill: cs.backgroundColor,
-        stroke: cs.borderTopColor,
+        shape: markerShape(dot.dataset.shape),
+        fill: cs.fill,
+        stroke: cs.stroke,
         opacity: Number(getComputedStyle(simple).opacity) || 1,
         label: labelOf(pill, frame),
+        ...(iconNode ? { icon: { box: boxOf(iconNode, frame), svg: iconNode.outerHTML } } : {}),
       });
       continue;
     }

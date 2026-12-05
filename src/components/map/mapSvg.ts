@@ -3,6 +3,9 @@
  * image, then zones, links, markers, clusters and link labels as vectors.
  * Pure: everything comes in screen pixels (see mapSvgCapture.ts).
  */
+import type { ElementShape, LegendEntry } from '../../types';
+import { buildLegendSVG } from '../../services/svgExportService';
+import { markerShape, markerShapeSvg } from './markerShape';
 
 import { escapeXml } from '../../utils/escapeHtml';
 
@@ -33,6 +36,8 @@ export interface MapSvgLine {
   style: 'solid' | 'dashed' | 'dotted';
   /** White outline under the line */
   halo: boolean;
+  /** Selected: the outline in the accent colour, wider */
+  selected?: boolean;
 }
 
 export interface MapSvgArrow {
@@ -51,7 +56,9 @@ export interface MapSvgLabel {
 }
 
 export type MapSvgMarker =
-  | { kind: 'dot'; dot: Box; fill: string; stroke: string; opacity: number; label: MapSvgLabel | null }
+  | { kind: 'dot'; dot: Box; shape?: ElementShape; fill: string; stroke: string; opacity: number; label: MapSvgLabel | null;
+      /** The element's icon in the shape: its box and its SVG markup */
+      icon?: { box: Box; svg: string } }
   | { kind: 'card'; card: Box; image: string | null; stroke: string; opacity: number; label: MapSvgLabel | null }
   | { kind: 'breadcrumb'; dot: Box; fill: string; stroke: string; opacity: number };
 
@@ -76,6 +83,8 @@ export interface MapSvgInput {
   attribution?: string;
   /** Anonymous mode: grey blocks stand for the labels */
   anonymous: boolean;
+  /** Dossier legend drawn under the map; entries without a label are left out */
+  legend?: { title: string; entries: LegendEntry[] };
 }
 
 const FONT = `font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"`;
@@ -113,7 +122,9 @@ function zoneSvg(zone: MapSvgZone): string {
 function lineSvg(line: MapSvgLine): string {
   const points = line.points.map(([x, y]) => `${n(x)},${n(y)}`).join(' ');
   const parts: string[] = [];
-  if (line.halo) {
+  if (line.selected) {
+    parts.push(`<polyline points="${points}" fill="none" stroke="${ACCENT}" stroke-width="${n(line.width + 7)}" stroke-linecap="round" stroke-linejoin="round"/>`);
+  } else if (line.halo) {
     parts.push(`<polyline points="${points}" fill="none" stroke="#ffffff" stroke-width="${n(line.width + 4)}" stroke-opacity="${n(0.9 * line.opacity)}" stroke-linecap="round" stroke-linejoin="round"/>`);
   }
   // MapLibre dashes are in line widths
@@ -134,7 +145,8 @@ function markerSvg(marker: MapSvgMarker, anonymous: boolean, index: number): str
   }
   if (marker.kind === 'dot') {
     const { dot } = marker;
-    const parts = [`<circle cx="${n(dot.x + dot.w / 2)}" cy="${n(dot.y + dot.h / 2)}" r="${n(dot.w / 2 - 1)}" fill="${attr(marker.fill)}" stroke="${attr(marker.stroke)}" stroke-width="2"/>`];
+    const parts = [markerShapeSvg(markerShape(marker.shape), dot.x, dot.y, dot.w, dot.h, 2, `fill="${attr(marker.fill)}" stroke="${attr(marker.stroke)}" stroke-width="2"`)];
+    if (marker.icon) parts.push(`<g transform="translate(${n(marker.icon.box.x)} ${n(marker.icon.box.y)})">${marker.icon.svg}</g>`);
     if (marker.label) parts.push(pillSvg(marker.label, 9, anonymous));
     return `<g${opacityAttr(marker.opacity)}>${parts.join('')}</g>`;
   }
@@ -172,14 +184,23 @@ function clusterSvg(cluster: MapSvgCluster): string {
   return `<g${opacityAttr(cluster.opacity)}><circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r - 1)}" fill="${ACCENT}" stroke="#ffffff" stroke-width="2"/><text x="${n(cx)}" y="${n(cy)}" text-anchor="middle" dominant-baseline="central" font-size="${size}" font-weight="600" ${FONT} fill="#ffffff">${escapeXml(cluster.count)}</text></g>`;
 }
 
+/** Space around the legend under the map */
+const LEGEND_GAP = 12;
+
 /** The map as drawn on screen, in a standalone SVG */
 export function buildMapSVG(input: MapSvgInput): string {
   const { width, height, anonymous } = input;
   const attribution = input.attribution?.trim()
     ? `<text x="${width - 6}" y="${height - 6}" text-anchor="end" font-size="9" ${FONT} fill="${TEXT}" stroke="#ffffff" stroke-width="3" paint-order="stroke fill">${escapeXml(input.attribution.trim())}</text>`
     : '';
+  const legend = input.legend && input.legend.entries.some((e) => e.label)
+    ? buildLegendSVG(input.legend.title, input.legend.entries, LEGEND_GAP, height + LEGEND_GAP)
+    : null;
+  const fullWidth = legend ? Math.max(width, legend.width + LEGEND_GAP * 2) : width;
+  const fullHeight = legend ? height + legend.height + LEGEND_GAP * 2 : height;
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${fullWidth}" height="${fullHeight}" viewBox="0 0 ${fullWidth} ${fullHeight}">`,
+    legend ? `<rect x="0" y="0" width="${fullWidth}" height="${fullHeight}" fill="#ffffff"/>` : '',
     `<defs><clipPath id="map-frame"><rect x="0" y="0" width="${width}" height="${height}"/></clipPath></defs>`,
     `<g clip-path="url(#map-frame)">`,
     input.background
@@ -192,6 +213,7 @@ export function buildMapSVG(input: MapSvgInput): string {
     `<g id="clusters">${input.clusters.map(clusterSvg).join('')}</g>`,
     attribution,
     '</g>',
+    legend?.svg ?? '',
     '</svg>',
   ].join('\n');
 }

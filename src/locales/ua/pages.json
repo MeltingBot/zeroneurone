@@ -131,7 +131,8 @@
       "hideMinimap": "Сховати мінікарту",
       "oneElement": "1 елемент",
       "oneLink": "1 зв'язок",
-      "selectedCount": "{{count}} вибрано"
+      "selectedCount": "{{count}} вибрано",
+      "legend": "Легенда"
     },
     "contextMenu": {
       "addElement": "Новий елемент",
@@ -341,13 +342,28 @@
     "closedBanner": "Закрито {{date}} — лише для читання",
     "undecryptableUpdates": "Нечитабельні зміни: {{count}}. Їх збережено; див. Сховище > Обслуговування.",
     "popupBlocked": "Вікно заблоковано браузером",
-    "readOnlyLinkBanner": "Лише читання"
+    "readOnlyLinkBanner": "Лише читання",
+    "legend": {
+      "title": "Легенда",
+      "hide": "Сховати легенду",
+      "labelPlaceholder": "Значення",
+      "remove": "Вилучити",
+      "kind": {
+        "element": "Елемент",
+        "zone": "Зона",
+        "link": "Зв'язок"
+      },
+      "fromTags": "Додати з тегів ({{count}})",
+      "dropColor": "Прибрати колір",
+      "dropShape": "Прибрати форму",
+      "dropStyle": "Прибрати стиль",
+      "edit": "Редагувати легенду"
+    }
   },
   "map": {
     "noGeoElements": "Немає геолокалізованих елементів",
     "offMapLinked": "Пов’язані елементи без розташування: {{count}}",
     "offMapSelectRest": "Вибрати решту ({{count}})",
-    "addLocation": "Додайте координати до елементів, щоб побачити їх на карті",
     "elementsLocated": "{{count}} елементів локалізовано",
     "elementsLocatedFiltered": "{{kept}} / {{count}} елементів локалізовано",
     "density": "Щільність",
@@ -391,6 +407,7 @@
     "newZone": "Нова зона",
     "deleteSelection": "Видалити вибране",
     "editZone": "Редагувати форму",
+    "editGeoJson": "Редагувати як GeoJSON",
     "geometry": "Геометрія",
     "viewOnMap": "Показати на карті",
     "geoJsonSave": "Застосувати",

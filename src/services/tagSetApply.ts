@@ -25,7 +25,10 @@ export function planTagSetApply(
   const visual: Partial<ElementVisual> = {};
   if (defaultVisual.color !== null) visual.color = defaultVisual.color;
   if (defaultVisual.shape !== null) visual.shape = defaultVisual.shape;
-  if (defaultVisual.icon !== null) visual.icon = defaultVisual.icon;
+  if (defaultVisual.icon !== null) {
+    visual.icon = defaultVisual.icon;
+    visual.iconColor = defaultVisual.iconColor ?? null;
+  }
 
   const visualIds: string[] = [];
   const propertyChanges: TagSetApplyPlan['propertyChanges'] = [];
@@ -34,7 +37,7 @@ export function planTagSetApply(
     // The appearance follows the main tag, as when the first tag is added
     // (those already alike are left out: the count says what will change)
     if (el.tags[0] && same(el.tags[0], tagName)
-      && (Object.keys(visual) as (keyof ElementVisual)[]).some((k) => el.visual?.[k] !== visual[k])) {
+      && (Object.keys(visual) as (keyof ElementVisual)[]).some((k) => (el.visual?.[k] ?? null) !== (visual[k] ?? null))) {
       visualIds.push(el.id);
     }
     // Missing keys added empty, values in place left untouched

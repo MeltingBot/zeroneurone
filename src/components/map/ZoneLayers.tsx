@@ -18,7 +18,8 @@ interface ZoneLayersProps {
   editingElementId?: ElementId | null;
   /** Ref that is true while a marker drag is in progress — skip store-driven refreshes */
   isDraggingRef?: React.RefObject<boolean>;
-  onZoneClick: (elementId: ElementId) => void;
+  /** `additive`: Shift / Ctrl / Cmd held, the zone added to or taken out of the selection */
+  onZoneClick: (elementId: ElementId, additive: boolean) => void;
   onZoneDoubleClick?: (elementId: ElementId) => void;
 }
 
@@ -120,32 +121,6 @@ export function ZoneLayers({ map, elements, selectedElementIds, dimmedElementIds
     });
   }, []);
 
-  // ── Setup source & layers ──────────────────────────────────────────
-  useEffect(() => {
-    if (!map) return;
-
-    const setup = () => {
-      if (map.getSource(ZONE_SOURCE)) return;
-      map.addSource(ZONE_SOURCE, { type: 'geojson', data: buildFeatureCollection(elements, selectedElementIds, dimmedElementIds, editingElementId) });
-      addLayers(map);
-    };
-
-    if (map.isStyleLoaded()) {
-      setup();
-    } else {
-      map.once('style.load', setup);
-    }
-
-    return () => {
-      try {
-        if (map.getLayer(ZONE_OUTLINE_LAYER)) map.removeLayer(ZONE_OUTLINE_LAYER);
-        if (map.getLayer(ZONE_EXTRUSION_LAYER)) map.removeLayer(ZONE_EXTRUSION_LAYER);
-        if (map.getLayer(ZONE_FILL_LAYER)) map.removeLayer(ZONE_FILL_LAYER);
-        if (map.getSource(ZONE_SOURCE)) map.removeSource(ZONE_SOURCE);
-      } catch { /* map may already be destroyed */ }
-    };
-  }, [map]);
-
   // ── Keep refs for imperative store subscription ──────────────────
   const selectedRef = useRef(selectedElementIds);
   const dimmedRef = useRef(dimmedElementIds);
@@ -155,6 +130,40 @@ export function ZoneLayers({ map, elements, selectedElementIds, dimmedElementIds
   dimmedRef.current = dimmedElementIds;
   editingRef.current = editingElementId;
   elementsRef.current = elements;
+
+  // ── Setup source & layers ──────────────────────────────────────────
+  useEffect(() => {
+    if (!map) return;
+
+    // Added as soon as the style takes them, and again after a basemap switch
+    // (setStyle drops them). Neither isStyleLoaded() nor 'style.load' can gate
+    // this: the first stays false while a remote basemap fetches its own
+    // sources, the second may have fired already or not fire at all (see
+    // MapView), and the zones were then never added. 'styledata' is enough.
+    const ensure = () => {
+      if (map.getSource(ZONE_SOURCE)) return;
+      try {
+        const els = elementsRef.current;
+        map.addSource(ZONE_SOURCE, { type: 'geojson', data: buildFeatureCollection(els, selectedRef.current, dimmedRef.current, editingRef.current) });
+        addLayers(map);
+      } catch {
+        // Style not applied yet: the next 'styledata' adds them
+        if (map.getSource(ZONE_SOURCE) && !map.getLayer(ZONE_FILL_LAYER)) map.removeSource(ZONE_SOURCE);
+      }
+    };
+    ensure();
+    map.on('styledata', ensure);
+
+    return () => {
+      map.off('styledata', ensure);
+      try {
+        if (map.getLayer(ZONE_OUTLINE_LAYER)) map.removeLayer(ZONE_OUTLINE_LAYER);
+        if (map.getLayer(ZONE_EXTRUSION_LAYER)) map.removeLayer(ZONE_EXTRUSION_LAYER);
+        if (map.getLayer(ZONE_FILL_LAYER)) map.removeLayer(ZONE_FILL_LAYER);
+        if (map.getSource(ZONE_SOURCE)) map.removeSource(ZONE_SOURCE);
+      } catch { /* map may already be destroyed */ }
+    };
+  }, [map, addLayers]);
 
   // ── Update data via imperative store subscription ─────────────────
   // This bypasses React rendering to guarantee MapLibre gets updated
@@ -189,20 +198,6 @@ export function ZoneLayers({ map, elements, selectedElementIds, dimmedElementIds
     return unsub;
   }, [map, elements, selectedElementIds, dimmedElementIds, editingElementId]);
 
-  // ── Re-add layers after style change (base layer switch) ──────────
-  useEffect(() => {
-    if (!map) return;
-    const onStyleLoad = () => {
-      if (!map.getSource(ZONE_SOURCE)) {
-        const els = elementsRef.current;
-        map.addSource(ZONE_SOURCE, { type: 'geojson', data: buildFeatureCollection(els, selectedRef.current, dimmedRef.current, editingRef.current) });
-        addLayers(map);
-      }
-    };
-    map.on('style.load', onStyleLoad);
-    return () => { map.off('style.load', onStyleLoad); };
-  }, [map, addLayers]);
-
   // ── Click handler on zone fill ─────────────────────────────────────
   useEffect(() => {
     if (!map) return;
@@ -213,7 +208,8 @@ export function ZoneLayers({ map, elements, selectedElementIds, dimmedElementIds
         const id = features[0].properties?.id;
         if (id) {
           e.preventDefault();
-          onZoneClick(id as ElementId);
+          const { shiftKey, ctrlKey, metaKey } = e.originalEvent;
+          onZoneClick(id as ElementId, shiftKey || ctrlKey || metaKey);
         }
       }
     };

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useMemo, useCallback, useState } from 'react';
+import { useEffect, useRef, useMemo, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -8,9 +8,9 @@ import type { CaptureResult } from '../../stores/uiStore';
 import { useHistoryStore } from '../../stores/historyStore';
 import { useEvaluationModel } from '../../hooks/useEvaluationModel';
 import { getDimmedElementIds } from '../../utils/filterUtils';
-import type { Element, GeoData, GeoPolygon } from '../../types';
-import { getGeoCenter, isGeoPolygon, isGeoInRange, computePolygonCenter, computePolygonAreaKm2 } from '../../utils/geo';
-import { MapPin, Upload, Globe, Map as MapIcon, Search, Building, Pentagon, Trash2, Circle, Square, ChevronDown, Maximize2, Crosshair, Route, Flame } from 'lucide-react';
+import type { Element, GeoData, GeoPolygon, Link, MapCamera } from '../../types';
+import { getGeoCenter, isGeoPolygon, isGeoInRange, computePolygonCenter, computePolygonAreaKm2, formatAreaKm2 } from '../../utils/geo';
+import { MapPin, Upload, Search, Pentagon, Trash2, Circle, Square, ChevronDown, Maximize2, Crosshair, Route, Plus } from 'lucide-react';
 import { ViewToolbar } from '../common/ViewToolbar';
 import { DropdownPortal } from '../common/DropdownPortal';
 
@@ -18,13 +18,18 @@ import { ZoneDrawTool } from './ZoneDrawTool';
 import { ZoneEditTool } from './ZoneEditTool';
 import { ZoneLayers } from './ZoneLayers';
 import { MapElementMenu } from './MapElementMenu';
+import { MapLinkMenu } from './MapLinkMenu';
+import { ContextMenuShell } from '../canvas/contextMenu/ContextMenuShell';
+import type { MenuItem } from '../canvas/contextMenu/types';
+import { freeCanvasSpot } from '../../utils/freeCanvasSpot';
 import { TemporalNavigatorBar, TemporalToggleButton } from '../common/TemporalNavigatorBar';
 import { toMinuteStart, eventInterval, overlaps, navigatorWindow, closestDateIndex, computeCanvasTemporalClassification, summarizeActiveEvents, type TemporalEventSummary } from '../../utils/temporalUtils';
 import { useHiddenElementIds } from '../../hooks/useHiddenElementIds';
 import { TemporalEventsPopover } from '../common/TemporalEventsPopover';
 import { toLocalDateKey } from '../../utils/dates';
 import { DropdownMenu, DropdownItem } from '../common/DropdownMenu';
-import { buildMapSVG } from './mapSvg';
+import { buildMapSVG, type MapSvgInput } from './mapSvg';
+import { CanvasLegend } from '../canvas/CanvasLegend';
 import { captureMapSvgInput } from './mapSvgCapture';
 import { useHoverPopover } from '../../hooks/useHoverPopover';
 import { useTabFilterIds } from '../../hooks/useTabFilterIds';
@@ -32,7 +37,7 @@ import { useFocusElementEvent } from '../../hooks/useFocusElementEvent';
 import { emitExport } from '../../plugins/pluginEventBus';
 import { downloadBlob } from '../../utils/download';
 import { escapeCsvField } from '../../utils/csv';
-import { OFM_VARIANTS, BASE_LAYERS, resolveLayerId, buildMapStyle, ensureTerrainSource, setBasemapBuildings, add3DBuildingsLayer } from './mapStyles';
+import { resolveLayerId, buildMapStyle, ensureTerrainSource, setBasemapBuildings, add3DBuildingsLayer } from './mapStyles';
 import { LINK_OUTLINE_LAYER, DENSITY_RAMP, DENSITY_SOURCE, DENSITY_LAYER, densityPointWeight, ensureDensityLayer } from './mapLayers';
 import { useMapTemporalGeo } from './useMapTemporalGeo';
 import { useMapMarkers } from './useMapMarkers';
@@ -40,6 +45,25 @@ import { useMapLinkLayers } from './useMapLinkLayers';
 import { useMapPlayback } from './useMapPlayback';
 import type { ClusterState } from './mapHookTypes';
 import { useShallow } from 'zustand/react/shallow';
+
+/** Where the map looks, as a saved view keeps it */
+function cameraOf(map: maplibregl.Map): MapCamera {
+  const { lng, lat } = map.getCenter();
+  return { lng, lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+}
+
+/** Links hidden on the map: one stable empty list */
+const NO_LINKS: Link[] = [];
+
+/**
+ * Where an element made from the map lands on the canvas: the free place
+ * nearest the centre of its viewport, not on top of the elements already there
+ */
+function canvasSpotForNewElement() {
+  const { viewport } = useViewStore.getState();
+  const center = { x: (-viewport.x + 600) / viewport.zoom, y: (-viewport.y + 400) / viewport.zoom };
+  return freeCanvasSpot(center, useDossierStore.getState().elements.map((el) => el.position));
+}
 
 export function MapView() {
   const { t, i18n } = useTranslation('pages');
@@ -59,6 +83,8 @@ export function MapView() {
   const elementIdToFirstMarkerKeyRef = useRef<Map<string, string>>(new Map());
   // Per-cluster metadata for click handling (center, member keys, whether the members are
   // co-located so that zooming can never separate them — in which case we spiderfy instead).
+  // Selection framing on first show: skipped when a view gives the framing
+  const didAutoZoomRef = useRef(false);
   const clusterMetaRef = useRef<Map<number, { center: [number, number]; leafKeys: string[]; degenerate: boolean }>>(new Map());
   // Member markerKeys the user explicitly expanded (spiderfied) by clicking a co-located cluster.
   const forceSpiderfyKeysRef = useRef<Set<string>>(new Set());
@@ -72,23 +98,19 @@ export function MapView() {
   const [placeSearching, setPlaceSearching] = useState(false);
   const placeSearchMarkerRef = useRef<maplibregl.Marker | null>(null);
 
-  // Map preferences (persisted in uiStore)
+  // Map preferences (persisted in uiStore), set from the display panel
   const activeBaseLayer = useUIStore((s) => s.mapBaseLayer);
   const ofmVariant = useUIStore((s) => s.mapOfmVariant);
-  const [showOfmMenu, setShowOfmMenu] = useState(false);
-  const ofmMenuButtonRef = useRef<HTMLButtonElement>(null);
-  const closeOfmMenu = useCallback(() => setShowOfmMenu(false), []);
-  const setActiveBaseLayer = (id: string) => useUIStore.setState({ mapBaseLayer: id });
-  const setOfmVariant = (v: typeof OFM_VARIANTS[number]['id']) =>
-    useUIStore.setState({ mapOfmVariant: v, mapBaseLayer: 'ofm' });
   const is3D = useUIStore((s) => s.map3D);
-  const setIs3D = (v: boolean | ((prev: boolean) => boolean)) => useUIStore.setState((s) => ({ map3D: typeof v === 'function' ? v(s.map3D) : v }));
   const show3DBuildings = useUIStore((s) => s.map3DBuildings);
-  const setShow3DBuildings = (v: boolean | ((prev: boolean) => boolean)) => useUIStore.setState((s) => ({ map3DBuildings: typeof v === 'function' ? v(s.map3DBuildings) : v }));
   const showDensity = useUIStore((s) => s.mapHeatmap);
   const densitySource = useUIStore((s) => s.mapHeatmapSource);
   const densityIntensity = useUIStore((s) => s.mapHeatmapIntensity);
   const densityPerElement = useUIStore((s) => s.mapHeatmapPerElement);
+  const showMarkerLabels = useUIStore((s) => s.mapMarkerLabels);
+  const showTagIcons = useUIStore((s) => s.mapTagIcons);
+  const showLinks = useUIStore((s) => s.mapLinks);
+  const showLinkLabels = useUIStore((s) => s.mapLinkLabels);
   const show3DBuildingsRef = useRef(show3DBuildings);
   useEffect(() => { show3DBuildingsRef.current = show3DBuildings; }, [show3DBuildings]);
   const is3DRef = useRef(is3D);
@@ -140,7 +162,7 @@ export function MapView() {
   const { elements, links, assets, comments, updateElement, createElement, deleteElements, currentDossier } = useDossierStore(useShallow((s) => ({ elements: s.elements, links: s.links, assets: s.assets, comments: s.comments, updateElement: s.updateElement, createElement: s.createElement, deleteElements: s.deleteElements, currentDossier: s.currentDossier })));
   const evaluationModel = useEvaluationModel();
   const pushAction = useHistoryStore((s) => s.pushAction);
-  const { selectedElementIds, selectElement, selectLink, clearSelection, setFocusedEventId } = useSelectionStore(useShallow((s) => ({ selectedElementIds: s.selectedElementIds, selectElement: s.selectElement, selectLink: s.selectLink, clearSelection: s.clearSelection, setFocusedEventId: s.setFocusedEventId })));
+  const { selectedElementIds, selectedLinkIds, selectElement, selectLink, clearSelection, setFocusedEventId } = useSelectionStore(useShallow((s) => ({ selectedElementIds: s.selectedElementIds, selectedLinkIds: s.selectedLinkIds, selectElement: s.selectElement, selectLink: s.selectLink, clearSelection: s.clearSelection, setFocusedEventId: s.setFocusedEventId })));
   const themeMode = useUIStore((state) => state.themeMode);
   const hideMedia = useUIStore((state) => state.hideMedia);
   const anonymousMode = useUIStore((state) => state.anonymousMode);
@@ -266,11 +288,20 @@ export function MapView() {
   const [offMapExpanded, setOffMapExpanded] = useState<Set<string>>(new Set());
   const toggleOffMapRef = useRef((_elementId: string) => {});
   // Element menu (right-click on a marker); a new key per opening remounts it
-  const [elementMenu, setElementMenu] = useState<{ x: number; y: number; elementId: string; key: number } | null>(null);
-  const openElementMenuRef = useRef((elementId: string, x: number, y: number) => {
-    setElementMenu({ x, y, elementId, key: Date.now() });
+  // `at`: where a zone was right-clicked, offered for a new element or zone there too
+  const [elementMenu, setElementMenu] = useState<{ x: number; y: number; elementId: string; key: number; at?: { lng: number; lat: number } } | null>(null);
+  const openElementMenuRef = useRef((elementId: string, x: number, y: number, at?: { lng: number; lat: number }) => {
+    setElementMenu({ x, y, elementId, key: Date.now(), at });
   });
   const closeElementMenu = useCallback(() => setElementMenu(null), []);
+  // Map menu (right-click on the map itself): an element or a zone there
+  const [mapMenu, setMapMenu] = useState<{ x: number; y: number; lng: number; lat: number; key: number } | null>(null);
+  const closeMapMenu = useCallback(() => setMapMenu(null), []);
+  // Link menu (right-click on a link line)
+  const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; linkId: string; key: number } | null>(null);
+  const closeLinkMenu = useCallback(() => setLinkMenu(null), []);
+  const openMapMenuRef = useRef((_e: maplibregl.MapMouseEvent) => {});
+  const zoneClickRef = useRef((_id: string, _additive: boolean) => {});
   toggleOffMapRef.current = (elementId: string) => {
     setOffMapExpanded((prev) => {
       const next = new Set(prev);
@@ -334,12 +365,19 @@ export function MapView() {
     if (!mapContainerRef.current || mapRef.current) return;
 
     const { mapBaseLayer: initLayer, map3D: init3D, themeMode: initTheme, mapOfmVariant: initVariant } = useUIStore.getState();
+    // A view being opened gives the framing; otherwise the centre of France
+    const viewCamera = useViewStore.getState().pendingMapCamera;
+    if (viewCamera) {
+      useViewStore.getState().clearPendingMapCamera();
+      didAutoZoomRef.current = true;
+    }
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: buildMapStyle(resolveLayerId(initLayer, initTheme === 'dark', initVariant), init3D),
-      center: [1.888334, 46.603354], // Center of France [lng, lat]
-      zoom: 6,
-      pitch: init3D ? 45 : 0,
+      center: viewCamera ? [viewCamera.lng, viewCamera.lat] : [1.888334, 46.603354], // Center of France [lng, lat]
+      zoom: viewCamera?.zoom ?? 6,
+      pitch: viewCamera?.pitch ?? (init3D ? 45 : 0),
+      bearing: viewCamera?.bearing ?? 0,
       maxPitch: 70,
       renderWorldCopies: false,
       canvasContextAttributes: { preserveDrawingBuffer: true },
@@ -349,7 +387,9 @@ export function MapView() {
 
     map.on('click', (e) => {
       // Only clear selection if clicking on the map background (not a marker)
-      if (!(e.originalEvent.target as HTMLElement).closest('.map-marker-card, .map-marker-simple, .cluster-icon, .map-offmap')) {
+      // Shift / Ctrl / Cmd held: the click adds to the selection (a zone), it does not empty it
+      const { shiftKey, ctrlKey, metaKey } = e.originalEvent;
+      if (!(shiftKey || ctrlKey || metaKey) && !(e.originalEvent.target as HTMLElement).closest('.map-marker-card, .map-marker-simple, .cluster-icon, .map-offmap')) {
         clearSelection();
         // Collapse any force-expanded (spiderfied) cluster
         if (forceSpiderfyKeysRef.current.size > 0) {
@@ -377,14 +417,29 @@ export function MapView() {
       setClusteringVersion(v => v + 1);
     });
 
+    useViewStore.getState().setMapCamera(cameraOf(map));
     map.on('moveend', () => {
       setClusteringVersion(v => v + 1);
+      useViewStore.getState().setMapCamera(cameraOf(map));
     });
 
     // The element menu and the event list are anchored to a marker: close them when the map moves
     map.on('movestart', () => {
       setElementMenu(null);
+      setMapMenu(null);
+      setLinkMenu(null);
       eventPopoverHandlersRef.current.scheduleClose();
+    });
+
+    map.on('contextmenu', (e) => openMapMenuRef.current(e));
+    // Shift+click: MapLibre takes it for a box zoom, swallows the click and
+    // reports a box zoom cancelled. On a zone, it adds it to the selection.
+    map.on('boxzoomcancel', (e) => {
+      const ev = e.originalEvent;
+      if (!(ev instanceof MouseEvent) || !map.getLayer('zones-fill')) return;
+      const rect = map.getCanvas().getBoundingClientRect();
+      const id = map.queryRenderedFeatures([ev.clientX - rect.left, ev.clientY - rect.top], { layers: ['zones-fill'] })[0]?.properties?.id;
+      if (typeof id === 'string') zoneClickRef.current(id, true);
     });
 
     map.on('load', () => {
@@ -515,6 +570,8 @@ export function MapView() {
   // Track drag start position for undo/redo
   const dragStartGeoRef = useRef<{ id: string; geo: import('../../types').GeoData } | null>(null);
   const isDraggingRef = useRef(false);
+  // Set by useMapLinkLayers, called by useMapMarkers while a marker is dragged
+  const linkDragPreviewRef = useRef((_elementId: string, _dLng: number, _dLat: number) => {});
 
   // Clean up dragged positions when elements are removed
   useEffect(() => {
@@ -623,11 +680,14 @@ export function MapView() {
     showDensity,
     unclustered: captureUnclustered,
     anonymousMode,
+    showLabels: showMarkerLabels,
+    showTagIcons,
     hideMedia,
     showCommentBadges,
     clusteringVersion,
     setClusteringVersion,
     setDraggedPositions,
+    linkDragPreviewRef,
     selectElement,
     setFocusedEventId,
     updateElement,
@@ -643,7 +703,8 @@ export function MapView() {
     clusterStateRef,
     elementIdToFirstMarkerKeyRef,
     geoElementById,
-    geoLinks,
+    // Links hidden: none drawn, their labels go with them
+    geoLinks: showLinks ? geoLinks : NO_LINKS,
     effectiveGeoElements,
     effectiveDimmedIds,
     clusteringVersion,
@@ -651,7 +712,10 @@ export function MapView() {
     queryFilterActive,
     queryMatchLinkIds,
     showDensity,
+    showLabels: showLinkLabels,
     selectLink,
+    selectedLinkIds,
+    linkDragPreviewRef,
   });
 
   // Density overlay: rebuilt after a style change (clusteringVersion)
@@ -726,12 +790,7 @@ export function MapView() {
     }
 
     try {
-      // Place the zone at the center of the current canvas viewport
-      const { viewport } = useViewStore.getState();
-      const canvasX = (-viewport.x + 600) / viewport.zoom;
-      const canvasY = (-viewport.y + 400) / viewport.zoom;
-
-      const newEl = await createElement(t('map.newZone'), { x: canvasX, y: canvasY }, {
+      const newEl = await createElement(t('map.newZone'), canvasSpotForNewElement(), {
         tags: ['Zone'],
         geo,
         visual: {
@@ -743,7 +802,7 @@ export function MapView() {
           image: null,
         },
         properties: [
-          { key: 'Surface', value: `${areaKm2} km²`, type: 'text' },
+          { key: 'Surface', value: `${formatAreaKm2(areaKm2)} km²`, type: 'text' },
           ...(geo.radius ? [{ key: 'Rayon', value: geo.radius < 1 ? `${(geo.radius * 1000).toFixed(0)} m` : `${geo.radius.toFixed(3)} km`, type: 'text' as const }] : []),
         ],
       });
@@ -753,21 +812,95 @@ export function MapView() {
     }
   }, [createElement, selectElement, t]);
 
+  // Right-click on a link line: the link's menu; on a zone: its element's
+  // menu. Elsewhere on the map: a new
+  // element located there, or a zone to draw. Neither while a zone is drawn or
+  // edited (their own clicks); the map menu not in read-only.
+  const writable = useDossierStore((s) => !s.isReadOnly && !s.isShareReadOnly && !s.currentDossier?.closedAt);
+  useEffect(() => {
+    openMapMenuRef.current = (e) => {
+      if (isDrawingZone || editingZoneId || eventEditZoneGeo) return;
+      const map = mapRef.current;
+      const onLink = map?.getLayer(LINK_OUTLINE_LAYER)
+        ? map.queryRenderedFeatures(e.point, { layers: [LINK_OUTLINE_LAYER] })[0]?.properties?.linkId
+        : undefined;
+      // On a zone: the menu of its element, as on its marker
+      const onZone = !onLink && map?.getLayer('zones-fill')
+        ? map.queryRenderedFeatures(e.point, { layers: ['zones-fill'] })[0]?.properties?.id
+        : undefined;
+      if (typeof onZone === 'string') {
+        e.originalEvent.preventDefault();
+        if (!useSelectionStore.getState().selectedElementIds.has(onZone)) selectElement(onZone);
+        openElementMenuRef.current(onZone, e.originalEvent.clientX, e.originalEvent.clientY, writable ? { lng: e.lngLat.lng, lat: e.lngLat.lat } : undefined);
+        return;
+      }
+      if (typeof onLink === 'string') {
+        e.originalEvent.preventDefault();
+        setElementMenu(null);
+        setMapMenu(null);
+        setLinkMenu({ x: e.originalEvent.clientX, y: e.originalEvent.clientY, linkId: onLink, key: Date.now() });
+        return;
+      }
+      if (!writable) return;
+      e.originalEvent.preventDefault();
+      setElementMenu(null);
+      setLinkMenu(null);
+      setMapMenu({ x: e.originalEvent.clientX, y: e.originalEvent.clientY, lng: e.lngLat.lng, lat: e.lngLat.lat, key: Date.now() });
+    };
+  }, [writable, isDrawingZone, editingZoneId, eventEditZoneGeo, selectElement]);
+
+  const createElementAt = useCallback(async (lng: number, lat: number) => {
+    try {
+      const newEl = await createElement(t('labels.newElement', { ns: 'common' }), canvasSpotForNewElement(), {
+        geo: { type: 'point', lat, lng },
+      });
+      selectElement(newEl.id);
+      useUIStore.getState().setSidePanelTab('detail');
+    } catch (e) {
+      console.warn('Failed to create element:', e);
+    }
+  }, [createElement, selectElement, t]);
+
+  /** "New element" there and "Zone" (shapes): the map menu, and a zone's menu too */
+  const createHereItems = (lng: number, lat: number): MenuItem[] => [
+    { id: 'element-here', label: t('dossier.contextMenu.addElement'), icon: Plus, onSelect: () => createElementAt(lng, lat) },
+    {
+      id: 'zone',
+      label: t('map.zone'),
+      icon: Pentagon,
+      children: ([
+        { shape: 'polygon' as const, icon: Pentagon, label: t('map.zonePolygon') },
+        { shape: 'circle' as const, icon: Circle, label: t('map.zoneCircle') },
+        { shape: 'square' as const, icon: Square, label: t('map.zoneSquare') },
+      ]).map(({ shape, icon, label }) => ({
+        id: `zone-${shape}`, label, icon,
+        onSelect: () => { setZoneShape(shape); setIsDrawingZone(true); },
+      })),
+    },
+  ];
+
   const handleZoneDrawCancel = useCallback(() => {
     setIsDrawingZone(false);
     pendingZoneDrawCallbackRef.current = null;
     useUIStore.getState().clearZoneDraw();
   }, []);
 
-  const handleZoneClick = useCallback((elementId: string) => {
-    selectElement(elementId as any);
-  }, [selectElement]);
+  // While a zone is drawn or edited, the clicks are the tool's: a click or a
+  // double-click falling on another zone neither selects nor edits it
+  const zoneToolActive = isDrawingZone || !!editingZoneId || !!eventEditZoneGeo;
+  const handleZoneClick = useCallback((elementId: string, additive: boolean) => {
+    if (zoneToolActive) return;
+    // Shift / Ctrl / Cmd: added to or taken out of the selection, as a marker
+    if (additive) useSelectionStore.getState().toggleElement(elementId);
+    else selectElement(elementId as any);
+  }, [selectElement, zoneToolActive]);
+  useEffect(() => { zoneClickRef.current = handleZoneClick; }, [handleZoneClick]);
 
   // Zone double-click: enter polygon edit mode (not for event-based zones)
   const handleZoneDoubleClick = useCallback((elementId: string) => {
-    if (eventZoneIds.has(elementId)) return;
+    if (zoneToolActive || eventZoneIds.has(elementId)) return;
     setEditingZoneId(elementId);
-  }, [eventZoneIds]);
+  }, [eventZoneIds, zoneToolActive]);
 
   const handleZoneEditSave = useCallback((newCoords: [number, number][]) => {
     if (!editingZoneId) return;
@@ -798,7 +931,7 @@ export function MapView() {
       ? (newRadius < 1 ? `${(newRadius * 1000).toFixed(0)} m` : `${newRadius.toFixed(3)} km`)
       : null;
     const newProps = el.properties?.map(p => {
-      if (p.key === 'Surface') return { ...p, value: `${areaKm2} km²` };
+      if (p.key === 'Surface') return { ...p, value: `${formatAreaKm2(areaKm2)} km²` };
       if (p.key === 'Rayon' && radiusLabel) return { ...p, value: radiusLabel };
       return p;
     });
@@ -900,6 +1033,14 @@ export function MapView() {
     [currentDossier?.name],
   );
 
+  // The dossier legend, under the exported map when it is shown
+  const mapLegend = useCallback((): MapSvgInput['legend'] => {
+    const dossier = useDossierStore.getState().currentDossier;
+    return dossier?.options?.showLegend && dossier.legend
+      ? { title: t('dossier.legend.title'), entries: dossier.legend }
+      : undefined;
+  }, [t]);
+
   // The map as on screen, in SVG: basemap as an image, the rest as vectors
   const handleExportSvg = useCallback(async () => {
     const map = mapRef.current;
@@ -910,13 +1051,13 @@ export function MapView() {
         { markers: markersRef.current, clusters: clusterMarkersRef.current, linkLabels: linkLabelMarkersRef.current },
         { anonymous: anonymousMode, hideMedia },
       );
-      downloadBlob(new Blob([buildMapSVG(input)], { type: 'image/svg+xml' }), `${mapExportBaseName()}.svg`);
+      downloadBlob(new Blob([buildMapSVG({ ...input, legend: mapLegend() })], { type: 'image/svg+xml' }), `${mapExportBaseName()}.svg`);
       emitExport('map-svg');
     } catch (err) {
       console.error('Map SVG export failed:', err);
       toast.error(t('map.exportError'));
     }
-  }, [anonymousMode, hideMedia, mapExportBaseName, t]);
+  }, [anonymousMode, hideMedia, mapExportBaseName, mapLegend, t]);
 
   // The synthesis captures the map in SVG, framed on the places shown (the
   // elements outside its scope are hidden by then, so these are its places),
@@ -957,7 +1098,7 @@ export function MapView() {
           { markers: markersRef.current, clusters: clusterMarkersRef.current, linkLabels: linkLabelMarkersRef.current },
           { anonymous: anonymousMode, hideMedia },
         );
-        return { format: 'svg', data: buildMapSVG(input) };
+        return { format: 'svg', data: buildMapSVG({ ...input, legend: mapLegend() }) };
       } catch (err) {
         console.warn('Map capture failed:', err);
         return null;
@@ -965,7 +1106,7 @@ export function MapView() {
         setCaptureUnclustered(false);
       }
     };
-  }, [geoElements, anonymousMode, hideMedia]);
+  }, [geoElements, anonymousMode, hideMedia, mapLegend]);
   useEffect(() => {
     registerCaptureHandler('map', () => captureSvgRef.current());
     return () => unregisterCaptureHandler('map');
@@ -1022,6 +1163,24 @@ export function MapView() {
     return () => window.removeEventListener('map:flyToPolygon', handler);
   }, []);
 
+  // ── Edit a zone's outline on the map (detail panel, element menu) ──
+  // The double-click on a zone does the same; event-sourced zones excepted
+  const startZoneEdit = useCallback((elementId: string) => {
+    const el = useDossierStore.getState().elements.find((e) => e.id === elementId);
+    if (!el?.geo || !isGeoPolygon(el.geo) || eventZoneIds.has(elementId)) return;
+    setIsDrawingZone(false);
+    setEditingZoneId(elementId);
+    window.dispatchEvent(new CustomEvent('map:flyToPolygon', { detail: { coordinates: el.geo.coordinates } }));
+  }, [eventZoneIds]);
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const elementId = (e as CustomEvent).detail?.elementId as string | undefined;
+      if (elementId) startZoneEdit(elementId);
+    };
+    window.addEventListener('map:editZone', handler);
+    return () => window.removeEventListener('map:editZone', handler);
+  }, [startZoneEdit]);
+
   // ── Listen for flyToElement events (from search modal) ──────────────
   useEffect(() => {
     const handler = (e: Event) => {
@@ -1052,8 +1211,18 @@ export function MapView() {
     return () => window.removeEventListener('map:fitElements', handler);
   }, [geoElements]);
 
+  // ── A view opened while the map shows: go to its framing ──────────────
+  const pendingMapCamera = useViewStore((s) => s.pendingMapCamera);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!pendingMapCamera || !map) return;
+    useViewStore.getState().clearPendingMapCamera();
+    didAutoZoomRef.current = true;
+    const { lng, lat, zoom, pitch, bearing } = pendingMapCamera;
+    map.jumpTo({ center: [lng, lat], zoom, pitch, bearing });
+  }, [pendingMapCamera]);
+
   // ── Auto-zoom to selected elements on mount ──────────────
-  const didAutoZoomRef = useRef(false);
   useEffect(() => {
     if (didAutoZoomRef.current) return;
     const map = mapRef.current;
@@ -1156,63 +1325,6 @@ export function MapView() {
               </button>
             </form>
 
-            {/* Base layer switcher. OpenFreeMap carries a variant dropdown. */}
-            <div className="relative mr-2">
-              <div className="flex items-center border border-border-default rounded overflow-hidden">
-                {BASE_LAYERS.map(layer => (
-                  <Fragment key={layer.id}>
-                    <button
-                      onClick={() => setActiveBaseLayer(layer.id)}
-                      className={`px-2 h-6 text-[10px] ${activeBaseLayer === layer.id ? 'bg-accent text-white' : 'text-text-secondary hover:bg-bg-tertiary'}`}
-                    >
-                      {layer.label}
-                    </button>
-                    {layer.id === 'ofm' && (
-                      <button
-                        ref={ofmMenuButtonRef}
-                        onClick={() => setShowOfmMenu(v => !v)}
-                        title={t('map.ofmVariant', 'Variante de rendu')}
-                        className={`h-6 px-1 border-r border-border-default ${activeBaseLayer === 'ofm' ? 'bg-accent text-white' : 'text-text-secondary hover:bg-bg-tertiary'}`}
-                      >
-                        <ChevronDown size={10} />
-                      </button>
-                    )}
-                  </Fragment>
-                ))}
-              </div>
-              <DropdownPortal anchorRef={ofmMenuButtonRef} isOpen={showOfmMenu} onClose={closeOfmMenu} className="min-w-[130px]">
-                    {OFM_VARIANTS.map(({ id, labelKey, fallback }) => (
-                      <button
-                        key={id}
-                        onClick={() => { setOfmVariant(id); setShowOfmMenu(false); }}
-                        className={`w-full px-3 py-1.5 text-xs text-left hover:bg-bg-tertiary ${ofmVariant === id ? 'font-medium text-text-primary' : 'text-text-secondary'}`}
-                      >
-                        {t(labelKey, fallback)}
-                      </button>
-                    ))}
-              </DropdownPortal>
-            </div>
-
-            {/* 3D toggle */}
-            <button
-              onClick={() => setIs3D(v => !v)}
-              className={`px-2 h-6 text-[10px] flex items-center gap-1 border border-border-default rounded mr-2 ${is3D ? 'bg-accent text-white' : 'text-text-secondary hover:bg-bg-tertiary'}`}
-              title={t('map.toggle3D')}
-            >
-              {is3D ? <Globe size={11} /> : <MapIcon size={11} />}
-              3D
-            </button>
-
-            {/* 3D buildings toggle */}
-            <button
-              onClick={() => setShow3DBuildings(v => !v)}
-              className={`px-2 h-6 text-[10px] flex items-center gap-1 border border-border-default rounded mr-2 ${show3DBuildings ? 'bg-accent text-white' : 'text-text-secondary hover:bg-bg-tertiary'}`}
-              title={t('map.toggle3DBuildings')}
-            >
-              <Building size={11} />
-              {t('map.buildings')}
-            </button>
-
             {/* Draw zone button with shape dropdown */}
             <div className="relative mr-2">
               <div className="flex items-center">
@@ -1252,30 +1364,6 @@ export function MapView() {
                     </button>
                   ))}
               </DropdownPortal>
-            </div>
-
-            {/* Density overlay, fed by the elements shown or by their events */}
-            <div className="flex items-center mr-2">
-              <button
-                onClick={() => useUIStore.setState((s) => ({ mapHeatmap: !s.mapHeatmap }))}
-                className={`px-2 h-6 text-[10px] flex items-center gap-1 border border-border-default ${showDensity ? 'rounded-l bg-accent text-white' : 'rounded text-text-secondary hover:bg-bg-tertiary'}`}
-                title={t('map.densityHint', 'Densité au lieu des marqueurs')}
-              >
-                <Flame size={11} />
-                {t('map.density', 'Densité')}
-              </button>
-              {showDensity && (['elements', 'events'] as const).map((src, i) => (
-                <button
-                  key={src}
-                  onClick={() => useUIStore.setState({ mapHeatmapSource: src })}
-                  title={src === 'elements'
-                    ? t('map.densityElementsHint', 'Un point par élément affiché')
-                    : t('map.densityEventsHint', 'Un point par événement localisé : un élément très actif pèse plus')}
-                  className={`px-2 h-6 text-[10px] border border-l-0 border-border-default ${i === 1 ? 'rounded-r' : ''} ${densitySource === src ? 'bg-bg-tertiary text-text-primary font-medium' : 'text-text-secondary hover:bg-bg-tertiary'}`}
-                >
-                  {src === 'elements' ? t('map.densityElements', 'Éléments') : t('map.densityEvents', 'Événements')}
-                </button>
-              ))}
             </div>
 
             {/* Temporal mode toggle */}
@@ -1373,7 +1461,18 @@ export function MapView() {
       )}
 
       {/* Map container */}
-      <div ref={mapContainerRef} className="flex-1" style={{ isolation: 'isolate' }} data-report-capture="map" />
+      <div className="flex-1 relative min-h-0">
+        <div ref={mapContainerRef} className="h-full w-full" style={{ isolation: 'isolate' }} data-report-capture="map" />
+        <CanvasLegend />
+        {/* Empty state: a discreet hint, the map stays usable (place search,
+            right-click, drawing a zone); gone while a zone is being drawn */}
+        {showEmptyState && !isDrawingZone && (
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 z-10 pointer-events-none flex items-center gap-1 px-2 py-0.5 bg-bg-primary/90 border border-border-default rounded text-xs text-text-tertiary whitespace-nowrap">
+            <MapPin size={12} />
+            {t('map.noGeoElements')}
+          </div>
+        )}
+      </div>
 
       {/* Density legend: the colour scale, and the intensity when it saturates
           (or stays too faint) on a dossier */}
@@ -1413,14 +1512,6 @@ export function MapView() {
         </div>
       )}
 
-      {/* Empty state overlay */}
-      {showEmptyState && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-bg-secondary/90 z-10">
-          <MapPin size={48} className="text-text-tertiary mb-4" />
-          <p className="text-sm text-text-secondary">{t('map.noGeoElements')}</p>
-          <p className="text-xs text-text-tertiary mt-2">{t('map.addLocation')}</p>
-        </div>
-      )}
 
       {/* Zone polygon layers */}
       <ZoneLayers
@@ -1486,12 +1577,27 @@ export function MapView() {
       )}
 
       {/* Custom styles */}
+      {linkMenu && (
+        <MapLinkMenu key={linkMenu.key} x={linkMenu.x} y={linkMenu.y} linkId={linkMenu.linkId} onClose={closeLinkMenu} />
+      )}
+      {mapMenu && (
+        <ContextMenuShell
+          key={mapMenu.key}
+          x={mapMenu.x}
+          y={mapMenu.y}
+          onClose={closeMapMenu}
+          sections={[createHereItems(mapMenu.lng, mapMenu.lat)]}
+        />
+      )}
       {elementMenu && (
         <MapElementMenu
           key={elementMenu.key}
           x={elementMenu.x}
           y={elementMenu.y}
           elementId={elementMenu.elementId}
+          onDelete={writable ? handleDeleteSelected : undefined}
+          onEditZone={writable && !eventZoneIds.has(elementMenu.elementId) ? startZoneEdit : undefined}
+          createHere={elementMenu.at ? createHereItems(elementMenu.at.lng, elementMenu.at.lat) : undefined}
           onClose={closeElementMenu}
         />
       )}
@@ -1535,6 +1641,10 @@ export function MapView() {
         .cluster-small { font-size: 12px; }
         .cluster-medium { font-size: 13px; }
         .cluster-large { font-size: 14px; }
+        .link-label-overlay.selected {
+          border-color: var(--color-accent, #e07a5f);
+          box-shadow: 0 0 0 1px var(--color-accent, #e07a5f);
+        }
         .link-label-overlay {
           background: var(--color-bg-primary, #ffffff);
           border: 1px solid var(--color-border-strong, #d4cec4);

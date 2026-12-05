@@ -1,10 +1,11 @@
 import { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2, ChevronUp, ChevronDown } from 'lucide-react';
-import { Modal, Button, Input, IconButton, IconPicker } from '../common';
+import { Modal, Button, Input, IconButton, IconPicker, ColorSwatches } from '../common';
 import { useTagSetStore, useUIStore, useDossierStore, useHistoryStore } from '../../stores';
 import { planTagSetApply } from '../../services/tagSetApply';
 import type { TagSet, SuggestedProperty, ElementShape, PropertyType } from '../../types';
+import { ICON_COLORS as COLOR_OPTIONS } from '../../types';
 import { useShallow } from 'zustand/react/shallow';
 
 interface TagSetEditorModalProps {
@@ -44,19 +45,6 @@ function suggestsLinkType(key: string): boolean {
   return linkKeywords.some(kw => lower.includes(kw));
 }
 
-const COLOR_OPTIONS = [
-  '#3b82f6', // Blue
-  '#8b5cf6', // Violet
-  '#ec4899', // Pink
-  '#ef4444', // Red
-  '#f97316', // Orange
-  '#f59e0b', // Amber
-  '#22c55e', // Green
-  '#14b8a6', // Teal
-  '#06b6d4', // Cyan
-  '#6366f1', // Indigo
-  '#64748b', // Slate
-];
 
 export function TagSetEditorModal({ isOpen, onClose, tagSet }: TagSetEditorModalProps) {
   const { t } = useTranslation(['modals', 'common']);
@@ -70,6 +58,7 @@ export function TagSetEditorModal({ isOpen, onClose, tagSet }: TagSetEditorModal
   const [color, setColor] = useState(tagSet?.defaultVisual.color || null);
   const [shape, setShape] = useState<ElementShape | null>(tagSet?.defaultVisual.shape || null);
   const [icon, setIcon] = useState<string | null>(tagSet?.defaultVisual.icon || null);
+  const [iconColor, setIconColor] = useState<string | null>(tagSet?.defaultVisual.iconColor ?? null);
   const [properties, setProperties] = useState<SuggestedProperty[]>(
     tagSet?.suggestedProperties || []
   );
@@ -85,9 +74,9 @@ export function TagSetEditorModal({ isOpen, onClose, tagSet }: TagSetEditorModal
   const [applyProgress, setApplyProgress] = useState<{ done: number; total: number } | null>(null);
   const applyPlan = useMemo(
     () => (isEditing && tagSet && currentDossier
-      ? planTagSetApply(elements, tagSet.name, { color, shape, icon }, properties)
+      ? planTagSetApply(elements, tagSet.name, { color, shape, icon, iconColor }, properties)
       : null),
-    [isEditing, tagSet, currentDossier, elements, color, shape, icon, properties]
+    [isEditing, tagSet, currentDossier, elements, color, shape, icon, iconColor, properties]
   );
 
   const nameError = useMemo(() => {
@@ -156,7 +145,7 @@ export function TagSetEditorModal({ isOpen, onClose, tagSet }: TagSetEditorModal
         await update(tagSet.id, {
           name: name.trim(),
           description: description.trim(),
-          defaultVisual: { color, shape, icon },
+          defaultVisual: { color, shape, icon, iconColor },
           suggestedProperties: properties,
         });
         await applyToDossier();
@@ -165,7 +154,7 @@ export function TagSetEditorModal({ isOpen, onClose, tagSet }: TagSetEditorModal
         await create({
           name: name.trim(),
           description: description.trim(),
-          defaultVisual: { color, shape, icon },
+          defaultVisual: { color, shape, icon, iconColor },
           suggestedProperties: properties,
           isBuiltIn: false,
         });
@@ -186,6 +175,7 @@ export function TagSetEditorModal({ isOpen, onClose, tagSet }: TagSetEditorModal
     color,
     shape,
     icon,
+    iconColor,
     properties,
     update,
     create,
@@ -324,54 +314,14 @@ export function TagSetEditorModal({ isOpen, onClose, tagSet }: TagSetEditorModal
           {/* Color picker */}
           <div className="flex items-center gap-2">
             <span className="text-xs text-text-tertiary w-16">{t('tagSetEditor.colorOption')}</span>
-            <div className="flex gap-1 flex-wrap">
-              <button
-                onClick={() => setColor(null)}
-                className={`w-6 h-6 rounded border ${
-                  color === null
-                    ? 'border-accent ring-2 ring-accent/30'
-                    : 'border-border-default'
-                } bg-bg-tertiary flex items-center justify-center text-xs text-text-tertiary`}
-                title={t('tagSetEditor.noneOption')}
-              >
-                ×
-              </button>
-              {COLOR_OPTIONS.map((c) => (
-                <button
-                  key={c}
-                  onClick={() => setColor(c)}
-                  className={`w-6 h-6 rounded border ${
-                    color === c
-                      ? 'border-accent ring-2 ring-accent/30'
-                      : 'border-border-default'
-                  }`}
-                  style={{ backgroundColor: c }}
-                  title={c}
-                />
-              ))}
-              {/* Free colour: any shade, outlined like the palette when chosen */}
-              <label
-                className={`relative w-6 h-6 rounded border overflow-hidden cursor-pointer ${
-                  color !== null && !COLOR_OPTIONS.includes(color)
-                    ? 'border-accent ring-2 ring-accent/30'
-                    : 'border-border-default'
-                }`}
-                style={{ backgroundColor: color !== null && !COLOR_OPTIONS.includes(color) ? color : undefined }}
-                title={t('tagSetEditor.customColor')}
-              >
-                {(color === null || COLOR_OPTIONS.includes(color)) && (
-                  <Plus size={12} className="absolute inset-0 m-auto text-text-tertiary pointer-events-none" />
-                )}
-                <input
-                  type="color"
-                  value={color ?? '#64748b'}
-                  onChange={(e) => setColor(e.target.value)}
-                  aria-label={t('tagSetEditor.customColor')}
-                  data-testid="tagset-custom-color"
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                />
-              </label>
-            </div>
+            <ColorSwatches
+              value={color}
+              onChange={setColor}
+              colors={COLOR_OPTIONS}
+              noneLabel={t('tagSetEditor.noneOption')}
+              customLabel={t('tagSetEditor.customColor')}
+              testId="tagset-color"
+            />
           </div>
 
           {/* Shape picker */}
@@ -398,6 +348,21 @@ export function TagSetEditorModal({ isOpen, onClose, tagSet }: TagSetEditorModal
               <IconPicker value={icon} onChange={setIcon} />
             </div>
           </div>
+
+          {/* Icon colour: shown when the element is displayed as its icon */}
+          {icon && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-text-tertiary w-16">{t('tagSetEditor.iconColorOption')}</span>
+              <ColorSwatches
+                value={iconColor}
+                onChange={setIconColor}
+                colors={COLOR_OPTIONS}
+                noneLabel={t('tagSetEditor.autoOption')}
+                customLabel={t('tagSetEditor.customColor')}
+                testId="tagset-icon-color"
+              />
+            </div>
+          )}
         </div>
 
         {/* Suggested Properties */}

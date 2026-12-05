@@ -2,6 +2,7 @@ import { useDossierStore, useHistoryStore } from '../stores';
 import type { Element } from '../types';
 import { computeElementDimensions } from './elementDimensions';
 import { buildDegreeMap, scaleByDegree } from './degreeSize';
+import { displayedIcon } from './elementIcon';
 
 /**
  * Elements a new group can take: top-level, non-group elements. Groups are a
@@ -38,7 +39,9 @@ function memberBoxes(members: Element[], unnamedLabel: string): MemberBox[] {
   const degreeMap = currentDossier?.settings?.sizeByDegree ? buildDegreeMap(links) : null;
   return members.map((el) => {
     const firstAssetId = el.assetIds?.[0];
-    const hasImage = Boolean(firstAssetId && thumbnails.get(firstAssetId)) && el.visual.hideMedia !== true;
+    // Drawn as its icon: the footprint of an image
+    const hasImage = (Boolean(firstAssetId && thumbnails.get(firstAssetId)) && el.visual.hideMedia !== true)
+      || displayedIcon(el, currentDossier?.settings?.showTagIcons) !== null;
     const shown = degreeMap ? scaleByDegree(el, degreeMap.get(el.id) ?? 0, hasImage) : el;
     const { width, height } = computeElementDimensions(shown.visual, el.label || unnamedLabel, hasImage);
     const tipX = shown.visual.shape === 'diamond' ? width * (Math.SQRT2 - 1) / 2 : 0;

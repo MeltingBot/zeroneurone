@@ -214,3 +214,16 @@ describe('elementMapper — source time zone across peers', () => {
     expect(yMapToElement(remote.getMap('elements').get('el-1') as Y.Map<any>).properties[0]).not.toHaveProperty('timeZone');
   });
 });
+
+describe('elementMapper — icon colour across peers', () => {
+  it('keeps the icon and its colour, on create and on update', () => {
+    const doc = new Y.Doc();
+    const map = doc.getMap<Y.Map<unknown>>('elements');
+    const ymap = elementToYMap(makeElement({ visual: { ...DEFAULT_ELEMENT_VISUAL, icon: 'User', iconColor: '#dc2626' } }));
+    map.set('el-1', ymap);
+    expect(yMapToElement(ymap).visual).toMatchObject({ icon: 'User', iconColor: '#dc2626' });
+
+    updateElementYMap(ymap, { visual: { iconColor: '#2563eb' } }, doc);
+    expect(yMapToElement(ymap).visual).toMatchObject({ icon: 'User', iconColor: '#2563eb' });
+  });
+});

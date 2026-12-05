@@ -387,7 +387,9 @@ export async function renderReportDocx(input: DocxReportInput): Promise<Blob> {
     graph: async () => {
       if (!options.canvasScreenshot) return [];
       const image = await captureParagraph(options.canvasScreenshot, 'png');
-      return image ? [heading(t('graphView'), 1), image] : [];
+      if (!image) return [];
+      const legend = options.canvasLegendSvg ? await captureParagraph(options.canvasLegendSvg, 'svg') : null;
+      return legend ? [heading(t('graphView'), 1), image, legend] : [heading(t('graphView'), 1), image];
     },
     map: async () => {
       if (!options.mapSvg) return [];

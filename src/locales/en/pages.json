@@ -131,7 +131,8 @@
       "hideMinimap": "Hide minimap",
       "oneElement": "1 element",
       "oneLink": "1 link",
-      "selectedCount": "{{count}} selected"
+      "selectedCount": "{{count}} selected",
+      "legend": "Legend"
     },
     "contextMenu": {
       "addElement": "New element",
@@ -339,13 +340,28 @@
     "closedBanner": "Closed on {{date}} — read-only",
     "undecryptableUpdates": "Unreadable changes: {{count}}. They are kept; see Storage > Maintenance.",
     "popupBlocked": "Popup blocked by the browser",
-    "readOnlyLinkBanner": "Read-only"
+    "readOnlyLinkBanner": "Read-only",
+    "legend": {
+      "title": "Legend",
+      "hide": "Hide legend",
+      "labelPlaceholder": "Meaning",
+      "remove": "Remove",
+      "kind": {
+        "element": "Element",
+        "zone": "Zone",
+        "link": "Link"
+      },
+      "fromTags": "Add from tags ({{count}})",
+      "dropColor": "Drop the colour",
+      "dropShape": "Drop the shape",
+      "dropStyle": "Drop the style",
+      "edit": "Edit the legend"
+    }
   },
   "map": {
     "noGeoElements": "No geolocated elements",
     "offMapLinked": "{{count}} linked element(s) without location",
     "offMapSelectRest": "Select the other {{count}}",
-    "addLocation": "Add coordinates to elements to see them on the map",
     "elementsLocated": "{{count}} element(s) located",
     "elementsLocatedFiltered": "{{kept}} / {{count}} element(s) located",
     "density": "Density",
@@ -390,6 +406,7 @@
     "newZone": "New zone",
     "deleteSelection": "Delete selection",
     "editZone": "Edit shape",
+    "editGeoJson": "Edit as GeoJSON",
     "geometry": "Geometry",
     "viewOnMap": "View on map",
     "geoJsonSave": "Apply",

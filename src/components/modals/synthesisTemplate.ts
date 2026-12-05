@@ -9,7 +9,7 @@ import type { CaptureView } from './synthesisCapture';
 const TEMPLATE_KEY = 'zn:synthesis:template';
 
 /** Options a template holds */
-export type TemplateOptions = Omit<ReportOptions, 'title' | 'sectionOrder' | 'primaryElementIds' | 'canvasScreenshot' | 'mapSvg' | 'timelineSvg'>;
+export type TemplateOptions = Omit<ReportOptions, 'title' | 'sectionOrder' | 'primaryElementIds' | 'canvasScreenshot' | 'mapSvg' | 'timelineSvg' | 'canvasLegendSvg'>;
 
 export interface SynthesisTemplate {
   options: TemplateOptions;

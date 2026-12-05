@@ -131,7 +131,8 @@
       "hideMinimap": "Ocultar minimapa",
       "oneElement": "1 elemento",
       "oneLink": "1 enlace",
-      "selectedCount": "{{count}} seleccionados"
+      "selectedCount": "{{count}} seleccionados",
+      "legend": "Leyenda"
     },
     "contextMenu": {
       "addElement": "Nuevo elemento",
@@ -339,13 +340,28 @@
     "closedBanner": "Cerrado el {{date}} — solo lectura",
     "undecryptableUpdates": "Cambios ilegibles: {{count}}. Se conservan; ver Almacenamiento > Mantenimiento.",
     "popupBlocked": "Ventana emergente bloqueada por el navegador",
-    "readOnlyLinkBanner": "Solo lectura"
+    "readOnlyLinkBanner": "Solo lectura",
+    "legend": {
+      "title": "Leyenda",
+      "hide": "Ocultar leyenda",
+      "labelPlaceholder": "Significado",
+      "remove": "Quitar",
+      "kind": {
+        "element": "Elemento",
+        "zone": "Zona",
+        "link": "Enlace"
+      },
+      "fromTags": "Añadir desde las etiquetas ({{count}})",
+      "dropColor": "Quitar el color",
+      "dropShape": "Quitar la forma",
+      "dropStyle": "Quitar el estilo",
+      "edit": "Editar la leyenda"
+    }
   },
   "map": {
     "noGeoElements": "Ningún elemento geolocalizado",
     "offMapLinked": "{{count}} elemento(s) vinculado(s) sin ubicación",
     "offMapSelectRest": "Seleccionar los otros {{count}}",
-    "addLocation": "Añada coordenadas a los elementos para verlos en el mapa",
     "elementsLocated": "{{count}} elemento(s) localizado(s)",
     "elementsLocatedFiltered": "{{kept}} / {{count}} elemento(s) localizado(s)",
     "density": "Densidad",
@@ -387,6 +403,7 @@
     "newZone": "Nueva zona",
     "deleteSelection": "Eliminar selección",
     "editZone": "Editar forma",
+    "editGeoJson": "Editar como GeoJSON",
     "geometry": "Geometría",
     "viewOnMap": "Ver en el mapa",
     "geoJsonSave": "Aplicar",

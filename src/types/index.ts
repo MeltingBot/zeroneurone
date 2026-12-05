@@ -166,6 +166,8 @@ export interface TagSetDefaultVisual {
   color: string | null;
   shape: ElementShape | null;
   icon: string | null;
+  /** Colour of the icon when the element is shown as its icon; null or absent: automatic */
+  iconColor?: string | null;
 }
 
 /** TagSet - reusable tag definition with suggested properties */
@@ -202,6 +204,8 @@ export interface ElementVisual {
   shape: ElementShape;
   size: ElementSize;
   icon: string | null;
+  /** Colour of the icon when the element is shown as its icon (copied with the icon from the tag); null or absent: automatic */
+  iconColor?: string | null;
   image: AssetId | null;
   /** Hide attached media on the canvas node, showing only the label (media stays attached) */
   hideMedia?: boolean;
@@ -337,6 +341,28 @@ export interface Dossier {
   dismissedSuggestions?: string[];
   /** Per-dossier options, shared through the Y.Doc meta map as one object. */
   options?: DossierOptions;
+  /**
+   * Legend of the dossier: what the user means by a colour, a shape or a link
+   * style. Shared through the Y.Doc meta map under its own key.
+   */
+  legend?: LegendEntry[];
+}
+
+/**
+ * One legend line: a visual of elements (colour and/or shape), of map zones
+ * (their colour) or of links (colour and/or style), as stored on them, and its
+ * meaning. A part left out means any: a colour alone stands for that colour
+ * whatever the shape.
+ */
+export interface LegendEntry {
+  target: 'element' | 'zone' | 'link';
+  /** Hex or theme variable */
+  color?: string;
+  /** Elements only */
+  shape?: ElementShape;
+  /** Links only */
+  style?: LinkStyle;
+  label: string;
 }
 
 /** Per-dossier options. Each one is optional: absent = default behaviour. */
@@ -347,6 +373,8 @@ export interface DossierOptions {
   blurMediaOnOpen?: boolean;
   /** Link labels wrap past this many characters (at spaces); absent = one line. */
   linkLabelWrap?: number;
+  /** Legend box shown on the canvas, and drawn in the exports. */
+  showLegend?: boolean;
 }
 
 export interface DossierSettings {
@@ -377,6 +405,8 @@ export interface DossierSettings {
   showLinkFiles?: boolean;
   /** Elements drawn larger the more links they have (display only, this device). */
   sizeByDegree?: boolean;
+  /** Elements drawn as their icon (copied from their main tag), in place of the label or the media (display only, this device). */
+  showTagIcons?: boolean;
   /**
    * Several links between two elements: each drawn (multiple, default), one line for all (single)
    * or one line per direction (directed), as i2's connection multiplicity. Display only.
@@ -549,6 +579,15 @@ export interface Asset {
 // VIEW
 // ============================================================================
 
+/** Where the map looks: centre, zoom, tilt and rotation */
+export interface MapCamera {
+  lng: number;
+  lat: number;
+  zoom: number;
+  pitch: number;
+  bearing: number;
+}
+
 export interface View {
   id: ViewId;
   dossierId: DossierId;
@@ -569,6 +608,8 @@ export interface View {
   hideFilteredOut?: boolean;
   /** Query applied when the view was saved; null: none (absent in views saved before) */
   query?: { text: string; outputMode: 'canvas' | 'table' | 'both' | 'none' } | null;
+  /** Map framing, for a view saved on the map */
+  mapCamera?: MapCamera;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -766,6 +807,21 @@ export const GROUP_TINT = 0.2;
 
 // Saturated colors for nodes - work well on both light and dark backgrounds
 // These use CSS variables to automatically adapt to the current theme
+/** Plain colours: tag families, element icons (written as is in SVG exports and map markers) */
+export const ICON_COLORS = [
+  '#3b82f6', // Blue
+  '#8b5cf6', // Violet
+  '#ec4899', // Pink
+  '#ef4444', // Red
+  '#f97316', // Orange
+  '#f59e0b', // Amber
+  '#22c55e', // Green
+  '#14b8a6', // Teal
+  '#06b6d4', // Cyan
+  '#6366f1', // Indigo
+  '#64748b', // Slate
+];
+
 export const DEFAULT_COLORS = [
   'var(--color-node-yellow)',
   'var(--color-node-pink)',

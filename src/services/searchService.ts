@@ -2,6 +2,8 @@ import MiniSearch from 'minisearch';
 import type { Asset, Comment, Element, Link, SearchDocument, SearchResult, Property } from '../types';
 import { getCountryByCode, getCountryName } from '../data/countries';
 import { useProgressStore } from '../stores/progressStore';
+import { FIELD_BOOST, SEARCH_FIELDS } from './regexSearch';
+import { RegexSearchRunner, type RegexSearchOutcome } from './regexSearchRunner';
 
 /** Activity bar task shown while a large dossier is being indexed */
 export const SEARCH_INDEX_TASK = 'searchIndex';
@@ -26,10 +28,10 @@ class SearchService {
 
   private createIndex(): MiniSearch<SearchDocument> {
     return new MiniSearch<SearchDocument>({
-      fields: ['label', 'notes', 'tags', 'properties', 'extractedText', 'comments', 'events'],
+      fields: [...SEARCH_FIELDS],
       storeFields: ['id', 'type', 'label', 'dossierId'],
       searchOptions: {
-        boost: { label: 3, tags: 2, notes: 1 },
+        boost: FIELD_BOOST,
         fuzzy: 0.2,
         prefix: true,
       },
@@ -46,7 +48,12 @@ class SearchService {
   // re-indexed (a move or a layout re-syncs every element, but changes none
   // of the indexed text). Same object and asset text → skipped outright;
   // otherwise the document content is compared.
-  private indexedFrom = new Map<string, { source: Element | Link; assetText: string; commentText: string; content: string }>();
+  private indexedFrom = new Map<string, { source: Element | Link; assetText: string; commentText: string; content: string; doc: SearchDocument }>();
+  /** Bumped when the indexed documents change: the regex worker then gets them again */
+  private docsVersion = 0;
+  private regexRunner = new RegexSearchRunner();
+  /** Apart from Ctrl+K's: a query's probe and a search do not cancel each other */
+  private probeRunner = new RegexSearchRunner();
 
   /** Bumped by every full load and by clear(): a load that sees another value stops */
   private loadGeneration = 0;
@@ -77,6 +84,7 @@ class SearchService {
       this.index = this.createIndex();
       this.indexedIds.clear();
       this.indexedFrom.clear();
+      this.docsVersion++;
       this.currentDossierId = dossierId;
     }
 
@@ -149,6 +157,7 @@ class SearchService {
       if (!currentIds.has(id)) {
         try { this.index.discard(id); } catch { /* already gone */ }
         this.indexedFrom.delete(id);
+        this.docsVersion++;
       }
     }
 
@@ -182,7 +191,7 @@ class SearchService {
     const content = JSON.stringify(doc);
     const previous = this.indexedFrom.get(doc.id);
     if (previous?.content === content) {
-      this.indexedFrom.set(doc.id, { source, assetText, commentText, content });
+      this.indexedFrom.set(doc.id, { source, assetText, commentText, content, doc });
       return;
     }
     if (previous || this.index.has(doc.id)) {
@@ -193,7 +202,8 @@ class SearchService {
       }
     }
     this.index.add(doc);
-    this.indexedFrom.set(doc.id, { source, assetText, commentText, content });
+    this.indexedFrom.set(doc.id, { source, assetText, commentText, content, doc });
+    this.docsVersion++;
   }
 
   /**
@@ -223,6 +233,25 @@ class SearchService {
   }
 
   /**
+   * Search with a regular expression, which the index cannot answer: every
+   * indexed document is read, in a worker stopped past a delay (an expression
+   * that backtracks without end would otherwise freeze the page).
+   */
+  searchRegex(re: RegExp, limit = 20): Promise<RegexSearchOutcome> {
+    return this.regexRunner.run(() => Array.from(this.indexedFrom.values(), (entry) => entry.doc), this.docsVersion, re, limit);
+  }
+
+  /**
+   * Whether a regex runs within the delay over the dossier's indexed text: a
+   * query (MATCHES), which applies it on the page, tries it here first.
+   * 'cancelled' when a newer probe took its place.
+   */
+  async probeRegex(re: RegExp): Promise<'safe' | 'slow' | 'cancelled'> {
+    const outcome = await this.probeRunner.run(() => Array.from(this.indexedFrom.values(), (entry) => entry.doc), this.docsVersion, re, 1);
+    return outcome.status === 'done' ? 'safe' : outcome.status === 'timeout' ? 'slow' : 'cancelled';
+  }
+
+  /**
    * Get suggestions based on partial query
    */
   suggest(query: string, limit = 5): string[] {
@@ -244,6 +273,9 @@ class SearchService {
     this.index = this.createIndex();
     this.indexedIds.clear();
     this.indexedFrom.clear();
+    this.docsVersion++;
+    this.regexRunner.dispose();
+    this.probeRunner.dispose();
     this.currentDossierId = null;
   }
 

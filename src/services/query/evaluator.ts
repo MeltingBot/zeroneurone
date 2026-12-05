@@ -6,6 +6,7 @@ import { formatEvaluation } from '../../utils/evaluation';
 import { fuzzyMatch } from '../../utils/fuzzyMatch';
 import { parsePropertyDate } from '../../utils/dates';
 import type { QueryNode, QueryCondition, QueryWithin, QueryOperator, QueryValue, QueryResult } from './types';
+import { queryRegex } from './regexes';
 
 // ── Evaluation context ──
 // WITHIN is a global graph predicate: unlike per-item conditions, it needs the
@@ -278,17 +279,9 @@ function matchValue(
   // MATCHES — regex
   if (operator === 'matches') {
     const fStr = toString(fieldValue);
-    let pattern = toString(queryValue);
-    // Strip /.../ wrapper if present
-    if (pattern.startsWith('/') && pattern.endsWith('/')) {
-      pattern = pattern.slice(1, -1);
-    }
-    try {
-      const re = new RegExp(pattern);
-      return re.test(fStr);
-    } catch {
-      return false; // Invalid regex → no match
-    }
+    // Invalid regex → no match
+    const re = queryRegex(toString(queryValue));
+    return re ? re.test(fStr) : false;
   }
 
   return false;

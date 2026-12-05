@@ -1,12 +1,15 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ElementVisual, ElementShape, FontSize } from '../../types';
-import { DEFAULT_COLORS, FONT_SIZE_PX, LINE_WIDTHS } from '../../types';
+import { DEFAULT_COLORS, FONT_SIZE_PX, ICON_COLORS, LINE_WIDTHS } from '../../types';
+import { IconPicker, ColorSwatches } from '../common';
 
 interface VisualEditorProps {
   visual: ElementVisual;
   onChange: (visual: Partial<ElementVisual>) => void;
   hideShape?: boolean;
+  /** No icon choice (annotations, groups: never drawn as an icon) */
+  hideIcon?: boolean;
 }
 
 const SHAPES: ElementShape[] = ['circle', 'square', 'diamond', 'rectangle', 'hexagon'];
@@ -21,7 +24,7 @@ const FONT_SIZES: { value: FontSize; label: string }[] = [
 
 const BORDER_STYLES = ['solid', 'dashed', 'dotted'] as const;
 
-export function VisualEditor({ visual, onChange, hideShape }: VisualEditorProps) {
+export function VisualEditor({ visual, onChange, hideShape, hideIcon }: VisualEditorProps) {
   const { t } = useTranslation('panels');
   const handleColorChange = useCallback(
     (color: string) => {
@@ -239,6 +242,24 @@ export function VisualEditor({ visual, onChange, hideShape }: VisualEditorProps)
             </option>
           ))}
         </select>
+      </div>
+      )}
+
+      {/* Icon: copied from the main tag, drawn in place of the label or media when the display option is on */}
+      {!hideIcon && (
+      <div className="space-y-1.5">
+        <label className="text-xs text-text-tertiary">{t('detail.appearance.icon')}</label>
+        <IconPicker value={visual.icon} onChange={(icon) => onChange({ icon })} />
+        {visual.icon && (
+          <ColorSwatches
+            value={visual.iconColor ?? null}
+            onChange={(iconColor) => onChange({ iconColor })}
+            colors={ICON_COLORS}
+            noneLabel={t('detail.appearance.iconColorAuto')}
+            customLabel={t('detail.appearance.iconColor')}
+            testId="element-icon-color"
+          />
+        )}
       </div>
       )}
     </div>

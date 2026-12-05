@@ -11,6 +11,7 @@
 import type { Node } from '@xyflow/react';
 import type { Element, Link } from '../../../types';
 import { computeElementDimensions } from '../../../utils/elementDimensions';
+import { displayedIcon } from '../../../utils/elementIcon';
 import { getThemeAwareColor } from '../../../utils/themeColors';
 import { buildGrid } from './overviewHitTest';
 import {
@@ -75,6 +76,7 @@ interface NodeData {
   isHighlighted?: boolean;
   isGhost?: boolean;
   thumbnail?: string | null;
+  showTagIcon?: boolean;
   remoteSelectors?: { color: string }[];
 }
 
@@ -119,10 +121,10 @@ function buildRecord(node: Node, dark: boolean, fallbackLabel: string): NodeReco
     };
   }
 
-  const hasThumbnail = Boolean(data.thumbnail) && v.hideMedia !== true;
+  const hasMedia = (Boolean(data.thumbnail) && v.hideMedia !== true) || displayedIcon(el, data.showTagIcon) !== null;
   const dims = measuredW && measuredH
     ? { width: measuredW, height: measuredH }
-    : computeElementDimensions(v, el.label || fallbackLabel, hasThumbnail);
+    : computeElementDimensions(v, el.label || fallbackLabel, hasMedia);
   return {
     dark, measuredW, measuredH,
     shape: SHAPE_CODES[v.shape] ?? SHAPE_RECT,

@@ -334,3 +334,22 @@ describe('reportService — sheets reached from the names, page breaks, files fi
     expect(mdSheet.indexOf('photo.jpg')).toBeLessThan(mdSheet.indexOf('content.identity'));
   });
 });
+
+describe('reportService graph section legend', () => {
+  const dossier = { id: 'd1', name: 'Enquête', createdAt: new Date(), updatedAt: new Date() } as never;
+  const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+  const LEGEND = '<svg xmlns="http://www.w3.org/2000/svg"><text>Suspect</text></svg>';
+
+  it('draws the legend under the graph image', () => {
+    const html = reportService.generate('html', dossier, [], [], [], { ...DEFAULT_REPORT_OPTIONS, canvasScreenshot: PNG, canvasLegendSvg: LEGEND }, 'fr');
+    const image = html.indexOf(PNG);
+    const legend = html.indexOf(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(LEGEND)}`);
+    expect(image).toBeGreaterThan(-1);
+    expect(legend).toBeGreaterThan(image);
+  });
+
+  it('has no legend without the graph image', () => {
+    const html = reportService.generate('html', dossier, [], [], [], { ...DEFAULT_REPORT_OPTIONS, canvasLegendSvg: LEGEND }, 'fr');
+    expect(html).not.toContain(encodeURIComponent(LEGEND));
+  });
+});

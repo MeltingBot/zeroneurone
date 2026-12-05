@@ -61,13 +61,14 @@ Each tag set defines:
 | **Color** | Default color applied to the element: a palette color, or any shade with the **+** box |
 | **Shape** | Default shape (circle, square, diamond, rectangle, hexagon) |
 | **Icon** | Associated icon |
+| **Icon colour** | Colour of the icon when the element is shown as its icon; **Automatic**: dark or light after the element's colour |
 | **Suggested properties** | List of pre-typed properties offered when the tag is applied |
 
-When you apply a tag from a set to an element, its appearance (color, shape) is automatically defined and the suggested properties are offered. Suggested properties are also offered when the tag is added to a link or to the dossier itself (**Detail** tab, with nothing selected).
+When you apply a tag from a set to an element, its appearance (color, shape, icon and icon colour) is automatically defined and the suggested properties are offered. Suggested properties are also offered when the tag is added to a link or to the dossier itself (**Detail** tab, with nothing selected).
 
 **Apply to existing elements**: editing a tag set does not change the elements already carrying it. With a dossier open, the editor offers **Apply to the open dossier**, with two boxes and the number of elements concerned:
 
-- **Appearance**: the set's color, shape and icon, for the elements whose main (first) tag it is. Only the settings the set defines are applied.
+- **Appearance**: the set's color, shape, icon and icon colour, for the elements whose main (first) tag it is. Only the settings the set defines are applied.
 - **Missing properties**: adds, empty, the suggested properties missing from the elements with the tag; values already filled in stay.
 
 A single **Ctrl+Z** undoes it.
@@ -97,6 +98,15 @@ In the **Views** panel, configure tag display:
 | **None** | Tags hidden |
 | **First** | Show only the first tag |
 | **All** | Show all tags |
+
+### Elements Shown as Their Icon
+
+In the **Views** panel, the **Tag icons** option shows each element that has an icon as that icon, in place of its label or media. The element keeps its colour and shape, and its name goes under it. The map has the same option in its display settings.
+
+- The icon and its colour are those of the **main tag** (the first one), copied onto the element when the tag is added, like the colour and shape. They travel with the dossier and are shared in collaboration.
+- Changing a tag set's icon does not change the elements already tagged: use **Apply to the open dossier**, or the element's **Appearance** section (also for a multiple selection), which lets you pick another icon, its colour, or remove it.
+- A **custom icon** shows only on the devices where it was imported. Elsewhere, the element is shown as usual.
+- The option applies to this device. It is kept in the canvas PNG and SVG exports and in the map SVG export.
 
 ---
 

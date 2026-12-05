@@ -21,7 +21,7 @@
       "properties": "Eigenschappen",
       "retention": "Bewaring",
       "evaluation": "Beoordeling van informatie",
-      "options": "Opties"
+      "legend": "Legenda"
     },
     "labels": {
       "name": "Naam",
@@ -71,7 +71,9 @@
       "unusedFiles": "Ongebruikte bestanden",
       "unusedFilesErase": "Wissen",
       "unusedFilesRestore": "Herstellen",
-      "unusedFilesConfirm": "Deze bestanden wissen?"
+      "unusedFilesConfirm": "Deze bestanden wissen?",
+      "showLegend": "Legenda tonen",
+      "editLegend": "Legenda bewerken"
     },
     "placeholders": {
       "name": "Naam van het dossier",
@@ -260,7 +262,10 @@
       "backgroundColor": "Achtergrondkleur",
       "white": "Wit",
       "customBorder": "Aangepaste rand",
-      "borderStyle": "Randstijl"
+      "borderStyle": "Randstijl",
+      "icon": "Pictogram",
+      "iconColor": "Pictogramkleur",
+      "iconColorAuto": "Automatisch"
     },
     "files": {
       "preview": "Voorbeeld",
@@ -430,6 +435,7 @@
     "filterMode": "Canvas filter",
     "tableMode": "Tabel",
     "placeholder": "tag = \"personne\" AND ville = \"Paris\"",
+    "regexTooSlow": "Reguliere expressie te traag, query niet toegepast: {{pattern}}",
     "syntaxHelp": "Syntaxvoorbeelden:",
     "selectField": "Veld...",
     "systemFields": "Systeemvelden",
@@ -595,6 +601,12 @@
   },
   "views": {
     "canvasDisplay": "Weergave op canvas",
+    "mapDisplay": "Weergave op kaart",
+    "mapBasemap": "Basiskaart",
+    "mapRelief": "Reliëf",
+    "mapMarkerLabels": "Markeringsnamen",
+    "mapLinks": "Koppelingen",
+    "mapLinkLabels": "Koppelingslabels",
     "tags": "Tags",
     "tagSize": "Grootte:",
     "tagModes": {
@@ -646,7 +658,10 @@
     "savedPositions": "Opgeslagen posities",
     "deleteView": "Weergave verwijderen",
     "activeView": "Actieve weergave. Filters en weergave hersteld.",
-    "positionsRestored": "Posities van {{count}} elementen hersteld."
+    "positionsRestored": "Posities van {{count}} elementen hersteld.",
+    "dossierSharedHint": "Gedeeld met de medewerkers en meegenomen in de exports",
+    "linkWriting": "Pijl en labels",
+    "tagIcons": "Tagpictogrammen"
   },
   "assets": {
     "drop": "Sleep bestanden",

@@ -131,7 +131,8 @@
       "hideMinimap": "Minimap ausblenden",
       "oneElement": "1 Element",
       "oneLink": "1 Verbindung",
-      "selectedCount": "{{count}} ausgewählt"
+      "selectedCount": "{{count}} ausgewählt",
+      "legend": "Legende"
     },
     "contextMenu": {
       "addElement": "Neues Element",
@@ -339,13 +340,28 @@
     "closedBanner": "Abgeschlossen am {{date}} — schreibgeschützt",
     "undecryptableUpdates": "Unlesbare Änderungen: {{count}}. Sie bleiben erhalten; siehe Speicher > Wartung.",
     "popupBlocked": "Popup vom Browser blockiert",
-    "readOnlyLinkBanner": "Nur lesen"
+    "readOnlyLinkBanner": "Nur lesen",
+    "legend": {
+      "title": "Legende",
+      "hide": "Legende ausblenden",
+      "labelPlaceholder": "Bedeutung",
+      "remove": "Entfernen",
+      "kind": {
+        "element": "Element",
+        "zone": "Zone",
+        "link": "Verbindung"
+      },
+      "fromTags": "Aus Tags hinzufügen ({{count}})",
+      "dropColor": "Farbe entfernen",
+      "dropShape": "Form entfernen",
+      "dropStyle": "Stil entfernen",
+      "edit": "Legende bearbeiten"
+    }
   },
   "map": {
     "noGeoElements": "Keine geolokalisierte Elemente",
     "offMapLinked": "{{count}} verknüpfte(s) Element(e) ohne Position",
     "offMapSelectRest": "Die übrigen {{count}} auswählen",
-    "addLocation": "Fügen Sie Koordinaten zu Elementen hinzu, um sie auf der Karte zu sehen",
     "elementsLocated": "{{count}} Element(e) lokalisiert",
     "elementsLocatedFiltered": "{{kept}} / {{count}} Element(e) lokalisiert",
     "density": "Dichte",
@@ -387,6 +403,7 @@
     "newZone": "Neue Zone",
     "deleteSelection": "Auswahl löschen",
     "editZone": "Form bearbeiten",
+    "editGeoJson": "Als GeoJSON bearbeiten",
     "geometry": "Geometrie",
     "viewOnMap": "Auf Karte anzeigen",
     "geoJsonSave": "Anwenden",

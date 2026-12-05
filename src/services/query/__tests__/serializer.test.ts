@@ -79,6 +79,10 @@ describe('serializer — simple conditions', () => {
   it('MATCHES regex', () => {
     roundTrip('"Numero SIREN" MATCHES /^[0-9]{9}$/', '"Numero SIREN" MATCHES /^[0-9]{9}$/');
   });
+
+  it('MATCHES regex with the i flag', () => {
+    roundTrip('label MATCHES /^jean/i', 'label MATCHES /^jean/i');
+  });
 });
 
 // ── Quoted fields ──

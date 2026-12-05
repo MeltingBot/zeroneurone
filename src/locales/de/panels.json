@@ -21,7 +21,7 @@
       "properties": "Eigenschaften",
       "retention": "Aufbewahrung",
       "evaluation": "Informationsbewertung",
-      "options": "Optionen"
+      "legend": "Legende"
     },
     "labels": {
       "name": "Name",
@@ -71,7 +71,9 @@
       "unusedFiles": "Ungenutzte Dateien",
       "unusedFilesErase": "Löschen",
       "unusedFilesRestore": "Wiederherstellen",
-      "unusedFilesConfirm": "Diese Dateien löschen?"
+      "unusedFilesConfirm": "Diese Dateien löschen?",
+      "showLegend": "Legende anzeigen",
+      "editLegend": "Legende bearbeiten"
     },
     "placeholders": {
       "name": "Name der Akte",
@@ -260,7 +262,10 @@
       "backgroundColor": "Hintergrundfarbe",
       "white": "Weiß",
       "customBorder": "Benutzerdefinierter Rahmen",
-      "borderStyle": "Rahmenstil"
+      "borderStyle": "Rahmenstil",
+      "icon": "Symbol",
+      "iconColor": "Symbolfarbe",
+      "iconColorAuto": "Automatisch"
     },
     "files": {
       "preview": "Vorschau",
@@ -430,6 +435,7 @@
     "filterMode": "Canvas-Filter",
     "tableMode": "Tabelle",
     "placeholder": "tag = \"personne\" AND ville = \"Paris\"",
+    "regexTooSlow": "Regulärer Ausdruck zu langsam, Abfrage nicht angewendet: {{pattern}}",
     "syntaxHelp": "Syntaxbeispiele:",
     "selectField": "Feld...",
     "systemFields": "Systemfelder",
@@ -595,6 +601,12 @@
   },
   "views": {
     "canvasDisplay": "Anzeige auf der Arbeitsfläche",
+    "mapDisplay": "Anzeige auf der Karte",
+    "mapBasemap": "Hintergrundkarte",
+    "mapRelief": "Relief",
+    "mapMarkerLabels": "Markernamen",
+    "mapLinks": "Verbindungen",
+    "mapLinkLabels": "Verbindungsbeschriftungen",
     "tags": "Tags",
     "tagSize": "Größe:",
     "tagModes": {
@@ -646,7 +658,10 @@
     "savedPositions": "Gespeicherte Positionen",
     "deleteView": "Ansicht löschen",
     "activeView": "Aktive Ansicht. Filter und Ansicht wiederhergestellt.",
-    "positionsRestored": "Positionen von {{count}} Elementen wiederhergestellt."
+    "positionsRestored": "Positionen von {{count}} Elementen wiederhergestellt.",
+    "dossierSharedHint": "Mit den Mitwirkenden geteilt und in die Exporte übernommen",
+    "linkWriting": "Pfeil und Beschriftungen",
+    "tagIcons": "Tag-Symbole"
   },
   "assets": {
     "drop": "Dateien ablegen",

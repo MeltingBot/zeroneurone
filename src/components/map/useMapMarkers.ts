@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { markerShape, markerShapeSvg } from './markerShape';
 import type { TFunction } from 'i18next';
 import * as maplibregl from 'maplibre-gl';
 import Supercluster from 'supercluster';
 
-import { useDossierStore, useSelectionStore } from '../../stores';
+import { useCustomIconStore, useDossierStore, useSelectionStore } from '../../stores';
+import { displayedIcon, elementIconColor, iconSvgMarkup } from '../../utils/elementIcon';
 import type { useHistoryStore } from '../../stores/historyStore';
 import type { Element, GeoData } from '../../types';
 import { escapeHtml, safeColor, safeDataImageUrl } from '../../utils/escapeHtml';
@@ -12,6 +14,10 @@ import type { TemporalEventSummary } from '../../utils/temporalUtils';
 import { resolveCssColor } from './ZoneLayers';
 import { breadcrumbSize, computeSpiderfyOffsets, spreadAround } from './mapGeometry';
 import type { ClusterMeta, ClusterState, EventPopoverHandlers, MapGeoElement, MapRef, MarkerMapRef } from './mapHookTypes';
+
+/** Side of a marker's shape, and of one holding the element's icon */
+const DOT_MARKER_SIZE = 16;
+const ICON_MARKER_SIZE = 28;
 
 type DossierStore = ReturnType<typeof useDossierStore.getState>;
 type SelectionStore = ReturnType<typeof useSelectionStore.getState>;
@@ -57,11 +63,17 @@ export interface MapMarkersParams {
   /** Every marker on its own, none gathered in a cluster (synthesis capture) */
   unclustered: boolean;
   anonymousMode: boolean;
+  /** Names under the markers; a selected marker keeps its own */
+  showLabels: boolean;
+  /** Elements drawn as their icon, in a larger shape, in place of their image */
+  showTagIcons: boolean;
   hideMedia: boolean;
   showCommentBadges: boolean;
   clusteringVersion: number;
   setClusteringVersion: Dispatch<SetStateAction<number>>;
   setDraggedPositions: Dispatch<SetStateAction<Map<string, GeoData>>>;
+  /** Moves the dragged element's links along with its marker (see useMapLinkLayers) */
+  linkDragPreviewRef: RefObject<(elementId: string, dLng: number, dLat: number) => void>;
   selectElement: SelectionStore['selectElement'];
   setFocusedEventId: SelectionStore['setFocusedEventId'];
   updateElement: DossierStore['updateElement'];
@@ -106,11 +118,14 @@ export function useMapMarkers({
   showDensity,
   unclustered,
   anonymousMode,
+  showLabels,
+  showTagIcons,
   hideMedia,
   showCommentBadges,
   clusteringVersion,
   setClusteringVersion,
   setDraggedPositions,
+  linkDragPreviewRef,
   selectElement,
   setFocusedEventId,
   updateElement,
@@ -123,9 +138,21 @@ export function useMapMarkers({
     return assetMap.get(firstAssetId) ?? null;
   }, [assetMap]);
 
+  // Custom icons load after the map: redraw the markers once they are there
+  const customIcons = useCustomIconStore((state) => state.icons);
+  /** Side of a marker's shape: larger when it holds the element's icon */
+  const shapeSizeOf = useCallback(
+    (element: Element) => (displayedIcon(element, showTagIcons) ? ICON_MARKER_SIZE : DOT_MARKER_SIZE),
+    // customIcons: whether a custom icon resolves changes once they load
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [showTagIcons, customIcons],
+  );
+
   const createMarkerHtml = useCallback((element: Element, isSelected: boolean, isDimmed: boolean, unresolvedCommentCount?: number, isBreadcrumb?: boolean, eventSummary?: TemporalEventSummary, offMap?: { count: number; expanded: boolean }): string => {
     const color = safeColor(element.visual.color, '#f5f5f4');
     const borderColor = safeColor(element.visual.borderColor, '#a8a29e');
+    // The element's shape, as on the canvas
+    const shape = markerShape(element.visual.shape);
 
     // Breadcrumb markers (past events in trace mode): a small coloured dot, no label/card.
     // Cheap to render for hundreds/thousands of them.
@@ -145,6 +172,7 @@ export function useMapMarkers({
     const displayLabel = anonymousMode
       ? '<span style="display:inline-block;background:var(--color-text-primary,#3d3833);border-radius:2px;width:2.5em;height:0.8em;"></span>'
       : escapeHtml(isSelected ? label : truncatedLabel);
+    const withLabel = showLabels || isSelected;
     const selectedStyle = isSelected
       ? 'box-shadow: 0 0 0 2px var(--color-accent, #e07a5f), 0 2px 6px rgba(0,0,0,0.3);'
       : 'box-shadow: 0 1px 4px rgba(0,0,0,0.2);';
@@ -161,7 +189,12 @@ export function useMapMarkers({
       ? `<div style="position:absolute;top:-4px;right:-4px;width:16px;height:16px;background-color:var(--color-warning, #c9952c);color:white;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:bold;box-shadow:0 1px 3px rgba(0,0,0,0.3);z-index:10;">${unresolvedCommentCount}</div>`
       : '';
 
-    if (thumbnail) {
+    // Drawn as its icon: in a larger shape, in place of the image
+    const icon = displayedIcon(element, showTagIcons);
+    const iconSvg = icon ? iconSvgMarkup(icon, elementIconColor(element.visual, false), Math.round(ICON_MARKER_SIZE * 0.55)) : null;
+    const size = iconSvg ? ICON_MARKER_SIZE : DOT_MARKER_SIZE;
+
+    if (thumbnail && !iconSvg) {
       const blurStyle = hideMedia ? 'filter: blur(8px);' : '';
       const cardWidth = isSelected ? 'min-width:48px' : 'width:48px';
       const labelOverflow = isSelected ? 'white-space:nowrap' : 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
@@ -169,23 +202,25 @@ export function useMapMarkers({
         <div class="map-marker-card" style="position:relative;background:var(--color-bg-primary, #ffffff);border:1px solid ${isSelected ? 'var(--color-accent, #e07a5f)' : borderColor};border-radius:4px;overflow:visible;${selectedStyle}${dimmedStyle}${cardWidth};">
           ${commentBadge}
           <div style="width:100%;min-width:48px;height:48px;background-image:url('${thumbnail}');background-size:cover;background-position:center;background-color:var(--color-bg-secondary, #f7f4ef);border-radius:4px 4px 0 0;${blurStyle}"></div>
-          <div style="padding:2px 3px;background:var(--color-bg-primary, #ffffff);border-top:1px solid var(--color-border-default, #e8e3db);">
+          ${withLabel ? `<div style="padding:2px 3px;background:var(--color-bg-primary, #ffffff);border-top:1px solid var(--color-border-default, #e8e3db);">
             <span style="font-size:9px;font-weight:500;color:var(--color-text-primary, #3d3833);display:block;text-align:center;${labelOverflow}">${displayLabel}</span>
-          </div>
+          </div>` : ''}
         </div>${offMapBadge}${eventBadge}`;
     } else {
       return `
         <div class="map-marker-simple" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;${dimmedStyle}">
           ${commentBadge}
-          <div style="width:16px;height:16px;background-color:${color};border:2px solid ${isSelected ? 'var(--color-accent, #e07a5f)' : borderColor};border-radius:50%;${selectedStyle}"></div>
-          <div style="background:var(--color-bg-primary, #ffffff);border:1px solid var(--color-border-default, #e8e3db);border-radius:3px;padding:1px 4px;box-shadow:0 1px 2px rgba(0,0,0,0.1);">
+          <div class="map-marker-shape" data-shape="${shape}" style="position:relative;width:${size}px;height:${size}px;filter:${isSelected ? 'drop-shadow(0 1px 3px rgba(0,0,0,0.35))' : 'drop-shadow(0 1px 2px rgba(0,0,0,0.2))'};"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="display:block;overflow:visible">${markerShapeSvg(shape, 0, 0, size, size, 2, `style="fill:${color};stroke:${isSelected ? 'var(--color-accent, #e07a5f)' : borderColor};stroke-width:2"`)}</svg>${iconSvg ? `<div class="map-marker-icon" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;">${iconSvg}</div>` : ''}</div>
+          ${withLabel ? `<div class="map-marker-label" style="background:var(--color-bg-primary, #ffffff);border:1px solid var(--color-border-default, #e8e3db);border-radius:3px;padding:1px 4px;box-shadow:0 1px 2px rgba(0,0,0,0.1);">
             <span style="font-size:9px;font-weight:500;color:var(--color-text-primary, #3d3833);white-space:nowrap;">${displayLabel}</span>
-          </div>
+          </div>` : ''}
           ${offMapBadge}
           ${eventBadge}
         </div>`;
     }
-  }, [getThumbnail, anonymousMode, hideMedia, showCommentBadges, t]);
+    // customIcons: a custom icon resolves once they load
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [getThumbnail, anonymousMode, showLabels, showTagIcons, customIcons, hideMedia, showCommentBadges, t]);
 
   const createMarkerElement = useCallback((element: Element, isSelected: boolean, isDimmed: boolean, commentCount?: number, isBreadcrumb?: boolean, eventSummary?: TemporalEventSummary, offMap?: { count: number; expanded: boolean }): HTMLDivElement => {
     const el = document.createElement('div');
@@ -360,10 +395,10 @@ export function useMapMarkers({
       const offset = spiderfyOffsets.get(markerKey);
       const center = getGeoCenter(element.geo);
       // Keep the marker at its true geographic position; the spiderfy spread is a pixel
-      // offset combined with the base anchor offset ([0, -8]) so it stays constant on zoom.
+      // offset combined with the base anchor offset (half the shape, up) so it stays constant on zoom.
       // Breadcrumbs are centred on their position whatever their size
       const traceCount = (element as { _traceCount?: number })._traceCount;
-      const baseY = element._isBreadcrumb ? -breadcrumbSize(traceCount ?? 1) / 2 : -8;
+      const baseY = element._isBreadcrumb ? -breadcrumbSize(traceCount ?? 1) / 2 : -shapeSizeOf(element) / 2;
       const markerOffset: [number, number] = offset ? [offset[0], offset[1] + baseY] : [0, baseY];
       const markerTitle = anonymousMode
         ? ''
@@ -413,8 +448,19 @@ export function useMapMarkers({
             eventPopoverHandlersRef.current.toggle(markerId, badge);
             return;
           }
+          // Shift / Ctrl / Cmd: added to or taken out of the selection, as on the canvas
+          if (e.shiftKey || e.ctrlKey || e.metaKey) {
+            useSelectionStore.getState().toggleElement(markerId);
+            return;
+          }
           selectElement(markerId);
           setFocusedEventId(markerEventId ?? null);
+        });
+        // Only the left button drags a marker. MapLibre starts a drag on any
+        // button and ends it on the map's mouseup: after a right-click that
+        // mouseup lands on the menu, and the marker then followed the mouse.
+        markerEl.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) e.stopPropagation();
         });
         // Right-click: the element's menu. Part of a multiple selection, the
         // menu acts on it; otherwise the element becomes the selection.
@@ -453,9 +499,14 @@ export function useMapMarkers({
           }
         });
         marker.on('drag', () => {
-          // Live-update polygon zone directly on MapLibre source (bypasses React for smooth animation)
           const dragStart = dragStartGeoRef.current;
-          if (!dragStart || dragStart.id !== markerId || !isGeoPolygon(dragStart.geo)) return;
+          if (!dragStart || dragStart.id !== markerId) return;
+          // The element's links follow the marker
+          const startCenter = getGeoCenter(dragStart.geo);
+          const now = marker.getLngLat();
+          linkDragPreviewRef.current(markerId, now.lng - startCenter.lng, now.lat - startCenter.lat);
+          // Live-update polygon zone directly on MapLibre source (bypasses React for smooth animation)
+          if (!isGeoPolygon(dragStart.geo)) return;
           const startGeo = dragStart.geo;
 
           const pos = marker.getLngLat();
@@ -593,7 +644,7 @@ export function useMapMarkers({
       }
     });
 
-  }, [effectiveGeoElements, selectedElementIds, effectiveDimmedIds, unresolvedCommentCounts, createMarkerHtml, createMarkerElement, getThumbnail, selectElement, setFocusedEventId, updateElement, pushAction, anonymousMode, hideMedia, unclustered, clusteringVersion, editingZoneId, eventZoneIds, temporalEventSummaries, showDensity, offMapNeighbors, offMapExpanded, t, clusterMarkersRef, clusterMetaRef, clusterStateRef, dragStartGeoRef, effectiveGeoElementsRef, elementIdToFirstMarkerKeyRef, eventPopoverHandlersRef, forceSpiderfyKeysRef, isDraggingRef, mapRef, markerOffsetsRef, markersRef, setClusteringVersion, setDraggedPositions, superclusterRef, toggleOffMapRef, openElementMenuRef]);
+  }, [effectiveGeoElements, selectedElementIds, effectiveDimmedIds, unresolvedCommentCounts, createMarkerHtml, createMarkerElement, shapeSizeOf, getThumbnail, selectElement, setFocusedEventId, updateElement, pushAction, anonymousMode, hideMedia, unclustered, clusteringVersion, editingZoneId, eventZoneIds, temporalEventSummaries, showDensity, offMapNeighbors, offMapExpanded, t, clusterMarkersRef, clusterMetaRef, clusterStateRef, dragStartGeoRef, effectiveGeoElementsRef, elementIdToFirstMarkerKeyRef, eventPopoverHandlersRef, forceSpiderfyKeysRef, isDraggingRef, mapRef, markerOffsetsRef, markersRef, setClusteringVersion, setDraggedPositions, superclusterRef, toggleOffMapRef, openElementMenuRef, linkDragPreviewRef]);
 
   // Get visible position for an element (considering clustering). Cluster state is keyed by
   // markerKey (one element can produce multiple markers for co-temporal events); we pick the

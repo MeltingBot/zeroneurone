@@ -131,7 +131,8 @@
       "hideMinimap": "Minimap verbergen",
       "oneElement": "1 element",
       "oneLink": "1 verbinding",
-      "selectedCount": "{{count}} geselecteerd"
+      "selectedCount": "{{count}} geselecteerd",
+      "legend": "Legenda"
     },
     "contextMenu": {
       "addElement": "Nieuw element",
@@ -339,13 +340,28 @@
     "closedBanner": "Afgesloten op {{date}} — alleen-lezen",
     "undecryptableUpdates": "Onleesbare wijzigingen: {{count}}. Ze blijven bewaard; zie Opslag > Onderhoud.",
     "popupBlocked": "Pop-up geblokkeerd door de browser",
-    "readOnlyLinkBanner": "Alleen lezen"
+    "readOnlyLinkBanner": "Alleen lezen",
+    "legend": {
+      "title": "Legenda",
+      "hide": "Legenda verbergen",
+      "labelPlaceholder": "Betekenis",
+      "remove": "Verwijderen",
+      "kind": {
+        "element": "Element",
+        "zone": "Zone",
+        "link": "Koppeling"
+      },
+      "fromTags": "Toevoegen uit tags ({{count}})",
+      "dropColor": "Kleur weglaten",
+      "dropShape": "Vorm weglaten",
+      "dropStyle": "Stijl weglaten",
+      "edit": "Legenda bewerken"
+    }
   },
   "map": {
     "noGeoElements": "Geen geogelokaliseerde elementen",
     "offMapLinked": "{{count}} gekoppeld(e) element(en) zonder locatie",
     "offMapSelectRest": "De overige {{count}} selecteren",
-    "addLocation": "Voeg coördinaten toe aan elementen om ze op de kaart te zien",
     "elementsLocated": "{{count}} element(en) gelokaliseerd",
     "elementsLocatedFiltered": "{{kept}} / {{count}} element(en) gelokaliseerd",
     "density": "Dichtheid",
@@ -387,6 +403,7 @@
     "newZone": "Nieuwe zone",
     "deleteSelection": "Selectie verwijderen",
     "editZone": "Vorm bewerken",
+    "editGeoJson": "Bewerken als GeoJSON",
     "geometry": "Geometrie",
     "viewOnMap": "Bekijk op kaart",
     "geoJsonSave": "Toepassen",

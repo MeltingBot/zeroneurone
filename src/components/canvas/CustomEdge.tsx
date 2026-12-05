@@ -11,6 +11,8 @@ import { mergeEmptySegments, segmentAxis, snapPosition, splitSegment, storedRout
 import { snapBend, storedBendPoints, type Point } from '../../utils/freeBends';
 import { LinkBundleTooltip, type BundleItem } from './LinkBundleTooltip';
 import { jumpedPath, publishEdgeLine, subscribeLineJumps } from './lineJumpRegistry';
+import { dragShiftOf, subscribeDragShift } from './dragShift';
+import { shiftedRoute } from '../../utils/routeFollow';
 
 /** Segments shorter than this get no handle (steps of the automatic route, cut steps). */
 const MIN_HANDLE_SEGMENT = 24;
@@ -96,6 +98,8 @@ function CustomEdgeComponent(props: EdgeProps) {
     sourceY: rawSourceY,
     targetX: rawTargetX,
     targetY: rawTargetY,
+    source,
+    target,
     sourceHandleId,
     targetHandleId,
     label,
@@ -286,6 +290,11 @@ function CustomEdgeComponent(props: EdgeProps) {
   // Route shared with the SVG export (utils/edgeRouting)
   const isStraight = curveMode === 'straight';
   const isOrthogonal = curveMode === 'orthogonal';
+  // Both ends dragged together: the route drawn by hand moves along (stored on drop)
+  const dragShift = useSyncExternalStore(subscribeDragShift, () => dragShiftOf(source, target));
+  const shownRoute = draftRoute ?? orthogonalRoute;
+  const shownBends = draftBends !== undefined ? draftBends : bendPoints;
+  const draggedRoute = dragShift ? shiftedRoute({ orthogonalRoute: shownRoute, bendPoints: shownBends }, dragShift) : null;
   const route = computeEdgeRoute({
     sourceX: rawSourceX,
     sourceY: rawSourceY,
@@ -299,8 +308,8 @@ function CustomEdgeComponent(props: EdgeProps) {
     sourceSlot,
     targetSlot,
     offset: currentOffset,
-    bends: curveMode === 'orthogonal' ? (draftRoute ?? orthogonalRoute) : null,
-    bendPoints: curveMode === 'straight' ? (draftBends !== undefined ? draftBends : bendPoints) : null,
+    bends: curveMode === 'orthogonal' ? (draggedRoute?.orthogonalRoute ?? shownRoute) : null,
+    bendPoints: curveMode === 'straight' ? (draggedRoute?.bendPoints ?? shownBends) : null,
     hasStartArrow,
     hasEndArrow,
   });

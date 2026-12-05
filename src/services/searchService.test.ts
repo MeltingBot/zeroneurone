@@ -198,3 +198,34 @@ describe('searchService: element events', () => {
     }
   });
 });
+
+describe('searchService.searchRegex', () => {
+  beforeEach(async () => {
+    searchService.clear();
+    await searchService.loadDossier('d', [
+      element(1, { label: 'SIREN 123456789', notes: 'Rencontre à Lyon' }),
+      element(2, { label: 'Jean Dupont', properties: [{ key: 'siren', value: '987654321' }] }),
+      element(3, { label: 'jean martin', notes: 'pas de numéro' }),
+    ], []);
+  });
+
+  const ids = async (re: RegExp) => {
+    const outcome = await searchService.searchRegex(re);
+    return outcome.status === 'done' ? outcome.results.map((r) => r.id) : outcome.status;
+  };
+
+  it('reads every field of the documents, the label weighing most', async () => {
+    expect(await ids(/\d{9}/)).toEqual(['el-1', 'el-2']);
+  });
+
+  it('keeps the case unless the regex ignores it, and reads across words', async () => {
+    expect(await ids(/^Jean/)).toEqual(['el-2']);
+    expect(await ids(/^jean/i)).toEqual(['el-2', 'el-3']);
+    expect(await ids(/Jean D/)).toEqual(['el-2']);
+  });
+
+  it('reports which fields matched', async () => {
+    const outcome = await searchService.searchRegex(/Lyon/);
+    expect(outcome.status === 'done' && outcome.results[0].matches).toEqual({ Lyon: ['notes'] });
+  });
+});
