@@ -3,36 +3,13 @@ import { evaluationSortKey, formatEvaluation, getEvaluationModel, isInModel } fr
 import { getGeoCenter, isGeoPolygon } from '../utils/geo';
 import { safeColor, safeDataImageUrl, escapeHtml } from '../utils/escapeHtml';
 import { insightsService } from './insightsService';
-import { marked } from 'marked';
-import DOMPurify from 'dompurify';
+import { markdownToSafeHtml } from '../utils/markdown';
 import i18next from 'i18next';
 import { formatEventWhen } from '../utils/temporalUtils';
 import { dateLocale, formatPropertyValue } from '../utils/dates';
 import { isWebScheme, joinSourceLines, parseSourceLinks, sourceToMarkdown } from '../utils/sourceLinks';
 import { getSourceSchemeNames } from '../plugins/sourceSchemes';
 import { downloadBlob } from '../utils/download';
-
-// Configure marked for secure rendering
-marked.setOptions({
-  gfm: true,
-  breaks: true,
-});
-
-// Configure DOMPurify - allow safe tags only, no scripts
-const SANITIZE_CONFIG = {
-  ALLOWED_TAGS: [
-    'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike',
-    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-    'ul', 'ol', 'li',
-    'blockquote', 'pre', 'code',
-    'a', 'table', 'thead', 'tbody', 'tr', 'th', 'td',
-    'hr', 'span', 'div',
-  ],
-  ALLOWED_ATTR: ['href', 'title', 'target', 'rel', 'class'],
-  ALLOW_DATA_ATTR: false,
-  // Force all links to open in new tab with noopener
-  ADD_ATTR: ['target', 'rel'],
-};
 
 export type ReportFormat = 'html' | 'markdown' | 'extended-json';
 
@@ -1412,22 +1389,9 @@ class ReportService {
       .join('');
   }
 
-  /**
-   * Convert markdown text to HTML using marked with DOMPurify sanitization
-   * This prevents XSS attacks from user-provided markdown content
-   */
+  /** Markdown of a note or description, as sanitized HTML (utils/markdown) */
   private markdownToHTML(text: string): string {
-    if (!text) return '';
-    try {
-      // marked.parse returns string | Promise<string>, but with our sync config it's always string
-      const result = marked.parse(text);
-      const html = typeof result === 'string' ? result : '';
-      // Sanitize HTML to prevent XSS attacks
-      return DOMPurify.sanitize(html, SANITIZE_CONFIG) as string;
-    } catch {
-      // Fallback to escaped HTML if markdown parsing fails
-      return escapeHtml(text).replace(/\n/g, '<br>');
-    }
+    return markdownToSafeHtml(text);
   }
 }
 

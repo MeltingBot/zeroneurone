@@ -26,6 +26,7 @@ import {
   type ParagraphChild,
 } from 'docx';
 import { marked, type Token, type Tokens } from 'marked';
+import { MARKDOWN_OPTIONS } from '../utils/markdown';
 import type { Asset, Dossier, Element, Link } from '../types';
 import type { InsightsResult } from './insightsService';
 import type { ReportOptions, ReportSection } from './reportService';
@@ -181,7 +182,7 @@ function markdownParagraphs(text: string, size?: number): Paragraph[] {
   if (!text) return [];
   let tokens: Token[];
   try {
-    tokens = marked.lexer(text, { gfm: true, breaks: true });
+    tokens = marked.lexer(text, MARKDOWN_OPTIONS);
   } catch {
     return [new Paragraph({ children: lines(text, size) })];
   }

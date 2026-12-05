@@ -134,10 +134,15 @@ describe('exportInteractiveReport — untrusted content cannot execute', () => {
       makeReport(`[click](https://example.com" onmouseover="alert(1))`),
       [makeElement()]
     );
-    // Rejected outright: no anchor is produced, the link degrades to plain text.
+    // The markdown link is rejected and stays text; only the bare URL in it is
+    // linked (GFM autolink, as the editor of the app does), with no handler.
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const anchors = Array.from(doc.querySelectorAll('#report-panel a'));
-    expect(anchors).toEqual([]);
+    expect(anchors.some((a) => a.textContent === 'click')).toBe(false);
+    for (const a of anchors) {
+      expect(a.getAttributeNames().filter((name) => name.startsWith('on'))).toEqual([]);
+      expect(a.getAttribute('href')).toBe('https://example.com');
+    }
   });
 
   it('strips event handlers and script tags from element notes', async () => {

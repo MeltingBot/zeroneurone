@@ -12,8 +12,8 @@ import type { Element, Link, Asset, Dossier, Report } from '../types';
 import { fileService } from './fileService';
 import { computeLinkRoutes, computeNodeLayout, resolveExportColor } from './svgExportService';
 import { arrowPolygon } from '../utils/edgeRouting';
-import { escapeJsonForScript, sanitizeUrl, escapeXml } from '../utils/escapeHtml';
-import DOMPurify from 'dompurify';
+import { escapeJsonForScript, escapeXml } from '../utils/escapeHtml';
+import { markdownToSafeHtml } from '../utils/markdown';
 import i18next from 'i18next';
 import { dateLocale, formatPropertyValue } from '../utils/dates';
 import { svgLabelTspans, wrapLabelLines } from '../utils/wrapLabel';
@@ -21,81 +21,6 @@ import { linkDatesLabel } from '../utils/linkDates';
 import { replaceReportRefs, stripReportRefs } from '../utils/reportRefs';
 import { createSlugger } from '../utils/slugify';
 
-
-// Allowed HTML tags in markdown output (whitelist for sanitisation)
-const ALLOWED_TAGS = [
-  'h1', 'h2', 'h3', 'strong', 'em', 'pre', 'code', 'blockquote',
-  'hr', 'li', 'ul', 'a', 'br', 'p', 'dl', 'dt', 'dd',
-];
-
-// Strip anything outside the whitelist. Attributes matter as much as tag names:
-// an <a> carrying an event handler is as dangerous as a <script>.
-function sanitiseHtml(html: string): string {
-  return DOMPurify.sanitize(html, {
-    ALLOWED_TAGS,
-    ALLOWED_ATTR: ['href', 'title', 'target', 'rel', 'class', 'data-element-id'],
-    ALLOW_DATA_ATTR: false,
-  }) as string;
-}
-
-// Simple Markdown to HTML converter; its output goes through sanitiseHtml
-function markdownToHtml(md: string): string {
-  let html = md
-    // Escape HTML
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    // Headers
-    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
-    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
-    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
-    // Bold and italic
-    .replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    .replace(/___(.+?)___/g, '<strong><em>$1</em></strong>')
-    .replace(/__(.+?)__/g, '<strong>$1</strong>')
-    .replace(/_(.+?)_/g, '<em>$1</em>')
-    // Code blocks
-    .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
-    // Inline code
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    // Blockquotes
-    .replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>')
-    // Horizontal rules
-    .replace(/^---$/gm, '<hr>')
-    // Unordered lists
-    .replace(/^\* (.+)$/gm, '<li>$1</li>')
-    .replace(/^- (.+)$/gm, '<li>$1</li>')
-    // Links (only safe protocols: http, https, mailto, fragment)
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_: string, text: string, url: string) => {
-      const safeUrl = sanitizeUrl(url);
-      if (!safeUrl) return text;
-      // The href is quoted, so the URL must not be able to close the attribute.
-      return `<a href="${escapeXml(safeUrl)}" target="_blank" rel="noopener">${text}</a>`;
-    })
-    // Line breaks (two spaces or explicit)
-    .replace(/ {2}\n/g, '<br>\n')
-    // Paragraphs
-    .replace(/\n\n/g, '</p><p>')
-    // Wrap lists
-    .replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>');
-
-  // Clean up adjacent blockquotes
-  html = html.replace(/<\/blockquote>\n<blockquote>/g, '\n');
-
-  // Block elements must not end up inside <p>: the HTML parser hoists them out
-  // and leaves empty paragraphs behind, which shifts the layout of the report.
-  const BLOCK_OPEN = /<p>\s*(<(?:h[1-6]|ul|hr|blockquote|pre)\b)/g;
-  const BLOCK_CLOSE = /(<\/(?:h[1-6]|ul|blockquote|pre)>|<hr>)\s*<\/p>/g;
-  html = `<p>${html}</p>`
-    .replace(BLOCK_OPEN, '$1')
-    .replace(BLOCK_CLOSE, '$1')
-    .replace(/<p>\s*<\/p>/g, '');
-
-  // Sanitise: strip any tag not in the whitelist
-  return sanitiseHtml(html);
-}
 
 // Convert element references [[Label|uuid]] to clickable links
 function parseElementReferences(html: string): string {
@@ -394,7 +319,7 @@ function buildElementDetails(elements: Element[], thumbnails: Record<string, str
     }
 
     if (el.notes) {
-      html += `<div class="notes">${markdownToHtml(el.notes)}</div>`;
+      html += `<div class="notes">${markdownToSafeHtml(el.notes)}</div>`;
     }
 
     if (el.assetIds && el.assetIds.length > 0) {
@@ -417,7 +342,7 @@ function buildElementDetails(elements: Element[], thumbnails: Record<string, str
     const ends = `${labels.get(link.fromId) || '?'} ${link.directed ? '→' : '↔'} ${labels.get(link.toId) || '?'}`;
     let html = `<div class="element-detail"><h4>${escapeXml(link.label || ends)}</h4>`;
     if (link.label) html += `<div class="notes">${escapeXml(ends)}</div>`;
-    if (link.notes) html += `<div class="notes">${markdownToHtml(link.notes)}</div>`;
+    if (link.notes) html += `<div class="notes">${markdownToSafeHtml(link.notes)}</div>`;
     const names: string[] = [];
     for (const assetId of link.assetIds) {
       if (thumbnails[assetId]) html += `<img src="${thumbnails[assetId]}" class="thumbnail" alt="Asset" />`;
@@ -486,16 +411,17 @@ export async function exportInteractiveReport(
   let reportHtml = `<h1>${escapeXml(report.title)}</h1>`;
   // Unique anchors: two sections of the same title each get their own
   const slugFor = createSlugger();
-  for (const section of report.sections) {
+  const sections = [...report.sections].sort((a, b) => a.order - b.order);
+  for (const section of sections) {
     const slug = slugFor(section.title);
     tocItems.push({ id: slug, title: section.title });
     reportHtml += `<h2 id="${slug}">${escapeXml(section.title)}</h2>`;
-    reportHtml += parseElementReferences(markdownToHtml(section.content));
+    reportHtml += parseElementReferences(markdownToSafeHtml(section.content, ['data-element-id']));
   }
 
   // Build markdown without links (for export button)
   let reportMarkdown = `# ${report.title}\n\n`;
-  for (const section of report.sections) {
+  for (const section of sections) {
     reportMarkdown += `## ${section.title}\n\n`;
     // Replace [[Label|uuid]] with just Label
     reportMarkdown += stripReportRefs(section.content) + '\n\n';
@@ -635,6 +561,8 @@ main{display:flex;flex:1;overflow:hidden}
 #report-panel pre{background:var(--bg-tertiary);padding:12px;border-radius:4px;overflow-x:auto;margin:12px 0}
 #report-panel code{font-family:"SF Mono",Consolas,monospace;font-size:13px;background:var(--bg-tertiary);padding:2px 4px;border-radius:2px}
 #report-panel pre code{background:none;padding:0}
+#report-panel table{border-collapse:collapse;margin:12px 0}
+#report-panel th,#report-panel td{border:1px solid var(--border-default);padding:4px 8px;text-align:left}
 .element-ref{color:var(--accent);text-decoration:none;border-bottom:1px dashed var(--accent);cursor:pointer}
 .element-ref:hover{background:rgba(37,99,235,.1)}
 .element-ref.highlighted{background:rgba(37,99,235,.2);border-bottom-style:solid}
