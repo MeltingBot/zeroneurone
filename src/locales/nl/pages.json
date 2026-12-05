@@ -482,6 +482,7 @@
     "groupByElement": "Element",
     "laneTags": "Banen",
     "laneTagsHint": "Tags van de elementen met een baan",
+    "resetLaneOrder": "Volgorde herstellen",
     "otherElements": "Overige",
     "allTags": "Alle tags",
     "properties": "Eigenschappen",

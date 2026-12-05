@@ -98,7 +98,7 @@ En groupement par tag, un sélecteur permet de choisir quels tags afficher :
 
 Chaque couloir a une **poignée de glissement** (icône ⠿) à gauche du label, visible au survol. Glissez-déposez pour réordonner les couloirs.
 
-L'ordre personnalisé est conservé tant que vous ne changez pas de critère de groupement.
+L'ordre personnalisé est enregistré pour chaque dossier et chaque critère de groupement, dans ce navigateur : on le retrouve en revenant au même critère ou en rouvrant le dossier. Le bouton **Réinitialiser l'ordre** (icône ⇅), visible dans la barre une fois les couloirs déplacés, revient à l'ordre du critère.
 
 #### Replier les couloirs
 

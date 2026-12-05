@@ -98,7 +98,7 @@ When grouping by tag, a selector lets you choose which tags to display:
 
 Each lane has a **drag handle** (⠿ icon) to the left of the label, visible on hover. Drag and drop to reorder lanes.
 
-The custom order is preserved as long as you don't change the grouping criterion.
+The custom order is saved for each dossier and each grouping criterion, in this browser: it comes back when you return to the same criterion or reopen the dossier. The **Reset order** button (⇅ icon), shown in the toolbar once lanes were moved, goes back to the criterion's order.
 
 #### Collapse Lanes
 

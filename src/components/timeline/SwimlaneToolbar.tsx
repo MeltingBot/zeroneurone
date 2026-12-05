@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Rows3, LayoutList, ChevronDown, Check, Link2 } from 'lucide-react';
+import { Rows3, LayoutList, ChevronDown, Check, Link2, ArrowDownUp } from 'lucide-react';
 import type { GroupingCriterion } from './useSwimlaneGrouping';
 import { DropdownPortal } from '../common/DropdownPortal';
 
@@ -17,6 +17,9 @@ interface SwimlaneToolbarProps {
   laneTags: string[];
   /** Tags of every element, to choose the lane tags from */
   elementTags: string[];
+  /** Lanes were reordered by hand (the reset button shows) */
+  hasCustomLaneOrder: boolean;
+  onLaneOrderReset: () => void;
   onLaneTagsChange: (tags: string[]) => void;
   showLinks: boolean;
   onShowLinksChange: (show: boolean) => void;
@@ -33,6 +36,8 @@ export function SwimlaneToolbar({
   onActiveTagsChange,
   laneTags,
   elementTags,
+  hasCustomLaneOrder,
+  onLaneOrderReset,
   onLaneTagsChange,
   showLinks,
   onShowLinksChange,
@@ -175,6 +180,18 @@ export function SwimlaneToolbar({
               )}
           </DropdownPortal>
         </div>
+      )}
+
+      {/* Reset the hand-made lane order (only once lanes were reordered) */}
+      {mode === 'swimlane' && hasCustomLaneOrder && (
+        <button
+          onClick={onLaneOrderReset}
+          className="flex items-center justify-center w-6 h-6 text-text-secondary hover:bg-bg-tertiary rounded border border-border-default"
+          title={t('timeline.resetLaneOrder')}
+          aria-label={t('timeline.resetLaneOrder')}
+        >
+          <ArrowDownUp size={10} />
+        </button>
       )}
 
       {/* Show links toggle (only in swimlane mode) */}

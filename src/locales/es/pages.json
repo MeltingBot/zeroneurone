@@ -482,6 +482,7 @@
     "groupByElement": "Elemento",
     "laneTags": "Carriles",
     "laneTagsHint": "Etiquetas de los elementos con carril",
+    "resetLaneOrder": "Restablecer el orden",
     "otherElements": "Otros",
     "allTags": "Todas las etiquetas",
     "properties": "Propiedades",

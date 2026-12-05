@@ -486,6 +486,7 @@
     "groupByElement": "Елемент",
     "laneTags": "Доріжки",
     "laneTagsHint": "Теги елементів, що мають доріжку",
+    "resetLaneOrder": "Скинути порядок",
     "otherElements": "Інші",
     "allTags": "Всі теги",
     "properties": "Властивості",

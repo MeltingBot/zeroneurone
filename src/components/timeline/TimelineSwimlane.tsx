@@ -154,6 +154,7 @@ export function TimelineSwimlane({
             isSelected={isSelected as (item: unknown) => boolean}
             anonymousMode={anonymousMode}
             isDragOver={dragOverKey === lane.key && dragSourceKey !== lane.key}
+            isDragSource={dragSourceKey === lane.key}
             onDragStart={onLaneReorder ? handleDragStart : undefined}
             onDragOver={onLaneReorder ? handleDragOver : undefined}
             onDragEnd={onLaneReorder ? handleDragEnd : undefined}

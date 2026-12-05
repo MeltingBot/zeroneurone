@@ -482,6 +482,7 @@
     "groupByElement": "Elemento",
     "laneTags": "Faixas",
     "laneTagsHint": "Tags dos elementos com faixa",
+    "resetLaneOrder": "Repor a ordem",
     "otherElements": "Outros",
     "allTags": "Todas as tags",
     "properties": "Propriedades",

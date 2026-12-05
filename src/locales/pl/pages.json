@@ -486,6 +486,7 @@
     "groupByElement": "Element",
     "laneTags": "Tory",
     "laneTagsHint": "Tagi elementów, które mają tor",
+    "resetLaneOrder": "Przywróć kolejność",
     "otherElements": "Inne",
     "allTags": "Wszystkie tagi",
     "properties": "Właściwości",

@@ -12,6 +12,7 @@ import { TimelineRangeSlider } from './TimelineRangeSlider';
 import { SwimlaneToolbar } from './SwimlaneToolbar';
 import { TimelineSwimlane } from './TimelineSwimlane';
 import { useSwimlaneGrouping } from './useSwimlaneGrouping';
+import { clearLaneOrder, loadLaneOrder, saveLaneOrder } from './laneOrderStorage';
 import { ActivityHistogramBar } from './ActivityHistogramBar';
 import { histogramBucket, type HistogramMode } from './activityHistogram';
 import { computeCausalConnections } from './causality';
@@ -283,10 +284,11 @@ export function TimelineView() {
     });
   }, [rawSwimlanes, laneOrder]);
 
-  // Reset lane order when criterion changes
+  // Lane order saved for this dossier and criterion (none: the criterion's own order)
+  const dossierId = currentDossier?.id;
   useEffect(() => {
-    setLaneOrder(null);
-  }, [groupingCriterion, setLaneOrder]);
+    setLaneOrder(dossierId ? loadLaneOrder(dossierId, groupingCriterion) : null);
+  }, [dossierId, groupingCriterion, setLaneOrder]);
 
   const handleLaneReorder = useCallback((fromKey: string, toKey: string) => {
     const keys = swimlaneLanes.map(l => l.key);
@@ -296,7 +298,14 @@ export function TimelineView() {
     keys.splice(fromIdx, 1);
     keys.splice(toIdx, 0, fromKey);
     setLaneOrder(keys);
-  }, [swimlaneLanes, setLaneOrder]);
+    if (dossierId) saveLaneOrder(dossierId, groupingCriterion, keys);
+  }, [swimlaneLanes, setLaneOrder, dossierId, groupingCriterion]);
+
+  // Back to the criterion's own order (alphabetical, or by shared elements)
+  const handleLaneOrderReset = useCallback(() => {
+    setLaneOrder(null);
+    if (dossierId) clearLaneOrder(dossierId, groupingCriterion);
+  }, [setLaneOrder, dossierId, groupingCriterion]);
 
   // Auto-fallback: if current criterion produces no lanes, switch to first available
   useEffect(() => {
@@ -616,6 +625,8 @@ export function TimelineView() {
             onActiveTagsChange={setActiveTags}
             laneTags={laneTags}
             elementTags={elementTags}
+            hasCustomLaneOrder={!!laneOrder && laneOrder.length > 0}
+            onLaneOrderReset={handleLaneOrderReset}
             onLaneTagsChange={setLaneTags}
             showLinks={showLinksInSwimlane}
             onShowLinksChange={setShowLinksInSwimlane}

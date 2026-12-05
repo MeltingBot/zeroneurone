@@ -482,6 +482,7 @@
     "groupByElement": "Element",
     "laneTags": "Lanes",
     "laneTagsHint": "Tags of the elements that get a lane",
+    "resetLaneOrder": "Reset order",
     "otherElements": "Other",
     "allTags": "All tags",
     "properties": "Properties",

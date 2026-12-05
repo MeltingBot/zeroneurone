@@ -482,6 +482,7 @@
     "groupByElement": "Élément",
     "laneTags": "Couloirs",
     "laneTagsHint": "Tags des éléments qui ont un couloir",
+    "resetLaneOrder": "Réinitialiser l'ordre",
     "otherElements": "Autres",
     "allTags": "Tous les tags",
     "properties": "Propriétés",

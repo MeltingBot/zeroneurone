@@ -482,6 +482,7 @@
     "groupByElement": "Elemento",
     "laneTags": "Corsie",
     "laneTagsHint": "Tag degli elementi con una corsia",
+    "resetLaneOrder": "Ripristina l'ordine",
     "otherElements": "Altri",
     "allTags": "Tutti i tag",
     "properties": "Proprietà",
