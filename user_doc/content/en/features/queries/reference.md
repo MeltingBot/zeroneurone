@@ -152,6 +152,12 @@ Elements can contain **events**. The `event.*` fields use **ANY** semantics: an 
 | `event.description` | text | Description |
 | `event.source` | text | Event source |
 | `event.geo` | boolean / geo | Geolocated event |
+| `event.confidence` | number | Event confidence (0-100) |
+| `event.evaluation` | text | Event grading (e.g. `"B2"`) |
+| `event.evaluation.source` | text | Source code of the grading |
+| `event.evaluation.info` | text | Information code of the grading |
+
+These four fields read the [event's grading]({{< relref "evaluation" >}}); they take precedence over an event property with the same name.
 
 ### Geographic fields
 
@@ -172,6 +178,16 @@ If the name contains spaces or special characters, wrap it in double quotes:
 "SIREN Number" MATCHES /^[0-9]{9}$/
 city = "Paris"
 ```
+
+A [property's grading]({{< relref "evaluation" >}}) is read by adding a suffix to its name: `.confidence`, `.evaluation`, `.evaluation.source`, `.evaluation.info`.
+
+```
+Phone.evaluation.source = "A"
+"SIREN Number.confidence" >= 70
+Phone.evaluation NOT EXISTS
+```
+
+A property actually named "Phone.evaluation" still wins over the suffix.
 
 ---
 

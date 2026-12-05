@@ -118,3 +118,32 @@ describe('autocomplete — keyword suggestions', () => {
     expect(kws.some(k => k.text === 'OR')).toBe(true);
   });
 });
+
+describe('autocomplete — grading fields', () => {
+  it('suggests the event grading fields', () => {
+    const s = getAutocompleteSuggestions('event.', 6, elements, links).map(x => x.text);
+    for (const f of ['event.evaluation', 'event.evaluation.source', 'event.evaluation.info', 'event.confidence']) {
+      expect(s).toContain(f);
+    }
+  });
+
+  it('suggests the suffixes after a property key and a dot', () => {
+    const s = getAutocompleteSuggestions('ville.', 6, elements, links).filter(x => x.type === 'field').map(x => x.text);
+    expect(s).toEqual(expect.arrayContaining(['ville.evaluation', 'ville.evaluation.source', 'ville.evaluation.info', 'ville.confidence']));
+  });
+
+  it('filters the suffixes by what is typed, quoted keys included', () => {
+    const s = getAutocompleteSuggestions('ville.conf', 10, elements, links).map(x => x.text);
+    expect(s).toContain('ville.confidence');
+    expect(s).not.toContain('ville.evaluation');
+    const q = getAutocompleteSuggestions('"Numero SIREN.ev', 16, elements, links).map(x => x.text);
+    expect(q).toContain('"Numero SIREN.evaluation"');
+  });
+
+  it('offers operators by suffix type', () => {
+    const ops = getAutocompleteSuggestions('ville.confidence ', 17, elements, links).map(x => x.text);
+    expect(ops).toContain('>=');
+    const str = getAutocompleteSuggestions('ville.evaluation ', 17, elements, links).map(x => x.text);
+    expect(str).toContain('CONTAINS');
+  });
+});

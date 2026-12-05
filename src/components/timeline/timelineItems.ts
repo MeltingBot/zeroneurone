@@ -2,6 +2,8 @@
 
 import { datePropertyRules, propertyDateSpans } from '../../utils/temporalUtils';
 import type { Comment, DatePrecision, Element as ZNElement, Link, ViewFilters } from '../../types';
+import { eventMatchesGradingFilters } from '../../utils/filterUtils';
+import type { EvaluationModel } from '../../types';
 import { effectivePrecision, endOfPrecision, formatPropertyValue } from '../../utils/dates';
 
 export interface TimelineItem {
@@ -51,6 +53,9 @@ export interface TimelineItemsInput {
   includedDateProperties: ViewFilters['includedDateProperties'];
   excludedDateProperties: ViewFilters['excludedDateProperties'];
   dateRangeProperties: ViewFilters['dateRangeProperties'];
+  /** Grading filters: a graded event outside them is left out (ungraded events follow their element) */
+  gradingFilters?: Pick<ViewFilters, 'minConfidence' | 'evaluationSources' | 'evaluationInfos'>;
+  evaluationModel?: EvaluationModel;
   t: (key: string, options?: Record<string, unknown>) => string;
   language: string;
 }
@@ -60,7 +65,7 @@ export interface TimelineItemsInput {
  * properties, creation dates) and the time span they cover. Pure: built from
  * the dossier and the view filters, no store.
  */
-export function buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, tabGhostIds, queryFilterActive, queryMatchLinkIds, showCreatedAt, includedDateProperties, excludedDateProperties, dateRangeProperties, t, language }: TimelineItemsInput) {
+export function buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, tabGhostIds, queryFilterActive, queryMatchLinkIds, showCreatedAt, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t, language }: TimelineItemsInput) {
   const itemsList: TimelineItem[] = [];
   const now = new Date();
   let minTime = Infinity;
@@ -251,6 +256,7 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
 
     element.events.forEach((event, index) => {
       if (!event.date) return;
+      if (gradingFilters && !eventMatchesGradingFilters(event, gradingFilters, evaluationModel)) return;
 
       const eventDate = new Date(event.date);
       if (isNaN(eventDate.getTime())) return;

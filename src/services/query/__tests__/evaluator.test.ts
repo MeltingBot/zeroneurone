@@ -1066,3 +1066,120 @@ describe('fieldValue', () => {
     expect(fieldValue(el, 'event.date', map)).toHaveLength(2);
   });
 });
+
+// ── Grading of properties and events ──
+
+describe('evaluator — property grading', () => {
+  const ev = (source: string | null, info: string | null) => ({ scale: 'europol' as const, source, info });
+  const mk = () => [
+    makeElement({ properties: [{ key: 'Téléphone', value: '0102', evaluation: ev('A', '1'), confidence: 90 }] }),
+    makeElement({ properties: [{ key: 'Téléphone', value: '0304', evaluation: ev('C', null), confidence: 40 }] }),
+    makeElement({ properties: [{ key: 'Téléphone', value: '0506' }] }),
+    makeElement({ properties: [{ key: 'Adresse', value: 'Paris', evaluation: ev('A', '1') }] }),
+  ];
+
+  it('<Key>.evaluation.source, case-insensitive', () => {
+    const els = mk();
+    const r = query('Téléphone.evaluation.source = "a"', els);
+    expect([...r.elementIds]).toEqual([els[0].id]);
+  });
+
+  it('<Key>.evaluation is the code, .info the second axis', () => {
+    const els = mk();
+    expect([...query('Téléphone.evaluation = "A1"', els).elementIds]).toEqual([els[0].id]);
+    expect([...query('Téléphone.evaluation.info = "1"', els).elementIds]).toEqual([els[0].id]);
+    expect([...query('Téléphone.evaluation = "C-"', els).elementIds]).toEqual([els[1].id]);
+  });
+
+  it('<Key>.confidence compares numerically', () => {
+    const els = mk();
+    expect([...query('Téléphone.confidence >= 70', els).elementIds]).toEqual([els[0].id]);
+  });
+
+  it('quoted key with spaces', () => {
+    const els = [makeElement({ properties: [{ key: 'Numéro de téléphone', value: '1', confidence: 80 }] })];
+    expect(query('"Numéro de téléphone.confidence" > 50', els).elementIds.size).toBe(1);
+  });
+
+  it('ungraded or missing property: no match, EXISTS / != like element fields', () => {
+    const els = mk();
+    expect(query('Téléphone.evaluation EXISTS', els).elementIds.size).toBe(2);
+    expect(query('Téléphone.confidence > 0', els).elementIds.has(els[2].id)).toBe(false);
+    // Ungraded property and absent property both count as "not equal"
+    const neq = query('Téléphone.evaluation != "A1"', els).elementIds;
+    expect(neq.has(els[2].id)).toBe(true);
+    expect(neq.has(els[0].id)).toBe(false);
+    expect(query('Téléphone.evaluation NOT EXISTS', els).elementIds.has(els[3].id)).toBe(true);
+  });
+
+  it('an exact property key wins over the suffix', () => {
+    const els = [
+      makeElement({
+        properties: [
+          { key: 'Téléphone', value: 'x', confidence: 10 },
+          { key: 'Téléphone.confidence', value: 99 },
+        ],
+      }),
+    ];
+    expect(query('Téléphone.confidence = 99', els).elementIds.size).toBe(1);
+    expect(query('Téléphone.confidence = 10', els).elementIds.size).toBe(0);
+  });
+
+  it('works on links', () => {
+    const lk = makeLink({ properties: [{ key: 'Canal', value: 'sms', confidence: 75 }] });
+    expect(query('Canal.confidence > 70', [], [lk]).linkIds.has(lk.id)).toBe(true);
+  });
+
+  it('does not change element-level fields', () => {
+    const els = [makeElement({ confidence: 80, properties: [{ key: 'k', value: 1, confidence: 5 }] })];
+    expect(query('confidence = 80', els).elementIds.size).toBe(1);
+  });
+});
+
+describe('evaluator — event grading', () => {
+  const date = new Date('2024-03-01T00:00:00');
+  const mk = () => [
+    makeElement({
+      events: [
+        { id: 'a', date, label: 'e1', evaluation: { scale: 'admiralty', source: 'B', info: '2' }, confidence: 30 },
+        { id: 'b', date, label: 'e2' },
+      ],
+    }),
+    makeElement({ events: [{ id: 'c', date, label: 'e3' }] }),
+    makeElement({ events: [] }),
+  ];
+
+  it('event.evaluation, .source, .info and event.confidence', () => {
+    const els = mk();
+    expect([...query('event.evaluation = "B2"', els).elementIds]).toEqual([els[0].id]);
+    expect([...query('event.evaluation.source = "b"', els).elementIds]).toEqual([els[0].id]);
+    expect([...query('event.evaluation.info IN ("2", "3")', els).elementIds]).toEqual([els[0].id]);
+    expect([...query('event.confidence < 50', els).elementIds]).toEqual([els[0].id]);
+  });
+
+  it('ungraded events: EXISTS / NOT EXISTS', () => {
+    const els = mk();
+    expect(query('event.evaluation EXISTS', els).elementIds.size).toBe(1);
+    expect(query('event.confidence NOT EXISTS', els).elementIds.has(els[1].id)).toBe(true);
+    expect(query('event.confidence NOT EXISTS', els).elementIds.has(els[0].id)).toBe(false);
+  });
+
+  it('event grading wins over an event property of the same name', () => {
+    const els = [
+      makeElement({
+        events: [{
+          id: 'p', date, label: 'x', confidence: 20,
+          properties: [{ key: 'confidence', value: 99 }],
+        }],
+      }),
+    ];
+    expect(query('event.confidence = 20', els).elementIds.size).toBe(1);
+    expect(query('event.confidence = 99', els).elementIds.size).toBe(0);
+  });
+
+  it('fieldValue exposes the graded events only', () => {
+    const els = mk();
+    const map = new Map(els.map((e) => [e.id, e]));
+    expect(fieldValue(els[0], 'event.evaluation', map)).toEqual(['B2']);
+  });
+});

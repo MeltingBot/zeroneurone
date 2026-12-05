@@ -8,7 +8,8 @@ import { getLocalizedCountries, getCountryName, getCountryByCode, type Localized
 import { parseFlexibleDate, formatDateForCopy } from '../../utils';
 import { dateFromInputKeys, dateInputKeys, parsePropertyDate, toLocalDateKey, toLocalTimeKey } from '../../utils/dates';
 import { TimeZoneButton } from '../common/TimeZoneButton';
-import { propertyRowKeys, removePropertyAt, updatePropertyAt } from '../../utils/propertyRows';
+import { propertyRowKeys, removePropertyAt, updatePropertyAt, withGrading, type GradingPatch } from '../../utils/propertyRows';
+import { GradingBadge } from './GradingBadge';
 
 interface PropertiesEditorProps {
   properties: Property[];
@@ -25,6 +26,8 @@ interface PropertiesEditorProps {
   onToggleDisplayProperty?: (propertyKey: string) => void;
   /** Callback to extract a property as a new element */
   onExtractToElement?: (property: Property) => void;
+  /** Shows a grading badge on each row (element and link properties only) */
+  gradable?: boolean;
 }
 
 const PROPERTY_TYPE_VALUES: PropertyType[] = ['text', 'number', 'date', 'datetime', 'boolean', 'choice', 'country', 'link'];
@@ -63,6 +66,7 @@ export function PropertiesEditor({
   displayedProperties = [],
   onToggleDisplayProperty,
   onExtractToElement,
+  gradable = false,
 }: PropertiesEditorProps) {
   const { t, i18n } = useTranslation('panels');
   const [isAdding, setIsAdding] = useState(false);
@@ -197,6 +201,13 @@ export function PropertiesEditor({
   const handleUpdateProperty = useCallback(
     (index: number, value: Property['value'], type?: PropertyType) => {
       onChange(updatePropertyAt(properties, index, (prop) => ({ ...prop, value, type: type || prop.type })));
+    },
+    [properties, onChange]
+  );
+
+  const handleUpdateGrading = useCallback(
+    (index: number, patch: GradingPatch) => {
+      onChange(updatePropertyAt(properties, index, (prop) => withGrading(prop, patch)));
     },
     [properties, onChange]
   );
@@ -475,6 +486,7 @@ export function PropertiesEditor({
                     onUpdate={(value) => handleUpdateProperty(virtualRow.index, value, prop.type)}
                     onUpdateTimeZone={(timeZone) => handleUpdateTimeZone(virtualRow.index, timeZone)}
                     onRemove={() => handleRemoveProperty(virtualRow.index)}
+                    onUpdateGrading={gradable ? (patch) => handleUpdateGrading(virtualRow.index, patch) : undefined}
                     onExtract={onExtractToElement ? () => onExtractToElement(prop) : undefined}
                     isDisplayed={displayedProperties.includes(prop.key)}
                     onToggleDisplay={onToggleDisplayProperty ? () => onToggleDisplayProperty(prop.key) : undefined}
@@ -502,6 +514,7 @@ interface PropertyRowProps {
   onUpdate: (value: Property['value']) => void;
   onUpdateTimeZone?: (timeZone: string | undefined) => void;
   onRemove: () => void;
+  onUpdateGrading?: (patch: GradingPatch) => void;
   onExtract?: () => void;
   isDisplayed?: boolean;
   onToggleDisplay?: () => void;
@@ -511,7 +524,7 @@ interface PropertyRowProps {
   locale: string;
 }
 
-function PropertyRow({ property, onUpdate, onUpdateTimeZone, onRemove, onExtract, isDisplayed, onToggleDisplay, choices, onUpdateChoices, t, locale }: PropertyRowProps) {
+function PropertyRow({ property, onUpdate, onUpdateTimeZone, onRemove, onUpdateGrading, onExtract, isDisplayed, onToggleDisplay, choices, onUpdateChoices, t, locale }: PropertyRowProps) {
   const type = property.type || 'text';
   const [editingChoices, setEditingChoices] = useState(false);
   const [choicesInput, setChoicesInput] = useState('');
@@ -589,6 +602,14 @@ function PropertyRow({ property, onUpdate, onUpdateTimeZone, onRemove, onExtract
         >
           <Settings2 size={14} />
         </button>
+      )}
+      {onUpdateGrading && (
+        <GradingBadge
+          confidence={property.confidence}
+          evaluation={property.evaluation}
+          onChange={onUpdateGrading}
+          label={property.key}
+        />
       )}
       {onExtract && (
         <button

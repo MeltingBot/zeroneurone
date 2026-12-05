@@ -738,3 +738,82 @@ describe('buildANXExport — merged links', () => {
     expect(buildANXExport(withMultiplicity('multiple'), [a, b, c], links)).not.toContain('ConnectionCollection');
   });
 });
+
+describe('ANX — grading of events and properties', () => {
+  beforeEach(async () => {
+    await db.open();
+    await db.elements.clear();
+    await db.links.clear();
+    await db.dossiers.clear();
+  });
+
+  const target = (evaluationModel?: string) =>
+    db.dossiers.put({ id: 'd-target', name: 'Cible', description: '', evaluationModel, settings: {}, createdAt: new Date(), updatedAt: new Date() } as never);
+
+  const gradedElement = () => makeElement({
+    properties: [
+      { key: 'Téléphone', value: '0102030405', type: 'text', confidence: 70, evaluation: { scale: 'europol', source: 'B', info: '2' } },
+      { key: 'Ville', value: 'Lyon', type: 'text' },
+    ] as never,
+    events: [
+      { id: 'ev1', date: new Date(2026, 2, 9), label: 'Séjour', confidence: 80, evaluation: { scale: 'europol', source: 'B', info: '2' } },
+      { id: 'ev2', date: new Date(2026, 2, 10), label: 'Retour' },
+    ] as never,
+  });
+
+  it('writes the card grades and a companion attribute in a grading model', () => {
+    const europol = { ...DOSSIER, evaluationModel: 'europol' } as Dossier;
+    const doc = expectWellFormed(buildANXExport(europol, [gradedElement()], []));
+    const [graded, plain] = Array.from(doc.querySelectorAll('Card'));
+    expect(graded.getAttribute('GradeOneIndex')).toBe('2');
+    expect(graded.getAttribute('GradeTwoIndex')).toBe('2');
+    expect(plain.hasAttribute('GradeOneIndex')).toBe(false);
+    const attrs = Array.from(doc.querySelectorAll('ChartItem > End > Entity AttributeCollection > Attribute, AttributeCollection > Attribute'));
+    const byClass = (n: string) => attrs.filter((a) => a.getAttribute('AttributeClass') === n).map((a) => a.getAttribute('Value'));
+    expect(byClass('Téléphone (cotation)')).toEqual(['B2']);
+    expect(byClass('Ville (cotation)')).toEqual([]);
+  });
+
+  it('uses the confidence in the default model', () => {
+    const doc = expectWellFormed(buildANXExport(DOSSIER, [gradedElement()], []));
+    expect(doc.querySelector('Card')?.getAttribute('GradeOneIndex')).toBe('4');
+    expect(Array.from(doc.querySelectorAll('Attribute')).find((a) => a.getAttribute('AttributeClass') === 'Téléphone (cotation)')?.getAttribute('Value')).toBe('70%');
+  });
+
+  it('writes nothing new for an ungraded item', () => {
+    const doc = expectWellFormed(buildANXExport(DOSSIER, [makeElement({
+      properties: [{ key: 'Ville', value: 'Lyon', type: 'text' }] as never,
+      events: [{ id: 'ev', date: new Date(2026, 2, 9), label: 'Séjour' }] as never,
+    })], []));
+    expect(doc.querySelector('Card')?.hasAttribute('GradeOneIndex')).toBe(false);
+    expect(doc.documentElement.innerHTML).not.toContain('(cotation)');
+  });
+
+  for (const model of ['europol', 'zeroneurone'] as const) {
+    it(`round-trips the gradings in the ${model} model`, async () => {
+      await target(model);
+      const dossier = { ...DOSSIER, evaluationModel: model } as Dossier;
+      await importANX(buildANXExport(dossier, [gradedElement()], []), 'd-target' as never);
+      const [el] = await db.elements.where({ dossierId: 'd-target' }).toArray();
+      const phone = el.properties.find((p) => p.key === 'Téléphone');
+      expect(el.properties.some((p) => p.key.includes('(cotation)'))).toBe(false);
+      const ev = el.events.find((e) => e.label === 'Séjour')!;
+      expect(el.events.find((e) => e.label === 'Retour')?.evaluation).toBeUndefined();
+      if (model === 'europol') {
+        expect(phone?.evaluation).toEqual({ scale: 'europol', source: 'B', info: '2' });
+        expect(ev.evaluation).toEqual({ scale: 'europol', source: 'B', info: '2' });
+      } else {
+        expect(phone?.confidence).toBe(70);
+        expect(ev.confidence).toBe(80);
+      }
+    });
+  }
+
+  it('keeps a companion attribute as a plain property when it grades nothing', async () => {
+    await target('europol');
+    const source = [makeElement({ properties: [{ key: 'Autre (cotation)', value: 'B2', type: 'text' }] as never })];
+    await importANX(buildANXExport(DOSSIER, source, []), 'd-target' as never);
+    const [el] = await db.elements.where({ dossierId: 'd-target' }).toArray();
+    expect(el.properties.map((p) => p.key)).toContain('Autre (cotation)');
+  });
+});

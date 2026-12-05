@@ -143,4 +143,13 @@ export const RESERVED_FIELDS = new Set([
   // Element events (ANY semantics: matches if at least one event satisfies)
   'event.date', 'event.date.end', 'event.label', 'event.description',
   'event.source', 'event.geo', 'event.geo.lat', 'event.geo.lng',
+  // Event grading. These win over event properties of the same name
+  'event.evaluation', 'event.evaluation.source', 'event.evaluation.info', 'event.confidence',
 ]);
+
+/**
+ * Grading suffixes of a property, appended to its key: `Phone.evaluation`,
+ * `Phone.confidence`... Same values as the element fields of the same name.
+ * A property whose key is exactly `Phone.evaluation` wins over the suffix.
+ */
+export const GRADING_SUFFIXES = ['evaluation', 'evaluation.source', 'evaluation.info', 'confidence'] as const;

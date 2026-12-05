@@ -353,3 +353,55 @@ describe('reportService graph section legend', () => {
     expect(html).not.toContain(encodeURIComponent(LEGEND));
   });
 });
+
+describe('reportService — grading of properties and events', () => {
+  const dossier = (evaluationModel?: string) =>
+    ({ id: 'd1', name: 'E', evaluationModel, createdAt: new Date(), updatedAt: new Date() }) as never;
+  const element = {
+    id: 'a', dossierId: 'd1', label: 'A', tags: [], assetIds: [], notes: 'n',
+    properties: [
+      { key: 'Phone', value: '0102', type: 'text', confidence: 70 },
+      { key: 'City', value: 'Lyon', type: 'text' },
+      { key: 'Mail', value: 'x<b>@y', type: 'text', evaluation: { scale: 'admiralty', source: 'B', info: '2' } },
+    ],
+    events: [
+      { id: 'e1', date: new Date('2026-01-02'), label: 'Seen', confidence: 40 },
+      { id: 'e2', date: new Date('2026-01-03'), label: 'Heard' },
+    ],
+    position: { x: 0, y: 0 }, visual: { color: '#888', shape: 'rectangle' }, createdAt: new Date(), updatedAt: new Date(),
+  } as never;
+  const opts = { ...DEFAULT_REPORT_OPTIONS, includeFiches: true, includeInsights: false, includeProperties: true };
+
+  it('shows the confidence next to graded properties and events only (html, markdown)', () => {
+    const html = reportService.generate('html', dossier(), [element], [], [], opts, 'fr');
+    expect(html).toContain('0102 <span style="color:var(--color-secondary);font-size:0.9em">(70%)</span>');
+    expect(html).toContain('Lyon</td>');
+    expect(html).toContain('(40%)</span>');
+    expect(html.match(/font-size:0\.9em/g)?.length).toBe(3); // property fiche + synthesis table + event
+    // grading of another scale than the model is not shown, as for elements
+    expect(html).not.toContain('(B2)');
+    const md = reportService.generate('markdown', dossier(), [element], [], [], opts, 'fr');
+    expect(md).toContain('| Phone | 0102 (70%) |');
+    expect(md).toContain('| City | Lyon |');
+    expect(md).toContain('| Seen | - (40%) |');
+    expect(md).toContain('| Heard | - |');
+  });
+
+  it('shows the grading in the dossier model, escaped', () => {
+    const html = reportService.generate('html', dossier('admiralty'), [element], [], [], opts, 'fr');
+    expect(html).toContain('(B2)</span>');
+    expect(html).not.toContain('(70%)');
+    expect(html).not.toContain('x<b>@y');
+  });
+
+  it('writes the raw fields in the JSON', () => {
+    const json = JSON.parse(reportService.generate('extended-json', dossier(), [element], [], [], opts, 'fr'));
+    const el = json.elements[0];
+    expect(el.events[0].confidence).toBe(40);
+    expect('confidence' in el.events[1]).toBe(false);
+    expect(el.propertyGradings).toEqual([
+      { key: 'Phone', confidence: 70 },
+      { key: 'Mail', evaluation: { scale: 'admiralty', source: 'B', info: '2' } },
+    ]);
+  });
+});

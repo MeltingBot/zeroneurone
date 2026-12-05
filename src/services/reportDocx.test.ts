@@ -77,4 +77,20 @@ describe('reportDocx', () => {
     expect(flat.document).not.toMatch(/w:val="nextPage"/);
     expect(flat.document).not.toMatch(/<w:hyperlink[^>]*w:anchor=/);
   });
+
+  it('writes the code of graded properties and events only', async () => {
+    const graded = {
+      ...(el('g', 'Gamma', 'n') as object),
+      properties: [{ key: 'Phone', value: '0102', type: 'text', confidence: 70 }, { key: 'City', value: 'Lyon', type: 'text' }],
+      events: [{ id: 'e1', date: new Date('2026-01-02'), label: 'Seen', confidence: 40 }, { id: 'e2', date: new Date('2026-01-03'), label: 'Heard' }],
+    } as never;
+    const blob = await reportService.generateDocx(dossier, [graded], [], [], { ...DEFAULT_REPORT_OPTIONS, includeInsights: false, includeFiches: true }, 'fr');
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+    const text = (await zip.file('word/document.xml')!.async('string')).replace(/<[^>]+>/g, '');
+    expect(text).toContain('0102 (70%)');
+    expect(text).toContain('Lyon');
+    expect(text).not.toContain('Lyon (');
+    expect(text).toContain('Seen (40%)');
+    expect(text).not.toContain('Heard (');
+  });
 });

@@ -71,6 +71,22 @@ En sélection multiple, la section **Cotation** applique la même cotation à to
 
 ---
 
+## Coter une propriété ou un événement
+
+Une propriété (ex. un numéro de téléphone) ou un événement peut être coté à part, quand sa source n'est pas celle de l'élément. Cette cotation est **facultative** : une propriété ou un événement non coté n'a rien de plus.
+
+1. Dans le panneau de détail d'un élément ou d'un lien, repérez la pastille au bout de la ligne de la propriété ou de l'événement
+2. Cliquez dessus : en modèle ZeroNeurone, saisissez un pourcentage ; en modèle Europol ou Amirauté, choisissez la source et l'information
+3. Une fois coté, la pastille affiche le code (`B2`, `70%`). Videz les champs pour retirer la cotation
+
+La cotation suit le modèle du dossier, comme celle des éléments : elle garde son échelle si le modèle change et s'affiche alors en grisé. Les propriétés du dossier et les propriétés d'un événement ne se cotent pas.
+
+{{< hint warning >}}
+**Collaboration** : un participant qui utilise encore une version antérieure à la 2.98.0 efface les cotations des propriétés d'un élément dès qu'il modifie l'une de ses propriétés, et celles de ses événements dès qu'il modifie l'un de ses événements. Faites mettre à jour tous les participants avant de coter.
+{{< /hint >}}
+
+---
+
 ## Changer de modèle
 
 Changer de modèle **ne convertit jamais** les cotations existantes : il n'existe pas de correspondance officielle entre les grilles.
@@ -92,6 +108,12 @@ Si des cotations sont concernées, ZeroNeurone indique leur nombre et demande un
 | **Synthèse et rapports** | Colonne et tri par cotation |
 | **Fusion d'éléments** | La cotation de l'élément conservé est gardée, sinon celle de l'autre élément |
 
+Pour les propriétés et les événements cotés :
+
+- **Filtres** : la cotation d'un événement compte à part. Un événement coté hors du filtre disparaît de la frise et de la carte ; un événement non coté suit son élément. La cotation d'une propriété ne filtre rien.
+- **Synthèse et rapports** : le code s'affiche à côté de la propriété ou de l'événement (HTML, impression, DOCX, Markdown, rapport interactif).
+- **Requêtes** : suffixes `.confidence`, `.evaluation`, `.evaluation.source`, `.evaluation.info` sur le nom d'une propriété, et champs `event.confidence`, `event.evaluation`… (voir [requêtes]({{< relref "queries" >}})).
+
 ---
 
 ## Import et export
@@ -101,8 +123,10 @@ Si des cotations sont concernées, ZeroNeurone indique leur nombre et demande un
 | **ZIP / JSON ZeroNeurone** | Modèle du dossier et cotations conservés. Un dossier vide créé pour l'import reprend le modèle du fichier ; un dossier existant garde le sien. |
 | **CSV** | Colonnes `cotation_echelle`, `cotation_source`, `cotation_info` (aussi lues sous les noms `evaluation_scale`, `evaluation_source`, `evaluation_info`) |
 | **GEXF, GeoJSON** | Attributs `evaluation` et `evaluation_scale` |
-| **ANX (i2 Analyst's Notebook)** | Source dans `GradeOneIndex`, information dans `GradeTwoIndex` (position du code dans la grille, A = 1) |
+| **ANX (i2 Analyst's Notebook)** | Source dans `GradeOneIndex`, information dans `GradeTwoIndex` (position du code dans la grille, A = 1). Un événement coté porte ses grades sur sa fiche (Card) ; une propriété cotée est suivie d'un attribut « Téléphone (cotation) » qui contient le code |
+
+La cotation des propriétés et des événements n'est conservée que par les formats ZeroNeurone et ANX.
 
 {{< hint info >}}
-L'export ANX n'écrit pas les libellés de grades : i2 affiche les positions avec ses propres libellés. À l'import d'un fichier ANX, les grades restent lus comme aujourd'hui (grade 1 en confiance, grade 2 en propriété).
+L'export ANX n'écrit pas les libellés de grades : i2 affiche les positions avec ses propres libellés. À l'import d'un fichier ANX, les grades des éléments et des liens restent lus comme aujourd'hui (grade 1 en confiance, grade 2 en propriété). Les grades d'une fiche reviennent sur l'événement, et un attribut « (cotation) » revient sur sa propriété.
 {{< /hint >}}

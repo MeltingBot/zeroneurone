@@ -71,6 +71,22 @@ With a multiple selection, the **Grading** section applies the same grading to e
 
 ---
 
+## Grade a property or an event
+
+A property (e.g. a phone number) or an event can be graded on its own, when its source is not the element's. This grading is **optional**: an ungraded property or event shows nothing more.
+
+1. In the detail panel of an element or a link, find the badge at the end of the property or event row
+2. Click it: with the ZeroNeurone model, type a percentage; with the Europol or Admiralty model, pick the source and the information
+3. Once graded, the badge shows the code (`B2`, `70%`). Empty the fields to remove the grading
+
+The grading follows the dossier model, like the elements' grading: it keeps its scale when the model changes and is then shown greyed out. Dossier properties and the properties of an event cannot be graded.
+
+{{< hint warning >}}
+**Collaboration**: a participant still on a version older than 2.98.0 erases the gradings of an element's properties as soon as they edit one of its properties, and those of its events as soon as they edit one of its events. Have every participant update before grading.
+{{< /hint >}}
+
+---
+
 ## Change the model
 
 Changing the model **never converts** existing gradings: there is no official mapping between the grids.
@@ -92,6 +108,12 @@ When gradings are affected, ZeroNeurone states how many and asks for confirmatio
 | **Synthesis and reports** | Grading column and sorting |
 | **Element merge** | The kept element's grading is preserved, otherwise the other element's |
 
+For graded properties and events:
+
+- **Filters**: an event's grading counts on its own. A graded event outside the filter disappears from the timeline and the map; an ungraded event follows its element. A property's grading filters nothing.
+- **Synthesis and reports**: the code is shown next to the property or event (HTML, print, DOCX, Markdown, interactive report).
+- **Queries**: suffixes `.confidence`, `.evaluation`, `.evaluation.source`, `.evaluation.info` on a property name, and fields `event.confidence`, `event.evaluation`… (see [queries]({{< relref "queries" >}})).
+
 ---
 
 ## Import and export
@@ -101,8 +123,10 @@ When gradings are affected, ZeroNeurone states how many and asks for confirmatio
 | **ZeroNeurone ZIP / JSON** | Dossier model and gradings preserved. An empty dossier created for the import adopts the file's model; an existing dossier keeps its own. |
 | **CSV** | Columns `cotation_echelle`, `cotation_source`, `cotation_info` (also read as `evaluation_scale`, `evaluation_source`, `evaluation_info`) |
 | **GEXF, GeoJSON** | Attributes `evaluation` and `evaluation_scale` |
-| **ANX (i2 Analyst's Notebook)** | Source in `GradeOneIndex`, information in `GradeTwoIndex` (position of the code in the grid, A = 1) |
+| **ANX (i2 Analyst's Notebook)** | Source in `GradeOneIndex`, information in `GradeTwoIndex` (position of the code in the grid, A = 1). A graded event carries its grades on its card; a graded property is followed by a "Phone (cotation)" attribute holding the code |
+
+The grading of properties and events is only kept by the ZeroNeurone and ANX formats.
 
 {{< hint info >}}
-The ANX export does not write grade labels: i2 shows the positions with its own labels. When importing an ANX file, grades are read as before (grade 1 as confidence, grade 2 as a property).
+The ANX export does not write grade labels: i2 shows the positions with its own labels. When importing an ANX file, the grades of elements and links are read as before (grade 1 as confidence, grade 2 as a property). A card's grades come back on the event, and a "(cotation)" attribute comes back on its property.
 {{< /hint >}}

@@ -71,7 +71,8 @@ export function TimelineView() {
   const { filters, hiddenElementIds } = useViewStore(useShallow((s) => ({ filters: s.filters, hiddenElementIds: s.hiddenElementIds })));
   // Hidden by hand, or outside the filters when the user chose to hide them
   const viewHiddenIds = useHiddenElementIds();
-  const { includedDateProperties, excludedDateProperties, dateRangeProperties } = filters;
+  const { includedDateProperties, excludedDateProperties, dateRangeProperties, minConfidence, evaluationSources, evaluationInfos } = filters;
+  const gradingFilters = useMemo(() => ({ minConfidence, evaluationSources, evaluationInfos }), [minConfidence, evaluationSources, evaluationInfos]);
   const { highlightedElementIds: insightsHighlightedIds } = useInsightsStore(useShallow((s) => ({ highlightedElementIds: s.highlightedElementIds })));
   const queryFilterActive = useQueryStore((s) => s.isFilterActive);
   const queryMatchElementIds = useQueryStore((s) => s.matchingElementIds);
@@ -191,8 +192,8 @@ export function TimelineView() {
   const [filterEndDate, setFilterEndDate] = useState<Date | null>(null);
 
   const { items, timeBounds } = useMemo(
-    () => buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, tabGhostIds, queryFilterActive, queryMatchLinkIds, showCreatedAt, includedDateProperties, excludedDateProperties, dateRangeProperties, t, language: i18n.language }),
-    [elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, tabGhostIds, queryFilterActive, queryMatchLinkIds, showCreatedAt, i18n.language, includedDateProperties, excludedDateProperties, dateRangeProperties, t],
+    () => buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, tabGhostIds, queryFilterActive, queryMatchLinkIds, showCreatedAt, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t, language: i18n.language }),
+    [elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, tabGhostIds, queryFilterActive, queryMatchLinkIds, showCreatedAt, i18n.language, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t],
   );
 
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({});

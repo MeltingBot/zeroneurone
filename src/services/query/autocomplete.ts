@@ -3,7 +3,7 @@
 
 import type { Element, Link } from '../../types';
 import { formatEvaluation } from '../../utils/evaluation';
-import { RESERVED_FIELDS, OPERATOR_KEYWORDS } from './types';
+import { RESERVED_FIELDS, OPERATOR_KEYWORDS, GRADING_SUFFIXES } from './types';
 import { toLocalDateKey } from '../../utils/dates';
 
 export interface AutocompleteSuggestion {
@@ -187,7 +187,36 @@ const FIELD_TYPES: Record<string, FieldType> = {
   'event.geo': 'boolean',
   'event.geo.lat': 'number',
   'event.geo.lng': 'number',
+  'event.evaluation': 'string',
+  'event.evaluation.source': 'string',
+  'event.evaluation.info': 'string',
+  'event.confidence': 'number',
 };
+
+const GRADING_SUFFIX_TYPES: Record<string, FieldType> = {
+  evaluation: 'string',
+  'evaluation.source': 'string',
+  'evaluation.info': 'string',
+  confidence: 'number',
+};
+
+/** Split `Phone.evaluation` into key and grading suffix, null if no suffix */
+function splitGradingSuffix(field: string): { key: string; suffix: string } | null {
+  const lower = field.toLowerCase();
+  for (const suffix of GRADING_SUFFIXES) {
+    if (lower.endsWith(`.${suffix}`) && lower.length > suffix.length + 1) {
+      return { key: field.slice(0, field.length - suffix.length - 1), suffix };
+    }
+  }
+  return null;
+}
+
+function fieldTypeOf(fieldLower: string): FieldType {
+  const known = FIELD_TYPES[fieldLower];
+  if (known) return known;
+  const split = splitGradingSuffix(fieldLower);
+  return split ? GRADING_SUFFIX_TYPES[split.suffix] : 'any';
+}
 
 function operatorsForType(type: FieldType): { symbol: string; label: string }[] {
   const base = [
@@ -247,6 +276,10 @@ function collectFieldValues(
           case 'label': addValue(ev.label); break;
           case 'description': addValue(ev.description); break;
           case 'source': addValue(ev.source); break;
+          case 'evaluation': addValue(formatEvaluation(ev.evaluation)); break;
+          case 'evaluation.source': addValue(ev.evaluation?.source); break;
+          case 'evaluation.info': addValue(ev.evaluation?.info); break;
+          case 'confidence': addValue(ev.confidence); break;
           case 'date': addValue(ev.date); break;
           case 'date.end': addValue(ev.dateEnd); break;
           default: {
@@ -283,7 +316,19 @@ function collectFieldValues(
           default: {
             // Free property
             const prop = item.properties.find(p => p.key.toLowerCase() === lower);
-            if (prop) addValue(prop.value);
+            if (prop) { addValue(prop.value); break; }
+            // `<Key>.evaluation`... : grading of the property `<Key>`
+            const split = splitGradingSuffix(lower);
+            if (!split) break;
+            for (const p of item.properties) {
+              if (p.key.toLowerCase() !== split.key) continue;
+              switch (split.suffix) {
+                case 'evaluation': addValue(formatEvaluation(p.evaluation)); break;
+                case 'evaluation.source': addValue(p.evaluation?.source); break;
+                case 'evaluation.info': addValue(p.evaluation?.info); break;
+                case 'confidence': addValue(p.confidence); break;
+              }
+            }
           }
         }
       }
@@ -345,6 +390,22 @@ export function getAutocompleteSuggestions(
       }
       // Property keys
       const props = collectPropertyKeys(elements, links);
+      // Grading suffixes, once the key is followed by a dot
+      const typed = partial.replace(/^"/, '');
+      for (const { key } of props) {
+        const keyLower = key.toLowerCase();
+        if (!typed.startsWith(`${keyLower}.`)) continue;
+        const needsQuote = !/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(key);
+        for (const suffix of GRADING_SUFFIXES) {
+          const full = `${key}.${suffix}`;
+          if (!full.toLowerCase().startsWith(typed)) continue;
+          suggestions.push({
+            text: needsQuote ? `"${full}"` : full,
+            type: 'field',
+            description: GRADING_SUFFIX_TYPES[suffix],
+          });
+        }
+      }
       for (const { key, count } of props) {
         if (!partial || key.toLowerCase().includes(partial)) {
           const needsQuote = !/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(key);
@@ -360,7 +421,7 @@ export function getAutocompleteSuggestions(
 
     case 'operator': {
       const fieldLower = ctx.field.toLowerCase();
-      const fieldType = FIELD_TYPES[fieldLower] || 'any';
+      const fieldType = fieldTypeOf(fieldLower);
       const ops = operatorsForType(fieldType);
       for (const op of ops) {
         suggestions.push({ text: op.symbol, type: 'operator', description: op.label });

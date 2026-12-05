@@ -27,7 +27,7 @@ import {
 } from 'docx';
 import { marked, type Token, type Tokens } from 'marked';
 import { MARKDOWN_OPTIONS } from '../utils/markdown';
-import type { Asset, Dossier, Element, Link } from '../types';
+import type { Asset, Dossier, Element, Evaluation, Link } from '../types';
 import type { InsightsResult } from './insightsService';
 import type { ReportOptions, ReportSection } from './reportService';
 import { ficheAnchor, hasFiche, normalizeSectionOrder, ZERONEURONE_URL } from './reportService';
@@ -52,6 +52,8 @@ export interface DocxReportInput {
   t: (key: string, options?: Record<string, unknown>) => string;
   evaluationTitle: () => string;
   evaluationText: (item: Element | Link) => string;
+  /** Code of a graded property or event, '' when ungraded */
+  gradingText: (item: { confidence?: number | null; evaluation?: Evaluation | null }) => string;
   groupByTags: (elements: Element[]) => Record<string, Element[]>;
   splitPrimary: (elements: Element[]) => { primary: Element[]; linked: Element[] };
   tagCount: number;
@@ -341,6 +343,12 @@ export async function renderReportDocx(input: DocxReportInput): Promise<Blob> {
     return `[${c.lat.toFixed(4)}, ${c.lng.toFixed(4)}${isGeoPolygon(geo) ? ' zone' : ''}]`;
   };
 
+  // " (B2)" after a graded property or event, nothing otherwise
+  const gradingSuffix = (item: { confidence?: number | null; evaluation?: Evaluation | null }) => {
+    const code = input.gradingText(item);
+    return code ? ` (${code})` : '';
+  };
+
   const elementsTable = (list: Element[]) => {
     const headers = [t('element'), t('notes'), t('tags'), input.evaluationTitle(), t('source')];
     const weights = [3, 3.6, 2, 2, 2.5];
@@ -356,7 +364,7 @@ export async function renderReportDocx(input: DocxReportInput): Promise<Blob> {
       ];
       if (options.includeProperties) {
         row.push(el.properties.length > 0
-          ? el.properties.map((p) => new Paragraph({ children: [run(`${p.key}: `, { bold: true, size: TABLE_TEXT }), run(formatPropertyValue(p.value, p.type, locale, p.timeZone), { size: TABLE_TEXT })] }))
+          ? el.properties.map((p) => new Paragraph({ children: [run(`${p.key}: `, { bold: true, size: TABLE_TEXT }), run(formatPropertyValue(p.value, p.type, locale, p.timeZone) + gradingSuffix(p), { size: TABLE_TEXT })] }))
           : '-');
       }
       if (options.includeFiles) row.push(ownerAssets(el.assetIds).map((a) => a.filename).join(', ') || '-');
@@ -543,14 +551,14 @@ export async function renderReportDocx(input: DocxReportInput): Promise<Blob> {
         out.push(table([t('identity'), ''], identity, [1, 3]), gap());
         if (el.properties.length > 0) {
           out.push(table([`${t('properties')} (${el.properties.length})`, ''],
-            el.properties.map((p) => [p.key, formatPropertyValue(p.value, p.type, locale, p.timeZone)]), [1, 3]), gap());
+            el.properties.map((p) => [p.key, formatPropertyValue(p.value, p.type, locale, p.timeZone) + gradingSuffix(p)]), [1, 3]), gap());
         }
         if (el.events.length > 0) {
           out.push(table([`${t('events')} (${el.events.length})`, ''], el.events.map((ev) => [
             formatEventWhen(ev, locale),
             [new Paragraph({ children: [
               run(ev.label, { bold: true, size: TABLE_TEXT }),
-              run(`${ev.description ? ` - ${ev.description}` : ''}${ev.geo ? ` ${geoText(ev.geo)}` : ''}`, { size: TABLE_TEXT }),
+              run(`${ev.description ? ` - ${ev.description}` : ''}${ev.geo ? ` ${geoText(ev.geo)}` : ''}${gradingSuffix(ev)}`, { size: TABLE_TEXT }),
             ] })],
           ]), [1, 3]), gap());
         }
