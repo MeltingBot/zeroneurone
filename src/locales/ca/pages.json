@@ -357,7 +357,8 @@
         "elementShape": "Forma d'element",
         "linkColor": "Color d'enllaç",
         "linkStyle": "Estil d'enllaç"
-      }
+      },
+      "fromTags": "Des de les etiquetes"
     }
   },
   "map": {

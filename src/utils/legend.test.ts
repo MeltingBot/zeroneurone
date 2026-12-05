@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { Element, LegendEntry, Link } from '../types';
+import type { Element, LegendEntry, Link, TagSet } from '../types';
 import { collectLegendCandidates, isLegend, LEGEND_MAX_ENTRIES, mergeLegend } from './legend';
 import { buildSVGExport } from '../services/svgExportService';
 
@@ -36,6 +36,24 @@ describe('collectLegendCandidates', () => {
       { kind: 'linkColor', value: '#333', count: 2 },
       { kind: 'linkStyle', value: 'dashed', count: 1 },
     ]);
+  });
+});
+
+describe('collectLegendCandidates with tags', () => {
+  const family = (name: string, color: string | null, shape: string | null = null) =>
+    ({ name, defaultVisual: { color, shape, icon: null } }) as unknown as TagSet;
+
+  it('names a visual after the tag whose default visual it is', () => {
+    const candidates = collectLegendCandidates(
+      [el('#F00', 'circle', { tags: ['suspect'] }), el('#f00', 'circle', { tags: ['Suspect', 'témoin'] }), el('#0f0', 'diamond', { tags: ['Lieu'] }), el('#00f', 'circle', { tags: ['Suspect'] })],
+      [],
+      [family('Suspect', '#f00'), family('Témoin', '#f00'), family('Lieu', '#ff0', 'diamond')],
+    );
+    const label = (kind: string, value: string) => candidates.find((c) => c.kind === kind && c.value === value)?.tagLabel;
+    expect(label('elementColor', '#F00')).toBe('Suspect');
+    expect(label('elementColor', '#0f0')).toBeUndefined();
+    expect(label('elementColor', '#00f')).toBeUndefined();
+    expect(label('elementShape', 'diamond')).toBe('Lieu');
   });
 });
 

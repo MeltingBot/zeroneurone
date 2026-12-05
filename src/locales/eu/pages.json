@@ -357,7 +357,8 @@
         "elementShape": "Elementuaren forma",
         "linkColor": "Loturaren kolorea",
         "linkStyle": "Loturaren estiloa"
-      }
+      },
+      "fromTags": "Etiketetatik"
     }
   },
   "map": {

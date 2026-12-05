@@ -357,7 +357,8 @@
         "elementShape": "Elementform",
         "linkColor": "Verbindungsfarbe",
         "linkStyle": "Verbindungsstil"
-      }
+      },
+      "fromTags": "Aus Tags"
     }
   },
   "map": {

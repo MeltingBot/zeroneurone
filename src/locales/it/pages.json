@@ -357,7 +357,8 @@
         "elementShape": "Forma elemento",
         "linkColor": "Colore collegamento",
         "linkStyle": "Stile collegamento"
-      }
+      },
+      "fromTags": "Dai tag"
     }
   },
   "map": {

@@ -357,7 +357,8 @@
         "elementShape": "Elementvorm",
         "linkColor": "Koppelingskleur",
         "linkStyle": "Koppelingsstijl"
-      }
+      },
+      "fromTags": "Uit tags"
     }
   },
   "map": {

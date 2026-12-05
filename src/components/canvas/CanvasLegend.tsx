@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GripHorizontal, Pencil, Check, X, Plus } from 'lucide-react';
-import { useDossierStore } from '../../stores';
+import { useDossierStore, useTagSetStore } from '../../stores';
 import type { LegendEntry, LegendKind } from '../../types';
 import { collectLegendCandidates, legendKey, LEGEND_MAX_ENTRIES, LEGEND_MAX_LABEL } from '../../utils/legend';
 
@@ -58,6 +58,7 @@ export function CanvasLegend() {
   const legend = useDossierStore((s) => s.currentDossier?.legend);
   const elements = useDossierStore((s) => s.elements);
   const links = useDossierStore((s) => s.links);
+  const tagSets = useTagSetStore((s) => s.tagSets);
   const updateDossier = useDossierStore((s) => s.updateDossier);
   const writable = useDossierStore((s) => !s.isReadOnly && !s.isShareReadOnly && !s.currentDossier?.closedAt);
   const entries = useMemo(() => legend ?? [], [legend]);
@@ -71,8 +72,9 @@ export function CanvasLegend() {
   const candidates = useMemo(() => {
     if (!editing) return [];
     const known = new Set(entries.map(legendKey));
-    return collectLegendCandidates(elements, links).filter((c) => !known.has(legendKey(c)));
-  }, [editing, entries, elements, links]);
+    return collectLegendCandidates(elements, links, tagSets.values()).filter((c) => !known.has(legendKey(c)));
+  }, [editing, entries, elements, links, tagSets]);
+  const fromTags = candidates.filter((c) => c.tagLabel);
 
   const hide = useCallback(() => {
     const dossier = useDossierStore.getState().currentDossier;
@@ -220,19 +222,32 @@ export function CanvasLegend() {
 
       {editing && (
         <div className="px-2 py-1.5 border-t border-border-default" data-export-ignore>
-          <p className="text-text-secondary mb-1">{t('dossier.legend.used')}</p>
+          <div className="flex items-center justify-between mb-1">
+            <p className="text-text-secondary">{t('dossier.legend.used')}</p>
+            {fromTags.length > 0 && (
+              <button
+                onClick={() => save([...entries, ...fromTags.map((c) => ({ kind: c.kind, value: c.value, label: c.tagLabel! }))].slice(0, LEGEND_MAX_ENTRIES))}
+                disabled={entries.length >= LEGEND_MAX_ENTRIES}
+                className="px-1 py-0.5 rounded text-text-secondary hover:bg-bg-tertiary disabled:opacity-50"
+              >
+                {t('dossier.legend.fromTags')}
+              </button>
+            )}
+          </div>
           {candidates.length === 0 && <p className="text-text-tertiary">{t('dossier.legend.noneLeft')}</p>}
           <div className="max-h-40 overflow-y-auto space-y-0.5">
             {candidates.map((c) => (
               <button
                 key={legendKey(c)}
                 disabled={entries.length >= LEGEND_MAX_ENTRIES}
-                onClick={() => save([...entries, { kind: c.kind, value: c.value, label: '' }])}
+                onClick={() => save([...entries, { kind: c.kind, value: c.value, label: c.tagLabel ?? '' }])}
                 className="w-full flex items-center gap-2 px-1 py-0.5 rounded hover:bg-bg-tertiary disabled:opacity-50"
                 title={t('dossier.legend.add')}
               >
                 <span className="w-5 flex justify-center"><LegendSwatch kind={c.kind} value={c.value} /></span>
-                <span className="flex-1 text-left text-text-secondary">{t(`dossier.legend.kind.${c.kind}`)}</span>
+                <span className={`flex-1 text-left truncate ${c.tagLabel ? 'text-text-primary' : 'text-text-secondary'}`}>
+                  {c.tagLabel ?? t(`dossier.legend.kind.${c.kind}`)}
+                </span>
                 <span className="text-text-tertiary">{c.count}</span>
                 <Plus size={10} className="text-text-tertiary" />
               </button>

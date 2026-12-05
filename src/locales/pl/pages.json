@@ -359,7 +359,8 @@
         "elementShape": "Kształt elementu",
         "linkColor": "Kolor powiązania",
         "linkStyle": "Styl powiązania"
-      }
+      },
+      "fromTags": "Z tagów"
     }
   },
   "map": {

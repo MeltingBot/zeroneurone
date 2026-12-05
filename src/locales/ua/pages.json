@@ -359,7 +359,8 @@
         "elementShape": "Форма елемента",
         "linkColor": "Колір зв'язку",
         "linkStyle": "Стиль зв'язку"
-      }
+      },
+      "fromTags": "З тегів"
     }
   },
   "map": {
