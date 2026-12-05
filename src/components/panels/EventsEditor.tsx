@@ -8,7 +8,7 @@ import { dateFromInputKeys, dateInputKeys, toLocalDateKey, toLocalTimeKey } from
 import { TimeZoneButton } from '../common/TimeZoneButton';
 import { useUIStore } from '../../stores';
 import { PropertiesEditor } from './PropertiesEditor';
-import { isGeoPolygon, getGeoCenter, computePolygonAreaKm2, computePolygonCenter, parseLatLngPair } from '../../utils/geo';
+import { isGeoPolygon, getGeoCenter, computePolygonAreaKm2, computePolygonCenter, parseLatLngPair, formatAreaKm2 } from '../../utils/geo';
 import { SourceField } from '../common/SourceField';
 
 interface EventsEditorProps {
@@ -482,7 +482,7 @@ const EventItem = memo(function EventItem({
               <div className="text-[10px] text-text-secondary bg-bg-tertiary px-2 py-1 rounded mt-1">
                 {t('detail.events.zoneInfo', {
                   points: (event.geo as Extract<GeoData, { type: 'polygon' }>).coordinates.length,
-                  area: computePolygonAreaKm2((event.geo as Extract<GeoData, { type: 'polygon' }>).coordinates),
+                  area: formatAreaKm2(computePolygonAreaKm2((event.geo as Extract<GeoData, { type: 'polygon' }>).coordinates)),
                 })}
               </div>
             )}

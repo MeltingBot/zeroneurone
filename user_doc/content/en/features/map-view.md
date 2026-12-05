@@ -57,7 +57,12 @@ Both actions are also available on the coordinates of each **event** of an eleme
 | Action | Result |
 |--------|--------|
 | **Click marker** | Selects the element |
+| **Shift+click / Ctrl+click marker** | Adds the element to the selection or takes it out |
+| **Right-click marker** | The element's menu; with two elements selected, **Connect** links them |
 | **Drag marker** | Moves the element's position |
+| **Right-click on a link** | The link's menu: detail, reverse direction, select both ends, delete |
+| **Right-click in a zone** | The zone's menu (edit shape, delete…), with **New element** and **Zone** there as well |
+| **Right-click on the map** | **New element** located there, or a **Zone** to draw (polygon, circle, square); on the canvas it takes the free place nearest the centre |
 
 ---
 
@@ -87,11 +92,11 @@ Elevation data provides real terrain relief. Mountains, valleys and plains are v
 
 ### 3D Buildings
 
-From zoom level 14, buildings are displayed as 3D volumes with their real height. Toggle this with the **Buildings** button in the toolbar.
+From zoom level 14, buildings are displayed as 3D volumes with their real height. Toggle this with the **Buildings** button of the **Views** panel (see [Map display](#map-display)).
 
 ### 3D Toggle
 
-The **3D** button in the toolbar switches between:
+The **3D** button of the **Views** panel switches between:
 - **3D mode**: globe, terrain relief, 45° pitch
 - **2D mode**: classic flat map (Mercator projection)
 
@@ -104,6 +109,7 @@ Markers reflect the appearance of elements:
 | Property | Map Display |
 |----------|-------------|
 | **Color** | Marker color |
+| **Shape** | Marker shape (circle, square, rectangle, diamond, hexagon) |
 | **Image** | Thumbnail if element has an attachment |
 | **Selection** | Accented border |
 
@@ -117,7 +123,7 @@ The toolbar counter gives the number of located elements; with a filter or a que
 
 ## Density
 
-The **Density** button replaces markers and clusters with a heatmap: it shows where elements concentrate. Links stay as thin lines, without labels or arrows.
+The **Density** button of the **Views** panel replaces markers and clusters with a heatmap: it shows where elements concentrate. Links stay as thin lines, without labels or arrows.
 
 Two sources:
 
@@ -178,7 +184,7 @@ A Zone element is created with **Area** and **Radius** (for circles) properties.
 
 ### Edit a Zone
 
-Double-click on a zone to enter edit mode:
+Double-click on a zone to enter edit mode, or choose **Edit shape** in its menu (right-click) or in the **Location** section of its detail (the map opens framed on the zone):
 
 | Type | Edit Mode |
 |------|-----------|
@@ -193,13 +199,15 @@ Drag the zone's central marker to move it. The shape (polygon, circle, square) i
 
 ### Edit GeoJSON
 
+The code icon next to **Edit shape**, in the **Location** section, opens the zone's GeoJSON as text.
+
 For events with zones, a text editor allows copy/pasting GeoJSON from an external tool (QGIS, geojson.io…). Accepted formats: `Polygon` (Geometry, Feature or FeatureCollection).
 
 ---
 
 ## Base Maps
 
-Three base maps are available via the selector in the toolbar:
+Three base maps are available in the **Basemap** list of the **Views** panel:
 
 | Base Map | Description |
 |----------|-------------|
@@ -207,7 +215,7 @@ Three base maps are available via the selector in the toolbar:
 | **OpenStreetMap** | Standard raster map |
 | **Satellite** | Satellite imagery (Esri) |
 
-The OpenFreeMap button carries a chevron that opens the variant picker:
+The same list offers the OpenFreeMap variants:
 
 | Variant | Rendering |
 |---------|-----------|
@@ -216,6 +224,25 @@ The OpenFreeMap button carries a chevron that opens the variant picker:
 | **Detailed** | Roads, terrain and administrative boundaries are more legible |
 | **Dark** | Dark counterpart of the light background |
 | **High contrast** | Stronger contrasts, useful when projecting or in bright light |
+
+---
+
+## Map display
+
+In map view, the **Views** tab of the side panel shows the map's settings, kept on this device:
+
+| Setting | Effect |
+|---------|--------|
+| **Basemap** | The base map, and the variant for OpenFreeMap |
+| **Relief** | 3D mode and 3D buildings |
+| **Density** | Heatmap instead of markers, fed by the elements or by the events |
+| **Marker names** | Hide the names under the markers; a selected marker keeps its own |
+| **Tag icons** | Show the elements that have an icon as that icon, in a larger shape, in place of their thumbnail (see [Tags and Properties]({{< relref "tags-properties" >}})) |
+| **Links** | Hide every link line |
+| **Link labels** | Hide the link labels |
+| **Show legend** | The dossier legend, shared with the canvas |
+
+The SVG export follows these settings: hidden names or links are left out.
 
 ---
 
@@ -232,10 +259,6 @@ Elements are dated by their events, their period and the date properties kept in
 | Button | Action |
 |--------|--------|
 | **Search** | Search for a place (Nominatim) |
-| **Base map** | Choose the base map, and the variant for OpenFreeMap |
-| **3D** | Enable/disable 3D mode |
-| **Buildings** | Show/hide 3D buildings |
-| **Density** | Heatmap instead of markers (Elements or Events source) |
 | **Temporal** | Enable/disable temporal mode |
 | **Selection** | Zoom to selected elements |
 | **Zone** | Draw a zone (polygon, circle or square) |
@@ -252,7 +275,7 @@ Toolbar export icon → **Export to CSV**: the geolocated elements, one per row.
 
 ### SVG Export
 
-Toolbar export icon → **Export to SVG**: the map as on screen (framing, zoom, clusters, filters).
+Toolbar export icon → **Export to SVG**: the map as on screen (framing, zoom, clusters, filters). When the dossier legend is shown, it is drawn under the map.
 
 - The **basemap** is embedded as an image, at screen resolution.
 - **Zones**, **links** (colour, dashes, arrows), **markers**, **clusters** and **labels** are drawn as vectors: sharp in print and editable in Inkscape or Illustrator.

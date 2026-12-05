@@ -21,7 +21,6 @@
       "properties": "Proprietà",
       "retention": "Conservazione",
       "evaluation": "Valutazione delle informazioni",
-      "options": "Opzioni",
       "legend": "Legenda"
     },
     "labels": {
@@ -73,7 +72,8 @@
       "unusedFilesErase": "Cancella",
       "unusedFilesRestore": "Ripristina",
       "unusedFilesConfirm": "Cancellare questi file?",
-      "showLegend": "Legenda sulla tela"
+      "showLegend": "Mostra legenda",
+      "editLegend": "Modifica la legenda"
     },
     "placeholders": {
       "name": "Nome delil fascicolo",
@@ -263,7 +263,10 @@
       "backgroundColor": "Colore di sfondo",
       "white": "Bianco",
       "customBorder": "Bordo personalizzato",
-      "borderStyle": "Stile del bordo"
+      "borderStyle": "Stile del bordo",
+      "icon": "Icona",
+      "iconColor": "Colore dell'icona",
+      "iconColorAuto": "Automatico"
     },
     "files": {
       "preview": "Anteprima",
@@ -433,6 +436,7 @@
     "filterMode": "Filtro canvas",
     "tableMode": "Tabella",
     "placeholder": "tag = \"personne\" AND ville = \"Paris\"",
+    "regexTooSlow": "Espressione regolare troppo lenta, query non applicata: {{pattern}}",
     "syntaxHelp": "Esempi di sintassi:",
     "selectField": "Campo...",
     "systemFields": "Campi sistema",
@@ -598,6 +602,12 @@
   },
   "views": {
     "canvasDisplay": "Visualizzazione sulla lavagna",
+    "mapDisplay": "Visualizzazione sulla mappa",
+    "mapBasemap": "Mappa di base",
+    "mapRelief": "Rilievo",
+    "mapMarkerLabels": "Nomi dei marcatori",
+    "mapLinks": "Collegamenti",
+    "mapLinkLabels": "Etichette dei collegamenti",
     "tags": "Tag",
     "tagSize": "Dimensione:",
     "tagModes": {
@@ -649,7 +659,10 @@
     "savedPositions": "Posizioni salvate",
     "deleteView": "Elimina la vista",
     "activeView": "Vista attiva. Filtri e vista ripristinati.",
-    "positionsRestored": "Posizioni di {{count}} elementi ripristinate."
+    "positionsRestored": "Posizioni di {{count}} elementi ripristinate.",
+    "dossierSharedHint": "Condiviso con i collaboratori e incluso nelle esportazioni",
+    "linkWriting": "Freccia ed etichette",
+    "tagIcons": "Icone dei tag"
   },
   "assets": {
     "drop": "Trascina file",

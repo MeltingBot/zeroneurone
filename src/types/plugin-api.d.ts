@@ -487,6 +487,8 @@ export interface PluginFeatures {
   filterOutcome?: boolean;
   /** query.parse / evaluate / vocabulary (2.88.2+) */
   queryEngine?: boolean;
+  /** query.evaluateAsync; evaluate refuses a regex found too slow (2.97+) */
+  queryRegexGuard?: boolean;
   /** collab.getLocalUser / getRemoteUsers / isShared / getPresence / onPresenceChange (2.90+) */
   presence?: boolean;
 }
@@ -552,6 +554,16 @@ export interface QueryEngineAPI {
     text: string,
     options?: { within?: Iterable<string> },
   ): { elementIds: string[]; linkIds: string[] } | { error: QueryEngineError };
+  /**
+   * As evaluate, the MATCHES regexes tried first off the page, within a delay
+   * (2.97+, `features.queryRegexGuard`): one too slow gives an error instead of
+   * freezing the page. evaluate refuses a regex found too slow, but runs one
+   * not tried yet as is.
+   */
+  evaluateAsync?(
+    text: string,
+    options?: { within?: Iterable<string> },
+  ): Promise<{ elementIds: string[]; linkIds: string[] } | { error: QueryEngineError }>;
   /** Reserved fields and recognized operators */
   vocabulary(): { fields: string[]; operators: string[] };
 }

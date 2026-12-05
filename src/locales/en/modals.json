@@ -237,7 +237,9 @@
       "fuzzy": "Broad",
       "exact": "Strict",
       "fuzzyDesc": "Allows typos, any word",
-      "exactDesc": "Every word, no typo"
+      "exactDesc": "Every word, no typo",
+      "regex": "Regex",
+      "regexDesc": "Regular expression; /…/i ignores case"
     },
     "placeholder": "Search elements and links...",
     "noResults": "No results for \"{{query}}\"",
@@ -248,7 +250,8 @@
     "select": "select",
     "close": "close",
     "showTags": "Show tags",
-    "queryHint": "query"
+    "queryHint": "query",
+    "regexTimeout": "Expression too slow, stopped"
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -345,7 +348,9 @@
       "country": "Country",
       "geo": "Coordinates",
       "link": "Link"
-    }
+    },
+    "iconColorOption": "Icon colour",
+    "autoOption": "Automatic"
   },
   "about": {
     "title": "About",

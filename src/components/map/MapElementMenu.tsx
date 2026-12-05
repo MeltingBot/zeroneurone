@@ -1,19 +1,28 @@
 import { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Eye, EyeOff } from 'lucide-react';
-import { useDossierStore, useSelectionStore, useViewStore, useUIStore, useQueryStore, useInsightsStore, useSuggestionsStore } from '../../stores';
+import { Eye, EyeOff, PenLine, Trash2 } from 'lucide-react';
+import { isGeoPolygon } from '../../utils/geo';
+import { useDossierStore, useSelectionStore, useViewStore, useUIStore, useQueryStore, useInsightsStore, useSuggestionsStore, useHistoryStore } from '../../stores';
+import { withDossierLinkDefaults } from '../../utils/dossierOptions';
 import { insightsService } from '../../services/insightsService';
 import { usePlugins } from '../../plugins/usePlugins';
 import { useHiddenElementIds } from '../../hooks/useHiddenElementIds';
 import { similarQueryText, labelsQueryText, neighbourhoodQueryText, showOnlySplit } from '../../utils/selectionQueries';
 import { ContextMenuShell } from '../canvas/contextMenu/ContextMenuShell';
+import type { MenuItem } from '../canvas/contextMenu/types';
 import { usePluginMenuItems } from '../canvas/contextMenu/usePluginMenuItems';
-import { analyzeSubmenu, focusSubmenu, organizeSubmenu, selectFromItems } from '../canvas/contextMenu/selectionItems';
+import { analyzeSubmenu, focusSubmenu, linkSelectionItem, organizeSubmenu, selectFromItems } from '../canvas/contextMenu/selectionItems';
 
 interface MapElementMenuProps {
   x: number;
   y: number;
   elementId: string;
+  /** Deletes the selection (the element, or the selection it is part of); absent in read-only */
+  onDelete?: () => void;
+  /** Edits a zone's outline on the map; absent in read-only and for event zones */
+  onEditZone?: (elementId: string) => void;
+  /** Opened in a zone: a new element or zone where it was right-clicked */
+  createHere?: MenuItem[];
   onClose: () => void;
 }
 
@@ -23,7 +32,7 @@ interface MapElementMenuProps {
  * plugins). Acts on the whole selection when the element is part of a
  * multiple one, on the element alone otherwise.
  */
-function MapElementMenuComponent({ x, y, elementId, onClose }: MapElementMenuProps) {
+function MapElementMenuComponent({ x, y, elementId, onDelete, onEditZone, createHere, onClose }: MapElementMenuProps) {
   const { t } = useTranslation('pages');
   const cm = (key: string) => t(`dossier.contextMenu.${key}`);
   const elements = useDossierStore((s) => s.elements);
@@ -40,9 +49,9 @@ function MapElementMenuComponent({ x, y, elementId, onClose }: MapElementMenuPro
     selectedElementIds.size > 1 && selectedElementIds.has(elementId) ? Array.from(selectedElementIds) : [elementId]
   ), [selectedElementIds, elementId]);
   const byId = useMemo(() => new Map(elements.map((el) => [el.id, el])), [elements]);
-  const pathPair: [string, string] | null = targets.length === 2
+  const pathPair = useMemo((): [string, string] | null => (targets.length === 2
     ? [elementId, targets.find((id) => id !== elementId)!]
-    : null;
+    : null), [targets, elementId]);
 
   const pluginItems = usePluginMenuItems(elementPlugins, {
     elementIds: targets,
@@ -95,6 +104,16 @@ function MapElementMenuComponent({ x, y, elementId, onClose }: MapElementMenuPro
   }, [targets]);
 
   // The clicked element's state decides, applied to every target
+  // Two elements selected: a link from the one under the menu to the other, as on the canvas
+  const writable = useDossierStore((s) => !s.isReadOnly && !s.isShareReadOnly && !s.currentDossier?.closedAt);
+  const canLink = writable && !!pathPair && pathPair.every((id) => byId.get(id) && !byId.get(id)!.isAnnotation);
+  const onLink = useCallback(async () => {
+    if (!pathPair) return;
+    const { createLink, currentDossier } = useDossierStore.getState();
+    const created = await createLink(pathPair[0], pathPair[1], withDossierLinkDefaults(currentDossier));
+    useHistoryStore.getState().pushAction({ type: 'create-link', undo: {}, redo: { linkIds: [created.id], links: [created] } });
+  }, [pathPair]);
+
   const locked = !!element?.isPositionLocked;
   const onToggleLock = useCallback(async () => {
     await Promise.all(targets.map((id) => updateElement(id, { isPositionLocked: !locked })));
@@ -154,6 +173,11 @@ function MapElementMenuComponent({ x, y, elementId, onClose }: MapElementMenuPro
       headerTitle={cm('openDetail')}
       sections={[
         [
+          linkSelectionItem(cm, canLink ? onLink : undefined),
+          onEditZone && targets.length === 1 && isGeoPolygon(element.geo)
+            && { id: 'edit-zone', label: t('map.editZone'), icon: PenLine, onSelect: () => onEditZone(elementId) },
+        ],
+        [
           focusSubmenu(cm, onFocus),
           analyzeSubmenu(cm, {
             pathPair,
@@ -173,6 +197,8 @@ function MapElementMenuComponent({ x, y, elementId, onClose }: MapElementMenuPro
         ],
         selectFromItems(cm, onSelectNeighbors),
         pluginItems,
+        createHere ?? [],
+        [onDelete && { id: 'delete', label: cm('delete'), icon: Trash2, danger: true, shortcut: 'Del', onSelect: onDelete }],
       ]}
     />
   );

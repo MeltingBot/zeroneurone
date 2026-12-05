@@ -10,7 +10,7 @@ import { QueryBuilderText } from './QueryBuilderText';
 import { QueryBuilderVisual } from './QueryBuilderVisual';
 import { QueryResultsTable } from './QueryResultsTable';
 import { SavedQueriesList } from './SavedQueriesList';
-import { X, Type, LayoutList, Filter, Table2, CheckSquare, SquareDashed, Eye, History, SearchX, Trash2, Crosshair, ArrowLeftRight, Group } from 'lucide-react';
+import { AlertCircle, X, Type, LayoutList, Filter, Table2, CheckSquare, SquareDashed, Eye, History, SearchX, Trash2, Crosshair, ArrowLeftRight, Group } from 'lucide-react';
 import { revealElements } from '../../utils/revealElement';
 import { groupElements, groupableElements } from '../../utils/groupElements';
 
@@ -18,6 +18,7 @@ export function QueryPanel() {
   const { t } = useTranslation('panels');
 
   const editorMode = useQueryStore((s) => s.editorMode);
+  const slowRegex = useQueryStore((s) => s.slowRegex);
   const setEditorMode = useQueryStore((s) => s.setEditorMode);
   const outputMode = useQueryStore((s) => s.outputMode);
   const setOutputMode = useQueryStore((s) => s.setOutputMode);
@@ -307,6 +308,13 @@ export function QueryPanel() {
       {/* Editor */}
       <div className={`overflow-y-auto ${showTable ? '' : 'flex-1'}`} style={showTable ? { maxHeight: '40%' } : undefined}>
         {editorMode === 'text' ? <QueryBuilderText /> : <QueryBuilderVisual />}
+        {/* A regex too slow to apply: the query is not run (it would freeze the page) */}
+        {slowRegex && (
+          <div className="flex items-start gap-1.5 mx-3 mb-2 text-error" role="alert">
+            <AlertCircle size={12} className="mt-0.5 shrink-0" />
+            <span className="text-xs">{t('query.regexTooSlow', { pattern: slowRegex })}</span>
+          </div>
+        )}
 
         <SavedQueriesList />
       </div>

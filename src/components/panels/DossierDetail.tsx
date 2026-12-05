@@ -1,6 +1,6 @@
 import { useCallback, useState, useEffect, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileText, Settings, Calendar, Timer, Gauge, SlidersHorizontal, Eye, File as FileIcon, Image as ImageIcon, ArchiveRestore, Trash2 } from 'lucide-react';
+import { FileText, Settings, Calendar, Timer, Gauge, Eye, File as FileIcon, Image as ImageIcon, ArchiveRestore, Trash2 } from 'lucide-react';
 import { useDossierStore, useHistoryStore, useViewStore } from '../../stores';
 import type { Asset, Dossier, EvaluationModel, Property, PropertyDefinition } from '../../types';
 import { TagsEditor } from './TagsEditor';
@@ -11,7 +11,6 @@ import { AccordionSection, EditableField, MarkdownEditor } from '../common';
 import { EVALUATION_MODELS, countEvaluationsOutsideModel, getEvaluationModel, isEvaluationModel } from '../../utils/evaluation';
 import { activeTimeZoneLabel, dateLocale } from '../../utils/dates';
 import { findLegacyUtcMidnightDates, type LegacyDateFixes } from '../../utils/legacyDates';
-import { LABEL_WRAP_DEFAULT, LABEL_WRAP_MAX, LABEL_WRAP_MIN } from '../../utils/wrapLabel';
 import { retentionExpiresAt } from '../../utils/dossierLock';
 import { referencedAssets } from '../../utils/assetReferences';
 import { formatBytes } from '../../utils/formatBytes';
@@ -273,8 +272,6 @@ export function DossierDetail({ dossier }: DossierDetailProps) {
 
       <LegendSection dossier={dossier} />
 
-      <OptionsSection dossier={dossier} />
-
       {/* Properties */}
       <AccordionSection
         id="properties"
@@ -389,112 +386,6 @@ function EvaluationSection({ dossier }: { dossier: Dossier }) {
         )}
       </div>
     </AccordionSection>
-  );
-}
-
-/** Per-dossier options; future ones go in this section too. */
-function OptionsSection({ dossier }: { dossier: Dossier }) {
-  const { t } = useTranslation('panels');
-  const updateDossier = useDossierStore((s) => s.updateDossier);
-  const options = dossier.options ?? {};
-
-  return (
-    <AccordionSection
-      id="options"
-      title={t('dossier.sections.options')}
-      icon={<SlidersHorizontal size={12} />}
-      defaultOpen={false}
-    >
-      <label className="flex items-center gap-2 cursor-pointer">
-        <input
-          type="checkbox"
-          checked={options.linkArrowByDefault === true}
-          onChange={(e) => updateDossier(dossier.id, { options: { ...options, linkArrowByDefault: e.target.checked } })}
-          className="w-3.5 h-3.5 rounded border-border-default accent-accent"
-        />
-        <span className="text-sm text-text-primary">{t('dossier.labels.linkArrowByDefault')}</span>
-      </label>
-      <label className="flex items-center gap-2 cursor-pointer mt-2">
-        <input
-          type="checkbox"
-          checked={options.blurMediaOnOpen === true}
-          onChange={(e) => updateDossier(dossier.id, { options: { ...options, blurMediaOnOpen: e.target.checked } })}
-          className="w-3.5 h-3.5 rounded border-border-default accent-accent"
-        />
-        <span className="text-sm text-text-primary">{t('dossier.labels.blurMediaOnOpen')}</span>
-      </label>
-      <label className="flex items-center gap-2 cursor-pointer mt-2">
-        <input
-          type="checkbox"
-          checked={options.linkLabelWrap !== undefined}
-          onChange={(e) => {
-            const rest = { ...options };
-            delete rest.linkLabelWrap;
-            updateDossier(dossier.id, { options: e.target.checked ? { ...rest, linkLabelWrap: LABEL_WRAP_DEFAULT } : rest });
-          }}
-          className="w-3.5 h-3.5 rounded border-border-default accent-accent"
-        />
-        <span className="text-sm text-text-primary">{t('dossier.labels.linkLabelWrap')}</span>
-      </label>
-      {options.linkLabelWrap !== undefined && (
-        <LabelWrapWidth
-          value={options.linkLabelWrap}
-          onChange={(linkLabelWrap) => updateDossier(dossier.id, { options: { ...options, linkLabelWrap } })}
-        />
-      )}
-    </AccordionSection>
-  );
-}
-
-/**
- * Width of the link labels, in characters. Applied as soon as the field holds
- * a width within bounds (typing, arrows); on blur, an out-of-bounds entry is
- * brought back within them and an empty one restored.
- */
-function LabelWrapWidth({ value, onChange }: { value: number; onChange: (value: number) => void }) {
-  const { t } = useTranslation('panels');
-  const [draft, setDraft] = useState(String(value));
-  // Changed elsewhere (collaboration, import): the field follows
-  const [prevValue, setPrevValue] = useState(value);
-  if (prevValue !== value) {
-    setPrevValue(value);
-    if (Number(draft) !== value) setDraft(String(value));
-  }
-
-  const change = (text: string) => {
-    setDraft(text);
-    const n = Number(text);
-    if (text.trim() !== '' && Number.isInteger(n) && n >= LABEL_WRAP_MIN && n <= LABEL_WRAP_MAX && n !== value) {
-      onChange(n);
-    }
-  };
-
-  const commit = () => {
-    const n = Math.round(Number(draft));
-    if (!Number.isFinite(n) || draft.trim() === '') {
-      setDraft(String(value));
-      return;
-    }
-    const clamped = Math.min(LABEL_WRAP_MAX, Math.max(LABEL_WRAP_MIN, n));
-    setDraft(String(clamped));
-    if (clamped !== value) onChange(clamped);
-  };
-
-  return (
-    <div className="flex items-center gap-2 mt-1 ml-5.5">
-      <input
-        type="number"
-        min={LABEL_WRAP_MIN}
-        max={LABEL_WRAP_MAX}
-        value={draft}
-        onChange={(e) => change(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-        aria-label={t('dossier.labels.linkLabelWrapWidth')}
-        className="w-16 px-2 py-1 text-sm rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent"
-      />
-      <span className="text-xs text-text-secondary">{t('dossier.labels.linkLabelWrapWidth')}</span>
-    </div>
   );
 }
 

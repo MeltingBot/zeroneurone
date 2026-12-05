@@ -44,7 +44,7 @@ tag = "Société"
 | Nombre | Entier ou décimal, négatif possible | `70`, `3.14`, `-7` |
 | Date | `AAAA-MM-JJ`, sans guillemets | `2024-03-01` |
 | Booléen | `true` ou `false` | `has_geo = true` |
-| Expression régulière | Entre barres obliques, avec `MATCHES` | `/^[0-9]{9}$/` |
+| Expression régulière | Entre barres obliques, avec `MATCHES` ; `i` après la seconde pour ignorer la casse | `/^[0-9]{9}$/`, `/delmas/i` |
 | Liste | Entre parenthèses, séparée par des virgules, avec `IN` | `("FR", "DE")` |
 
 Une valeur texte sans guillemets est une erreur : `tag = Personne` ne fonctionne pas, `tag = "Personne"` oui.
@@ -274,9 +274,9 @@ Les tags, `in_group`, `country` et les propriétés qui apparaissent plusieurs f
 | `=`, `!=`, `IN` | Ignorée | Comptent : `"Societe"` ne trouve pas `Société` |
 | `CONTAINS`, `STARTS`, `ENDS` | Ignorée | Comptent |
 | `LIKE` | Ignorée | Ignorés, avec tolérance aux fautes de frappe |
-| `MATCHES` | **Respectée** | Comptent |
+| `MATCHES` | **Respectée**, ignorée avec `/i` | Comptent |
 
-`MATCHES` utilise les expressions régulières de JavaScript, sans option : pas de `/i`. Pour ignorer la casse, écrivez les variantes (`/[Dd]elmas/`). Pour mettre une barre oblique dans le motif, faites-la précéder d'une barre inverse : `/a\/b/`. Une expression invalide ne trouve rien et n'affiche pas d'erreur.
+`MATCHES` utilise les expressions régulières de JavaScript. Une seule option : `i`, collé après la barre oblique finale, ignore la casse (`/delmas/i` trouve `Delmas` et `DELMAS`). Pour mettre une barre oblique dans le motif, faites-la précéder d'une barre inverse : `/a\/b/`. Une expression invalide ne trouve rien et n'affiche pas d'erreur. Avant d'appliquer la requête, chaque expression est essayée à part sur le texte du dossier : si elle met plus de 2 secondes (par exemple `/(a+)+$/` sur un long texte), la requête n'est pas appliquée et le panneau l'indique, plutôt que de figer l'application.
 
 ### Dates
 
@@ -320,7 +320,6 @@ ZNQuery sélectionne, il ne calcule pas :
 
 - **pas de tri ni de comptage** : « les éléments qui ont plus de cinq liens » relève des [Insights]({{< relref "graph-analysis" >}}) ;
 - **pas de comparaison entre deux champs** : `date.end > date.start` n'existe pas, une valeur est toujours une constante ;
-- **pas d'expression régulière insensible à la casse** (voir plus haut) ;
 - **un seul niveau de graphe** : `WITHIN` suit les liens sans condition sur leur nature. Pour restreindre aux liens d'un certain libellé, utilisez un [onglet]({{< relref "canvas-tabs" >}}) ou les filtres.
 
 ---

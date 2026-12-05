@@ -74,10 +74,14 @@ export function ZoneEditTool({ map, elementId, coordinates, color: rawColor = '#
 
   useEffect(() => {
     if (!map) return;
-    if (map.isStyleLoaded()) ensureLayers();
-    map.on('style.load', ensureLayers);
+    // Not gated on isStyleLoaded() / 'style.load': the first stays false while
+    // a remote basemap loads, the second may never come (see ZoneLayers), and
+    // the layers were then missing. ensureLayers fails quietly until the style
+    // takes them; 'styledata' then adds them.
+    ensureLayers();
+    map.on('styledata', ensureLayers);
     return () => {
-      map.off('style.load', ensureLayers);
+      map.off('styledata', ensureLayers);
       try {
         if (map.getLayer(EDIT_POINTS_LAYER)) map.removeLayer(EDIT_POINTS_LAYER);
         if (map.getLayer(EDIT_MIDPOINTS_LAYER)) map.removeLayer(EDIT_MIDPOINTS_LAYER);
@@ -235,8 +239,10 @@ export function ZoneEditTool({ map, elementId, coordinates, color: rawColor = '#
       return;
     }
 
-    // Ensure layers exist before starting edit
+    // Ensure layers exist before starting edit, then draw the outline: the
+    // vertices may have been loaded while the source did not exist yet
     ensureLayers();
+    updateSource();
 
     map.getCanvas().style.cursor = 'default';
     map.doubleClickZoom.disable();

@@ -119,3 +119,28 @@ describe('legendSVGDocument', () => {
     expect(legendSVGDocument('Légende', [{ target: 'element', color: '#123456', label: '' }])).toBeNull();
   });
 });
+
+describe('zone entries', () => {
+  const zoneGeo = { type: 'polygon', coordinates: [[0, 0], [1, 0], [1, 1]], center: { lat: 0.5, lng: 0.5 } };
+
+  it('accept a colour alone', () => {
+    expect(isLegend([{ target: 'zone', color: '#0f0', label: 'Secteur' }])).toBe(true);
+    expect(isLegend([{ target: 'zone', label: 'Secteur' }])).toBe(false);
+    expect(isLegend([{ target: 'zone', color: '#0f0', shape: 'circle', label: '' }])).toBe(false);
+  });
+
+  it('are proposed from the zones in use, after elements, named after a tag of that colour', () => {
+    const candidates = collectLegendCandidates(
+      [el('#0f0', 'square', { geo: zoneGeo, tags: ['Secteur'] }), el('#0f0', 'circle', { geo: zoneGeo }), el('#f00')],
+      [lk('#333', 'dashed')],
+      [family('Secteur', '#0F0')],
+    );
+    expect(candidates.map((c) => c.target)).toEqual(['element', 'element', 'element', 'element', 'zone', 'link']);
+    expect(candidates).toContainEqual({ target: 'zone', color: '#0f0', count: 2, tagLabel: 'Secteur' });
+  });
+
+  it('are drawn as a translucent outline in the SVG legend', () => {
+    const svg = legendSVGDocument('Légende', [{ target: 'zone', color: '#00ff00', label: 'Secteur' }]);
+    expect(svg).toMatch(/<polygon points="[^"]+" fill="#00ff00" fill-opacity="0.3" stroke="#00ff00"/);
+  });
+});

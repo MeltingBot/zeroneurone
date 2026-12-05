@@ -242,6 +242,7 @@ interface DossierState {
   setLinkAnchorMode: (mode: 'auto' | 'manual') => Promise<void>;
   setLinkCurveMode: (mode: 'straight' | 'curved' | 'orthogonal') => Promise<void>;
   setSizeByDegree: (enabled: boolean) => Promise<void>;
+  setShowTagIcons: (enabled: boolean) => Promise<void>;
   setLinkMultiplicity: (mode: 'multiple' | 'single' | 'directed') => Promise<void>;
   setLinkJumps: (enabled: boolean) => Promise<void>;
   setShowLinkDates: (enabled: boolean) => Promise<void>;
@@ -826,6 +827,7 @@ function applyFirstTagVisual(
   }
   if (dv.icon !== null && explicitVisual.icon === undefined) {
     overlay.icon = dv.icon;
+    if (explicitVisual.iconColor === undefined) overlay.iconColor = dv.iconColor ?? null;
   }
 
   if (Object.keys(overlay).length === 0) return changes;
@@ -1804,6 +1806,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
         }
         if (dv.icon !== null && explicitVisual.icon === undefined) {
           element.visual.icon = dv.icon;
+          if (explicitVisual.iconColor === undefined) element.visual.iconColor = dv.iconColor ?? null;
         }
       }
     }
@@ -3345,6 +3348,16 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     await dossierRepository.update(currentDossier.id, { settings });
     set((state) => (state.currentDossier?.id === currentDossier.id
       ? { currentDossier: { ...state.currentDossier, settings: { ...state.currentDossier.settings, sizeByDegree: enabled } } }
+      : state));
+  },
+
+  setShowTagIcons: async (enabled: boolean) => {
+    const { currentDossier } = get();
+    if (!currentDossier) return;
+    const settings = { ...currentDossier.settings, showTagIcons: enabled };
+    await dossierRepository.update(currentDossier.id, { settings });
+    set((state) => (state.currentDossier?.id === currentDossier.id
+      ? { currentDossier: { ...state.currentDossier, settings: { ...state.currentDossier.settings, showTagIcons: enabled } } }
       : state));
   },
 

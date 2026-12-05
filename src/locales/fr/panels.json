@@ -21,7 +21,6 @@
       "properties": "Propriétés",
       "retention": "Rétention",
       "evaluation": "Évaluation de l'information",
-      "options": "Options",
       "legend": "Légende"
     },
     "labels": {
@@ -73,7 +72,8 @@
       "unusedFilesErase": "Effacer",
       "unusedFilesRestore": "Restaurer",
       "unusedFilesConfirm": "Effacer ces fichiers ?",
-      "showLegend": "Légende sur le canvas"
+      "showLegend": "Afficher la légende",
+      "editLegend": "Modifier la légende"
     },
     "placeholders": {
       "name": "Nom du dossier",
@@ -263,7 +263,10 @@
       "backgroundColor": "Couleur de fond",
       "white": "Blanc",
       "customBorder": "Bordure personnalisée",
-      "borderStyle": "Style de bordure"
+      "borderStyle": "Style de bordure",
+      "icon": "Icône",
+      "iconColor": "Couleur de l'icône",
+      "iconColorAuto": "Automatique"
     },
     "files": {
       "preview": "Aperçu",
@@ -433,6 +436,7 @@
     "filterMode": "Filtre canvas",
     "tableMode": "Table",
     "placeholder": "tag = \"personne\" AND ville = \"Paris\"",
+    "regexTooSlow": "Expression régulière trop lente, requête non appliquée : {{pattern}}",
     "syntaxHelp": "Exemples de syntaxe :",
     "selectField": "Champ...",
     "systemFields": "Champs système",
@@ -598,6 +602,12 @@
   },
   "views": {
     "canvasDisplay": "Affichage sur le canvas",
+    "mapDisplay": "Affichage sur la carte",
+    "mapBasemap": "Fond de carte",
+    "mapRelief": "Relief",
+    "mapMarkerLabels": "Noms des marqueurs",
+    "mapLinks": "Liens",
+    "mapLinkLabels": "Libellés des liens",
     "tags": "Tags",
     "tagSize": "Taille:",
     "tagModes": {
@@ -649,7 +659,10 @@
     "savedPositions": "Positions sauvegardées",
     "deleteView": "Supprimer la vue",
     "activeView": "Vue active. Les filtres et le viewport ont été restaurés.",
-    "positionsRestored": "Positions de {{count}} éléments restaurées."
+    "positionsRestored": "Positions de {{count}} éléments restaurées.",
+    "dossierSharedHint": "Partagé avec les collaborateurs et repris dans les exports",
+    "linkWriting": "Flèche et libellés",
+    "tagIcons": "Icônes de tag"
   },
   "assets": {
     "drop": "Déposez des fichiers",

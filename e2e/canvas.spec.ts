@@ -183,6 +183,72 @@ test.describe('Search (Ctrl+K)', () => {
     await expect(page.locator('[data-testid="search-input"]')).not.toBeVisible({ timeout: 5000 });
   });
 
+  test('finds with a regular expression, typed between slashes or in Regex mode', async ({ page }) => {
+    await createElementOnCanvas(page, 400, 300);
+    await page.locator('[data-testid="element-label-input"]').fill('Dossier 2024-117 Martin');
+    await page.waitForTimeout(600);
+    await page.locator('[data-testid="canvas"]').click({ position: { x: 100, y: 100 } });
+    await page.waitForTimeout(300);
+
+    await openSearch(page);
+    const input = page.locator('[data-testid="search-input"]');
+    const results = page.locator('[data-testid="search-result"]');
+    // Between slashes: a regex, the case kept unless /i
+    await input.fill('/\\d{4}-\\d{3} M/');
+    await expect(results.first()).toContainText('Dossier 2024-117 Martin');
+    await expect(page.getByRole('button', { name: 'Regex' })).toHaveAttribute('aria-pressed', 'true');
+    await input.fill('/martin/');
+    await expect(results).toHaveCount(0);
+    await input.fill('/martin/i');
+    await expect(results).toHaveCount(1);
+    // An invalid expression finds nothing and says so
+    await input.fill('/(/');
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    // Regex mode: the text typed is the expression
+    await page.getByRole('button', { name: 'Regex' }).click();
+    await input.fill('117 Mar');
+    await expect(results).toHaveCount(1);
+    await page.getByRole('button', { name: 'Broad' }).click();
+  });
+
+  test('a regex that backtracks without end is stopped, the page stays usable', async ({ page }) => {
+    await createElementOnCanvas(page, 400, 300);
+    await page.locator('[data-testid="element-label-input"]').fill('a'.repeat(40) + '!');
+    await page.waitForTimeout(600);
+    await page.locator('[data-testid="canvas"]').click({ position: { x: 100, y: 100 } });
+    await page.waitForTimeout(300);
+
+    await openSearch(page);
+    const input = page.locator('[data-testid="search-input"]');
+    await input.fill('/(a+)+$/');
+    await page.waitForTimeout(500);
+    // The search runs off the page: the page answers at once meanwhile
+    const started = Date.now();
+    await page.evaluate(() => 1);
+    expect(Date.now() - started).toBeLessThan(500);
+    await expect(page.getByText('Expression too slow, stopped')).toBeVisible({ timeout: 5000 });
+    // The next search works
+    await input.fill('/a{40}!/');
+    await expect(page.locator('[data-testid="search-result"]')).toHaveCount(1);
+  });
+
+  test('a query whose regex backtracks without end is not applied, the page stays usable', async ({ page }) => {
+    await createElementOnCanvas(page, 400, 300);
+    await page.locator('[data-testid="element-label-input"]').fill('a'.repeat(40) + '!');
+    await page.waitForTimeout(600);
+    await page.locator('[data-testid="canvas"]').click({ position: { x: 100, y: 100 } });
+    await page.waitForTimeout(300);
+
+    // "?" sends the text to the query panel
+    await openSearch(page);
+    await page.locator('[data-testid="search-input"]').fill('?label MATCHES /(a+)+$/');
+    await page.waitForTimeout(500);
+    const started = Date.now();
+    await page.evaluate(() => 1);
+    expect(Date.now() - started).toBeLessThan(500);
+    await expect(page.getByRole('alert').filter({ hasText: 'Regular expression too slow' })).toBeVisible({ timeout: 5000 });
+  });
+
   test('should search and find element', async ({ page }) => {
     // Create an element
     await createElementOnCanvas(page, 400, 300);

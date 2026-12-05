@@ -751,6 +751,19 @@ const { fields, operators } = api.query.vocabulary();
 - Le plugin passe du texte, jamais un arbre : la forme interne des requetes peut evoluer.
 - `vocabulary()` liste les champs reserves et les operateurs. Les proprietes libres des elements s'interrogent aussi par leur nom.
 
+### Expressions regulieres trop lentes (ZN 2.97+)
+
+Une condition `MATCHES` s'execute dans la page : une expression qui part en retour arriere sans fin (`/(a+)+$/` sur un long texte) la fige. Testez `api.features?.queryRegexGuard`.
+
+```typescript
+const r = await api.query.evaluateAsync(text, { within: candidateIds });
+// r.error.message : "Regular expression too slow: /(a+)+$/"
+```
+
+- `evaluateAsync` essaie d'abord chaque expression hors de la page, sur le texte du dossier, 2 secondes au plus. Trop lente : la requete n'est pas evaluee, le resultat est une erreur.
+- `evaluate` (synchrone) refuse une expression deja jugee trop lente sur ce dossier (par le panneau Requete ou par `evaluateAsync`), mais execute telle quelle une expression jamais essayee.
+- Pour une requete ecrite par l'utilisateur ou par un modele de langage, preferez `evaluateAsync`.
+
 ## Presence (`api.collab`, ZN 2.90+)
 
 Qui est dans le dossier partage, en lecture seule : rien n'est ecrit dans le dossier ni envoye aux collaborateurs. Testez `api.features?.presence`. Pour un plugin `community`, la permission `collab:read` est necessaire (noms des collaborateurs) ; sans elle, `api.collab` est absent.

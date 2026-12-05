@@ -111,6 +111,8 @@ interface UIState {
 
   // Side panel
   sidePanelOpen: boolean;
+  /** Set when a shortcut asks for the legend section of the dossier detail (time of the request) */
+  legendEditorRequestedAt: number;
   sidePanelTab: SidePanelTab;
   panelSide: 'left' | 'right' | 'bottom' | 'detached';
 
@@ -141,7 +143,8 @@ interface UIState {
   canvasOverviewLayer: boolean;
 
   /** Search (Ctrl+K): 'fuzzy' tolerates typos and matches any word, 'exact' needs every word */
-  searchMode: 'fuzzy' | 'exact';
+  /** Ctrl+K: typos allowed, every word exact, or a regular expression */
+  searchMode: 'fuzzy' | 'exact' | 'regex';
 
   /** Side panel tab ids in the order the user arranged them; tabs not listed follow */
   panelTabOrder: string[];
@@ -166,6 +169,14 @@ interface UIState {
   /** Events density: an element's events weigh 1/sqrt(n) each, so that one
    *  very active element (thousands of GPS points) does not swamp the map */
   mapHeatmapPerElement: boolean;
+  /** Names under the markers (a selected marker keeps its name) */
+  mapMarkerLabels: boolean;
+  /** Link lines on the map */
+  mapLinks: boolean;
+  /** Link labels on the map */
+  mapLinkLabels: boolean;
+  /** Elements drawn as their icon on the map, in a larger shape */
+  mapTagIcons: boolean;
 
   /** Elements outside the filters or the query: dimmed (default) or hidden in every view.
    *  Not persisted, so a new session never opens on a partial dossier. */
@@ -240,7 +251,7 @@ interface UIState {
   // Actions - Minimap
   toggleMinimap: () => void;
   setCanvasOverviewLayer: (enabled: boolean) => void;
-  setSearchMode: (mode: 'fuzzy' | 'exact') => void;
+  setSearchMode: (mode: 'fuzzy' | 'exact' | 'regex') => void;
   setPanelTabOrder: (order: string[]) => void;
 
   // Actions - Snap-to-grid and alignment guides
@@ -279,6 +290,7 @@ export const useUIStore = create<UIState>()(
   activeModal: null,
   modalData: null,
   sidePanelOpen: true,
+  legendEditorRequestedAt: 0,
   sidePanelTab: 'detail',
   panelSide: 'right' as 'left' | 'right' | 'bottom' | 'detached',
   toasts: [],
@@ -303,6 +315,10 @@ export const useUIStore = create<UIState>()(
   mapHeatmapSource: 'elements',
   mapHeatmapIntensity: 1,
   mapHeatmapPerElement: false,
+  mapMarkerLabels: true,
+  mapTagIcons: false,
+  mapLinks: true,
+  mapLinkLabels: true,
   hideFilteredOut: false,
   metadataImportQueue: [],
   importPlacementMode: false,
@@ -505,7 +521,7 @@ export const useUIStore = create<UIState>()(
         return p as never;
       },
       // Only persist global preferences, NOT dossier-specific settings (hideMedia, anonymousMode)
-      partialize: (state) => ({ themePreference: state.themePreference, sidePanelTab: state.sidePanelTab, showCommentBadges: state.showCommentBadges, showMinimap: state.showMinimap, searchMode: state.searchMode, panelTabOrder: state.panelTabOrder, snapToGrid: state.snapToGrid, showAlignGuides: state.showAlignGuides, gridSize: state.gridSize, panelSide: state.panelSide === 'detached' ? 'right' : state.panelSide, mapBaseLayer: state.mapBaseLayer, mapOfmVariant: state.mapOfmVariant, map3D: state.map3D, map3DBuildings: state.map3DBuildings, mapHeatmap: state.mapHeatmap, mapHeatmapSource: state.mapHeatmapSource, mapHeatmapIntensity: state.mapHeatmapIntensity, mapHeatmapPerElement: state.mapHeatmapPerElement }),
+      partialize: (state) => ({ themePreference: state.themePreference, sidePanelTab: state.sidePanelTab, showCommentBadges: state.showCommentBadges, showMinimap: state.showMinimap, searchMode: state.searchMode, panelTabOrder: state.panelTabOrder, snapToGrid: state.snapToGrid, showAlignGuides: state.showAlignGuides, gridSize: state.gridSize, panelSide: state.panelSide === 'detached' ? 'right' : state.panelSide, mapBaseLayer: state.mapBaseLayer, mapOfmVariant: state.mapOfmVariant, map3D: state.map3D, map3DBuildings: state.map3DBuildings, mapHeatmap: state.mapHeatmap, mapHeatmapSource: state.mapHeatmapSource, mapHeatmapIntensity: state.mapHeatmapIntensity, mapHeatmapPerElement: state.mapHeatmapPerElement, mapMarkerLabels: state.mapMarkerLabels, mapLinks: state.mapLinks, mapLinkLabels: state.mapLinkLabels, mapTagIcons: state.mapTagIcons }),
       onRehydrateStorage: () => (state) => {
         // v2.76.2 saved this flag: drop what it stored, the default applies
         if (state) state.canvasOverviewLayer = CANVAS_OVERVIEW_DEFAULT;

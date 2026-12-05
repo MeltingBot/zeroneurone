@@ -24,7 +24,7 @@ type TokenType =
   | 'NUMBER'       // 42, 3.14, -7
   | 'DATE'         // 2024-01-15
   | 'BOOLEAN'      // true, false
-  | 'REGEX'        // /pattern/
+  | 'REGEX'        // /pattern/ or /pattern/i
   | 'LPAREN'       // (
   | 'RPAREN'       // )
   | 'COMMA'        // ,
@@ -40,6 +40,8 @@ interface Token {
   type: TokenType;
   value: string;
   position: number;
+  /** Regex flags: 'i' (ignore case) or none */
+  flags?: string;
 }
 
 // ── Lexer ──
@@ -162,7 +164,13 @@ function tokenize(input: string): Token[] | ParseError {
         return { message: 'Unterminated regex', position: pos, expected: '/' };
       }
       i++; // skip closing /
-      tokens.push({ type: 'REGEX', value: pattern, position: pos });
+      // Optional i flag: ignore case (a word stuck to the regex is not a flag)
+      let flags = '';
+      if (input[i] === 'i' && !/[\w]/.test(input[i + 1] ?? '')) {
+        flags = 'i';
+        i++;
+      }
+      tokens.push({ type: 'REGEX', value: pattern, position: pos, flags });
       continue;
     }
 
@@ -614,8 +622,8 @@ class Parser {
     }
     if (t.type === 'REGEX') {
       this.advance();
-      // Store regex as string prefixed with / for evaluator to recognize
-      return '/' + t.value + '/';
+      // Store regex as /pattern/ or /pattern/i for the evaluator to recognize
+      return '/' + t.value + '/' + (t.flags ?? '');
     }
 
     throw this.error(

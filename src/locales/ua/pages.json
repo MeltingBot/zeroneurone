@@ -350,19 +350,20 @@
       "remove": "Вилучити",
       "kind": {
         "element": "Елемент",
+        "zone": "Зона",
         "link": "Зв'язок"
       },
       "fromTags": "Додати з тегів ({{count}})",
       "dropColor": "Прибрати колір",
       "dropShape": "Прибрати форму",
-      "dropStyle": "Прибрати стиль"
+      "dropStyle": "Прибрати стиль",
+      "edit": "Редагувати легенду"
     }
   },
   "map": {
     "noGeoElements": "Немає геолокалізованих елементів",
     "offMapLinked": "Пов’язані елементи без розташування: {{count}}",
     "offMapSelectRest": "Вибрати решту ({{count}})",
-    "addLocation": "Додайте координати до елементів, щоб побачити їх на карті",
     "elementsLocated": "{{count}} елементів локалізовано",
     "elementsLocatedFiltered": "{{kept}} / {{count}} елементів локалізовано",
     "density": "Щільність",
@@ -406,6 +407,7 @@
     "newZone": "Нова зона",
     "deleteSelection": "Видалити вибране",
     "editZone": "Редагувати форму",
+    "editGeoJson": "Редагувати як GeoJSON",
     "geometry": "Геометрія",
     "viewOnMap": "Показати на карті",
     "geoJsonSave": "Застосувати",

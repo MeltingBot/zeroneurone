@@ -21,7 +21,6 @@
       "properties": "Propiedades",
       "retention": "Retención",
       "evaluation": "Evaluación de la información",
-      "options": "Opciones",
       "legend": "Leyenda"
     },
     "labels": {
@@ -73,7 +72,8 @@
       "unusedFilesErase": "Borrar",
       "unusedFilesRestore": "Restaurar",
       "unusedFilesConfirm": "¿Borrar estos archivos?",
-      "showLegend": "Leyenda en el lienzo"
+      "showLegend": "Mostrar leyenda",
+      "editLegend": "Editar la leyenda"
     },
     "placeholders": {
       "name": "Nombre de el expediente",
@@ -262,7 +262,10 @@
       "backgroundColor": "Color de fondo",
       "white": "Blanco",
       "customBorder": "Borde personalizado",
-      "borderStyle": "Estilo de borde"
+      "borderStyle": "Estilo de borde",
+      "icon": "Icono",
+      "iconColor": "Color del icono",
+      "iconColorAuto": "Automático"
     },
     "files": {
       "preview": "Vista previa",
@@ -432,6 +435,7 @@
     "filterMode": "Filtro canvas",
     "tableMode": "Tabla",
     "placeholder": "tag = \"personne\" AND ville = \"Paris\"",
+    "regexTooSlow": "Expresión regular demasiado lenta, consulta no aplicada: {{pattern}}",
     "syntaxHelp": "Ejemplos de sintaxis:",
     "selectField": "Campo...",
     "systemFields": "Campos del sistema",
@@ -597,6 +601,12 @@
   },
   "views": {
     "canvasDisplay": "Visualización en el lienzo",
+    "mapDisplay": "Visualización en el mapa",
+    "mapBasemap": "Mapa base",
+    "mapRelief": "Relieve",
+    "mapMarkerLabels": "Nombres de los marcadores",
+    "mapLinks": "Enlaces",
+    "mapLinkLabels": "Etiquetas de los enlaces",
     "tags": "Tags",
     "tagSize": "Tamaño:",
     "tagModes": {
@@ -648,7 +658,10 @@
     "savedPositions": "Posiciones guardadas",
     "deleteView": "Eliminar la vista",
     "activeView": "Vista activa. Filtros y vista restaurados.",
-    "positionsRestored": "Posiciones de {{count}} elementos restauradas."
+    "positionsRestored": "Posiciones de {{count}} elementos restauradas.",
+    "dossierSharedHint": "Compartido con los colaboradores e incluido en las exportaciones",
+    "linkWriting": "Flecha y etiquetas",
+    "tagIcons": "Iconos de etiqueta"
   },
   "assets": {
     "drop": "Suelte archivos",

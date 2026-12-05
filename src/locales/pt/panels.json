@@ -21,7 +21,6 @@
       "properties": "Propriedades",
       "retention": "Retenção",
       "evaluation": "Avaliação da informação",
-      "options": "Opções",
       "legend": "Legenda"
     },
     "labels": {
@@ -73,7 +72,8 @@
       "unusedFilesErase": "Apagar",
       "unusedFilesRestore": "Restaurar",
       "unusedFilesConfirm": "Apagar estes ficheiros?",
-      "showLegend": "Legenda na tela"
+      "showLegend": "Mostrar legenda",
+      "editLegend": "Editar a legenda"
     },
     "placeholders": {
       "name": "Nome do dossiê",
@@ -262,7 +262,10 @@
       "backgroundColor": "Cor de fundo",
       "white": "Branco",
       "customBorder": "Contorno personalizado",
-      "borderStyle": "Estilo do contorno"
+      "borderStyle": "Estilo do contorno",
+      "icon": "Ícone",
+      "iconColor": "Cor do ícone",
+      "iconColorAuto": "Automática"
     },
     "files": {
       "preview": "Pré-visualização",
@@ -432,6 +435,7 @@
     "filterMode": "Filtro canvas",
     "tableMode": "Tabela",
     "placeholder": "tag = \"personne\" AND ville = \"Paris\"",
+    "regexTooSlow": "Expressão regular demasiado lenta, consulta não aplicada: {{pattern}}",
     "syntaxHelp": "Exemplos de sintaxe:",
     "selectField": "Campo...",
     "systemFields": "Campos do sistema",
@@ -597,6 +601,12 @@
   },
   "views": {
     "canvasDisplay": "Visualização na tela",
+    "mapDisplay": "Visualização no mapa",
+    "mapBasemap": "Mapa base",
+    "mapRelief": "Relevo",
+    "mapMarkerLabels": "Nomes dos marcadores",
+    "mapLinks": "Ligações",
+    "mapLinkLabels": "Rótulos das ligações",
     "tags": "Tags",
     "tagSize": "Tamanho:",
     "tagModes": {
@@ -648,7 +658,10 @@
     "savedPositions": "Posições guardadas",
     "deleteView": "Eliminar a vista",
     "activeView": "Vista ativa. Filtros e vista restaurados.",
-    "positionsRestored": "Posições de {{count}} elementos restauradas."
+    "positionsRestored": "Posições de {{count}} elementos restauradas.",
+    "dossierSharedHint": "Partilhado com os colaboradores e incluído nas exportações",
+    "linkWriting": "Seta e rótulos",
+    "tagIcons": "Ícones de etiqueta"
   },
   "assets": {
     "drop": "Largue ficheiros",

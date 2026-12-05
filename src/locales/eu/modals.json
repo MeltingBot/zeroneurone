@@ -237,7 +237,9 @@
       "fuzzy": "Gutxi gorabehera",
       "exact": "Zehatza",
       "fuzzyDesc": "Akatsak onartzen ditu, hitz bat nahikoa",
-      "exactDesc": "Hitz guztiak, akatsik gabe"
+      "exactDesc": "Hitz guztiak, akatsik gabe",
+      "regex": "Regex",
+      "regexDesc": "Adierazpen erregularra; /…/i-k maiuskulak ez ditu kontuan hartzen"
     },
     "placeholder": "Elementuak eta loturak bilatu...",
     "noResults": "Ez dago emaitzarik \"{{query}}\"-rako",
@@ -248,7 +250,8 @@
     "select": "hautatu",
     "close": "itxi",
     "showTags": "Etiketak erakutsi",
-    "queryHint": "kontsulta"
+    "queryHint": "kontsulta",
+    "regexTimeout": "Adierazpen motelegia, geldituta"
   },
   "shortcuts": {
     "title": "Teklatuko lasterbideak",
@@ -345,7 +348,9 @@
       "country": "Herrialdea",
       "geo": "Koordenatuak",
       "link": "Esteka"
-    }
+    },
+    "iconColorOption": "Ikono-kolorea",
+    "autoOption": "Automatikoa"
   },
   "about": {
     "title": "Honi buruz",

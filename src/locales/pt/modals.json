@@ -237,7 +237,9 @@
       "fuzzy": "Aproximada",
       "exact": "Exata",
       "fuzzyDesc": "Admite erros, basta uma palavra",
-      "exactDesc": "Todas as palavras, sem erros"
+      "exactDesc": "Todas as palavras, sem erros",
+      "regex": "Regex",
+      "regexDesc": "Expressão regular; /…/i ignora maiúsculas"
     },
     "placeholder": "Pesquisar elementos e ligações...",
     "noResults": "Sem resultados para \"{{query}}\"",
@@ -248,7 +250,8 @@
     "select": "selecionar",
     "close": "fechar",
     "showTags": "Mostrar tags",
-    "queryHint": "consulta"
+    "queryHint": "consulta",
+    "regexTimeout": "Expressão demasiado lenta, interrompida"
   },
   "shortcuts": {
     "title": "Atalhos de teclado",
@@ -345,7 +348,9 @@
       "country": "País",
       "geo": "Coordenadas",
       "link": "Ligação"
-    }
+    },
+    "iconColorOption": "Cor do ícone",
+    "autoOption": "Automática"
   },
   "about": {
     "title": "Sobre",

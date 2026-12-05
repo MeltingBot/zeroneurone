@@ -57,7 +57,12 @@ Ces deux actions sont également disponibles sur les coordonnées de chaque **é
 | Action | Résultat |
 |--------|----------|
 | **Clic marqueur** | Sélectionne l'élément |
+| **Maj+clic / Ctrl+clic marqueur** | Ajoute l'élément à la sélection ou l'en retire |
+| **Clic droit marqueur** | Menu de l'élément ; avec deux éléments sélectionnés, **Relier** crée une relation entre eux |
 | **Glisser marqueur** | Déplace la position de l'élément |
+| **Clic droit sur un lien** | Menu du lien : détail, inversion du sens, sélection des deux extrémités, suppression |
+| **Clic droit dans une zone** | Menu de la zone (modifier la forme, supprimer…), avec aussi **Nouvel élément** et **Zone** à cet endroit |
+| **Clic droit sur la carte** | **Nouvel élément** géolocalisé à cet endroit, ou **Zone** à dessiner (polygone, cercle, carré) ; sur le canvas, il prend la place libre la plus proche du centre |
 
 ---
 
@@ -87,11 +92,11 @@ Le relief est affiché grâce aux données d'élévation. Les montagnes, vallée
 
 ### Bâtiments 3D
 
-À partir du zoom 14, les bâtiments sont affichés en volume avec leur hauteur réelle. Activez/désactivez cette option avec le bouton **Bâtiments** dans la barre d'outils.
+À partir du zoom 14, les bâtiments sont affichés en volume avec leur hauteur réelle. Activez/désactivez cette option avec le bouton **Bâtiments** du panneau **Vues** (voir [Affichage de la carte](#affichage-de-la-carte)).
 
 ### Toggle 3D
 
-Le bouton **3D** dans la barre d'outils permet de basculer entre :
+Le bouton **3D** du panneau **Vues** permet de basculer entre :
 - **Mode 3D** : globe, terrain en relief, inclinaison à 45°
 - **Mode 2D** : carte plate classique (projection Mercator)
 
@@ -104,6 +109,7 @@ Les marqueurs reprennent l'apparence des éléments :
 | Propriété | Affichage carte |
 |-----------|-----------------|
 | **Couleur** | Couleur du marqueur |
+| **Forme** | Forme du marqueur (rond, carré, rectangle, losange, hexagone) |
 | **Image** | Miniature si l'élément a une pièce jointe |
 | **Sélection** | Bordure accentuée |
 
@@ -117,7 +123,7 @@ Le compteur de la barre d'outils indique le nombre d'éléments localisés ; qua
 
 ## Densité
 
-Le bouton **Densité** remplace les marqueurs et les clusters par une carte de chaleur : elle montre où les éléments se concentrent. Les liens restent affichés en traits fins, sans libellés ni flèches.
+Le bouton **Densité** du panneau **Vues** remplace les marqueurs et les clusters par une carte de chaleur : elle montre où les éléments se concentrent. Les liens restent affichés en traits fins, sans libellés ni flèches.
 
 Deux sources au choix :
 
@@ -179,7 +185,7 @@ Un élément de type Zone est créé avec les propriétés **Surface** et **Rayo
 
 ### Modifier une zone
 
-Double-cliquez sur une zone pour entrer en mode édition :
+Double-cliquez sur une zone pour entrer en mode édition, ou choisissez **Modifier la forme** dans son menu (clic droit) ou dans la section **Localisation** de son détail (la carte s'ouvre et cadre la zone) :
 
 | Type | Mode d'édition |
 |------|---------------|
@@ -194,13 +200,15 @@ Glissez le marqueur central de la zone pour la déplacer. La forme (polygone, ce
 
 ### Éditer le GeoJSON
 
+L'icône de code à côté de **Modifier la forme**, dans la section **Localisation**, ouvre le GeoJSON de la zone en texte.
+
 Pour les événements avec zone, un éditeur texte permet de copier/coller du GeoJSON depuis un outil externe (QGIS, geojson.io…). Les formats acceptés : `Polygon` (Geometry, Feature ou FeatureCollection).
 
 ---
 
 ## Fonds de carte
 
-Trois fonds de carte sont disponibles via le sélecteur dans la barre d'outils :
+Trois fonds de carte sont disponibles via la liste **Fond de carte** du panneau **Vues** :
 
 | Fond | Description |
 |------|-------------|
@@ -208,7 +216,7 @@ Trois fonds de carte sont disponibles via le sélecteur dans la barre d'outils :
 | **OpenStreetMap** | Carte matricielle standard |
 | **Satellite** | Imagerie satellite (Esri) |
 
-Le bouton OpenFreeMap porte un chevron ouvrant le choix de la variante :
+La même liste propose les variantes d'OpenFreeMap :
 
 | Variante | Rendu |
 |----------|-------|
@@ -217,6 +225,25 @@ Le bouton OpenFreeMap porte un chevron ouvrant le choix de la variante :
 | **Détaillé** | Routes, reliefs et limites administratives plus lisibles |
 | **Sombre** | Équivalent sombre du fond clair |
 | **Contrasté** | Contrastes renforcés, utile en projection ou en plein soleil |
+
+---
+
+## Affichage de la carte
+
+En vue carte, l'onglet **Vues** du panneau latéral montre les réglages de la carte, propres à cet appareil :
+
+| Réglage | Effet |
+|---------|-------|
+| **Fond de carte** | Le fond, et la variante pour OpenFreeMap |
+| **Relief** | Mode 3D et bâtiments 3D |
+| **Densité** | Carte de chaleur au lieu des marqueurs, nourrie par les éléments ou les événements |
+| **Noms des marqueurs** | Masquer les noms sous les marqueurs ; un marqueur sélectionné garde le sien |
+| **Icônes de tag** | Afficher les éléments qui ont une icône par cette icône, dans une forme plus grande, à la place de leur miniature (voir [Tags et propriétés]({{< relref "tags-properties" >}})) |
+| **Liens** | Masquer toutes les lignes de lien |
+| **Libellés des liens** | Masquer les libellés des liens |
+| **Afficher la légende** | La légende du dossier, partagée avec le canvas |
+
+L'export SVG reprend ces réglages : noms ou liens masqués n'y figurent pas.
 
 ---
 
@@ -233,10 +260,6 @@ Les éléments sont datés par leurs événements, leur période et leurs propri
 | Bouton | Action |
 |--------|--------|
 | **Recherche** | Rechercher un lieu (Nominatim) |
-| **Fond de carte** | Choisir le fond, et la variante pour OpenFreeMap |
-| **3D** | Activer/désactiver le mode 3D |
-| **Bâtiments** | Afficher/masquer les bâtiments 3D |
-| **Densité** | Carte de chaleur au lieu des marqueurs (source Éléments ou Événements) |
 | **Temporel** | Activer/désactiver le mode temporel |
 | **Sélection** | Zoomer sur les éléments sélectionnés |
 | **Zone** | Dessiner une zone (polygone, cercle ou carré) |
@@ -253,7 +276,7 @@ Icône d'export de la barre d'outils → **Exporter en CSV** : les éléments g�
 
 ### Export SVG
 
-Icône d'export de la barre d'outils → **Exporter en SVG** : la carte telle qu'à l'écran (cadrage, zoom, clusters, filtres).
+Icône d'export de la barre d'outils → **Exporter en SVG** : la carte telle qu'à l'écran (cadrage, zoom, clusters, filtres). Quand la légende du dossier est affichée, elle est dessinée sous la carte.
 
 - Le **fond de carte** est intégré comme une image, à la résolution de l'écran.
 - Les **zones**, **liens** (couleur, pointillés, flèches), **marqueurs**, **clusters** et **libellés** sont dessinés en vectoriel : nets à l'impression et modifiables dans Inkscape ou Illustrator.

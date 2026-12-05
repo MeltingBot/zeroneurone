@@ -77,7 +77,7 @@ export function openRing(ring: [number, number][]): [number, number][] {
     : ring;
 }
 
-/** Approximate area in km² (Shoelace formula on equirectangular projection) */
+/** Approximate area in km² (Shoelace formula on equirectangular projection), unrounded: see formatAreaKm2 */
 export function computePolygonAreaKm2(coordinates: [number, number][]): number {
   const toRad = (d: number) => (d * Math.PI) / 180;
   const n = coordinates.length;
@@ -89,8 +89,12 @@ export function computePolygonAreaKm2(coordinates: [number, number][]): number {
     const [lng2, lat2] = coordinates[j];
     area += toRad(lng2 - lng1) * (2 + Math.sin(toRad(lat1)) + Math.sin(toRad(lat2)));
   }
-  area = (Math.abs(area) * 6371 * 6371) / 2;
-  return Math.round(area * 100) / 100;
+  return (Math.abs(area) * 6371 * 6371) / 2;
+}
+
+/** An area to show, in km² to three decimals (0.312: 312 000 m²) */
+export function formatAreaKm2(km2: number): string {
+  return km2.toFixed(3);
 }
 
 /**

@@ -102,7 +102,7 @@ Une **vue** capture l'état actuel de votre espace de travail :
 - Filtres actifs, dont les propriétés date retenues et les périodes
 - Le choix atténuer / masquer
 - La requête appliquée (panneau Requête)
-- Position du viewport (zoom, pan)
+- Position du viewport (zoom, pan) ; sur la carte, son cadrage : centre, zoom, inclinaison et rotation
 - Éléments masqués
 - (Optionnel) Positions des éléments
 
@@ -119,7 +119,7 @@ Une vue sauvegardée avant ZeroNeurone 2.71 ne change ni le choix atténuer / ma
 
 | Option | Description |
 |--------|-------------|
-| **Inclure les positions** | Sauvegarde aussi la position de chaque élément |
+| **Inclure les positions** | Sauvegarde aussi la position de chaque élément sur le canvas (absent sur la carte) |
 
 ### Charger une vue
 
@@ -187,6 +187,19 @@ Chaque option est une icône ; son nom s'affiche au survol.
 **Dates** écrit sous le libellé de chaque lien la période de la relation : `12 mars 2019 → 05 janv. 2020`, à la précision saisie (année, mois, jour, heure) et précédée de `~` si elle est approximative. Une borne inconnue s'écrit `…` (`12 mars 2019 → …` pour une relation toujours en cours). Un lien sans date n'affiche rien. Les dates sont masquées en mode anonyme, dans un export caviardé et sur une ligne qui réunit plusieurs liens. Désactivé par défaut ; repris dans les exports SVG et PDF et dans le rapport interactif.
 
 **Fichiers** affiche sous le libellé d'un lien un trombone et le nombre de [fichiers joints]({{< relref "attachments" >}}) à ce lien. Activé par défaut ; repris dans le rapport interactif.
+
+### Options du dossier (partagées)
+
+Les réglages ci-dessus ne valent que pour votre poste. Ceux marqués d'une petite icône de personnes sont enregistrés avec le dossier : en session partagée, les changer les change pour tous les collaborateurs, et ils s'appliquent aux exports.
+
+| Option | Description |
+|--------|-------------|
+| **Médias floutés à l'ouverture** | Voir [Fichiers joints]({{< relref "attachments" >}}) |
+| **Afficher la légende** | Affiche la légende du dossier sur le canvas, sur la carte et dans les exports |
+| **Flèche et libellés → flèche** (Liaisons) | Les liens tracés à la main portent une flèche vers la cible (voir [Éléments et liens]({{< relref "elements-links" >}})) |
+| **Flèche et libellés → retour à la ligne** (Liaisons) | Les libellés de liens passent à la ligne au-delà du nombre de caractères indiqué |
+
+**Légende** — ses entrées se modifient dans la section **Légende** du détail du dossier. Chaque entrée associe un visuel à un sens : une couleur et/ou une forme d'élément (un rond rouge = suspect, ou tous les rouges), la couleur d'une zone de la carte, une couleur et/ou un style de lien. Les visuels utilisés dans le dossier sont proposés ; quand une famille de tags fixe ce visuel, l'entrée prend le nom du tag (l'icône de tags les ajoute toutes). Sur le canvas et sur la carte, l'encart se déplace et n'affiche que les entrées nommées. Il est repris dans l'export PNG à l'endroit où il est posé, dessiné sous le graphe dans les exports SVG et PDF, et sous l'image du graphe dans le rapport de synthèse ; les exports SVG de la carte la dessinent sous la carte.
 
 
 ---

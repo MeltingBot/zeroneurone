@@ -65,15 +65,19 @@ export function ensureLinkLayers(map: maplibregl.Map) {
   map.addSource(LINK_LINES_SOURCE, { type: 'geojson', data: empty });
   map.addSource(LINK_ARROWS_SOURCE, { type: 'geojson', data: empty });
   const lineLayout = { 'line-cap': 'round', 'line-join': 'round' } as const;
+  // The selected link: its outline in the accent colour, wider, as a selected
+  // marker's border (a theme switch reloads the style, and so this colour)
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim() || '#e07a5f';
+  const selected: maplibregl.ExpressionSpecification = ['==', ['get', 'selected'], 1];
   map.addLayer({
     id: LINK_OUTLINE_LAYER,
     type: 'line',
     source: LINK_LINES_SOURCE,
     paint: {
-      'line-color': '#ffffff',
-      'line-width': ['+', ['get', 'width'], 4],
+      'line-color': ['case', selected, accent, '#ffffff'],
+      'line-width': ['+', ['get', 'width'], ['case', selected, 7, 4]],
       // halo: 0 hides the white outline (density shown)
-      'line-opacity': ['*', 0.9, ['get', 'opacity'], ['get', 'halo']],
+      'line-opacity': ['case', selected, 1, ['*', 0.9, ['get', 'opacity'], ['get', 'halo']]],
     },
     layout: lineLayout,
   });

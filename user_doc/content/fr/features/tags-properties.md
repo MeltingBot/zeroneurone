@@ -61,13 +61,14 @@ Chaque jeu de tags définit :
 | **Couleur** | Couleur par défaut appliquée à l'élément : une couleur de la palette, ou n'importe quelle teinte avec la case **+** |
 | **Forme** | Forme par défaut (cercle, carré, losange, rectangle, hexagone) |
 | **Icône** | Icône associée |
+| **Couleur icône** | Couleur de l'icône quand l'élément est affiché par son icône ; **Automatique** : sombre ou claire selon la couleur de l'élément |
 | **Propriétés suggérées** | Liste de propriétés pré-typées proposées à l'ajout du tag |
 
-Lorsque vous appliquez un tag issu d'un jeu à un élément, son apparence (couleur, forme) est automatiquement définie et les propriétés suggérées sont proposées. Les propriétés suggérées sont aussi proposées quand le tag est ajouté à un lien ou au dossier lui-même (onglet **Détail**, sans sélection).
+Lorsque vous appliquez un tag issu d'un jeu à un élément, son apparence (couleur, forme, icône et couleur de l'icône) est automatiquement définie et les propriétés suggérées sont proposées. Les propriétés suggérées sont aussi proposées quand le tag est ajouté à un lien ou au dossier lui-même (onglet **Détail**, sans sélection).
 
 **Appliquer aux éléments existants** : modifier un jeu de tags ne change pas les éléments qui le portent déjà. Quand un dossier est ouvert, la fenêtre d'édition propose **Appliquer au dossier ouvert**, avec deux cases et le nombre d'éléments concernés :
 
-- **Apparence** : couleur, forme et icône du jeu, pour les éléments dont c'est le tag principal (le premier). Seuls les réglages définis par le jeu sont appliqués.
+- **Apparence** : couleur, forme, icône et couleur de l'icône du jeu, pour les éléments dont c'est le tag principal (le premier). Seuls les réglages définis par le jeu sont appliqués.
 - **Propriétés manquantes** : ajoute, vides, les propriétés suggérées qui manquent aux éléments portant le tag ; les valeurs déjà saisies ne changent pas.
 
 Un **Ctrl+Z** annule l'application en une fois.
@@ -97,6 +98,15 @@ Dans le panneau **Vues**, configurez l'affichage des tags :
 | **Aucun** | Tags masqués |
 | **Premier** | Affiche seulement le premier tag |
 | **Tous** | Affiche tous les tags |
+
+### Éléments affichés par leur icône
+
+Dans le panneau **Vues**, l'option **Icônes de tag** affiche chaque élément qui a une icône par cette icône, à la place de son libellé ou de son média. L'élément garde sa couleur et sa forme, et son nom passe dessous. La carte a la même option, dans ses réglages d'affichage.
+
+- L'icône et sa couleur sont celles du **tag principal** (le premier), recopiées sur l'élément quand le tag est posé, comme la couleur et la forme. Elles voyagent donc avec le dossier et sont partagées en collaboration.
+- Changer l'icône d'un jeu de tags ne change pas les éléments déjà tagués : utilisez **Appliquer au dossier ouvert**, ou la section **Apparence** de l'élément (aussi en sélection multiple), qui permet de choisir une autre icône, sa couleur, ou de la retirer.
+- Une **icône personnalisée** n'est visible que sur les appareils où elle a été importée. Ailleurs, l'élément s'affiche normalement.
+- L'option est propre à cet appareil. Elle est reprise dans les exports PNG et SVG du canvas et dans l'export SVG de la carte.
 
 ---
 

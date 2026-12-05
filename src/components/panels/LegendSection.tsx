@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { List, Tags, X } from 'lucide-react';
-import { useDossierStore, useTagSetStore } from '../../stores';
+import { useDossierStore, useTagSetStore, useUIStore } from '../../stores';
 import type { Dossier, LegendEntry } from '../../types';
 import { AccordionSection } from '../common';
 import { LegendSwatch } from '../canvas/LegendSwatch';
@@ -32,7 +32,19 @@ export function LegendSection({ dossier }: { dossier: Dossier }) {
   const writable = useDossierStore((s) => !s.isReadOnly && !s.isShareReadOnly && !s.currentDossier?.closedAt);
   const tagSets = useTagSetStore((s) => s.tagSets);
   const entries = useMemo(() => dossier.legend ?? [], [dossier.legend]);
-  const options = dossier.options ?? {};
+
+  // Opened by a shortcut: unfolded and brought into view
+  const requestedAt = useUIStore((st) => st.legendEditorRequestedAt);
+  const [open, setOpen] = useState(false);
+  const [seenRequest, setSeenRequest] = useState(requestedAt);
+  if (seenRequest !== requestedAt) {
+    setSeenRequest(requestedAt);
+    setOpen(true);
+  }
+  const sectionRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (requestedAt) sectionRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [requestedAt]);
 
   // Labels typed but not saved yet: written on blur, not at each key
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -74,27 +86,17 @@ export function LegendSection({ dossier }: { dossier: Dossier }) {
     [c.tagLabel, t(`dossier.legend.kind.${c.target}`), `${c.count}`].filter(Boolean).join(' · ');
 
   return (
+    <div ref={sectionRef}>
     <AccordionSection
       id="legend"
       title={tp('dossier.sections.legend')}
       icon={<List size={12} />}
-      badge={entries.length > 0 ? (
-        <span className="text-[10px] bg-accent/20 text-accent px-1.5 py-0.5 rounded-full">{entries.length}</span>
-      ) : null}
-      defaultOpen={false}
+      isOpen={open}
+      onToggle={(_, next) => setOpen(next)}
     >
-      <label className="flex items-center gap-2 cursor-pointer">
-        <input
-          type="checkbox"
-          checked={options.showLegend === true}
-          onChange={(e) => updateDossier(dossier.id, { options: { ...options, showLegend: e.target.checked } }).catch(() => {})}
-          className="w-3.5 h-3.5 rounded border-border-default accent-accent"
-        />
-        <span className="text-sm text-text-primary">{tp('dossier.labels.showLegend')}</span>
-      </label>
 
       {entries.length > 0 && (
-        <div className="mt-2 space-y-1">
+        <div className="space-y-1">
           {entries.map((entry) => {
             const key = legendKey(entry);
             const second = entry.shape ? 'shape' : 'style';
@@ -176,5 +178,6 @@ export function LegendSection({ dossier }: { dossier: Dossier }) {
         </div>
       )}
     </AccordionSection>
+    </div>
   );
 }

@@ -26,8 +26,8 @@ import type {
   Property,
   FontSize,
 } from '../../types';
-import { DEFAULT_COLORS, FONT_SIZE_PX, LINE_WIDTHS } from '../../types';
-import { AccordionSection } from '../common';
+import { DEFAULT_COLORS, FONT_SIZE_PX, ICON_COLORS, LINE_WIDTHS } from '../../types';
+import { AccordionSection, IconPicker, ColorSwatches } from '../common';
 import { TagsEditor } from './TagsEditor';
 import { PropertiesEditor } from './PropertiesEditor';
 import { EvaluationInput } from './EvaluationInput';
@@ -281,7 +281,7 @@ export function MultiSelectionDetail() {
       const overlay: Partial<ElementVisual> = {};
       if (dv?.color) overlay.color = dv.color;
       if (dv?.shape) overlay.shape = dv.shape;
-      if (dv?.icon) overlay.icon = dv.icon;
+      if (dv?.icon) { overlay.icon = dv.icon; overlay.iconColor = dv.iconColor ?? null; }
       const hasOverlay = Object.keys(overlay).length > 0;
 
       for (const el of selectedElements) {
@@ -462,6 +462,21 @@ export function MultiSelectionDetail() {
     [selectedElementIds, withUndo]
   );
 
+  // Icon of the elements (drawn in place of label or media, display option)
+  const handleIconChange = useCallback(
+    (visual: Pick<Partial<ElementVisual>, 'icon' | 'iconColor'>) => withUndo(async ({ updateElements }) => {
+      const elementIds = Array.from(selectedElementIds);
+      if (elementIds.length > 0) await updateElements(elementIds, { visual });
+    }),
+    [selectedElementIds, withUndo]
+  );
+  // The icon and its colour when all the elements share them, else none shown
+  const sharedIcon = useMemo(() => {
+    const first = selectedElements[0]?.visual;
+    const same = <K extends 'icon' | 'iconColor'>(key: K) =>
+      selectedElements.every((el) => (el.visual[key] ?? null) === (first?.[key] ?? null)) ? (first?.[key] ?? null) : null;
+    return { icon: same('icon'), iconColor: same('iconColor') };
+  }, [selectedElements]);
 
   const handleBorderColorChange = useCallback(
     (borderColor: string) => withUndo(async ({ updateElements }) => {
@@ -760,6 +775,19 @@ export function MultiSelectionDetail() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Icon */}
+            <div className="space-y-1.5">
+              <label className="text-xs text-text-tertiary">{t('detail.appearance.icon')}</label>
+              <IconPicker value={sharedIcon.icon} onChange={(icon) => handleIconChange({ icon })} />
+              <ColorSwatches
+                value={sharedIcon.iconColor}
+                onChange={(iconColor) => handleIconChange({ iconColor })}
+                colors={ICON_COLORS}
+                noneLabel={t('detail.appearance.iconColorAuto')}
+                customLabel={t('detail.appearance.iconColor')}
+              />
             </div>
 
             {/* Border Color */}

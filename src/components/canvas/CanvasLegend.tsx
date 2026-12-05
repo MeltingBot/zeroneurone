@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { GripHorizontal, X } from 'lucide-react';
+import { GripHorizontal, Pencil, X } from 'lucide-react';
 import { useDossierStore } from '../../stores';
 import { legendKey } from '../../utils/legend';
 import { LegendSwatch } from './LegendSwatch';
+import { openLegendEditor } from '../panels/legendEditor';
 
 const INITIAL_MARGIN = 12;
 
@@ -16,8 +17,8 @@ interface LegendAnchor {
 }
 
 /**
- * The dossier legend, a box the user moves on the canvas; it is edited in the
- * dossier detail. Exported with the canvas (PNG, report capture): only its
+ * The dossier legend, a box the user moves on the canvas or the map; it is
+ * edited in the dossier detail. Exported with the canvas (PNG, report capture): only its
  * handle and button are left out.
  */
 export function CanvasLegend() {
@@ -105,6 +106,16 @@ export function CanvasLegend() {
           <GripHorizontal size={12} />
         </span>
         <span className="flex-1 font-semibold text-text-primary">{t('dossier.legend.title')}</span>
+        {writable && (
+          <button
+            data-export-ignore
+            onClick={openLegendEditor}
+            className="p-0.5 text-text-tertiary hover:text-text-secondary rounded"
+            title={t('dossier.legend.edit')}
+          >
+            <Pencil size={12} />
+          </button>
+        )}
         {writable && (
           <button
             data-export-ignore

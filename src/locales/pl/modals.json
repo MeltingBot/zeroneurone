@@ -241,7 +241,9 @@
       "fuzzy": "Przybliżone",
       "exact": "Dokładne",
       "fuzzyDesc": "Dopuszcza literówki, wystarczy jedno słowo",
-      "exactDesc": "Wszystkie słowa, bez błędów"
+      "exactDesc": "Wszystkie słowa, bez błędów",
+      "regex": "Regex",
+      "regexDesc": "Wyrażenie regularne; /…/i ignoruje wielkość liter"
     },
     "placeholder": "Szukaj elementów i połączeń...",
     "noResults": "Brak wyników dla \"{{query}}\"",
@@ -252,7 +254,8 @@
     "select": "wybierz",
     "close": "zamknij",
     "showTags": "Pokaż tagi",
-    "queryHint": "zapytanie"
+    "queryHint": "zapytanie",
+    "regexTimeout": "Wyrażenie zbyt wolne, zatrzymane"
   },
   "shortcuts": {
     "title": "Skróty klawiszowe",
@@ -349,7 +352,9 @@
       "country": "Kraj",
       "geo": "Współrzędne",
       "link": "Link"
-    }
+    },
+    "iconColorOption": "Kolor ikony",
+    "autoOption": "Automatyczny"
   },
   "about": {
     "title": "O aplikacji",

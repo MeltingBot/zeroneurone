@@ -46,9 +46,9 @@ Search covers:
 **Extracted text**: Text content from PDF, DOCX, ODT and text files attached to elements is automatically indexed. See [Attachments - Text Extraction]({{< relref "attachments#text-extraction" >}}).
 {{< /hint >}}
 
-### Broad or Strict
+### Broad, Strict or Regex
 
-Two buttons next to the search field set how tolerant it is. The choice is remembered.
+Three buttons next to the search field set the search. The choice is remembered.
 
 | Mode | Typos | Several words | Word start |
 |------|-------|---------------|------------|
@@ -56,6 +56,18 @@ Two buttons next to the search field set how tolerant it is. The choice is remem
 | **Strict** | None | All must be present | Only for the last word typed |
 
 Example: "jean martin" finds every Jean and every Martin in **Broad**, only Jean Martin in **Strict**.
+
+### Regex
+
+In **Regex** mode, the text typed is a JavaScript regular expression. Text between slashes (`/…/`) is a regex whatever the mode, and `/…/i` ignores case; without `i`, case counts. An invalid expression shows in red and finds nothing. An expression that is too slow (for instance `/(a+)+$/` on a long text) is stopped after 2 seconds, with the message **Expression too slow, stopped**: the application stays usable while it runs.
+
+The expression is looked for in the original text of every indexed field (label, notes, tags, properties, comments, events, text extracted from attachments), not in the index: it finds what spans several words (`/Jean D/`) or punctuation (`/\d{2}\.\d{2}/`). Results are ranked by field: label, then tags, then the rest.
+
+| Example | Finds |
+|---------|-------|
+| `/\b\d{9}\b/` | A 9-digit number (SIREN) |
+| `/dupon[dt]/i` | Dupond, Dupont, DUPONT |
+| `/@gmail\.com/` | A Gmail address |
 
 ---
 

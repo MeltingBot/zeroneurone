@@ -44,7 +44,7 @@ tag = "Société"
 | Number | Integer or decimal, may be negative | `70`, `3.14`, `-7` |
 | Date | `YYYY-MM-DD`, no quotes | `2024-03-01` |
 | Boolean | `true` or `false` | `has_geo = true` |
-| Regular expression | Between slashes, with `MATCHES` | `/^[0-9]{9}$/` |
+| Regular expression | Between slashes, with `MATCHES`; `i` after the closing one to ignore case | `/^[0-9]{9}$/`, `/delmas/i` |
 | List | In parentheses, comma-separated, with `IN` | `("FR", "DE")` |
 
 An unquoted text value is an error: `tag = Personne` fails, `tag = "Personne"` works.
@@ -274,9 +274,9 @@ Tags, `in_group`, `country` and properties that appear several times (after a me
 | `=`, `!=`, `IN` | Ignored | Count: `"Societe"` does not find `Société` |
 | `CONTAINS`, `STARTS`, `ENDS` | Ignored | Count |
 | `LIKE` | Ignored | Ignored, with typo tolerance |
-| `MATCHES` | **Respected** | Count |
+| `MATCHES` | **Respected**, ignored with `/i` | Count |
 
-`MATCHES` uses JavaScript regular expressions, with no flags: no `/i`. To ignore case, write the variants (`/[Dd]elmas/`). To put a slash in the pattern, escape it with a backslash: `/a\/b/`. An invalid expression matches nothing and shows no error.
+`MATCHES` uses JavaScript regular expressions. One flag only: `i`, right after the closing slash, ignores case (`/delmas/i` finds `Delmas` and `DELMAS`). To put a slash in the pattern, escape it with a backslash: `/a\/b/`. An invalid expression matches nothing and shows no error. Before the query is applied, each expression is tried apart on the dossier's text: if it takes more than 2 seconds (for instance `/(a+)+$/` on a long text), the query is not applied and the panel says so, rather than freezing the application.
 
 ### Dates
 
@@ -320,7 +320,6 @@ ZNQuery selects, it does not compute:
 
 - **no sorting or counting**: "elements that have more than five links" is a job for [Insights]({{< relref "graph-analysis" >}});
 - **no comparison between two fields**: `date.end > date.start` does not exist, a value is always a constant;
-- **no case-insensitive regular expression** (see above);
 - **a single kind of graph walk**: `WITHIN` follows links without any condition on their nature. To restrict to links with a given label, use a [tab]({{< relref "canvas-tabs" >}}) or filters.
 
 ---

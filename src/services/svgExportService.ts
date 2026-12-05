@@ -28,6 +28,12 @@ interface SVGExportSettings {
   linkDatesLanguage?: string;
   /** Dossier legend drawn under the graph; entries without a label are left out */
   legend?: { title: string; entries: LegendEntry[] };
+  /**
+   * Display option "tag icons": the SVG of an element's icon, `size` px square,
+   * or null when it is drawn as usual. The element is then drawn as its icon,
+   * in place of its label or media, its name under it.
+   */
+  iconMarkup?: (element: Element, size: number) => string | null;
 }
 
 interface NodeDimensions {
@@ -201,6 +207,13 @@ function legendSwatchSVG(entry: LegendEntry, x: number, cy: number): string {
     const dash = entry.style ? getStrokeDasharray(entry.style, 2) : undefined;
     return `<line x1="${x + 2}" y1="${cy}" x2="${x + 22}" y2="${cy}" stroke="${stroke}" stroke-width="2" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
   }
+  if (entry.target === 'zone') {
+    // Same outline as the on-screen swatch, on a 20 x 14 box
+    const fill = resolveColor(entry.color ?? '');
+    const points = '2,4 9,1.5 18,4 17,11.5 7,12.5 1.5,9'.split(' ')
+      .map((p) => { const [px, py] = p.split(',').map(Number); return `${x + 2 + px},${cy - 7 + py}`; }).join(' ');
+    return `<polygon points="${points}" fill="${fill}" fill-opacity="0.3" stroke="${fill}" stroke-width="1.5" stroke-linejoin="round"/>`;
+  }
   if (!entry.shape) {
     return `<rect x="${x + 6}" y="${cy - 6}" width="12" height="12" rx="2" fill="${resolveColor(entry.color ?? '')}" stroke="#d6d3d1"/>`;
   }
@@ -247,7 +260,53 @@ export function buildLegendSVG(title: string, entries: LegendEntry[], x: number,
   return { svg: parts.join('\n'), width, height };
 }
 
-function buildNodeSVG(element: Element, pos: Position, dims: NodeDimensions, imageDataUrl?: string): string {
+/** The element's shape, filled with its colour */
+function shapeOutlineSVG(
+  element: Element, pos: Position, dims: NodeDimensions, cx: number, cy: number,
+  color: string, borderColor: string, borderWidth: number, dashArray: string,
+): string {
+  switch (element.visual.shape) {
+    case 'circle':
+      return `<ellipse cx="${cx}" cy="${cy}" rx="${dims.width / 2}" ry="${dims.height / 2}" fill="${color}" stroke="${borderColor}" stroke-width="${borderWidth}"${dashArray}/>`;
+    case 'square':
+    case 'rectangle':
+      return `<rect x="${pos.x}" y="${pos.y}" width="${dims.width}" height="${dims.height}" rx="3" fill="${color}" stroke="${borderColor}" stroke-width="${borderWidth}"${dashArray}/>`;
+    case 'diamond': {
+      // Rotated rect (draw as polygon for cleaner SVG)
+      const points = `${cx},${pos.y} ${pos.x + dims.width},${cy} ${cx},${pos.y + dims.height} ${pos.x},${cy}`;
+      return `<polygon points="${points}" fill="${color}" stroke="${borderColor}" stroke-width="${borderWidth}"${dashArray}/>`;
+    }
+    default:
+      return '';
+  }
+}
+
+/**
+ * Name of an element drawn as an image or an icon: in a bar at the foot of a
+ * square or a rectangle (clipped to the node when `clipId` is given), else
+ * under the shape.
+ */
+function mediaLabelSVG(element: Element, pos: Position, dims: NodeDimensions, cx: number, borderColor: string, clipId?: string): string[] {
+  const label = element.label || 'Sans nom';
+  const labelBarHeight = MEDIA_LABEL_BAR_HEIGHT;
+  const maxChars = Math.floor(dims.width / 6);
+  const displayLabel = label.length > maxChars ? label.slice(0, maxChars - 1) + '\u2026' : label;
+  const shape = element.visual.shape;
+  if (shape === 'square' || shape === 'rectangle') {
+    const barY = pos.y + dims.height - labelBarHeight;
+    return [
+      // Background bar
+      `    <rect x="${pos.x}" y="${barY}" width="${dims.width}" height="${labelBarHeight}" fill="#f7f4ef"${clipId ? ` clip-path="url(#${clipId})"` : ''}/>`,
+      // Separator line
+      `    <line x1="${pos.x}" y1="${barY}" x2="${pos.x + dims.width}" y2="${barY}" stroke="${borderColor}" stroke-width="1"/>`,
+      `    <text x="${cx}" y="${pos.y + dims.height - labelBarHeight / 2}" text-anchor="middle" dominant-baseline="middle" font-size="10" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" fill="#3d3833">${escapeXml(displayLabel)}</text>`,
+    ];
+  }
+  // Circle/diamond: label below the shape with stroke for readability
+  return [`    <text x="${cx}" y="${pos.y + dims.height + 14}" text-anchor="middle" dominant-baseline="middle" font-size="10" font-weight="500" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" fill="#3d3833" stroke="#faf8f5" stroke-width="3" paint-order="stroke fill">${escapeXml(displayLabel)}</text>`];
+}
+
+function buildNodeSVG(element: Element, pos: Position, dims: NodeDimensions, imageDataUrl?: string, iconMarkup?: SVGExportSettings['iconMarkup']): string {
   const color = resolveColor(element.visual.color);
   const borderColor = resolveColor(element.visual.borderColor);
   const borderWidth = element.visual.borderWidth ?? 2;
@@ -262,35 +321,25 @@ function buildNodeSVG(element: Element, pos: Position, dims: NodeDimensions, ima
   const cx = pos.x + dims.width / 2;
   const cy = pos.y + dims.height / 2;
 
+  // Drawn as its icon: before the image, which it replaces
+  const shape = element.visual.shape;
+  const barShape = shape === 'square' || shape === 'rectangle';
+  const iconSize = Math.round(barShape
+    ? Math.max(12, Math.min(dims.width, dims.height - MEDIA_LABEL_BAR_HEIGHT) * 0.6)
+    : Math.min(dims.width, dims.height) * (shape === 'diamond' ? 0.45 : 0.55));
+  const icon = iconMarkup?.(element, iconSize);
+  if (icon) {
+    const iconCy = barShape ? pos.y + (dims.height - MEDIA_LABEL_BAR_HEIGHT) / 2 : cy;
+    const placed = icon.replace(/^\s*<svg\b/i, `<svg x="${cx - iconSize / 2}" y="${iconCy - iconSize / 2}"`);
+    return `  <g id="node-${element.id}">\n    ${shapeOutlineSVG(element, pos, dims, cx, cy, color, borderColor, borderWidth, dashArray)}\n    ${placed}\n${mediaLabelSVG(element, pos, dims, cx, borderColor).join('\n')}\n  </g>`;
+  }
+
   // If element has an image, render with embedded media
   if (imageDataUrl) {
     return buildMediaNodeSVG(element, pos, dims, cx, cy, borderColor, borderWidth, dashArray, imageDataUrl);
   }
 
-  let shapeSvg = '';
-
-  switch (element.visual.shape) {
-    case 'circle': {
-      const rx = dims.width / 2;
-      const ry = dims.height / 2;
-      shapeSvg = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${color}" stroke="${borderColor}" stroke-width="${borderWidth}"${dashArray}/>`;
-      break;
-    }
-    case 'square':
-    case 'rectangle': {
-      shapeSvg = `<rect x="${pos.x}" y="${pos.y}" width="${dims.width}" height="${dims.height}" rx="3" fill="${color}" stroke="${borderColor}" stroke-width="${borderWidth}"${dashArray}/>`;
-      break;
-    }
-    case 'diamond': {
-      // Rotated rect (draw as polygon for cleaner SVG)
-      const top = { x: cx, y: pos.y };
-      const right = { x: pos.x + dims.width, y: cy };
-      const bottom = { x: cx, y: pos.y + dims.height };
-      const left = { x: pos.x, y: cy };
-      shapeSvg = `<polygon points="${top.x},${top.y} ${right.x},${right.y} ${bottom.x},${bottom.y} ${left.x},${left.y}" fill="${color}" stroke="${borderColor}" stroke-width="${borderWidth}"${dashArray}/>`;
-      break;
-    }
-  }
+  const shapeSvg = shapeOutlineSVG(element, pos, dims, cx, cy, color, borderColor, borderWidth, dashArray);
 
   // Truncate long labels for display
   const maxChars = Math.floor(dims.width / 7);
@@ -316,9 +365,7 @@ function buildMediaNodeSVG(
   borderColor: string, borderWidth: number, dashArray: string,
   imageDataUrl: string
 ): string {
-  const label = element.label || 'Sans nom';
   const clipId = `clip-${element.id}`;
-  const labelBarHeight = MEDIA_LABEL_BAR_HEIGHT;
   const parts: string[] = [];
 
   // clipPath matching the shape (for clipping the image)
@@ -358,23 +405,7 @@ function buildMediaNodeSVG(
   // Embedded image — clipped to shape, preserveAspectRatio for contain
   parts.push(`    <image href="${imageDataUrl}" x="${pos.x}" y="${pos.y}" width="${dims.width}" height="${mediaImageHeight(dims.height)}" preserveAspectRatio="xMidYMid meet" clip-path="url(#${clipId})"/>`);
 
-  // Label bar at bottom (only for rect/square shapes where it looks natural)
-  const shape = element.visual.shape;
-  if (shape === 'square' || shape === 'rectangle') {
-    // Background bar
-    parts.push(`    <rect x="${pos.x}" y="${pos.y + dims.height - labelBarHeight}" width="${dims.width}" height="${labelBarHeight}" fill="#f7f4ef" clip-path="url(#${clipId})"/>`);
-    // Separator line
-    parts.push(`    <line x1="${pos.x}" y1="${pos.y + dims.height - labelBarHeight}" x2="${pos.x + dims.width}" y2="${pos.y + dims.height - labelBarHeight}" stroke="${borderColor}" stroke-width="1"/>`);
-    // Label text
-    const maxChars = Math.floor(dims.width / 6);
-    const displayLabel = label.length > maxChars ? label.slice(0, maxChars - 1) + '\u2026' : label;
-    parts.push(`    <text x="${cx}" y="${pos.y + dims.height - labelBarHeight / 2}" text-anchor="middle" dominant-baseline="middle" font-size="10" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" fill="#3d3833">${escapeXml(displayLabel)}</text>`);
-  } else {
-    // For circle/diamond: label below the shape with stroke for readability
-    const maxChars = Math.floor(dims.width / 6);
-    const displayLabel = label.length > maxChars ? label.slice(0, maxChars - 1) + '\u2026' : label;
-    parts.push(`    <text x="${cx}" y="${pos.y + dims.height + 14}" text-anchor="middle" dominant-baseline="middle" font-size="10" font-weight="500" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" fill="#3d3833" stroke="#faf8f5" stroke-width="3" paint-order="stroke fill">${escapeXml(displayLabel)}</text>`);
-  }
+  parts.push(...mediaLabelSVG(element, pos, dims, cx, borderColor, clipId));
 
   return `  <g id="node-${element.id}">\n${parts.join('\n')}\n  </g>`;
 }
@@ -657,7 +688,7 @@ export function buildSVGExport(
   const nodeSvgs = normalElements.map(el => {
     const firstAssetId = el.assetIds?.[0];
     const imageDataUrl = firstAssetId && assetDataUrls ? assetDataUrls.get(firstAssetId) : undefined;
-    return buildNodeSVG(el, positionsMap.get(el.id)!, dimensionsMap.get(el.id)!, imageDataUrl);
+    return buildNodeSVG(el, positionsMap.get(el.id)!, dimensionsMap.get(el.id)!, imageDataUrl, settings.iconMarkup);
   });
   const annotationSvgs = annotations.map(a => buildAnnotationSVG(a, positionsMap.get(a.id)!, dimensionsMap.get(a.id)!));
 

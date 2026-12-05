@@ -59,7 +59,7 @@ import { useReportStore } from '../stores/reportStore';
 import { useInsightsStore } from '../stores/insightsStore';
 import { useQueryStore } from '../stores/queryStore';
 import { getFilterOutcome } from '../hooks/useFilterOutcome';
-import { parseQueryText, evaluateQueryText, queryVocabulary } from './queryEngine';
+import { parseQueryText, evaluateQueryText, evaluateQueryTextAsync, queryVocabulary } from './queryEngine';
 import { getLocalUser, getRemoteUsers, isShared, getPresence, onPresenceChange } from './presence';
 import { useTagSetStore } from '../stores/tagSetStore';
 import { useTabStore } from '../stores/tabStore';
@@ -162,6 +162,8 @@ export const pluginAPI = {
     filterOutcome: true,
     /** query.parse / evaluate / vocabulary: ZNQuery without touching the query panel or the canvas */
     queryEngine: true,
+    /** query.evaluateAsync: MATCHES regexes tried off the page first, a too slow one refused */
+    queryRegexGuard: true,
     /** collab.*: who is in the shared dossier, read-only */
     presence: true,
   },
@@ -191,8 +193,15 @@ export const pluginAPI = {
     parse: (text: string) => parseQueryText(text),
     /** `within`: keep those elements and the links between two of them */
     evaluate(text: string, options?: { within?: Iterable<string> }) {
-      const { elements, links } = _useDossierStore.getState();
-      return evaluateQueryText(text, elements, links, options);
+      const { elements, links, currentDossier } = _useDossierStore.getState();
+      return evaluateQueryText(text, elements, links, options, currentDossier?.id ?? '');
+    },
+    /** As evaluate, MATCHES regexes tried first off the page: one too slow is an error, not a frozen page */
+    evaluateAsync(text: string, options?: { within?: Iterable<string> }) {
+      return evaluateQueryTextAsync(text, () => {
+        const { elements, links, currentDossier } = _useDossierStore.getState();
+        return { elements, links, dossierId: currentDossier?.id ?? '' };
+      }, options);
     },
     vocabulary: () => queryVocabulary(),
   },

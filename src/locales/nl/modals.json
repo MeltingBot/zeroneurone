@@ -237,7 +237,9 @@
       "fuzzy": "Bij benadering",
       "exact": "Exact",
       "fuzzyDesc": "Staat typefouten toe, één woord volstaat",
-      "exactDesc": "Alle woorden, zonder fouten"
+      "exactDesc": "Alle woorden, zonder fouten",
+      "regex": "Regex",
+      "regexDesc": "Reguliere expressie; /…/i negeert hoofdletters"
     },
     "placeholder": "Elementen en verbindingen zoeken...",
     "noResults": "Geen resultaten voor \"{{query}}\"",
@@ -248,7 +250,8 @@
     "select": "selecteren",
     "close": "sluiten",
     "showTags": "Tags tonen",
-    "queryHint": "query"
+    "queryHint": "query",
+    "regexTimeout": "Expressie te traag, gestopt"
   },
   "shortcuts": {
     "title": "Sneltoetsen",
@@ -345,7 +348,9 @@
       "country": "Land",
       "geo": "Coördinaten",
       "link": "Link"
-    }
+    },
+    "iconColorOption": "Pictogramkleur",
+    "autoOption": "Automatisch"
   },
   "about": {
     "title": "Over",

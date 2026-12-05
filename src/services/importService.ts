@@ -725,6 +725,7 @@ export class ImportService {
               color: exported.defaultVisual?.color ?? null,
               shape: exported.defaultVisual?.shape ?? null,
               icon: remapIcon(exported.defaultVisual?.icon),
+              iconColor: typeof exported.defaultVisual?.iconColor === 'string' ? exported.defaultVisual.iconColor : null,
             },
             suggestedProperties: Array.isArray(exported.suggestedProperties)
               ? exported.suggestedProperties

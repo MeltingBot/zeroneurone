@@ -21,7 +21,6 @@
       "properties": "Властивості",
       "retention": "Зберігання",
       "evaluation": "Оцінка інформації",
-      "options": "Параметри",
       "legend": "Легенда"
     },
     "labels": {
@@ -73,7 +72,8 @@
       "unusedFilesErase": "Стерти",
       "unusedFilesRestore": "Відновити",
       "unusedFilesConfirm": "Стерти ці файли?",
-      "showLegend": "Легенда на полотні"
+      "showLegend": "Показати легенду",
+      "editLegend": "Редагувати легенду"
     },
     "placeholders": {
       "name": "Назва справа",
@@ -262,7 +262,10 @@
       "backgroundColor": "Колір тла",
       "white": "Білий",
       "customBorder": "Власна рамка",
-      "borderStyle": "Стиль рамки"
+      "borderStyle": "Стиль рамки",
+      "icon": "Значок",
+      "iconColor": "Колір значка",
+      "iconColorAuto": "Автоматично"
     },
     "files": {
       "preview": "Попередній перегляд",
@@ -432,6 +435,7 @@
     "filterMode": "Фільтр полотна",
     "tableMode": "Таблиця",
     "placeholder": "tag = \"personne\" AND ville = \"Paris\"",
+    "regexTooSlow": "Регулярний вираз надто повільний, запит не застосовано: {{pattern}}",
     "syntaxHelp": "Приклади синтаксису:",
     "selectField": "Поле...",
     "systemFields": "Системні поля",
@@ -599,6 +603,12 @@
   },
   "views": {
     "canvasDisplay": "Відображення на дошці",
+    "mapDisplay": "Відображення на мапі",
+    "mapBasemap": "Базова мапа",
+    "mapRelief": "Рельєф",
+    "mapMarkerLabels": "Назви маркерів",
+    "mapLinks": "Зв'язки",
+    "mapLinkLabels": "Підписи зв'язків",
     "tags": "Теги",
     "tagSize": "Розмір:",
     "tagModes": {
@@ -650,7 +660,10 @@
     "savedPositions": "Збережені позиції",
     "deleteView": "Видалити вид",
     "activeView": "Активний вид. Фільтри та вид відновлено.",
-    "positionsRestored": "Відновлено позиції {{count}} елементів."
+    "positionsRestored": "Відновлено позиції {{count}} елементів.",
+    "dossierSharedHint": "Спільне для співавторів і потрапляє в експорт",
+    "linkWriting": "Стрілка й підписи",
+    "tagIcons": "Значки тегів"
   },
   "assets": {
     "drop": "Перетягніть файли",

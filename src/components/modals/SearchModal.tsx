@@ -11,18 +11,31 @@ import { getCountryByCode, getCountryName } from '../../data/countries';
 import { formatPreciseDate } from '../../utils/dates';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { canvasPosition } from '../../utils/revealElement';
+import { parseRegexQuery, textMatcher, type TextMatch } from '../../utils/textMatcher';
+
+type Matcher = (text: string) => TextMatch | null;
+
+/** A window of `maxLen` characters of `text` centred on the match, ellipsis marking the cuts */
+function excerpt(text: string, match: TextMatch | null, maxLen: number): string {
+  if (text.length <= maxLen) return text;
+  if (!match) return text.substring(0, maxLen) + '...';
+  const half = Math.floor((maxLen - match.length) / 2);
+  let start = Math.max(0, match.index - half);
+  const end = Math.min(text.length, start + maxLen);
+  if (end - start < maxLen) start = Math.max(0, end - maxLen);
+  return (start > 0 ? '...' : '') + text.substring(start, end) + (end < text.length ? '...' : '');
+}
 
 interface SearchModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-/** First event of an element whose label, description or source holds the query */
-function findMatchingEvent(element: Element | undefined, query: string): ElementEvent | null {
-  const queryLower = query.trim().toLowerCase();
-  if (!element || !queryLower) return null;
+/** First event of an element whose label, description or source holds the search */
+function findMatchingEvent(element: Element | undefined, match: Matcher | null): ElementEvent | null {
+  if (!element || !match) return null;
   return (element.events ?? []).find((e) =>
-    [e.label, e.description, e.source].some((field) => field?.toLowerCase().includes(queryLower))) ?? null;
+    [e.label, e.description, e.source].some((field) => field && match(field))) ?? null;
 }
 
 export function SearchModal({ isOpen, onClose }: SearchModalProps) {
@@ -30,7 +43,13 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
   const searchMode = useUIStore((s) => s.searchMode);
   const setSearchMode = useUIStore((s) => s.setSearchMode);
   const [query, setQuery] = useState('');
+  // Regex mode, or typed as /pattern/ or /pattern/i: a regular expression, read outside the index
+  const regexMode = searchMode === 'regex';
+  const regexQuery = useMemo(() => parseRegexQuery(query, regexMode), [query, regexMode]);
+  const match = useMemo(() => textMatcher(query, regexMode), [query, regexMode]);
   const [results, setResults] = useState<SearchResult[]>([]);
+  // The last regex search was stopped, too slow
+  const [regexTimedOut, setRegexTimedOut] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [showTags, setShowTags] = useState(true);
   // A large dossier is indexed in slices after it opens: search again once done
@@ -73,6 +92,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
   useEffect(() => {
     if (!query.trim()) {
       setResults([]);
+      setRegexTimedOut(false);
       return;
     }
 
@@ -87,14 +107,35 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
       return;
     }
 
-    const timer = setTimeout(() => {
-      const searchResults = searchService.search(query, 20, searchMode);
-      setResults(searchResults);
+    // A newer search replaces this one: its answer, if late, is dropped
+    let replaced = false;
+    const show = (found: SearchResult[], timedOut = false) => {
+      if (replaced) return;
+      setResults(found);
+      setRegexTimedOut(timedOut);
       setSelectedIndex(0);
+    };
+    const timer = setTimeout(() => {
+      if (!regexQuery) {
+        show(searchService.search(query, 20, searchMode === 'exact' ? 'exact' : 'fuzzy'));
+        return;
+      }
+      if (regexQuery.kind !== 'regex') {
+        show([]);
+        return;
+      }
+      // Off the page, stopped past a delay: a runaway expression cannot freeze it
+      searchService.searchRegex(regexQuery.re, 20).then((outcome) => {
+        if (outcome.status === 'cancelled') return;
+        show(outcome.status === 'done' ? outcome.results : [], outcome.status === 'timeout');
+      });
     }, 100);
 
-    return () => clearTimeout(timer);
-  }, [query, onClose, searchMode, indexing]);
+    return () => {
+      replaced = true;
+      clearTimeout(timer);
+    };
+  }, [query, regexQuery, onClose, searchMode, indexing]);
 
   // Scroll selected item into view
   useEffect(() => {
@@ -132,7 +173,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
         if (element) {
           selectElement(element.id);
           // Found through one of its events: open the element on that event
-          const event = findMatchingEvent(element, query);
+          const event = findMatchingEvent(element, match);
           if (event) {
             setFocusedEventId(null);
             queueMicrotask(() => setFocusedEventId(event.id));
@@ -205,7 +246,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
       tabMemberSet,
       canvasTabs,
       setActiveTab,
-      query,
+      match,
       setFocusedEventId,
     ]
   );
@@ -254,8 +295,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
 
   const getMatchingProperty = useCallback(
     (result: SearchResult): { key: string; value: string } | null => {
-      if (!query.trim()) return null;
-      const queryLower = query.toLowerCase();
+      if (!match) return null;
 
       const properties = result.type === 'element'
         ? elementsMap.get(result.id)?.properties
@@ -267,8 +307,8 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
         const valueStr = String(prop.value ?? '');
 
         // Check if property key or value matches query
-        const keyMatches = prop.key.toLowerCase().includes(queryLower);
-        const valueMatches = valueStr.toLowerCase().includes(queryLower);
+        const keyMatches = match(prop.key) !== null;
+        const valueMatches = match(valueStr) !== null;
 
         // For country type, also check country name
         let countryNameMatches = false;
@@ -278,7 +318,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
           country = getCountryByCode(valueStr.toUpperCase());
           if (country) {
             countryName = getCountryName(country.code, i18n.language);
-            countryNameMatches = countryName.toLowerCase().includes(queryLower);
+            countryNameMatches = match(countryName) !== null;
           }
         }
 
@@ -292,7 +332,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
       }
       return null;
     },
-    [elementsMap, linksMap, query, i18n.language]
+    [elementsMap, linksMap, match, i18n.language]
   );
 
   const getResultTags = useCallback(
@@ -315,54 +355,28 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
         ? elementsMap.get(result.id)?.notes
         : linksMap.get(result.id)?.notes;
       if (!notes) return null;
-
-      const maxLen = 100;
-      const queryLower = query.toLowerCase();
-      const matchIdx = notes.toLowerCase().indexOf(queryLower);
-
-      if (matchIdx !== -1 && notes.length > maxLen) {
-        const half = Math.floor((maxLen - query.length) / 2);
-        let start = Math.max(0, matchIdx - half);
-        const end = Math.min(notes.length, start + maxLen);
-        if (end - start < maxLen) start = Math.max(0, end - maxLen);
-        const prefix = start > 0 ? '...' : '';
-        const suffix = end < notes.length ? '...' : '';
-        return prefix + notes.substring(start, end) + suffix;
-      }
-
-      return notes.length > maxLen ? notes.substring(0, maxLen) + '...' : notes;
+      return excerpt(notes, match?.(notes) ?? null, 100);
     },
-    [elementsMap, linksMap, query]
+    [elementsMap, linksMap, match]
   );
 
   // First comment on the result containing the query, centred on the match
   const getMatchingComment = useCallback(
     (result: SearchResult): { author: string; text: string } | null => {
-      const queryLower = query.trim().toLowerCase();
-      if (!queryLower) return null;
-      const comment = comments.find((c) => c.targetId === result.id && c.content.toLowerCase().includes(queryLower));
+      if (!match) return null;
+      const comment = comments.find((c) => c.targetId === result.id && match(c.content));
       if (!comment) return null;
       const content = comment.content.replace(/\s+/g, ' ').trim();
-      const maxLen = 100;
-      if (content.length <= maxLen) return { author: comment.authorName, text: content };
-      const matchIdx = content.toLowerCase().indexOf(queryLower);
-      const half = Math.floor((maxLen - queryLower.length) / 2);
-      let start = Math.max(0, matchIdx - half);
-      const end = Math.min(content.length, start + maxLen);
-      if (end - start < maxLen) start = Math.max(0, end - maxLen);
-      return {
-        author: comment.authorName,
-        text: (start > 0 ? '...' : '') + content.substring(start, end) + (end < content.length ? '...' : ''),
-      };
+      return { author: comment.authorName, text: excerpt(content, match(content), 100) };
     },
-    [comments, query]
+    [comments, match]
   );
 
   // First event of the element whose label, description or source holds the query
   const getMatchingEvent = useCallback(
     (result: SearchResult): { date: string; text: string } | null => {
       if (result.type !== 'element') return null;
-      const event = findMatchingEvent(elementsMap.get(result.id), query);
+      const event = findMatchingEvent(elementsMap.get(result.id), match);
       if (!event) return null;
       const text = [event.label, event.description].filter(Boolean).join(' — ').replace(/\s+/g, ' ').trim();
       const date = event.date instanceof Date && !Number.isNaN(event.date.getTime())
@@ -370,17 +384,16 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
         : '';
       return { date, text };
     },
-    [elementsMap, query, i18n.language]
+    [elementsMap, match, i18n.language]
   );
 
   // Get matching extracted text snippet from assets
   const getMatchingExtractedText = useCallback(
     (result: SearchResult): string[] | null => {
-      if (result.type !== 'element' || !query.trim()) return null;
+      if (result.type !== 'element' || !match) return null;
       const el = elementsMap.get(result.id);
       if (!el?.assetIds?.length) return null;
 
-      const queryLower = query.toLowerCase();
       const snippets: string[] = [];
       const maxLen = 120;
 
@@ -390,24 +403,11 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
 
         const lines = asset.extractedText.split('\n');
         for (let i = 0; i < lines.length; i++) {
-          const idx = lines[i].toLowerCase().indexOf(queryLower);
-          if (idx === -1) continue;
           const line = lines[i].trim();
           if (line.length === 0) continue;
-
-          if (line.length <= maxLen) {
-            snippets.push(line);
-          } else {
-            // Window centered around the match
-            const matchIdx = line.toLowerCase().indexOf(queryLower);
-            const half = Math.floor((maxLen - query.length) / 2);
-            let start = Math.max(0, matchIdx - half);
-            const end = Math.min(line.length, start + maxLen);
-            if (end - start < maxLen) start = Math.max(0, end - maxLen);
-            const prefix = start > 0 ? '...' : '';
-            const suffix = end < line.length ? '...' : '';
-            snippets.push(prefix + line.substring(start, end) + suffix);
-          }
+          const found = match(line);
+          if (!found) continue;
+          snippets.push(excerpt(line, found, maxLen));
           if (snippets.length >= 3) break;
         }
         if (snippets.length >= 3) break;
@@ -415,7 +415,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
 
       return snippets.length > 0 ? snippets : null;
     },
-    [elementsMap, assets, query]
+    [elementsMap, assets, match]
   );
 
   // Get tab names for a result (elements only)
@@ -429,14 +429,14 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
     [canvasTabs]
   );
 
-  const highlightMatch = (text: string, q: string) => {
-    const idx = text.toLowerCase().indexOf(q.toLowerCase());
-    if (idx === -1) return text;
+  const highlightMatch = (text: string) => {
+    const found = match?.(text);
+    if (!found || found.length === 0) return text;
     return (
       <>
-        {text.substring(0, idx)}
-        <mark className="bg-accent/25 text-text-primary rounded-sm px-0.5">{text.substring(idx, idx + q.length)}</mark>
-        {text.substring(idx + q.length)}
+        {text.substring(0, found.index)}
+        <mark className="bg-accent/25 text-text-primary rounded-sm px-0.5">{text.substring(found.index, found.index + found.length)}</mark>
+        {text.substring(found.index + found.length)}
       </>
     );
   };
@@ -466,25 +466,30 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={t('search.placeholder')}
-            className="flex-1 bg-transparent text-text-primary placeholder:text-text-tertiary focus:outline-none"
+            aria-invalid={regexQuery?.kind === 'invalid' || undefined}
+            className={`flex-1 bg-transparent placeholder:text-text-tertiary focus:outline-none ${regexQuery?.kind === 'invalid' ? 'text-error' : 'text-text-primary'}`}
             data-testid="search-input"
           />
           <div className="flex items-center shrink-0 rounded border border-border-default overflow-hidden">
-            {(['fuzzy', 'exact'] as const).map((mode) => (
+            {(['fuzzy', 'exact', 'regex'] as const).map((mode) => {
+              // Typed between slashes, the search is a regex whatever the mode
+              const active = regexQuery !== null ? mode === 'regex' : searchMode === mode;
+              return (
               <button
                 key={mode}
                 onClick={() => { setSearchMode(mode); inputRef.current?.focus(); }}
-                aria-pressed={searchMode === mode}
+                aria-pressed={active}
                 title={t(`search.mode.${mode}Desc`)}
                 className={`px-2 py-0.5 text-xs ${
-                  searchMode === mode
+                  active
                     ? 'bg-bg-tertiary text-text-primary font-medium'
                     : 'text-text-tertiary hover:text-text-primary'
                 }`}
               >
                 {t(`search.mode.${mode}`)}
               </button>
-            ))}
+              );
+            })}
           </div>
           <button
             onClick={onClose}
@@ -498,7 +503,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
         <div ref={resultsRef} className="max-h-96 overflow-y-auto">
           {query && results.length === 0 && (
             <div className="px-4 py-8 text-center text-text-tertiary">
-              <p className="text-sm">{indexing ? t('common:activity.searchIndex') : t('search.noResults', { query })}</p>
+              <p className="text-sm">{regexTimedOut ? t('search.regexTimeout') : indexing ? t('common:activity.searchIndex') : t('search.noResults', { query })}</p>
             </div>
           )}
 
@@ -550,7 +555,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                     <div className="flex items-center gap-1 text-xs text-text-secondary truncate mt-0.5">
                       <MessageSquare size={10} className="shrink-0 text-text-tertiary" />
                       <span className="text-text-tertiary shrink-0">{matchingComment.author}:</span>
-                      <span className="truncate">{highlightMatch(matchingComment.text, query)}</span>
+                      <span className="truncate">{highlightMatch(matchingComment.text)}</span>
                     </div>
                   )}
                   {/* Matching event */}
@@ -558,13 +563,13 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                     <div className="flex items-center gap-1 text-xs text-text-secondary truncate mt-0.5">
                       <CalendarDays size={10} className="shrink-0 text-text-tertiary" />
                       {matchingEvent.date && <span className="text-text-tertiary shrink-0">{matchingEvent.date}:</span>}
-                      <span className="truncate">{highlightMatch(matchingEvent.text, query)}</span>
+                      <span className="truncate">{highlightMatch(matchingEvent.text)}</span>
                     </div>
                   )}
                   {/* Notes excerpt */}
                   {notes && !matchingProp && !matchingComment && !matchingEvent && !extractedSnippets && (
                     <div className="text-xs text-text-tertiary truncate mt-0.5">
-                      {highlightMatch(notes, query)}
+                      {highlightMatch(notes)}
                     </div>
                   )}
                   {/* Extracted text snippets */}
@@ -572,7 +577,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                     <div className="mt-0.5 space-y-0.5">
                       {extractedSnippets.map((snippet, i) => (
                         <div key={i} className="text-xs text-text-secondary truncate pl-2 border-l-2 border-accent/30">
-                          {highlightMatch(snippet, query)}
+                          {highlightMatch(snippet)}
                         </div>
                       ))}
                     </div>

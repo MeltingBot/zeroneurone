@@ -15,16 +15,18 @@ interface LinkContextMenuProps {
   to: Element | undefined;
   /** Selects the link and opens its detail panel */
   onOpenDetail: () => void;
-  onEditLabel: () => void;
+  /** Absent: no label edit offered (read-only) */
+  onEditLabel?: () => void;
   /** Present only when the link has a manual route offset in the current route style */
   onResetRoute?: () => void;
   /** Turn the arrow round; present only on a one-way link */
   onReverse?: () => void;
   /** Select the two elements the link joins */
   onSelectEnds?: () => void;
-  /** Copy the link as a reference for the report */
-  onCopy: () => void;
-  onDelete: () => void;
+  /** Copy the link as a reference for the report; absent where there is no clipboard of the canvas */
+  onCopy?: () => void;
+  /** Absent: no delete offered (read-only) */
+  onDelete?: () => void;
   onClose: () => void;
   pluginExtensions?: readonly ContextMenuExtension[];
   menuContext?: MenuContext;
@@ -62,16 +64,16 @@ function LinkContextMenuComponent({
       headerTitle={cm('openDetail')}
       sections={[
         [
-          { id: 'edit-label', label: cm('editLinkLabel'), icon: Pencil, onSelect: onEditLabel },
+          onEditLabel && { id: 'edit-label', label: cm('editLinkLabel'), icon: Pencil, onSelect: onEditLabel },
           ...(onResetRoute
             ? [{ id: 'reset-route', label: cm('resetLinkRoute'), icon: RotateCcw, onSelect: onResetRoute }]
             : []),
           onReverse && { id: 'reverse', label: cm('reverseLink'), icon: ArrowLeftRight, onSelect: onReverse },
         ],
-        [{ id: 'copy', label: cm('copy'), icon: Copy, shortcut: 'Ctrl+C', onSelect: onCopy }],
+        [onCopy && { id: 'copy', label: cm('copy'), icon: Copy, shortcut: 'Ctrl+C', onSelect: onCopy }],
         [onSelectEnds && { id: 'select-ends', label: cm('selectLinkEnds'), icon: MousePointerClick, onSelect: onSelectEnds }],
         pluginItems,
-        [{ id: 'delete', label: cm('deleteLink'), icon: Trash2, danger: true, onSelect: onDelete }],
+        [onDelete && { id: 'delete', label: cm('deleteLink'), icon: Trash2, danger: true, onSelect: onDelete }],
       ]}
     />
   );

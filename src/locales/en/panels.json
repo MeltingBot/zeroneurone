@@ -21,7 +21,6 @@
       "properties": "Properties",
       "retention": "Retention",
       "evaluation": "Information evaluation",
-      "options": "Options",
       "legend": "Legend"
     },
     "labels": {
@@ -73,7 +72,8 @@
       "unusedFilesErase": "Erase",
       "unusedFilesRestore": "Restore",
       "unusedFilesConfirm": "Erase these files?",
-      "showLegend": "Legend on the canvas"
+      "showLegend": "Show legend",
+      "editLegend": "Edit the legend"
     },
     "placeholders": {
       "name": "Dossier name",
@@ -262,7 +262,10 @@
       "backgroundColor": "Background color",
       "white": "White",
       "customBorder": "Custom border",
-      "borderStyle": "Border style"
+      "borderStyle": "Border style",
+      "icon": "Icon",
+      "iconColor": "Icon colour",
+      "iconColorAuto": "Automatic"
     },
     "files": {
       "preview": "Preview",
@@ -432,6 +435,7 @@
     "filterMode": "Canvas filter",
     "tableMode": "Table",
     "placeholder": "tag = \"personne\" AND ville = \"Paris\"",
+    "regexTooSlow": "Regular expression too slow, query not applied: {{pattern}}",
     "syntaxHelp": "Syntax examples:",
     "selectField": "Select field...",
     "systemFields": "System fields",
@@ -597,6 +601,12 @@
   },
   "views": {
     "canvasDisplay": "Canvas display",
+    "mapDisplay": "Map display",
+    "mapBasemap": "Basemap",
+    "mapRelief": "Relief",
+    "mapMarkerLabels": "Marker names",
+    "mapLinks": "Links",
+    "mapLinkLabels": "Link labels",
     "tags": "Tags",
     "tagSize": "Size:",
     "tagModes": {
@@ -648,7 +658,10 @@
     "savedPositions": "Saved positions",
     "deleteView": "Delete view",
     "activeView": "View active. Filters and viewport have been restored.",
-    "positionsRestored": "Positions of {{count}} elements restored."
+    "positionsRestored": "Positions of {{count}} elements restored.",
+    "dossierSharedHint": "Shared with collaborators and carried into exports",
+    "linkWriting": "Arrow and labels",
+    "tagIcons": "Tag icons"
   },
   "assets": {
     "drop": "Drop files",

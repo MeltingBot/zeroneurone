@@ -348,19 +348,20 @@
       "remove": "Kendu",
       "kind": {
         "element": "Elementua",
+        "zone": "Eremua",
         "link": "Lotura"
       },
       "fromTags": "Gehitu etiketetatik ({{count}})",
       "dropColor": "Kendu kolorea",
       "dropShape": "Kendu forma",
-      "dropStyle": "Kendu estiloa"
+      "dropStyle": "Kendu estiloa",
+      "edit": "Editatu legenda"
     }
   },
   "map": {
     "noGeoElements": "Ez dago geolokalizatutako elementurik",
     "offMapLinked": "Kokapenik gabeko {{count}} elementu lotu",
     "offMapSelectRest": "Hautatu beste {{count}}ak",
-    "addLocation": "Gehitu koordenatuak elementuei mapan ikusteko",
     "elementsLocated": "{{count}} elementu kokatuta",
     "elementsLocatedFiltered": "{{kept}} / {{count}} elementu kokatuta",
     "density": "Dentsitatea",
@@ -417,6 +418,7 @@
     "zoneCircle": "Zirkulua",
     "zoneSquare": "Karratua",
     "editZone": "Editatu forma",
+    "editGeoJson": "Editatu GeoJSON gisa",
     "geometry": "Geometria",
     "viewOnMap": "Ikusi mapan",
     "geoJsonSave": "Aplikatu",

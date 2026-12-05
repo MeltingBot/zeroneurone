@@ -21,7 +21,6 @@
       "properties": "Propietateak",
       "retention": "Atxikipena",
       "evaluation": "Informazioaren ebaluazioa",
-      "options": "Aukerak",
       "legend": "Legenda"
     },
     "labels": {
@@ -73,7 +72,8 @@
       "unusedFilesErase": "Ezabatu",
       "unusedFilesRestore": "Berreskuratu",
       "unusedFilesConfirm": "Fitxategi hauek ezabatu?",
-      "showLegend": "Legenda oihalean"
+      "showLegend": "Erakutsi legenda",
+      "editLegend": "Editatu legenda"
     },
     "placeholders": {
       "name": "Espedienteren izena",
@@ -262,7 +262,10 @@
       "backgroundColor": "Atzeko kolorea",
       "white": "Zuria",
       "customBorder": "Ertz pertsonalizatua",
-      "borderStyle": "Ertzaren estiloa"
+      "borderStyle": "Ertzaren estiloa",
+      "icon": "Ikonoa",
+      "iconColor": "Ikonoaren kolorea",
+      "iconColorAuto": "Automatikoa"
     },
     "files": {
       "preview": "Aurrebista",
@@ -432,6 +435,7 @@
     "filterMode": "Canvas iragazkia",
     "tableMode": "Taula",
     "placeholder": "tag = \"personne\" AND ville = \"Paris\"",
+    "regexTooSlow": "Adierazpen erregular motelegia, kontsulta ez da aplikatu: {{pattern}}",
     "syntaxHelp": "Sintaxi adibideak:",
     "selectField": "Eremua...",
     "systemFields": "Sistemako eremuak",
@@ -597,6 +601,12 @@
   },
   "views": {
     "canvasDisplay": "Arbelan bistaratzea",
+    "mapDisplay": "Mapan bistaratzea",
+    "mapBasemap": "Oinarri-mapa",
+    "mapRelief": "Erliebea",
+    "mapMarkerLabels": "Markatzaileen izenak",
+    "mapLinks": "Loturak",
+    "mapLinkLabels": "Loturen etiketak",
     "tags": "Etiketak",
     "tagSize": "Tamaina:",
     "tagModes": {
@@ -648,7 +658,10 @@
     "savedPositions": "Gordetako posizioak",
     "deleteView": "Ikuspegia ezabatu",
     "activeView": "Ikuspegi aktiboa. Iragazkiak eta ikuspegia berrezarrita.",
-    "positionsRestored": "{{count}} elementuren posizioak berrezarrita."
+    "positionsRestored": "{{count}} elementuren posizioak berrezarrita.",
+    "dossierSharedHint": "Laguntzaileekin partekatua eta esportazioetan sartua",
+    "linkWriting": "Gezia eta etiketak",
+    "tagIcons": "Etiketa-ikonoak"
   },
   "assets": {
     "drop": "Fitxategiak jaregin",

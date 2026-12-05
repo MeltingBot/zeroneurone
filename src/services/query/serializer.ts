@@ -3,7 +3,7 @@
 // builder stay visible in the text), dates as ISO, quoted strings.
 
 import type { QueryNode, QueryCondition } from './types';
-import { OPERATOR_SYMBOLS } from './types';
+import { OPERATOR_SYMBOLS, REGEX_LITERAL } from './types';
 
 // ── Field serialization ──
 
@@ -36,8 +36,8 @@ function serializeValue(value: QueryCondition['value'], operator: QueryCondition
     return value ? 'true' : 'false';
   }
 
-  // String: check if it's a regex pattern (stored as /pattern/)
-  if (typeof value === 'string' && operator === 'matches' && value.startsWith('/') && value.endsWith('/')) {
+  // String: check if it's a regex pattern (stored as /pattern/ or /pattern/i)
+  if (typeof value === 'string' && operator === 'matches' && REGEX_LITERAL.test(value)) {
     return value; // Already in /pattern/ format
   }
 

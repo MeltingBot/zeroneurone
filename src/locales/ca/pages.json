@@ -348,19 +348,20 @@
       "remove": "Treu",
       "kind": {
         "element": "Element",
+        "zone": "Zona",
         "link": "Enllaç"
       },
       "fromTags": "Afegeix des de les etiquetes ({{count}})",
       "dropColor": "Treu el color",
       "dropShape": "Treu la forma",
-      "dropStyle": "Treu l'estil"
+      "dropStyle": "Treu l'estil",
+      "edit": "Edita la llegenda"
     }
   },
   "map": {
     "noGeoElements": "Cap element geolocalitzat",
     "offMapLinked": "{{count}} element(s) enllaçat(s) sense posició",
     "offMapSelectRest": "Selecciona els altres {{count}}",
-    "addLocation": "Afegiu coordenades als elements per veure'ls al mapa",
     "elementsLocated": "{{count}} element(s) localitzat(s)",
     "elementsLocatedFiltered": "{{kept}} / {{count}} element(s) localitzat(s)",
     "density": "Densitat",
@@ -417,6 +418,7 @@
     "zoneCircle": "Cercle",
     "zoneSquare": "Quadrat",
     "editZone": "Modifica la forma",
+    "editGeoJson": "Edita en GeoJSON",
     "geometry": "Geometria",
     "viewOnMap": "Mostra al mapa",
     "geoJsonSave": "Aplica",

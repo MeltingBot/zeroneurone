@@ -414,6 +414,12 @@ describe('evaluator — free properties', () => {
     expect(r.elementIds.size).toBe(1);
   });
 
+  it('MATCHES regex: case-sensitive, unless the i flag is set', () => {
+    const els = [makeElement({ label: 'Jean Dupont' }), makeElement({ label: 'jean martin' })];
+    expect(query('label MATCHES /^Jean/', els).elementIds.size).toBe(1);
+    expect(query('label MATCHES /^JEAN/i', els).elementIds.size).toBe(2);
+  });
+
   it('case-insensitive property key match', () => {
     const els = [
       makeElement({ properties: [{ key: 'Ville', value: 'Paris' }] }),

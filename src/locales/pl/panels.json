@@ -21,7 +21,6 @@
       "properties": "Właściwości",
       "retention": "Retencja",
       "evaluation": "Ocena informacji",
-      "options": "Opcje",
       "legend": "Legenda"
     },
     "labels": {
@@ -73,7 +72,8 @@
       "unusedFilesErase": "Usuń",
       "unusedFilesRestore": "Przywróć",
       "unusedFilesConfirm": "Usunąć te pliki?",
-      "showLegend": "Legenda na kanwie"
+      "showLegend": "Pokaż legendę",
+      "editLegend": "Edytuj legendę"
     },
     "placeholders": {
       "name": "Nazwa teczki",
@@ -262,7 +262,10 @@
       "backgroundColor": "Kolor tła",
       "white": "Biały",
       "customBorder": "Niestandardowa ramka",
-      "borderStyle": "Styl ramki"
+      "borderStyle": "Styl ramki",
+      "icon": "Ikona",
+      "iconColor": "Kolor ikony",
+      "iconColorAuto": "Automatyczny"
     },
     "files": {
       "preview": "Podgląd",
@@ -432,6 +435,7 @@
     "filterMode": "Filtr canvas",
     "tableMode": "Tabela",
     "placeholder": "tag = \"personne\" AND ville = \"Paris\"",
+    "regexTooSlow": "Wyrażenie regularne zbyt wolne, zapytanie nie zostało zastosowane: {{pattern}}",
     "syntaxHelp": "Przykłady składni:",
     "selectField": "Pole...",
     "systemFields": "Pola systemowe",
@@ -599,6 +603,12 @@
   },
   "views": {
     "canvasDisplay": "Wyświetlanie na tablicy",
+    "mapDisplay": "Wyświetlanie na mapie",
+    "mapBasemap": "Mapa bazowa",
+    "mapRelief": "Rzeźba terenu",
+    "mapMarkerLabels": "Nazwy znaczników",
+    "mapLinks": "Powiązania",
+    "mapLinkLabels": "Etykiety powiązań",
     "tags": "Tagi",
     "tagSize": "Rozmiar:",
     "tagModes": {
@@ -650,7 +660,10 @@
     "savedPositions": "Zapisane pozycje",
     "deleteView": "Usuń widok",
     "activeView": "Aktywny widok. Filtry i widok przywrócone.",
-    "positionsRestored": "Przywrócono pozycje {{count}} elementów."
+    "positionsRestored": "Przywrócono pozycje {{count}} elementów.",
+    "dossierSharedHint": "Udostępniane współpracownikom i uwzględniane w eksportach",
+    "linkWriting": "Strzałka i etykiety",
+    "tagIcons": "Ikony tagów"
   },
   "assets": {
     "drop": "Upuść pliki",

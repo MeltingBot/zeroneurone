@@ -138,9 +138,9 @@ Clic droit sur un lien :
 - **Inverser la direction** : la flèche change de sens, comme avec le réglage Direction du panneau Détail. La source et la cible du lien restent les mêmes. L'entrée n'apparaît que sur un lien à une seule flèche
 - **Sélectionner les extrémités** : sélectionne les deux éléments reliés
 
-Pour qu'un lien tracé à la main (glisser d'un élément à un autre, élément lié) porte d'office une flèche vers la cible, cochez **Flèche par défaut sur les relations** dans les **Options** du dossier (panneau du dossier). Les suggestions acceptées, les imports et les plugins n'en tiennent pas compte.
+Pour qu'un lien tracé à la main (glisser d'un élément à un autre, élément lié) porte d'office une flèche vers la cible, activez la flèche du groupe **Flèche et libellés** (Liaisons) dans le panneau **Vues** (section [Affichage du canvas]({{< relref "filters-views" >}})). Les suggestions acceptées, les imports et les plugins n'en tiennent pas compte.
 
-Pour que les libellés longs passent à la ligne, cochez **Retour à la ligne des libellés de liens** dans les mêmes **Options**, puis réglez le nombre de caractères par ligne (20 par défaut, de 5 à 200). La coupure se fait aux espaces : un mot plus long que la largeur reste entier. Elle s'applique à tous les liens du dossier, sur le canvas comme dans les exports SVG, PNG et le rapport interactif.
+Pour que les libellés longs passent à la ligne, activez le retour à la ligne au même endroit, puis réglez le nombre de caractères par ligne (20 par défaut, de 5 à 200). La coupure se fait aux espaces : un mot plus long que la largeur reste entier. Elle s'applique à tous les liens du dossier, sur le canvas comme dans les exports SVG, PNG et le rapport interactif.
 
 ### Apparence des liens
 

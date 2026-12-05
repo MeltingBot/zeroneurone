@@ -998,7 +998,7 @@ function buildCsvElementVisual(tags: string[], colorRaw: string | undefined, sha
   if (dv) {
     if (dv.color !== null) visual.color = dv.color;
     if (dv.shape !== null) visual.shape = dv.shape;
-    if (dv.icon !== null) visual.icon = dv.icon;
+    if (dv.icon !== null) { visual.icon = dv.icon; visual.iconColor = dv.iconColor ?? null; }
   }
   const color = colorRaw?.trim();
   if (color) visual.color = color;

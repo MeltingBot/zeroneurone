@@ -4,6 +4,7 @@ import type { QueryNode, ParseError, QueryResult } from '../services/query/types
 import { parseQuery } from '../services/query/parser';
 import { serializeQuery } from '../services/query/serializer';
 import { evaluateQuery } from '../services/query/evaluator';
+import { checkQueryRegexes, hasUntriedRegex, knownSlowRegex } from '../services/query/regexGuard';
 import { queryRepository } from '../db/repositories/queryRepository';
 import { useDossierStore } from './dossierStore';
 import { useSelectionStore } from './selectionStore';
@@ -18,6 +19,8 @@ interface QueryState {
   currentText: string;
   currentAst: QueryNode | null;
   parseError: ParseError | null;
+  /** A MATCHES regex of the query too slow to apply (would freeze the page): the query is not run */
+  slowRegex: string | null;
 
   // Editor mode
   editorMode: 'visual' | 'text';
@@ -162,6 +165,7 @@ export const useQueryStore = create<QueryState>((set, get) => ({
   currentText: '',
   currentAst: null,
   parseError: null,
+  slowRegex: null,
   editorMode: 'visual',
   outputMode: 'none',
   results: null,
@@ -181,6 +185,7 @@ export const useQueryStore = create<QueryState>((set, get) => ({
       currentText: text,
       currentAst: result.ast,
       parseError: result.error,
+      slowRegex: null,
     });
     // Auto-execute if we have a valid AST
     if (result.ast) {
@@ -200,6 +205,7 @@ export const useQueryStore = create<QueryState>((set, get) => ({
       currentAst: ast,
       currentText: text,
       parseError: null,
+      slowRegex: null,
     });
     if (ast) {
       // Auto-activate canvas filter when building visually
@@ -219,7 +225,7 @@ export const useQueryStore = create<QueryState>((set, get) => ({
     if (filterPart === null && currentText.trim() !== '') return;
     if (sameQuery(part, filterPart) && sameQuery(part, currentAst)) return;
     // As setAst, the query marked as the filters' before it runs (not a recent query)
-    set({ filterPart: part, currentAst: part, currentText: part ? serializeQuery(part) : '', parseError: null });
+    set({ filterPart: part, currentAst: part, currentText: part ? serializeQuery(part) : '', parseError: null, slowRegex: null });
     if (part) {
       if (get().outputMode === 'none') set({ outputMode: 'canvas' });
       get().execute();
@@ -254,6 +260,21 @@ export const useQueryStore = create<QueryState>((set, get) => ({
     const elements = dossierState.elements;
     const links = dossierState.links;
 
+    // A MATCHES regex runs on the page: tried first off it, within a delay
+    const dossierId = dossierState.currentDossier?.id ?? '';
+    const slow = knownSlowRegex(currentAst, dossierId);
+    if (slow) {
+      set({ slowRegex: slow, results: null, matchingElementIds: new Set(), matchingLinkIds: new Set(), isFilterActive: false });
+      return;
+    }
+    if (hasUntriedRegex(currentAst, dossierId)) {
+      // Run again once tried, if the query is still the same
+      checkQueryRegexes(currentAst, dossierId).then((outcome) => {
+        if (outcome !== 'cancelled' && get().currentAst === currentAst) get().execute();
+      });
+      return;
+    }
+
     const results = scopeToTab(evaluateQuery(currentAst, elements, links));
     const isActive = outputMode === 'canvas' || outputMode === 'both';
 
@@ -270,6 +291,7 @@ export const useQueryStore = create<QueryState>((set, get) => ({
 
     set({
       results,
+      slowRegex: null,
       matchingElementIds: isActive ? withLinkEnds(results) : new Set(),
       matchingLinkIds: isActive ? results.linkIds : new Set(),
       isFilterActive: isActive,
@@ -337,6 +359,7 @@ export const useQueryStore = create<QueryState>((set, get) => ({
       currentAst: null,
       filterPart: null,
       parseError: null,
+      slowRegex: null,
       results: null,
       isFilterActive: false,
       matchingElementIds: new Set(),

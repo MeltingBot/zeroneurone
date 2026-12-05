@@ -42,9 +42,9 @@ test('dossier legend: import, edit from the visuals in use, exports', async ({ p
   const canvas = page.locator('[data-report-capture="canvas"]');
   await expect(canvas.getByText('Suspect')).toBeVisible();
 
-  // Edited in the dossier detail: add a visual in use and give it a meaning
+  // Edited in the dossier detail, opened by the pencil of the box: add a visual in use and give it a meaning
   const section = page.locator('button', { hasText: 'Legend' }).locator('..');
-  await section.locator('button', { hasText: 'Legend' }).click();
+  await canvas.getByTitle('Edit the legend').click();
   await section.getByRole('button', { name: /^Element/ }).first().click();
   const input = section.getByPlaceholder('Meaning').last();
   // Typing in the legend does not reach the canvas shortcuts (view keys, delete)

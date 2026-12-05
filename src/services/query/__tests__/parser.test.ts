@@ -123,6 +123,13 @@ describe('parser — string operators', () => {
     expect(ast.operator).toBe('matches');
     expect(ast.value).toBe('/^[0-9]{9}$/');
   });
+
+  it('MATCHES regex with the i flag', () => {
+    const ast = parse('label MATCHES /^jean/i AND tag = "x"');
+    expect(ast.type).toBe('and');
+    const first = (ast as { children: QueryCondition[] }).children[0];
+    expect(first.value).toBe('/^jean/i');
+  });
 });
 
 // ── Existence operators ──

@@ -207,14 +207,15 @@ export function SidePanel() {
   const filtersActive = hasActiveFilters();
   // A suggestion hovered in its own tab is not an Insights highlight
   const insightsActive = highlightedElementIds.size > 0 && highlightType !== 'suggestion';
-  const isCanvasMode = displayMode === 'canvas';
+  // The views tab carries the display settings of the canvas or of the map
+  const hasViewsTab = displayMode === 'canvas' || displayMode === 'map';
 
-  // Switch away from views tab when leaving canvas mode
+  // Switch away from views tab in a view it has no settings for
   useEffect(() => {
-    if (!isCanvasMode && activeTab === 'views') {
+    if (!hasViewsTab && activeTab === 'views') {
       setActiveTab('detail');
     }
-  }, [isCanvasMode, activeTab]);
+  }, [hasViewsTab, activeTab]);
 
   // Switch away from removed plugin tabs
   useEffect(() => {
@@ -248,7 +249,7 @@ export function SidePanel() {
     .sort((a, b) => a.rank - b.rank)
     .map(({ tab }) => tab);
   // Views only make sense on the canvas
-  const tabs = orderedTabs.filter((tab) => tab.id !== 'views' || isCanvasMode);
+  const tabs = orderedTabs.filter((tab) => tab.id !== 'views' || hasViewsTab);
 
   // Drag a tab icon onto another: it takes its place. The whole order is
   // saved, hidden tabs (Views outside the canvas) included.

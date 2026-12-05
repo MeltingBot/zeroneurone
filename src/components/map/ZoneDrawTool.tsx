@@ -61,10 +61,14 @@ export function ZoneDrawTool({ map, isDrawing, shape = 'polygon', onFinish, onCa
   // Setup on mount + re-create after style reload
   useEffect(() => {
     if (!map) return;
-    if (map.isStyleLoaded()) ensureLayers();
-    map.on('style.load', ensureLayers);
+    // Not gated on isStyleLoaded() / 'style.load': the first stays false while
+    // a remote basemap loads, the second may never come (see ZoneLayers), and
+    // the layers were then missing. ensureLayers fails quietly until the style
+    // takes them; 'styledata' then adds them.
+    ensureLayers();
+    map.on('styledata', ensureLayers);
     return () => {
-      map.off('style.load', ensureLayers);
+      map.off('styledata', ensureLayers);
       try {
         if (map.getLayer(DRAW_POINTS_LAYER)) map.removeLayer(DRAW_POINTS_LAYER);
         if (map.getLayer(DRAW_LINE_LAYER)) map.removeLayer(DRAW_LINE_LAYER);

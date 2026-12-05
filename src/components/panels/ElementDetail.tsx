@@ -1,13 +1,13 @@
 import { useCallback, useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { MapPin, X, Check, Map as MapIcon, Tag, FileText, Settings, Palette, Paperclip, Calendar, MessageSquare, Lock, LockOpen, Layers, Code, Copy, LocateFixed } from 'lucide-react';
+import { MapPin, X, Check, Map as MapIcon, Tag, FileText, Settings, Palette, Paperclip, Calendar, MessageSquare, Lock, LockOpen, Layers, Code, Copy, LocateFixed, PenLine } from 'lucide-react';
 import { useDossierStore, useTagSetStore, useTabStore, useHistoryStore, useViewStore, useUIStore, useSelectionStore } from '../../stores';
 import type { Element, Link, Confidence, Evaluation, ElementEvent, Property, PropertyDefinition, GeoData } from '../../types';
 import { getModelScale } from '../../utils/evaluation';
 import { withDossierLinkDefaults } from '../../utils/dossierOptions';
 import { useEvaluationModel } from '../../hooks/useEvaluationModel';
-import { getGeoCenter, isGeoPolygon, computePolygonAreaKm2, computePolygonCenter, parseLatLngPair } from '../../utils/geo';
+import { getGeoCenter, isGeoPolygon, computePolygonAreaKm2, computePolygonCenter, parseLatLngPair, formatAreaKm2 } from '../../utils/geo';
 import { parseFlexibleDate, formatDateForCopy } from '../../utils';
 import { syncService } from '../../services/syncService';
 import { getYMaps } from '../../types/yjs';
@@ -71,11 +71,15 @@ function GeoJsonEditor({ element, onClose }: { element: Element; onClose: () => 
       const area = computePolygonAreaKm2(newCoords);
       const oldGeo = element.geo;
       const newGeo = { ...polygon, coordinates: newCoords, center, area };
-      updateElement(element.id, { geo: newGeo });
+      // The Surface property follows the outline, as after an edit on the map
+      const oldProps = element.properties;
+      const newProps = oldProps?.map((p) => (p.key === 'Surface' ? { ...p, value: `${formatAreaKm2(area)} km²` } : p));
+      const changed = !!oldProps?.some((p) => p.key === 'Surface');
+      updateElement(element.id, changed ? { geo: newGeo, properties: newProps } : { geo: newGeo });
       pushAction({
         type: 'update-element',
-        undo: { elementId: element.id, changes: { geo: oldGeo } },
-        redo: { elementId: element.id, changes: { geo: newGeo } },
+        undo: { elementId: element.id, changes: changed ? { geo: oldGeo, properties: oldProps } : { geo: oldGeo } },
+        redo: { elementId: element.id, changes: changed ? { geo: newGeo, properties: newProps } : { geo: newGeo } },
       });
       onClose();
     } catch {
@@ -1007,6 +1011,7 @@ export function ElementDetail({ element }: ElementDetailProps) {
             visual={element.visual}
             onChange={handleVisualChange}
             hideShape
+            hideIcon
           />
         </AccordionSection>
       </div>
@@ -1453,11 +1458,26 @@ export function ElementDetail({ element }: ElementDetailProps) {
                       {tPages('map.viewOnMap')}
                     </button>
                     <button
-                      onClick={() => setGeoJsonEditing(true)}
+                      onClick={() => {
+                        // Edited on the map: its outline's points moved, added, removed
+                        const wasMap = useViewStore.getState().displayMode === 'map';
+                        useViewStore.getState().setDisplayMode('map');
+                        setTimeout(() => {
+                          window.dispatchEvent(new CustomEvent('map:editZone', { detail: { elementId: element.id } }));
+                        }, wasMap ? 0 : 500);
+                      }}
                       className="flex-1 px-3 py-1.5 text-xs bg-bg-tertiary border border-border-default sketchy-border hover:bg-bg-secondary transition-colors flex items-center justify-center gap-1.5 text-text-secondary"
                     >
-                      <Code size={12} />
+                      <PenLine size={12} />
                       {tPages('map.editZone')}
+                    </button>
+                    <button
+                      onClick={() => setGeoJsonEditing(true)}
+                      className="px-2 py-1.5 bg-bg-tertiary border border-border-default sketchy-border hover:bg-bg-secondary transition-colors flex items-center justify-center text-text-secondary"
+                      title={tPages('map.editGeoJson')}
+                      aria-label={tPages('map.editGeoJson')}
+                    >
+                      <Code size={12} />
                     </button>
                   </div>
                   {geoJsonEditing && <GeoJsonEditor element={element} onClose={() => setGeoJsonEditing(false)} />}
@@ -1532,6 +1552,7 @@ export function ElementDetail({ element }: ElementDetailProps) {
           <VisualEditor
             visual={element.visual}
             onChange={handleVisualChange}
+            hideIcon={element.isGroup}
           />
         </div>
       </AccordionSection>

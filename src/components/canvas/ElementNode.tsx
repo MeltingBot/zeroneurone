@@ -13,6 +13,7 @@ import { getThemeAwareColor, isLightColor } from '../../utils/themeColors';
 import { useUIStore, useTagSetStore, useSyncStore, useCustomIconStore } from '../../stores';
 import { useHdImage } from '../../hooks/useHdImage';
 import { computeElementDimensions, getBaseSize } from '../../utils/elementDimensions';
+import { displayedIcon, elementIconColor } from '../../utils/elementIcon';
 import { TemporalEventsBadge } from './TemporalEventsBadge';
 import type { TemporalEventSummary } from '../../utils/temporalUtils';
 
@@ -77,6 +78,8 @@ export interface ElementNodeData extends Record<string, unknown> {
   tagDisplaySize?: 'small' | 'medium' | 'large';
   /** Theme mode for color adjustments */
   themeMode?: 'light' | 'dark';
+  /** Elements drawn as their icon, when they have one (display option) */
+  showTagIcon?: boolean;
 }
 
 // Minimum sizes for resizing
@@ -102,7 +105,7 @@ function isLikelyCountryCode(value: string): boolean {
 function FullElementNode({ data }: NodeProps) {
   const { t } = useTranslation('common');
   const nodeData = data as ElementNodeData;
-  const { element, isSelected, isDimmed, isHighlighted, isFocused, isGhost, thumbnail, onResize, isEditing, onLabelChange, onStopEditing, remoteSelectors, unresolvedCommentCount, isLoadingAsset, badgeProperty, showConfidenceIndicator, evaluationModel, displayedPropertyValues, tagDisplayMode, tagDisplaySize, activeEvents } = nodeData;
+  const { element, isSelected, isDimmed, isHighlighted, isFocused, isGhost, thumbnail, onResize, isEditing, onLabelChange, onStopEditing, remoteSelectors, unresolvedCommentCount, isLoadingAsset, badgeProperty, showConfidenceIndicator, evaluationModel, displayedPropertyValues, tagDisplayMode, tagDisplaySize, activeEvents, showTagIcon } = nodeData;
   const confidenceBadge = showConfidenceIndicator
     ? getEvaluationBadge(element.confidence, element.evaluation, evaluationModel ?? 'zeroneurone')
     : null;
@@ -203,16 +206,21 @@ function FullElementNode({ data }: NodeProps) {
   // Note: the global hideMedia flag still shows the thumbnail (blurred); the per-element
   // visual.hideMedia flag hides media entirely, rendering the node as label-only.
   const hasThumbnail = Boolean(thumbnail) && element.visual.hideMedia !== true;
+  // Drawn as its icon (display option): in place of the label and of the media,
+  // on the element's colour, its name under it like an image's
+  const shownIcon = displayedIcon(element, showTagIcon);
+  const hasImage = hasThumbnail && !shownIcon;
+  const hasMedia = hasThumbnail || shownIcon !== null;
   // An image hides the element's colour: its outline takes the main tag's
   // colour instead (its family's, else the element's own). Read for images only.
-  const mainTag = hasThumbnail ? element.tags[0] : undefined;
+  const mainTag = hasImage ? element.tags[0] : undefined;
   const mainTagColor = useTagSetStore((st) => {
     if (!mainTag) return null;
     const key = mainTag.trim().toLowerCase();
     for (const ts of st.tagSets.values()) if (ts.name.trim().toLowerCase() === key) return ts.defaultVisual.color;
     return null;
   });
-  const imageOutline = hasThumbnail ? (mainTagColor ?? element.visual.color) : null;
+  const imageOutline = hasImage ? (mainTagColor ?? element.visual.color) : null;
 
   // Shared with the auto-layout engine (graphWorker / layoutService) so that
   // anti-collision spacing matches the actual rendered footprint.
@@ -220,7 +228,7 @@ function FullElementNode({ data }: NodeProps) {
     computeElementDimensions(
       element.visual,
       element.label || t('empty.unnamed'),
-      hasThumbnail,
+      hasMedia,
     );
 
   const defaultDimensions = getDefaultDimensions();
@@ -232,7 +240,7 @@ function FullElementNode({ data }: NodeProps) {
   useEffect(() => {
     setDimensions(getDefaultDimensions());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [element.visual.customWidth, element.visual.customHeight, element.visual.shape, element.label, baseSize, hasThumbnail]);
+  }, [element.visual.customWidth, element.visual.customHeight, element.visual.shape, element.label, baseSize, hasMedia]);
 
 
   // Handle visibility: show when hovered or selected
@@ -295,7 +303,7 @@ function FullElementNode({ data }: NodeProps) {
   // thumbnail), reserve vertical space for it so the displayed properties don't overlap
   // the name. Diamond's bottom corner overhangs the wrapper bbox, so it needs extra room.
   const hasExternalLabel =
-    hasThumbnail &&
+    hasMedia &&
     (element.visual.shape === 'circle' || element.visual.shape === 'hexagon' || element.visual.shape === 'diamond');
   const showEventLabel = !!activeEvents && !anonymousMode;
   const externalLabelReserve = hasExternalLabel
@@ -304,8 +312,42 @@ function FullElementNode({ data }: NodeProps) {
 
   // HD image LOD: load full-resolution from OPFS when node is large enough on screen
   // Skip HD loading when media is hidden — thumbnail is enough for pixelated display
-  const firstAssetId = (hasThumbnail && !hideMedia) ? element.assetIds?.[0] : undefined;
+  const firstAssetId = (hasImage && !hideMedia) ? element.assetIds?.[0] : undefined;
   const hdImageUrl = useHdImage(firstAssetId, width, height);
+
+  // Name under an image or an icon, in a bar at the foot of a square or a rectangle
+  const mediaLabelBar = (
+    <div className="w-full px-1 py-0.5 bg-bg-secondary border-t border-border-default flex-shrink-0">
+      {isEditing ? (
+        <input
+          ref={inputRef}
+          type="text"
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onKeyDown={handleInputKeyDown}
+          onBlur={handleInputBlur}
+          className="w-full text-[10px] text-text-primary text-center bg-transparent border-none outline-none focus:ring-1 focus:ring-accent rounded"
+        />
+      ) : anonymousMode ? (
+        <RedactedText
+          text={element.label || t('empty.unnamed')}
+          className={`text-[10px] block text-center`}
+        />
+      ) : (
+        <span
+          className={`text-[10px] text-text-primary block text-center`}
+          style={{
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: width > 120 ? 'normal' : 'nowrap',
+            wordBreak: 'break-word',
+          }}
+        >
+          {element.label || t('empty.unnamed')}
+        </span>
+      )}
+    </div>
+  );
 
   // Bounds estimated when the overview ended (node was off screen): measure
   // the real handles now that the node is mounted in full detail.
@@ -574,7 +616,7 @@ function FullElementNode({ data }: NodeProps) {
           ${isSelected ? 'selection-ring' : 'node-shadow'}
         `}
         style={{
-          backgroundColor: hasThumbnail
+          backgroundColor: hasImage
             ? 'var(--color-bg-primary)'
             : getThemeAwareColor(element.visual.color, themeMode === 'dark'),
           // Border properties — ghosts always have dashed border
@@ -607,7 +649,32 @@ function FullElementNode({ data }: NodeProps) {
             }}
           />
         )}
-        {isLoadingAsset ? (
+        {shownIcon ? (
+          /* Drawn as its icon: its name under it, outside (round shapes) or in a bar */
+          (element.visual.shape === 'circle' || element.visual.shape === 'hexagon' || element.visual.shape === 'diamond') ? (
+            <div
+              className={`w-full h-full flex items-center justify-center ${isDiamond ? '-rotate-45' : ''}`}
+              data-testid="element-icon"
+            >
+              <ResolvedIcon
+                name={shownIcon}
+                size={Math.round(Math.min(width, height) * (isDiamond ? 0.45 : 0.55))}
+                style={{ color: elementIconColor(element.visual, themeMode === 'dark') }}
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col w-full h-full">
+              <div className="flex-1 w-full flex items-center justify-center min-h-0" data-testid="element-icon">
+                <ResolvedIcon
+                  name={shownIcon}
+                  size={Math.round(Math.max(12, Math.min(width, height - 18) * 0.6))}
+                  style={{ color: elementIconColor(element.visual, themeMode === 'dark') }}
+                />
+              </div>
+              {mediaLabelBar}
+            </div>
+          )
+        ) : isLoadingAsset ? (
           /* Loading state - asset expected but not yet loaded */
           <>
             <div className="flex-1 w-full flex flex-col items-center justify-center gap-1 bg-bg-secondary">
@@ -659,37 +726,7 @@ function FullElementNode({ data }: NodeProps) {
                 imageRendering: hideMedia ? 'pixelated' : undefined,
               }}
             />
-            {/* Filename label */}
-            <div className="w-full px-1 py-0.5 bg-bg-secondary border-t border-border-default flex-shrink-0">
-              {isEditing ? (
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={editValue}
-                  onChange={(e) => setEditValue(e.target.value)}
-                  onKeyDown={handleInputKeyDown}
-                  onBlur={handleInputBlur}
-                  className="w-full text-[10px] text-text-primary text-center bg-transparent border-none outline-none focus:ring-1 focus:ring-accent rounded"
-                />
-              ) : anonymousMode ? (
-                <RedactedText
-                  text={element.label || t('empty.unnamed')}
-                  className={`text-[10px] block text-center`}
-                />
-              ) : (
-                <span
-                  className={`text-[10px] text-text-primary block text-center`}
-                  style={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: width > 120 ? 'normal' : 'nowrap',
-                    wordBreak: 'break-word',
-                  }}
-                >
-                  {element.label || t('empty.unnamed')}
-                </span>
-              )}
-            </div>
+            {mediaLabelBar}
           </div>
           )
         ) : (
@@ -749,7 +786,7 @@ function FullElementNode({ data }: NodeProps) {
       {/* External label for circle/hexagon/diamond with thumbnail — rendered outside the clipped node body.
           Diamond is `rotate-45`, so its bottom corner extends height*(√2-1)/2 below the wrapper bbox;
           shift the label past that overhang so the text never overlaps the diamond tip. */}
-      {hasThumbnail && (element.visual.shape === 'circle' || element.visual.shape === 'hexagon' || element.visual.shape === 'diamond') && (
+      {hasExternalLabel && (
         <div
           className="absolute left-1/2 -translate-x-1/2 max-w-[150%] text-center"
           style={{
@@ -828,6 +865,7 @@ function arePropsEqual(prevProps: NodeProps, nextProps: NodeProps): boolean {
   if (prevData.tagDisplayMode !== nextData.tagDisplayMode) return false;
   if (prevData.tagDisplaySize !== nextData.tagDisplaySize) return false;
   if (prevData.themeMode !== nextData.themeMode) return false;
+  if (prevData.showTagIcon !== nextData.showTagIcon) return false;
 
   // Compare displayed properties (shallow array comparison)
   const prevProps2 = prevData.displayedPropertyValues ?? [];
@@ -853,6 +891,7 @@ function arePropsEqual(prevProps: NodeProps, nextProps: NodeProps): boolean {
   if (prevEl.visual.shape !== nextEl.visual.shape) return false;
   if (prevEl.visual.size !== nextEl.visual.size) return false;
   if (prevEl.visual.icon !== nextEl.visual.icon) return false;
+  if (prevEl.visual.iconColor !== nextEl.visual.iconColor) return false;
   if (prevEl.visual.image !== nextEl.visual.image) return false;
   if (prevEl.visual.hideMedia !== nextEl.visual.hideMedia) return false;
   if (prevEl.visual.customWidth !== nextEl.visual.customWidth) return false;
@@ -890,11 +929,11 @@ const SHAPE_CLASSES: Record<string, string> = {
 function LowDetailElementNode({ data }: { data: ElementNodeData }) {
   const { element, isSelected, isDimmed, isHighlighted, isFocused, isGhost, thumbnail, hasLinks } = data;
   const dark = data.themeMode === 'dark';
-  const hasThumbnail = Boolean(thumbnail) && element.visual.hideMedia !== true;
+  const hasMedia = (Boolean(thumbnail) && element.visual.hideMedia !== true) || displayedIcon(element, data.showTagIcon) !== null;
   const { width, height } = computeElementDimensions(
     element.visual,
     element.label || i18n.t('common:empty.unnamed'),
-    hasThumbnail,
+    hasMedia,
   );
   return (
     <div className={`relative ${isDimmed ? 'opacity-15' : 'opacity-100'} cursor-pointer`} style={{ width, height }}>

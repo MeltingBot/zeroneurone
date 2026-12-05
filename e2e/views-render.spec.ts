@@ -1,9 +1,32 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
+
+declare global {
+  interface Window {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    __znImport(path: string): Promise<any>;
+  }
+}
+
+/**
+ * Import an app module as the app loaded it: a reused dev server adds `?t=`,
+ * and the bare URL would give a second copy of the store, which the page
+ * does not read
+ */
+const exposeImporter = (page: Page) =>
+  page.addInitScript(() => {
+    window.__znImport = (path: string) => {
+      const loaded = performance
+        .getEntriesByType('resource')
+        .map((e) => e.name)
+        .filter((name) => new URL(name).pathname === path);
+      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : path);
+    };
+  });
 
 /**
  * Map, timeline and matrix open on a dossier with located and dated elements
@@ -17,6 +40,7 @@ test('the map, timeline and matrix views open without errors', async ({ page, br
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
 
+  await exposeImporter(page);
   await setupCleanEnvironment(page);
   await waitForAppLoad(page);
   const file = join(mkdtempSync(join(tmpdir(), 'zn-')), 'views.json');
@@ -28,7 +52,7 @@ test('the map, timeline and matrix views open without errors', async ({ page, br
 
   // Give a few elements a position and a dated event
   await page.evaluate(async () => {
-    const store = (await import('/src/stores/dossierStore.ts')).useDossierStore.getState();
+    const store = (await window.__znImport('/src/stores/dossierStore.ts')).useDossierStore.getState();
     const els = store.elements.slice(0, 6);
     for (const [i, el] of els.entries()) {
       await store.updateElement(el.id, {
@@ -40,13 +64,13 @@ test('the map, timeline and matrix views open without errors', async ({ page, br
 
   for (const [mode, selector] of [['map', '.maplibregl-canvas'], ['timeline', '[data-testid="timeline-view"], .timeline-view, svg'], ['matrix', '[data-testid="matrix-view"], .matrix-view, [role="grid"], table, div']] as const) {
     await page.evaluate(async (m) => {
-      (await import('/src/stores/viewStore.ts')).useViewStore.getState().setDisplayMode(m as never);
+      (await window.__znImport('/src/stores/viewStore.ts')).useViewStore.getState().setDisplayMode(m as never);
     }, mode);
     await page.waitForTimeout(1500);
     await expect(page.locator(selector).first()).toBeVisible();
   }
   await page.evaluate(async () => {
-    (await import('/src/stores/viewStore.ts')).useViewStore.getState().setDisplayMode('canvas' as never);
+    (await window.__znImport('/src/stores/viewStore.ts')).useViewStore.getState().setDisplayMode('canvas' as never);
   });
   await page.waitForTimeout(800);
 

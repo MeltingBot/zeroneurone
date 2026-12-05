@@ -46,9 +46,9 @@ La recherche porte sur :
 **Texte extrait** : Le contenu textuel des PDF, DOCX, ODT et fichiers texte attaches aux elements est automatiquement indexe. Voir [Fichiers joints - Extraction de texte]({{< relref "attachments#extraction-de-texte" >}}).
 {{< /hint >}}
 
-### Large ou Strict
+### Large, Strict ou Regex
 
-Deux boutons à droite du champ règlent la tolérance. Le choix est mémorisé.
+Trois boutons à droite du champ règlent la recherche. Le choix est mémorisé.
 
 | Mode | Fautes de frappe | Plusieurs mots | Début de mot |
 |------|------------------|----------------|--------------|
@@ -56,6 +56,18 @@ Deux boutons à droite du champ règlent la tolérance. Le choix est mémorisé.
 | **Strict** | Aucune | Tous doivent être présents | Seulement pour le dernier mot tapé |
 
 Exemple : "jean martin" trouve en **Large** tous les Jean et tous les Martin, en **Strict** seulement Jean Martin.
+
+### Regex
+
+En mode **Regex**, le texte saisi est une expression régulière JavaScript. Un texte entre barres obliques (`/…/`) passe en Regex quel que soit le mode, et `/…/i` ignore la casse ; sans `i`, la casse compte. Une expression invalide s'affiche en rouge et ne trouve rien. Une expression trop lente (par exemple `/(a+)+$/` sur un long texte) est arrêtée au bout de 2 secondes, avec le message **Expression trop lente, arrêtée** : l'application reste utilisable pendant la recherche.
+
+L'expression est cherchée dans le texte d'origine de chaque champ indexé (libellé, notes, tags, propriétés, commentaires, événements, texte extrait des pièces jointes), pas dans l'index : elle trouve donc ce qui chevauche plusieurs mots (`/Jean D/`) ou la ponctuation (`/\d{2}\.\d{2}/`). Les résultats sont classés par champ : libellé, puis tags, puis le reste.
+
+| Exemple | Trouve |
+|---------|--------|
+| `/\b\d{9}\b/` | Un numéro à 9 chiffres (SIREN) |
+| `/dupon[dt]/i` | Dupond, Dupont, DUPONT |
+| `/@gmail\.com/` | Une adresse Gmail |
 
 ---
 

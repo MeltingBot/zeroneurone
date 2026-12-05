@@ -75,6 +75,7 @@ export function elementToNode(
   hasLinks?: boolean,
   activeEvents?: TemporalEventSummary,
   isFocused?: boolean,
+  showTagIcon?: boolean,
 ): Node {
   // Ensure position is valid - fallback to origin if corrupted
   const position = element.position &&
@@ -175,6 +176,7 @@ export function elementToNode(
       themeMode,
       hasLinks,
       activeEvents,
+      showTagIcon,
     } satisfies ElementNodeData,
     selected: isGhost ? false : isSelected,
   };

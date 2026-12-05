@@ -7,6 +7,7 @@ import type {
   DossierId,
   Position,
   Element,
+  MapCamera,
 } from '../types';
 import { DEFAULT_FILTERS } from '../types';
 import { db } from '../db/database';
@@ -108,6 +109,10 @@ interface ViewState {
   // (e.g. sync a communications panel with the device's position).
   // `dateMs` is the selected instant (epoch ms), null when inactive.
   mapTemporal: { active: boolean; dateMs: number | null };
+  /** Where the map last looked (kept by the map as it moves), saved with a view made on the map */
+  mapCamera: MapCamera | null;
+  /** Framing for the map to go to, from a view being opened; cleared once applied */
+  pendingMapCamera: MapCamera | null;
 
   // Canvas temporal navigator — local display state, never persisted nor synced.
   canvasTemporal: CanvasTemporalState;
@@ -120,6 +125,8 @@ interface ViewState {
 
   // Actions - Map temporal navigator (written by MapView only)
   setMapTemporal: (state: { active: boolean; dateMs: number | null }) => void;
+  setMapCamera: (camera: MapCamera) => void;
+  clearPendingMapCamera: () => void;
 
   // Actions - Canvas time cursor
   setCanvasTemporal: (updates: Partial<CanvasTemporalState>) => void;
@@ -175,6 +182,8 @@ export const useViewStore = create<ViewState>((set, get) => ({
   hiddenElementIds: new Set(),
   timeline: { ...DEFAULT_TIMELINE },
   mapTemporal: { active: false, dateMs: null },
+  mapCamera: null,
+  pendingMapCamera: null,
   canvasTemporal: { ...DEFAULT_CANVAS_TEMPORAL },
   savedViews: [],
 
@@ -186,6 +195,9 @@ export const useViewStore = create<ViewState>((set, get) => ({
   },
 
   // Map temporal navigator
+  setMapCamera: (camera) => set({ mapCamera: camera }),
+  clearPendingMapCamera: () => set({ pendingMapCamera: null }),
+
   setMapTemporal: (next) => {
     const prev = get().mapTemporal;
     if (prev.active === next.active && prev.dateMs === next.dateMs) return;
@@ -361,6 +373,8 @@ export const useViewStore = create<ViewState>((set, get) => ({
       activeTabId: currentActiveTabId,
       hideFilteredOut: useUIStore.getState().hideFilteredOut,
       query,
+      // On the map, the view keeps its framing
+      ...(state.displayMode === 'map' && state.mapCamera ? { mapCamera: { ...state.mapCamera } } : {}),
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -384,6 +398,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
       filters: { ...view.filters },
       hiddenElementIds: new Set(view.hiddenElementIds),
       displayMode: view.displayMode,
+      pendingMapCamera: view.mapCamera ? { ...view.mapCamera } : null,
     });
 
     // Restore how the rest shows and the query (views saved before these
@@ -470,6 +485,8 @@ export const useViewStore = create<ViewState>((set, get) => ({
       displayMode: 'canvas',
       timeline: { ...DEFAULT_TIMELINE },
       mapTemporal: { active: false, dateMs: null },
+      mapCamera: null,
+      pendingMapCamera: null,
       canvasTemporal: { ...DEFAULT_CANVAS_TEMPORAL },
     });
   },

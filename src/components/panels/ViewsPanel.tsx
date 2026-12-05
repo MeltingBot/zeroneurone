@@ -2,9 +2,15 @@ import { useState, useCallback, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Eye, EyeOff, Plus, Trash2, Check, LayoutGrid, Tag, Percent, Hash, Search, Settings2, Link2,
-  Grid2X2, Type, Layers, Spline, Minus, Hand, Sparkles, CornerDownRight, Scaling, CalendarRange, Paperclip
+  Grid2X2, Type, Layers, Spline, Minus, Hand, Sparkles, CornerDownRight, Scaling, CalendarRange, Paperclip,
+  ImageOff, List, MoveRight, WrapText, Users, Pencil, Globe, Building, Flame, MapPin, Map as MapIcon, Shapes,
 } from 'lucide-react';
-import { useDossierStore, useViewStore, useHistoryStore } from '../../stores';
+import { LabelWrapWidth } from './LabelWrapWidth';
+import { openLegendEditor } from './legendEditor';
+import { LABEL_WRAP_DEFAULT } from '../../utils/wrapLabel';
+import type { DossierOptions } from '../../types';
+import { useDossierStore, useViewStore, useHistoryStore, useUIStore } from '../../stores';
+import { BASE_LAYERS, OFM_VARIANTS } from '../map/mapStyles';
 import { useShallow } from 'zustand/react/shallow';
 import type { View } from '../../types';
 
@@ -43,11 +49,52 @@ function MultiplicityIcon({ mode, size }: { mode: 'multiple' | 'single' | 'direc
   );
 }
 
+/** A setting turned on or off, its name beside the switch */
+function SwitchRow({ icon, label, checked, onChange, shared, action }: {
+  icon: ReactNode; label: string; checked: boolean; onChange: (checked: boolean) => void;
+  /** Set for a dossier option: shared with the collaborators (tooltip of its marker) */
+  shared?: string;
+  /** A button before the switch (e.g. edit what it shows) */
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between">
+      <div className="flex items-center gap-2 text-xs text-text-secondary">
+        {icon}
+        <span>{label}</span>
+        {shared && <SharedMark hint={shared} />}
+      </div>
+      <div className="flex items-center gap-2">
+      {action}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`relative w-8 h-4 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-bg-tertiary'}`}
+      >
+        <span className={`absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white transition-transform ${checked ? 'translate-x-4' : ''}`} />
+      </button>
+      </div>
+    </div>
+  );
+}
+
+/** Marks a dossier option, shared with the collaborators, among the settings of this device */
+function SharedMark({ hint }: { hint: string }) {
+  return (
+    <span title={hint} aria-label={hint} className="text-text-tertiary inline-flex">
+      <Users size={10} />
+    </span>
+  );
+}
+
 /** A small titled group of option buttons. */
-function OptionGroup({ label, children }: { label: string; children: ReactNode }) {
+function OptionGroup({ label, children, shared }: { label: string; children: ReactNode; shared?: string }) {
   return (
     <div className="space-y-1.5">
-      <span className="text-[10px] text-text-tertiary">{label}</span>
+      <span className="text-[10px] text-text-tertiary flex items-center gap-1">{label}{shared && <SharedMark hint={shared} />}</span>
       <div className="flex gap-1">{children}</div>
     </div>
   );
@@ -89,6 +136,127 @@ const TAG_SIZE_OPTIONS: { value: TagDisplaySize; label: string }[] = [
   { value: 'large', label: 'L' },
 ];
 
+/** Basemaps in one list: the OpenFreeMap variants, then the other providers */
+const BASEMAP_CHOICES = [
+  ...OFM_VARIANTS.map((v) => ({ layer: 'ofm', variant: v.id, labelKey: v.labelKey, fallback: v.fallback })),
+  ...BASE_LAYERS.filter((l) => l.id !== 'ofm').map((l) => ({ layer: l.id, variant: undefined, labelKey: undefined, fallback: l.label })),
+];
+
+/**
+ * How the map is drawn on this device: basemap, relief, density, names and
+ * links. The legend row is the dossier's, shared with the canvas section.
+ */
+function MapDisplaySection({ legendRow }: { legendRow: ReactNode }) {
+  const { t } = useTranslation('panels');
+  const { t: tp } = useTranslation('pages');
+  const {
+    mapBaseLayer, mapOfmVariant, map3D, map3DBuildings, mapHeatmap, mapHeatmapSource,
+    mapMarkerLabels, mapLinks, mapLinkLabels, mapTagIcons,
+  } = useUIStore(useShallow((s) => ({
+    mapBaseLayer: s.mapBaseLayer,
+    mapOfmVariant: s.mapOfmVariant,
+    map3D: s.map3D,
+    map3DBuildings: s.map3DBuildings,
+    mapHeatmap: s.mapHeatmap,
+    mapHeatmapSource: s.mapHeatmapSource,
+    mapMarkerLabels: s.mapMarkerLabels,
+    mapLinks: s.mapLinks,
+    mapLinkLabels: s.mapLinkLabels,
+    mapTagIcons: s.mapTagIcons,
+  })));
+  const basemap = mapBaseLayer === 'ofm' ? `ofm:${mapOfmVariant}` : mapBaseLayer;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <Settings2 size={16} className="text-text-secondary" />
+        <h3 className="text-sm font-semibold text-text-primary">{t('views.mapDisplay')}</h3>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs text-text-secondary">
+          <MapIcon size={12} />
+          <span>{t('views.mapBasemap')}</span>
+        </div>
+        <select
+          value={basemap}
+          onChange={(e) => {
+            const [layer, variant] = e.target.value.split(':');
+            useUIStore.setState(variant
+              ? { mapBaseLayer: layer, mapOfmVariant: variant as typeof mapOfmVariant }
+              : { mapBaseLayer: layer });
+          }}
+          aria-label={t('views.mapBasemap')}
+          className="h-6 px-1 text-xs bg-bg-secondary border border-border-default rounded text-text-primary focus:outline-none focus:border-accent"
+        >
+          {BASEMAP_CHOICES.map((c) => {
+            const value = c.variant ? `${c.layer}:${c.variant}` : c.layer;
+            const name = c.labelKey ? `OpenFreeMap · ${tp(c.labelKey, c.fallback)}` : c.fallback;
+            return <option key={value} value={value}>{name}</option>;
+          })}
+        </select>
+      </div>
+
+      <div className="flex flex-wrap gap-x-4 gap-y-3">
+        <OptionGroup label={t('views.mapRelief')}>
+          <OptionButton active={map3D} title={tp('map.toggle3D')} onClick={() => useUIStore.setState((s) => ({ map3D: !s.map3D }))}>
+            <Globe size={14} />
+          </OptionButton>
+          <OptionButton active={map3DBuildings} title={tp('map.toggle3DBuildings')} onClick={() => useUIStore.setState((s) => ({ map3DBuildings: !s.map3DBuildings }))}>
+            <Building size={14} />
+          </OptionButton>
+        </OptionGroup>
+        {/* Density in place of the markers, fed by the elements shown or by their events */}
+        <OptionGroup label={tp('map.density', 'Densité')}>
+          <OptionButton active={mapHeatmap} title={tp('map.densityHint')} onClick={() => useUIStore.setState((s) => ({ mapHeatmap: !s.mapHeatmap }))}>
+            <Flame size={14} />
+          </OptionButton>
+          {mapHeatmap && (
+            <>
+              <OptionButton active={mapHeatmapSource === 'elements'} title={tp('map.densityElementsHint')} onClick={() => useUIStore.setState({ mapHeatmapSource: 'elements' })}>
+                <MapPin size={14} />
+              </OptionButton>
+              <OptionButton active={mapHeatmapSource === 'events'} title={tp('map.densityEventsHint')} onClick={() => useUIStore.setState({ mapHeatmapSource: 'events' })}>
+                <CalendarRange size={14} />
+              </OptionButton>
+            </>
+          )}
+        </OptionGroup>
+      </div>
+
+      <SwitchRow
+        icon={<Type size={12} />}
+        label={t('views.mapMarkerLabels')}
+        checked={mapMarkerLabels}
+        onChange={(v) => useUIStore.setState({ mapMarkerLabels: v })}
+      />
+      <SwitchRow
+        icon={<Shapes size={12} />}
+        label={t('views.tagIcons')}
+        checked={mapTagIcons}
+        onChange={(v) => useUIStore.setState({ mapTagIcons: v })}
+      />
+      <SwitchRow
+        icon={<Link2 size={12} />}
+        label={t('views.mapLinks')}
+        checked={mapLinks}
+        onChange={(v) => useUIStore.setState({ mapLinks: v })}
+      />
+      {mapLinks && (
+        <div className="pl-4">
+          <SwitchRow
+            icon={<Type size={12} />}
+            label={t('views.mapLinkLabels')}
+            checked={mapLinkLabels}
+            onChange={(v) => useUIStore.setState({ mapLinkLabels: v })}
+          />
+        </div>
+      )}
+      {legendRow}
+    </div>
+  );
+}
+
 export function ViewsPanel() {
   const { t } = useTranslation('panels');
   const {
@@ -108,6 +276,7 @@ export function ViewsPanel() {
     setShowLinkDates,
     setShowLinkFiles,
     setSizeByDegree,
+    setShowTagIcons,
   } = useDossierStore(
     useShallow((s) => ({
       currentDossier: s.currentDossier,
@@ -126,8 +295,11 @@ export function ViewsPanel() {
       setShowLinkDates: s.setShowLinkDates,
       setShowLinkFiles: s.setShowLinkFiles,
       setSizeByDegree: s.setSizeByDegree,
+      setShowTagIcons: s.setShowTagIcons,
     })),
   );
+  const updateDossier = useDossierStore((s) => s.updateDossier);
+  const displayMode = useViewStore((s) => s.displayMode);
   const { savedViews, saveView, loadView, deleteView } = useViewStore(useShallow((s) => ({ savedViews: s.savedViews, saveView: s.saveView, loadView: s.loadView, deleteView: s.deleteView })));
   const [isCreating, setIsCreating] = useState(false);
   const [newViewName, setNewViewName] = useState('');
@@ -147,6 +319,13 @@ export function ViewsPanel() {
   const showLinkDates = settings?.showLinkDates === true;
   const showLinkFiles = settings?.showLinkFiles !== false;
   const sizeByDegree = currentDossier?.settings?.sizeByDegree === true;
+  const showTagIcons = settings?.showTagIcons === true;
+  // Dossier options: shared with every collaborator, unlike the settings above
+  const options = currentDossier?.options ?? {};
+  const setOptions = (next: DossierOptions) => {
+    // A refused write (dossier read-only) is already notified
+    if (currentDossier) updateDossier(currentDossier.id, { options: next }).catch(() => {});
+  };
 
   // Get all unique property keys from elements and links
   const allPropertyKeys = useMemo(() => {
@@ -176,13 +355,14 @@ export function ViewsPanel() {
     if (!currentDossier || !newViewName.trim()) return;
 
     await saveView(currentDossier.id, newViewName.trim(), {
-      includePositions,
-      elements: includePositions ? elements : undefined,
+      // Canvas positions mean nothing on the map, whose view keeps its framing
+      includePositions: includePositions && displayMode !== 'map',
+      elements: includePositions && displayMode !== 'map' ? elements : undefined,
     });
     setNewViewName('');
     setIncludePositions(false);
     setIsCreating(false);
-  }, [currentDossier, newViewName, saveView, includePositions, elements]);
+  }, [currentDossier, newViewName, saveView, includePositions, elements, displayMode]);
 
   const handleLoadView = useCallback(
     (view: View) => {
@@ -233,9 +413,32 @@ export function ViewsPanel() {
     setTagDisplaySize(size);
   }, [setTagDisplaySize]);
 
+  // The dossier legend shows on the canvas and on the map: in both sections
+  const legendRow = (
+    <SwitchRow
+      shared={t('views.dossierSharedHint')}
+      icon={<List size={12} />}
+      label={t('dossier.labels.showLegend')}
+      action={(
+        <button
+          type="button"
+          onClick={openLegendEditor}
+          title={t('dossier.labels.editLegend')}
+          aria-label={t('dossier.labels.editLegend')}
+          className="p-0.5 rounded text-text-tertiary hover:text-text-secondary"
+        >
+          <Pencil size={12} />
+        </button>
+      )}
+      checked={options.showLegend === true}
+      onChange={(showLegend) => setOptions({ ...options, showLegend })}
+    />
+  );
+
   return (
     <div className="p-4 space-y-6">
-      {/* Display Settings Section */}
+      {/* Display settings: those of the view shown */}
+      {displayMode === 'map' ? <MapDisplaySection legendRow={legendRow} /> : (
       <div className="space-y-4">
         <div className="flex items-center gap-2">
           <Settings2 size={16} className="text-text-secondary" />
@@ -335,6 +538,23 @@ export function ViewsPanel() {
           </button>
         </div>
 
+        {/* Elements drawn as their tag icon (this device only) */}
+        <SwitchRow
+          icon={<Shapes size={12} />}
+          label={t('views.tagIcons')}
+          checked={showTagIcons}
+          onChange={(on) => { setShowTagIcons(on); }}
+        />
+
+        <SwitchRow
+          shared={t('views.dossierSharedHint')}
+          icon={<ImageOff size={12} />}
+          label={t('dossier.labels.blurMediaOnOpen')}
+          checked={options.blurMediaOnOpen === true}
+          onChange={(blurMediaOnOpen) => setOptions({ ...options, blurMediaOnOpen })}
+        />
+        {legendRow}
+
         {/* Links section */}
         <div className="space-y-3">
           <div className="flex items-center gap-2 text-xs text-text-secondary">
@@ -391,6 +611,32 @@ export function ViewsPanel() {
               <OptionButton active={showLinkFiles} title={t('views.linkFilesHint')} onClick={() => setShowLinkFiles(!showLinkFiles)}>
                 <Paperclip size={14} />
               </OptionButton>
+            </OptionGroup>
+            {/* Shared with the dossier: arrow on new links, label wrapping */}
+            <OptionGroup label={t('views.linkWriting')} shared={t('views.dossierSharedHint')}>
+              <OptionButton
+                active={options.linkArrowByDefault === true}
+                title={t('dossier.labels.linkArrowByDefault')}
+                onClick={() => setOptions({ ...options, linkArrowByDefault: !options.linkArrowByDefault })}
+              >
+                <MoveRight size={14} />
+              </OptionButton>
+              <OptionButton
+                active={options.linkLabelWrap !== undefined}
+                title={t('dossier.labels.linkLabelWrap')}
+                onClick={() => {
+                  const { linkLabelWrap, ...rest } = options;
+                  setOptions(linkLabelWrap === undefined ? { ...rest, linkLabelWrap: LABEL_WRAP_DEFAULT } : rest);
+                }}
+              >
+                <WrapText size={14} />
+              </OptionButton>
+              {options.linkLabelWrap !== undefined && (
+                <LabelWrapWidth
+                  value={options.linkLabelWrap}
+                  onChange={(linkLabelWrap) => setOptions({ ...options, linkLabelWrap })}
+                />
+              )}
             </OptionGroup>
           </div>
         </div>
@@ -490,6 +736,7 @@ export function ViewsPanel() {
           )}
         </div>
       </div>
+      )}
 
       <div className="border-t border-border-default" />
 
@@ -512,6 +759,7 @@ export function ViewsPanel() {
               autoFocus
               className="w-full px-3 py-2 text-sm bg-bg-secondary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary placeholder:text-text-tertiary"
             />
+            {displayMode !== 'map' && (
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -523,6 +771,7 @@ export function ViewsPanel() {
                 {t('views.includePositions', { count: elements.length })}
               </span>
             </label>
+            )}
             <div className="flex gap-2">
               <button
                 onClick={handleSaveView}

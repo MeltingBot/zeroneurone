@@ -66,3 +66,30 @@ describe('buildMapSVG', () => {
     expect(doc.querySelectorAll('image')).toHaveLength(0);
   });
 });
+
+describe('marker shapes', () => {
+  const dot = (shape?: string) => base({ markers: [
+    { kind: 'dot', dot: { x: 0, y: 0, w: 16, h: 16 }, shape: shape as never, fill: '#f00', stroke: '#000', opacity: 1, label: null },
+  ] });
+
+  it('draws the element shape, a circle when it has none or an unknown one', () => {
+    expect(buildMapSVG(dot('square'))).toMatch(/<rect x="1" y="1" width="14" height="14"[^>]*fill="#f00"/);
+    expect(buildMapSVG(dot('diamond'))).toContain('points="8,1 15,8 8,15 1,8"');
+    expect(buildMapSVG(dot('hexagon'))).toMatch(/<polygon points="[^"]+( [^"]+){5}"/);
+    expect(buildMapSVG(dot('rectangle'))).toMatch(/<rect [^>]*width="14" height="8.96"/);
+    expect(buildMapSVG(dot())).toMatch(/<circle cx="8" cy="8" r="7"/);
+    expect(buildMapSVG(dot('star'))).toMatch(/<circle cx="8" cy="8" r="7"/);
+  });
+});
+
+describe('legend under the map', () => {
+  it('enlarges the SVG to draw the labelled entries under the map, nothing without a label', () => {
+    const svg = buildMapSVG(base({ legend: { title: 'Légende', entries: [{ target: 'element', color: '#123456', shape: 'diamond', label: 'Ville' }] } }));
+    expect(svg).toContain('<g id="legend">');
+    expect(svg).toContain('Ville');
+    expect(Number(svg.match(/height="(\d+)"/)?.[1])).toBeGreaterThan(600);
+    const none = buildMapSVG(base({ legend: { title: 'Légende', entries: [{ target: 'element', color: '#123456', label: '' }] } }));
+    expect(none).not.toContain('id="legend"');
+    expect(none).toMatch(/height="600"/);
+  });
+});

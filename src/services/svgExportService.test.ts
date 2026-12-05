@@ -153,3 +153,23 @@ describe('svgExportService link dates', () => {
     expect(merged).not.toContain('12 mars 2019');
   });
 });
+
+describe('svgExportService tag icons', () => {
+  const square = { ...makeElement('a', '#fde68a'), label: 'Durand', visual: { color: '#fde68a', shape: 'square' } } as unknown as Element;
+  const circle = { ...makeElement('b', '#fde68a'), label: 'Martin', visual: { color: '#fde68a', shape: 'circle' } } as unknown as Element;
+  const icon = (_el: Element, size: number) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path d="M1 1"/></svg>`;
+
+  it('draws an element as its icon, its name under it, when the option gives one', () => {
+    const svg = buildSVGExport([square, circle], [], { ...SETTINGS, iconMarkup: icon });
+    expect(svg.match(/<svg x="[\d.]+" y="[\d.]+" width="\d+"/g)).toHaveLength(2);
+    // Square: the name in a bar at its foot; circle: under it
+    expect(svg).toMatch(/<rect [^>]*fill="#f7f4ef"\/>\s*<line [^>]*\/>\s*<text [^>]*>Durand<\/text>/);
+    expect(svg).toMatch(/<text [^>]*stroke="#faf8f5"[^>]*>Martin<\/text>/);
+  });
+
+  it('draws the element as usual when there is no icon', () => {
+    const svg = buildSVGExport([square], [], { ...SETTINGS, iconMarkup: () => null });
+    expect(svg).not.toContain('<svg x=');
+    expect(svg).toContain('>Durand</text>');
+  });
+});

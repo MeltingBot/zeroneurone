@@ -911,7 +911,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         const dv = ts.defaultVisual;
         if (dv.color) base.color = dv.color;
         if (dv.shape) base.shape = dv.shape;
-        if (dv.icon) base.icon = dv.icon;
+        if (dv.icon) { base.icon = dv.icon; base.iconColor = dv.iconColor ?? null; }
         return base;
       };
 

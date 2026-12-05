@@ -1,4 +1,5 @@
 import type { Element, ElementShape, LegendEntry, Link, LinkStyle, TagSet } from '../types';
+import { isGeoPolygon } from './geo';
 
 export const LEGEND_MAX_ENTRIES = 50;
 export const LEGEND_MAX_LABEL = 80;
@@ -14,9 +15,10 @@ export function legendKey(entry: Pick<LegendEntry, 'target' | 'color' | 'shape' 
 function isLegendEntry(value: unknown): value is LegendEntry {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  if (v.target !== 'element' && v.target !== 'link') return false;
+  if (v.target !== 'element' && v.target !== 'zone' && v.target !== 'link') return false;
   if (typeof v.label !== 'string' || v.label.length > LEGEND_MAX_LABEL) return false;
   if (v.color !== undefined && (typeof v.color !== 'string' || v.color.length === 0 || v.color.length > 200)) return false;
+  if (v.target === 'zone') return v.color !== undefined && v.shape === undefined && v.style === undefined;
   if (v.target === 'element') {
     if (v.style !== undefined) return false;
     if (v.shape !== undefined && !SHAPES.includes(v.shape as ElementShape)) return false;
@@ -43,7 +45,7 @@ export function withoutPart(entry: LegendEntry, part: 'color' | 'shape' | 'style
 
 /** A visual (combination) in use, with how many elements or links carry it */
 export interface LegendCandidate {
-  target: 'element' | 'link';
+  target: LegendEntry['target'];
   color?: string;
   shape?: ElementShape;
   style?: LinkStyle;
@@ -57,8 +59,8 @@ const sameValue = (a: string | null | undefined, b: string | null | undefined) =
   !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
- * Visuals in use, most used first, elements before links: each element's
- * colour + shape, each link's colour + style (a solid line, the usual one,
+ * Visuals in use, most used first, elements, then map zones, then links: each
+ * element's colour + shape, each zone's colour, each link's colour + style (a solid line, the usual one,
  * leaves the style out). Groups and annotations are left out: their colour
  * frames or notes, it does not code anything.
  *
@@ -85,9 +87,18 @@ export function collectLegendCandidates(elements: Element[], links: Link[], tagS
     const color = el.visual?.color || undefined;
     const shape = el.visual?.shape || undefined;
     if (color || shape) add({ target: 'element', color, shape });
+    // A zone on the map shows its colour only
+    const zone = !!color && isGeoPolygon(el.geo);
+    if (zone) add({ target: 'zone', color });
     for (const tag of el.tags ?? []) {
       const ts = families.get(tagKey(tag));
       if (!ts) continue;
+      if (zone && sameValue(ts.defaultVisual.color, color)) {
+        const zoneKey = legendKey({ target: 'zone', color });
+        const known = fromTags.get(zoneKey);
+        if (known) known.count++;
+        else fromTags.set(zoneKey, { target: 'zone', color, count: 1, tagLabel: ts.name.slice(0, LEGEND_MAX_LABEL) });
+      }
       const { color: tsColor, shape: tsShape } = ts.defaultVisual;
       if (tsColor && !sameValue(tsColor, color)) continue;
       if (tsShape && tsShape !== shape) continue;
@@ -110,8 +121,8 @@ export function collectLegendCandidates(elements: Element[], links: Link[], tagS
     if (known) known.tagLabel = tagged.tagLabel;
     else found.set(key, tagged);
   }
-  return [...found.values()].sort((a, b) =>
-    (a.target === b.target ? 0 : a.target === 'element' ? -1 : 1) || b.count - a.count);
+  const order = { element: 0, zone: 1, link: 2 };
+  return [...found.values()].sort((a, b) => order[a.target] - order[b.target] || b.count - a.count);
 }
 
 /** Entries of `incoming` whose visual `current` does not have yet, appended within the limit */

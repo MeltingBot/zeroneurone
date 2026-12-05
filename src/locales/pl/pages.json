@@ -350,19 +350,20 @@
       "remove": "Usuń",
       "kind": {
         "element": "Element",
+        "zone": "Strefa",
         "link": "Powiązanie"
       },
       "fromTags": "Dodaj z tagów ({{count}})",
       "dropColor": "Usuń kolor",
       "dropShape": "Usuń kształt",
-      "dropStyle": "Usuń styl"
+      "dropStyle": "Usuń styl",
+      "edit": "Edytuj legendę"
     }
   },
   "map": {
     "noGeoElements": "Brak elementów z geolokalizacją",
     "offMapLinked": "Powiązane elementy bez lokalizacji: {{count}}",
     "offMapSelectRest": "Zaznacz pozostałe ({{count}})",
-    "addLocation": "Dodaj współrzędne do elementów, aby zobaczyć je na mapie",
     "elementsLocated": "{{count}} element(ów) zlokalizowanych",
     "elementsLocatedFiltered": "{{kept}} / {{count}} element(ów) zlokalizowanych",
     "density": "Gęstość",
@@ -406,6 +407,7 @@
     "newZone": "Nowa strefa",
     "deleteSelection": "Usuń zaznaczenie",
     "editZone": "Edytuj kształt",
+    "editGeoJson": "Edytuj jako GeoJSON",
     "geometry": "Geometria",
     "viewOnMap": "Zobacz na mapie",
     "geoJsonSave": "Zastosuj",

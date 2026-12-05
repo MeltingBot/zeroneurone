@@ -237,7 +237,9 @@
       "fuzzy": "Approssimata",
       "exact": "Esatta",
       "fuzzyDesc": "Ammette errori, basta una parola",
-      "exactDesc": "Tutte le parole, senza errori"
+      "exactDesc": "Tutte le parole, senza errori",
+      "regex": "Regex",
+      "regexDesc": "Espressione regolare; /…/i ignora maiuscole"
     },
     "placeholder": "Cerca elementi e collegamenti...",
     "noResults": "Nessun risultato per \"{{query}}\"",
@@ -248,7 +250,8 @@
     "select": "seleziona",
     "close": "chiudi",
     "showTags": "Mostra tag",
-    "queryHint": "query"
+    "queryHint": "query",
+    "regexTimeout": "Espressione troppo lenta, interrotta"
   },
   "shortcuts": {
     "title": "Scorciatoie da tastiera",
@@ -345,7 +348,9 @@
       "country": "Paese",
       "geo": "Coordinate",
       "link": "Link"
-    }
+    },
+    "iconColorOption": "Colore icona",
+    "autoOption": "Automatico"
   },
   "about": {
     "title": "Informazioni",

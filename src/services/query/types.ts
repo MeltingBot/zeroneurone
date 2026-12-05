@@ -81,6 +81,12 @@ export interface QueryResult {
 
 // ── Operator keyword mapping (text ↔ AST) ──
 
+/**
+ * A regex value as stored in a condition: /pattern/, or /pattern/i to ignore
+ * case. Group 1 is the pattern, group 2 the flag.
+ */
+export const REGEX_LITERAL = /^\/([\s\S]*)\/(i?)$/;
+
 export const OPERATOR_KEYWORDS: Record<string, QueryOperator> = {
   '=': 'eq',
   '!=': 'neq',

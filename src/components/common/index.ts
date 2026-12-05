@@ -20,3 +20,4 @@ export { ErrorBoundary } from './ErrorBoundary';
 export { ProgressiveList } from './ProgressiveList';
 export { PdfPreview } from './PdfPreview';
 export { SafeHtml } from './SafeHtml';
+export { ColorSwatches } from './ColorSwatches';

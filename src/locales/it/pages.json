@@ -348,19 +348,20 @@
       "remove": "Rimuovi",
       "kind": {
         "element": "Elemento",
+        "zone": "Zona",
         "link": "Collegamento"
       },
       "fromTags": "Aggiungi dai tag ({{count}})",
       "dropColor": "Rimuovi il colore",
       "dropShape": "Rimuovi la forma",
-      "dropStyle": "Rimuovi lo stile"
+      "dropStyle": "Rimuovi lo stile",
+      "edit": "Modifica la legenda"
     }
   },
   "map": {
     "noGeoElements": "Nessun elemento geolocalizzato",
     "offMapLinked": "{{count}} elemento/i collegato/i senza posizione",
     "offMapSelectRest": "Seleziona gli altri {{count}}",
-    "addLocation": "Aggiungi coordinate agli elementi per vederli sulla mappa",
     "elementsLocated": "{{count}} elemento/i localizzato/i",
     "elementsLocatedFiltered": "{{kept}} / {{count}} elemento/i localizzato/i",
     "density": "Densità",
@@ -402,6 +403,7 @@
     "newZone": "Nuova zona",
     "deleteSelection": "Elimina selezione",
     "editZone": "Modifica forma",
+    "editGeoJson": "Modifica come GeoJSON",
     "geometry": "Geometria",
     "viewOnMap": "Vedi sulla mappa",
     "geoJsonSave": "Applica",

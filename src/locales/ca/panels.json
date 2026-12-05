@@ -21,7 +21,6 @@
       "properties": "Propietats",
       "retention": "Retenció",
       "evaluation": "Avaluació de la informació",
-      "options": "Opcions",
       "legend": "Llegenda"
     },
     "labels": {
@@ -73,7 +72,8 @@
       "unusedFilesErase": "Esborra",
       "unusedFilesRestore": "Restaura",
       "unusedFilesConfirm": "Vols esborrar aquests fitxers?",
-      "showLegend": "Llegenda al llenç"
+      "showLegend": "Mostra la llegenda",
+      "editLegend": "Edita la llegenda"
     },
     "placeholders": {
       "name": "Nom de l'expedient",
@@ -262,7 +262,10 @@
       "backgroundColor": "Color de fons",
       "white": "Blanc",
       "customBorder": "Vora personalitzada",
-      "borderStyle": "Estil de la vora"
+      "borderStyle": "Estil de la vora",
+      "icon": "Icona",
+      "iconColor": "Color de la icona",
+      "iconColorAuto": "Automàtic"
     },
     "files": {
       "preview": "Previsualització",
@@ -432,6 +435,7 @@
     "filterMode": "Filtre canvas",
     "tableMode": "Taula",
     "placeholder": "tag = \"personne\" AND ville = \"Paris\"",
+    "regexTooSlow": "Expressió regular massa lenta, consulta no aplicada: {{pattern}}",
     "syntaxHelp": "Exemples de sintaxi:",
     "selectField": "Camp...",
     "systemFields": "Camps del sistema",
@@ -597,6 +601,12 @@
   },
   "views": {
     "canvasDisplay": "Visualització al llenç",
+    "mapDisplay": "Visualització al mapa",
+    "mapBasemap": "Mapa de fons",
+    "mapRelief": "Relleu",
+    "mapMarkerLabels": "Noms dels marcadors",
+    "mapLinks": "Enllaços",
+    "mapLinkLabels": "Etiquetes dels enllaços",
     "tags": "Etiquetes",
     "tagSize": "Mida:",
     "tagModes": {
@@ -648,7 +658,10 @@
     "savedPositions": "Posicions desades",
     "deleteView": "Eliminar la vista",
     "activeView": "Vista activa. Filtres i vista restaurats.",
-    "positionsRestored": "Posicions de {{count}} elements restaurades."
+    "positionsRestored": "Posicions de {{count}} elements restaurades.",
+    "dossierSharedHint": "Compartit amb els col·laboradors i inclòs a les exportacions",
+    "linkWriting": "Fletxa i etiquetes",
+    "tagIcons": "Icones d'etiqueta"
   },
   "assets": {
     "drop": "Deixeu anar fitxers",
