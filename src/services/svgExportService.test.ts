@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Element, Link } from '../types';
 import { DEFAULT_LINK_VISUAL } from '../types';
-import { buildSVGExport, resolveExportColor } from './svgExportService';
+import { buildSVGExport, fitLabelLines, resolveExportColor } from './svgExportService';
 
 function makeElement(id: string, color: string): Element {
   return {
@@ -151,5 +151,34 @@ describe('svgExportService link dates', () => {
     expect(buildSVGExport(nodes, [makeLink('l1')], { ...settings, linkDatesLanguage: 'fr' })).not.toContain('font-size="9"');
     const merged = buildSVGExport(nodes, [dated, makeLink('l2', { dateRange: dated.dateRange })], { ...settings, linkDatesLanguage: 'fr', linkMultiplicity: 'single' });
     expect(merged).not.toContain('12 mars 2019');
+  });
+});
+
+describe('svgExportService element labels', () => {
+  const settings = { linkAnchorMode: 'auto', linkCurveMode: 'straight' } as const;
+  const node = (label: string, shape: string) => ({ ...makeElement('n', '#ffffff'), label, visual: { color: '#ffffff', shape, size: 'medium' } }) as unknown as Element;
+
+  it('wraps a long name over lines instead of cutting it', () => {
+    const svg = buildSVGExport([node('Société civile immobilière des Trois Chênes', 'rectangle')], [], settings);
+    const text = [...svg.matchAll(/<tspan[^>]*>([^<]*)<\/tspan>/g)].map((m) => m[1]).join(' ');
+    expect(text).toBe('Société civile immobilière des Trois Chênes');
+  });
+
+  it('ends with an ellipsis what the body cannot hold', () => {
+    const svg = buildSVGExport([node('un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize '.repeat(3).trim(), 'circle')], [], settings);
+    expect(svg).toContain('…');
+  });
+
+  it('draws the hexagon outline', () => {
+    expect(buildSVGExport([node('Lieu', 'hexagon')], [], settings)).toMatch(/<polygon points="(?:[\d.-]+,[\d.-]+ ){5}[\d.-]+,[\d.-]+"/);
+  });
+});
+
+describe('fitLabelLines', () => {
+  it('cuts a word longer than a line', () => {
+    expect(fitLabelLines('Anticonstitutionnellement', 10, 5)).toEqual(['Anticonsti', 'tutionnell', 'ement']);
+  });
+  it('keeps to the lines the body holds', () => {
+    expect(fitLabelLines('aa bb cc dd', 2, 2)).toEqual(['aa', 'b…']);
   });
 });
