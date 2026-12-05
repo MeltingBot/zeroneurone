@@ -215,6 +215,17 @@ function legendSwatchSVG(entry: LegendEntry, x: number, cy: number): string {
   }
 }
 
+/** The legend alone as an SVG document (report under the graph image); null when no entry has a label */
+export function legendSVGDocument(title: string, entries: LegendEntry[]): string | null {
+  if (!entries.some((e) => e.label)) return null;
+  const { svg, width, height } = buildLegendSVG(title, entries, 1, 1);
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width + 2} ${height + 2}" width="${width + 2}" height="${height + 2}">`,
+    svg,
+    `</svg>`,
+  ].join('\n');
+}
+
 /** The legend box, its top-left corner at (x, y) */
 export function buildLegendSVG(title: string, entries: LegendEntry[], x: number, y: number): { svg: string; width: number; height: number } {
   const shown = entries.filter((e) => e.label);

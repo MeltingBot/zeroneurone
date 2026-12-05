@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Element, LegendEntry, Link, TagSet } from '../types';
 import { collectLegendCandidates, isLegend, LEGEND_MAX_ENTRIES, mergeLegend, withoutPart } from './legend';
-import { buildSVGExport } from '../services/svgExportService';
+import { buildSVGExport, legendSVGDocument } from '../services/svgExportService';
 
 const el = (color: string, shape = 'circle', over: Record<string, unknown> = {}) =>
   ({ id: Math.random().toString(), position: { x: 0, y: 0 }, label: 'A', visual: { color, shape }, ...over }) as unknown as Element;
@@ -108,5 +108,14 @@ describe('legend in the SVG export', () => {
   it('draws nothing when no entry has a label', () => {
     const svg = buildSVGExport(nodes, [], { ...settings, legend: { title: 'Légende', entries: [{ target: 'link', color: '#000', label: '' }] } });
     expect(svg).not.toContain('id="legend"');
+  });
+});
+
+describe('legendSVGDocument', () => {
+  it('is a standalone SVG of the labelled entries, null without any', () => {
+    const svg = legendSVGDocument('Légende', [{ target: 'element', color: '#123456', label: 'Témoin' }]);
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 [\d.]+ [\d.]+"/);
+    expect(svg).toContain('Témoin');
+    expect(legendSVGDocument('Légende', [{ target: 'element', color: '#123456', label: '' }])).toBeNull();
   });
 });

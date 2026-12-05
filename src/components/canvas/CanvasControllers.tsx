@@ -37,7 +37,8 @@ export function CanvasCaptureHandler() {
         const { toPng } = await import('html-to-image');
         const data = await withLayersAt(3, () => toPng(element, {
           backgroundColor: '#faf8f5',
-          filter: isExportedNode,
+          // The report draws the legend under the image: the box would hide part of the graph
+          filter: (node: HTMLElement) => isExportedNode(node) && !(node instanceof Element && node.matches('[data-legend-box]')),
           pixelRatio: 3,
           skipFonts: true,
         }));

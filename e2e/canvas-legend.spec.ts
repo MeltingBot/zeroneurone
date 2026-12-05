@@ -102,3 +102,22 @@ test('dossier legend is drawn in the PNG export', async ({ page }) => {
   await expect(canvas.getByText('Suspect')).toHaveCount(0);
   expect(await bluePixels(page, await exportFile(page, 'PNG (canvas image)'))).toBe(0);
 });
+
+/** Synthesis report: the legend is drawn under the graph image, the box is not in the capture */
+test('dossier legend is drawn under the graph in the synthesis report', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openDossierWithLegend(page);
+  await expect(page.locator('[data-report-capture="canvas"]').getByText('Suspect')).toBeVisible();
+  await page.getByTitle('Summary', { exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('checkbox', { name: 'Graph capture' }).check();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: 'HTML' }).click(),
+  ]);
+  const html = readFileSync((await download.path())!).toString('utf8');
+  const legend = html.match(/data:image\/svg\+xml;charset=utf-8,([^"]+)/)?.[1];
+  expect(decodeURIComponent(legend ?? '')).toContain('Suspect');
+  const png = html.match(/data:image\/png;base64,([^"]+)/)![1];
+  expect(await bluePixels(page, Buffer.from(png, 'base64'))).toBe(0);
+});

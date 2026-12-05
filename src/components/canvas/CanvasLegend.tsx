@@ -89,6 +89,7 @@ export function CanvasLegend() {
   return (
     <div
       ref={containerRef}
+      data-legend-box
       style={{ position: 'absolute', [anchor.h]: anchor.x, [anchor.v]: anchor.y }}
       className="min-w-[120px] max-w-[260px] border border-border-default rounded bg-bg-primary/95 z-40 text-xs"
       onMouseDown={stop}

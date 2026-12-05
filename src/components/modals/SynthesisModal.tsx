@@ -18,6 +18,7 @@ import { useEvaluationModel } from '../../hooks/useEvaluationModel';
 import { emitExport } from '../../plugins/pluginEventBus';
 import { downloadBlob } from '../../utils/download';
 import { captureViewOf, withOnlyElementsShown, type CaptureView } from './synthesisCapture';
+import { legendSVGDocument } from '../../services/svgExportService';
 import { clearTemplate, defaultTemplate, loadTemplate, saveTemplate } from './synthesisTemplate';
 
 interface SynthesisModalProps {
@@ -242,7 +243,13 @@ export function SynthesisModal({ isOpen, onClose }: SynthesisModalProps) {
               setProgress({ done: index, total });
               setCaptureStatus(t(`synthesis.capture.capturing.${view}`));
               const result = await captureViewOf(view);
-              if (view === 'canvas') finalOptions.canvasScreenshot = result?.format === 'png' ? result.data : null;
+              if (view === 'canvas') {
+                finalOptions.canvasScreenshot = result?.format === 'png' ? result.data : null;
+                // The legend box is left out of the capture, drawn under it instead
+                finalOptions.canvasLegendSvg = finalOptions.canvasScreenshot && currentDossier?.options?.showLegend && currentDossier.legend
+                  ? legendSVGDocument(i18n.t('pages:dossier.legend.title'), currentDossier.legend)
+                  : null;
+              }
               if (view === 'map') finalOptions.mapSvg = result?.format === 'svg' ? result.data : null;
               if (view === 'timeline') finalOptions.timelineSvg = result?.format === 'svg' ? result.data : null;
             }
@@ -295,7 +302,7 @@ export function SynthesisModal({ isOpen, onClose }: SynthesisModalProps) {
       setShowCaptureOverlay(false);
       setCaptureStatus('');
     }
-  }, [currentDossier, elements, links, assets, allElements, primaryElementIds, scopeKey, options, captures, setDisplayMode, themeMode, setThemeMode, t, i18n.language]);
+  }, [currentDossier, elements, links, assets, allElements, primaryElementIds, scopeKey, options, captures, setDisplayMode, themeMode, setThemeMode, t, i18n]);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();

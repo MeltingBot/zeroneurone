@@ -90,6 +90,8 @@ export interface ReportOptions {
   canvasScreenshot?: string | null;
   mapSvg?: string | null;
   timelineSvg?: string | null;
+  /** Dossier legend drawn under the graph image (SVG markup), when the canvas shows it */
+  canvasLegendSvg?: string | null;
 }
 
 export const DEFAULT_REPORT_OPTIONS: ReportOptions = {
@@ -420,7 +422,8 @@ class ReportService {
         if (options.canvasScreenshot) {
           out += `  <section class="screenshot-section">
     <h2>${this.t('graphView')}</h2>
-    <img src="${options.canvasScreenshot}" alt="${this.t('graphView')}" style="width:100%;height:auto;border:1px solid var(--color-border);border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,0.1)" />
+    <img src="${options.canvasScreenshot}" alt="${this.t('graphView')}" style="width:100%;height:auto;border:1px solid var(--color-border);border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,0.1)" />${options.canvasLegendSvg ? `
+    <img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(options.canvasLegendSvg)}" alt="" style="display:block;max-width:100%;height:auto;margin-top:8px" />` : ''}
   </section>\n`;
         }
         return out;
