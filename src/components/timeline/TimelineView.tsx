@@ -157,6 +157,10 @@ export function TimelineView() {
   const setGroupingCriterion = useCallback((v: string) => {
     setTimeline({ groupingCriterion: v });
   }, [setTimeline]);
+  const laneTags = tl.laneTags;
+  const setLaneTags = useCallback((v: string[]) => {
+    setTimeline({ laneTags: v });
+  }, [setTimeline]);
   const activeTags = tl.activeTags;
   const setActiveTags = useCallback((v: string[] | null) => {
     setTimeline({ activeTags: v });
@@ -260,11 +264,12 @@ export function TimelineView() {
     () => new Map(elements.map(el => [el.id, el])) as Map<string, ZNElement>,
     [elements],
   );
-  const { availableCriteria, lanes: rawSwimlanes, availableTags } = useSwimlaneGrouping(
+  const { availableCriteria, lanes: rawSwimlanes, availableTags, elementTags } = useSwimlaneGrouping(
     swimlaneItems,
     elementsMap,
     groupingCriterion,
     activeTags,
+    laneTags,
   );
 
   // Apply custom lane order if set
@@ -609,6 +614,9 @@ export function TimelineView() {
             availableTags={availableTags}
             activeTags={activeTags}
             onActiveTagsChange={setActiveTags}
+            laneTags={laneTags}
+            elementTags={elementTags}
+            onLaneTagsChange={setLaneTags}
             showLinks={showLinksInSwimlane}
             onShowLinksChange={setShowLinksInSwimlane}
           />

@@ -72,8 +72,18 @@ Les éléments sont regroupés en **bandes horizontales** par critère. Permet u
 | **Tag** | Un couloir par tag (un élément avec plusieurs tags apparaît dans chaque couloir correspondant) |
 | **Source** | Un couloir par source |
 | **Propriété** | Un couloir par valeur distincte d'une propriété |
+| **Élément** | Un couloir par élément ; une relation datée apparaît dans le couloir de ses deux extrémités |
 
-Seuls les critères ayant au moins 2 valeurs distinctes sont proposés.
+Seuls les critères ayant au moins 2 valeurs distinctes sont proposés (le critère Élément est toujours proposé).
+
+#### Choisir les couloirs
+
+En groupement par élément, le sélecteur **Couloirs** choisit les tags des éléments qui ont un couloir (par exemple « Personne »). Un élément daté relié à l'un d'eux s'affiche dans son couloir : une réunion reliée à trois personnes apparaît dans les trois couloirs, au même instant, et la rencontre se lit d'un coup d'œil.
+
+- Les dates propres d'un élément de ces tags restent dans son couloir.
+- Une relation datée s'affiche dans le couloir de ses extrémités qui en ont un.
+- Ce qui n'est relié à aucun de ces éléments va dans un dernier couloir **Autres**.
+- Sans tag coché, chaque élément daté a son propre couloir.
 
 #### Filtrage des tags
 

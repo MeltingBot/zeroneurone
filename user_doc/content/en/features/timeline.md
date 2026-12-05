@@ -72,8 +72,18 @@ Elements are grouped into **horizontal bands** by criterion. Enables analytical 
 | **Tag** | One lane per tag (an element with multiple tags appears in each matching lane) |
 | **Source** | One lane per source |
 | **Property** | One lane per distinct value of a property |
+| **Element** | One lane per element; a dated link appears in the lanes of both its ends |
 
-Only criteria with at least 2 distinct values are available.
+Only criteria with at least 2 distinct values are available (the Element criterion is always available).
+
+#### Choosing the lanes
+
+When grouping by element, the **Lanes** selector picks the tags of the elements that get a lane (for example "Person"). A dated element linked to one of them shows in its lane: a meeting linked to three people appears in all three lanes, at the same moment, and the encounter reads at a glance.
+
+- An element of these tags keeps its own dates in its lane.
+- A dated link shows in the lanes of its ends that have one.
+- Whatever is linked to none of these elements goes in a last **Other** lane.
+- With no tag checked, every dated element has its own lane.
 
 #### Tag Filtering
 
