@@ -1,5 +1,55 @@
 # Changelog
 
+## 2.97.0
+
+### Légende du dossier
+
+- **Légende** — les couleurs, formes et styles de lien utilisés sont
+  proposés, nommés d'après les tags quand c'est leur visuel par défaut.
+  Une entrée peut combiner couleur et forme (éléments) ou couleur et
+  style (liens). Édition dans la section « Légende » du détail du
+  dossier et depuis le panneau Vues. Affichage en option, désactivé
+  par défaut.
+- **Avec le dossier** — enregistrée et partagée avec le dossier, figée
+  à la clôture, reprise à l'import.
+- **Exports** — dessinée dans le PNG et le SVG/PDF, et sous l'image du
+  graphe dans le rapport de synthèse (HTML, impression, DOCX).
+
+### Icônes de tag
+
+- **Élément affiché par son icône** — option des Vues, sur le canvas
+  et sur la carte : l'élément est dessiné par l'icône de son tag, son
+  nom dessous. L'icône et sa couleur, fixées dans la famille de tags,
+  sont copiées sur l'élément et se règlent dans Apparence (aussi en
+  sélection multiple). Reprises dans les exports SVG.
+
+### Carte
+
+- **Panneau d'affichage** dans Vues : fond, relief, densité, noms des
+  marqueurs, liens et libellés. Barre d'outils allégée, menu des liens
+  sur la carte, cadrage gardé par les vues enregistrées.
+
+### Recherche et requêtes
+
+- **Ctrl+K** — modes Flou, Exact et Regex ; une regex trop lente est
+  arrêtée après 2 secondes au lieu de figer la page.
+- **ZNQuery** — drapeau `i` des regex ; les regex de `MATCHES` sont
+  essayées hors de la page avant d'être appliquées.
+
+### Corrections
+
+- **Angles des liens** — les angles tracés à la main suivent une
+  sélection glissée, sans saut au lâcher.
+- **Permissions des plugins** — un plugin qui n'a que
+  `repositories:read` ne peut plus supprimer, archiver ni étiqueter de
+  dossiers.
+
+### Extensions
+
+- **`query.evaluateAsync`** — comme `query.evaluate`, avec les regex
+  de `MATCHES` essayées hors de la page : une regex trop lente est une
+  erreur, pas une page figée.
+
 ## 2.96.5
 
 ### Corrections
