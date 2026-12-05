@@ -6,6 +6,7 @@ import type { DossierId, Element, ElementId, Link, Position, GeoData, Confidence
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
 import { isValidLinkStyle, isValidShape } from './importValidators';
 import { importedDate } from './importDates';
+import { emptyImportResult, importedElement, importedLink } from './importCommon';
 import type { ImportResult, ImportService } from './importService';
 import { errorText, importMessage } from './importMessages';
 
@@ -17,15 +18,7 @@ export async function importFromGraphML(
   content: string,
   targetDossierId: DossierId
 ): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const parser = new DOMParser();
@@ -128,34 +121,20 @@ export async function importFromGraphML(
         }
       }
 
-      const element: Element = {
+      const element: Element = importedElement(targetDossierId, {
         id: newId,
-        dossierId: targetDossierId,
         label: String(nodeLabel),
         notes: String(nodeNotes),
         tags: nodeData.tags ? String(nodeData.tags).split(';').map((t: string) => t.trim()).filter(Boolean) : [],
         properties: nodeProperties,
-        confidence: null,
-        source: '',
-        date: null,
-        dateRange: null,
         position,
-        isPositionLocked: false,
         geo,
         visual: {
           ...DEFAULT_ELEMENT_VISUAL,
           color: String(nodeData.color || nodeData.colour || DEFAULT_ELEMENT_VISUAL.color),
           shape: isValidShape(nodeData.shape) ? nodeData.shape as ElementShape : DEFAULT_ELEMENT_VISUAL.shape,
         },
-        assetIds: [],
-        parentGroupId: null,
-        isGroup: false,
-        isAnnotation: false,
-        childIds: [],
-        events: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       await db.elements.add(element);
       result.elementsImported++;
@@ -233,20 +212,11 @@ export async function importFromGraphML(
         }
       }
 
-      const link: Link = {
-        id: generateUUID(),
-        dossierId: targetDossierId,
-        fromId,
-        toId,
-        sourceHandle: null,
-        targetHandle: null,
+      const link: Link = importedLink(targetDossierId, fromId, toId, {
         label: String(edgeLabel),
         notes: String(edgeNotes),
-        tags: [],
         properties: edgeProperties,
         confidence: edgeConfidence,
-        source: '',
-        date: null,
         dateRange: edgeDate ? { start: edgeDate, end: edgeDate } : null,
         directed: isDirected,
         direction: isDirected ? 'forward' : 'none',
@@ -255,10 +225,7 @@ export async function importFromGraphML(
           color: String(edgeData.color || edgeData.colour || edgeData.edgecolor || DEFAULT_LINK_VISUAL.color),
           style: isValidLinkStyle(edgeData.style) ? edgeData.style as LinkStyle : DEFAULT_LINK_VISUAL.style,
         },
-        curveOffset: { x: 0, y: 0 },
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       await db.links.add(link);
       result.linksImported++;

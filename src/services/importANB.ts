@@ -7,20 +7,18 @@
  * Corporation, ni à aucun autre éditeur. « i2 », « i2 Analyst's Notebook » et
  * « ANB » sont des marques de leurs propriétaires respectifs (usage nominatif).
  */
-import i18next from 'i18next';
 import { db } from '../db/database';
 import { generateUUID } from '../utils';
 import type {
   DossierId,
   Element,
-  ElementEvent,
   ElementId,
   Link,
   LinkDirection,
-  LinkId,
   Property,
 } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
+import { emptyImportResult, importedElement, importedLink, importT } from './importCommon';
 import type { ImportResult } from './importService';
 import { ImportedRows } from './importedRows';
 import {
@@ -39,8 +37,7 @@ import { normalizeChartPositions } from '../utils/chartScale';
 // i18n
 // ============================================================================
 
-const t = (key: string, options?: Record<string, unknown>) =>
-  i18next.t(`importData:anb.${key}`, options) as string;
+const t = importT('anb');
 
 // ============================================================================
 // FORMAT DETECTION
@@ -169,34 +166,14 @@ function buildElement(
   dossierId: DossierId,
   position: { x: number; y: number }
 ): Element {
-  const now = new Date();
-  const base = {
-    id: generateUUID() as ElementId,
-    dossierId,
-    confidence: null,
-    source: item.source || 'i2 ANB',
-    dateRange: null,
-    position,
-    isPositionLocked: false,
-    geo: null,
-    events: [] as ElementEvent[],
-    assetIds: [],
-    parentGroupId: null,
-    isGroup: false,
-    childIds: [],
-    createdAt: now,
-    updatedAt: now,
-  };
+  const base = { source: item.source || 'i2 ANB', position };
 
   // Text blocks are free text without semantic type: ZN annotations
   if (item.kind === 'TextBlock') {
-    return {
+    return importedElement(dossierId, {
       ...base,
-      label: '',
       notes: item.label,
-      tags: [],
       properties: [{ key: 'i2_entity_id', value: item.guid, type: 'text' }],
-      date: null,
       isAnnotation: true,
       visual: {
         ...DEFAULT_ELEMENT_VISUAL,
@@ -206,7 +183,7 @@ function buildElement(
         icon: null,
         customWidth: 200,
       },
-    };
+    });
   }
 
   const typeKey = item.typeName?.toUpperCase() ?? '';
@@ -219,7 +196,7 @@ function buildElement(
   properties.push({ key: 'i2_entity_id', value: item.guid, type: 'text' });
   if (item.identity) properties.push({ key: 'i2_identity', value: item.identity, type: 'text' });
 
-  return {
+  return importedElement(dossierId, {
     ...base,
     label: item.label,
     notes: item.description,
@@ -236,9 +213,8 @@ function buildElement(
       precision: item.dateHasTime ? 'minute' : 'day',
       ...(item.source ? { source: item.source } : {}),
     }] : [],
-    isAnnotation: false,
     visual: { ...DEFAULT_ELEMENT_VISUAL, color, borderColor, shape, icon: mapANBIcon(item.typeIcon) },
-  };
+  });
 }
 
 /**
@@ -324,18 +300,10 @@ export async function importANB(
     const rows = new ImportedRows();
     const chart = await readANBChart(buffer);
     if (!chart) {
-      return {
-        success: false, elementsImported: 0, linksImported: 0,
-        assetsImported: 0, reportImported: false,
-        errors: [t('errors.invalidChart')], warnings,
-      };
+      return { ...emptyImportResult(), errors: [t('errors.invalidChart')], warnings };
     }
     if (chart.items.length === 0) {
-      return {
-        success: false, elementsImported: 0, linksImported: 0,
-        assetsImported: 0, reportImported: false,
-        errors: [t('errors.noItems')], warnings,
-      };
+      return { ...emptyImportResult(), errors: [t('errors.noItems')], warnings };
     }
     warnings.push(...chart.issues.map(issueToWarning));
 
@@ -357,19 +325,10 @@ export async function importANB(
       // Attachments to a theme line carry i2's default type name ("Lien") and are drawn unlabelled
       const onThemeLine = chart.items[l.fromIndex].kind === 'Theme' || chart.items[l.toIndex].kind === 'Theme';
       const direction = onThemeLine ? 'none' : linkDirection(l, chart.items);
-      const now = new Date();
-      const link: Link = {
-        id: generateUUID() as LinkId,
-        dossierId: targetDossierId,
-        fromId: elementIds[l.fromIndex],
-        toId: elementIds[l.toIndex],
-        sourceHandle: null,
-        targetHandle: null,
+      const link: Link = importedLink(targetDossierId, elementIds[l.fromIndex], elementIds[l.toIndex], {
         label: onThemeLine ? '' : l.label,
         notes: l.description,
-        tags: [],
         properties: [{ key: 'i2_link_id', value: l.guid, type: 'text' }],
-        confidence: null,
         source: l.source || 'i2 ANB',
         date: l.date,
         // The timeline reads dateRange, not `date`. An i2 date is an instant: end = start
@@ -380,10 +339,7 @@ export async function importANB(
         direction,
         // i2's black is its default line colour: keep ZN's theme-aware default instead
         visual: { ...DEFAULT_LINK_VISUAL, ...(l.color && l.color !== '#000000' ? { color: l.color } : {}) },
-        curveOffset: { x: 0, y: 0 },
-        createdAt: now,
-        updatedAt: now,
-      };
+      });
       rows.addLink(link);
       linksImported++;
     }
@@ -407,14 +363,6 @@ export async function importANB(
         message: error instanceof Error ? error.message : t('errors.unknownError'),
       })
     );
-    return {
-      success: false,
-      elementsImported,
-      linksImported,
-      assetsImported: 0,
-      reportImported: false,
-      errors,
-      warnings,
-    };
+    return { ...emptyImportResult(), elementsImported, linksImported, errors, warnings };
   }
 }

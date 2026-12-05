@@ -23,11 +23,11 @@
  * from an element to itself are skipped.
  */
 
-import i18next from 'i18next';
-import type { DossierId, Element, ElementId, ElementShape, Link, LinkDirection, LinkId, Property } from '../types';
+import type { DossierId, Element, ElementId, ElementShape, Link, LinkDirection, Property } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
 import { generateUUID } from '../utils';
 import { computeElementDimensions } from '../utils/elementDimensions';
+import { emptyImportResult, importedElement, importedLink, importT } from './importCommon';
 import type { ImportResult } from './importService';
 import { darkenColor, inferPropertyType } from './importGephi';
 import { layoutMermaid, type MermaidDirection } from './importMermaid';
@@ -555,8 +555,7 @@ function clusterTag(cluster: DotCluster): string {
   return bare && !/^\d+$/.test(bare) ? bare : cluster.name;
 }
 
-const t = (key: string, options?: Record<string, unknown>) =>
-  i18next.t(`importData:dot.${key}`, options) as string;
+const t = importT('dot');
 
 // ============================================================================
 // DOT → ZN objects (pure, no DB)
@@ -586,7 +585,6 @@ function rankdirOf(attrs: DotAttrs): MermaidDirection {
 export function buildDOTGraph(content: string, dossierId: DossierId): DOTGraph {
   const parsed = parseDOT(content);
   const warnings: string[] = [];
-  const now = new Date();
   const graphName = parsed.name;
 
   const idMap = new Map<string, ElementId>();
@@ -643,30 +641,16 @@ export function buildDOTGraph(content: string, dossierId: DossierId): DOTGraph {
       scaleSamples.push(width / (widthIn * POINTS_PER_INCH));
     }
 
-    const element: Element = {
+    const element: Element = importedElement(dossierId, {
       id,
-      dossierId,
       label,
       notes: notesOf(a),
       tags,
       properties,
       confidence: toConfidence(a),
       source: a.source ?? '',
-      date: null,
-      dateRange: null,
-      position: { x: 0, y: 0 },
-      isPositionLocked: false,
-      geo: null,
       visual,
-      assetIds: [],
-      parentGroupId: null,
-      isGroup: false,
-      isAnnotation: false,
-      childIds: [],
-      events: [],
-      createdAt: now,
-      updatedAt: now,
-    };
+    });
     elements.push(element);
     elementByDotId.set(node.id, element);
   }
@@ -713,21 +697,13 @@ export function buildDOTGraph(content: string, dossierId: DossierId): DOTGraph {
       ? Math.max(1, Math.min(10, Math.round(penwidth)))
       : style.has('bold') ? 4 : DEFAULT_LINK_VISUAL.thickness;
 
-    links.push({
-      id: generateUUID() as LinkId,
-      dossierId,
-      fromId: idMap.get(edge.from)!,
-      toId: idMap.get(edge.to)!,
-      sourceHandle: null,
-      targetHandle: null,
+    links.push(importedLink(dossierId, idMap.get(edge.from)!, idMap.get(edge.to)!, {
       label,
       notes: notesOf(a),
       tags: toTags(a),
       properties: toProperties(a, EDGE_READ),
       confidence: toConfidence(a),
       source: a.source ?? '',
-      date: null,
-      dateRange: null,
       directed: direction !== 'none',
       direction,
       visual: {
@@ -736,10 +712,7 @@ export function buildDOTGraph(content: string, dossierId: DossierId): DOTGraph {
         style: style.has('dashed') ? 'dashed' : style.has('dotted') ? 'dotted' : 'solid',
         thickness,
       },
-      curveOffset: { x: 0, y: 0 },
-      createdAt: now,
-      updatedAt: now,
-    });
+    }));
   }
   if (skipped > 0) warnings.push(t('warnings.skippedEdges', { count: skipped }));
 
@@ -776,15 +749,7 @@ export function dotErrorMessage(error: unknown): string {
 // ============================================================================
 
 export async function importDOT(content: string, targetDossierId: DossierId): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   let graph: DOTGraph;
   try {

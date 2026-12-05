@@ -1,5 +1,4 @@
-import { generateUUID } from '../utils';
-import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
+import { DEFAULT_ELEMENT_VISUAL } from '../types';
 import type {
   DossierId,
   Element,
@@ -13,6 +12,7 @@ import { db } from '../db/database';
 import { fileService } from './fileService';
 import { dataUrlToFile } from '../utils/dataUrl';
 import type { ImportResult } from './importService';
+import { emptyImportResult, importedElement, importedLink } from './importCommon';
 import { importOIPaletteV2, isOIPaletteV2Format } from './importOIPaletteV2';
 import { errorText, importMessage } from './importMessages';
 
@@ -141,15 +141,7 @@ export async function importOIPalette(
   content: string,
   targetDossierId: DossierId
 ): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const parsed: unknown = JSON.parse(content);
@@ -257,28 +249,10 @@ export async function importOIPalette(
           continue;
         }
 
-        const link: Link = {
-          id: generateUUID(),
-          dossierId: targetDossierId,
-          fromId,
-          toId,
-          sourceHandle: null,
-          targetHandle: null,
-          label: '',
-          notes: '',
-          tags: [],
-          properties: [],
-          confidence: null,
-          source: '',
-          date: null,
-          dateRange: null,
+        const link: Link = importedLink(targetDossierId, fromId, toId, {
           directed: true,
           direction: 'forward',
-          visual: { ...DEFAULT_LINK_VISUAL },
-          curveOffset: { x: 0, y: 0 },
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        };
+        });
 
         await db.links.add(link);
         result.linksImported++;
@@ -493,30 +467,18 @@ async function convertPaletteNode(
     tags = [groupTag];
   }
 
-  const element: Element = {
-    id: generateUUID(),
-    dossierId,
+  const element: Element = importedElement(dossierId, {
     label,
     notes,
     tags,
     properties,
-    confidence: null,
     source: 'OSINT Industries',
-    date: null,
-    dateRange: null,
     position,
-    isPositionLocked: false,
     geo,
     visual: { ...DEFAULT_ELEMENT_VISUAL, image: visualImageId },
     assetIds,
-    parentGroupId: null,
     isGroup: node.type === 'groupNode',
-    isAnnotation: false,
-    childIds: [],
-    events: [],
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
+  });
 
   return { element, warnings, assetsImported };
 }

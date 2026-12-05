@@ -7,7 +7,6 @@
  * Corporation, ni à aucun autre éditeur. « i2 », « i2 Analyst's Notebook » et
  * « ANB » sont des marques de leurs propriétaires respectifs (usage nominatif).
  */
-import i18next from 'i18next';
 import { db } from '../db/database';
 import { generateUUID } from '../utils';
 import type {
@@ -15,7 +14,6 @@ import type {
   Element,
   ElementId,
   Link,
-  LinkId,
   Property,
   PropertyType,
   ElementSize,
@@ -25,6 +23,7 @@ import type {
   ElementEvent,
 } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
+import { emptyImportResult, importedElement, importedLink, importT } from './importCommon';
 import type { ImportResult } from './importService';
 import { ImportedRows } from './importedRows';
 import { parseDateValue } from '../utils/dates';
@@ -37,8 +36,7 @@ import { computeNodeLayout } from './svgExportService';
 // i18n
 // ============================================================================
 
-const t = (key: string, options?: Record<string, unknown>) =>
-  i18next.t(`importData:anx.${key}`, options) as string;
+const t = importT('anx');
 
 // ============================================================================
 // FORMAT DETECTION
@@ -263,15 +261,7 @@ export async function importANX(
   content: string,
   targetDossierId: DossierId,
 ): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const rows = new ImportedRows();
@@ -490,9 +480,8 @@ export async function importANX(
       }
 
       // ── Build Element ──
-      const element: Element = {
+      const element: Element = importedElement(targetDossierId, {
         id: newId,
-        dossierId: targetDossierId,
         label,
         notes,
         tags,
@@ -500,10 +489,6 @@ export async function importANX(
         confidence,
         source,
         date,
-        dateRange: null,
-        position: { x: 0, y: 0 },
-        isPositionLocked: false,
-        geo: null,
         events,
         visual: {
           ...DEFAULT_ELEMENT_VISUAL,
@@ -512,14 +497,7 @@ export async function importANX(
           size: mapEnlargementToSize(enlargement),
           icon: mapIconFile(iconFile),
         },
-        assetIds: [],
-        parentGroupId: null,
-        isGroup: false,
-        isAnnotation: false,
-        childIds: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       rows.addElement(element);
       placements.push({ element, x: isNaN(x) ? null : x, y: isNaN(y) ? null : y });
@@ -650,13 +628,7 @@ export async function importANX(
       }
 
       // ── Build Link ──
-      const link: Link = {
-        id: generateUUID() as LinkId,
-        dossierId: targetDossierId,
-        fromId,
-        toId,
-        sourceHandle: null,
-        targetHandle: null,
+      const link: Link = importedLink(targetDossierId, fromId, toId, {
         label: linkLabel,
         notes: linkNotes,
         tags: linkTags,
@@ -677,11 +649,8 @@ export async function importANX(
           style,
           thickness: Math.max(1, Math.min(10, lineWidth)),
         },
-        curveOffset: { x: 0, y: 0 },
         ...(bendPoints.length > 0 ? { bendPoints } : {}),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       rows.addLink(link);
       result.linksImported++;

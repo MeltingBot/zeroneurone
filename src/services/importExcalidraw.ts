@@ -17,6 +17,7 @@ import { fileService } from './fileService';
 import type { ImportResult } from './importService';
 import { dataUrlMimeType, dataUrlToFile } from '../utils/dataUrl';
 import { errorText, importMessage } from './importMessages';
+import { emptyImportResult, importedElement, importedLink } from './importCommon';
 
 // ============================================================================
 // Excalidraw Format Types
@@ -172,15 +173,7 @@ export async function importExcalidraw(
   content: string,
   targetDossierId: DossierId
 ): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const data: ExcalidrawData = JSON.parse(content);
@@ -255,19 +248,10 @@ export async function importExcalidraw(
         y: shape.y + shape.height / 2,
       };
 
-      const element: Element = {
+      const element: Element = importedElement(targetDossierId, {
         id: elementId,
-        dossierId: targetDossierId,
         label: label || 'Sans titre',
-        notes: '',
-        tags: [],
         properties,
-        confidence: null,
-        source: '',
-        date: null,
-        dateRange: null,
-        events: [],
-        geo: null,
         visual: {
           ...DEFAULT_ELEMENT_VISUAL,
           color: mapExcalidrawColor(shape.strokeColor, shape.backgroundColor),
@@ -279,15 +263,7 @@ export async function importExcalidraw(
           customHeight: Math.round(shape.height),
         },
         position,
-        isPositionLocked: false,
-        assetIds: [],
-        parentGroupId: null,
-        isGroup: false,
-        isAnnotation: false,
-        childIds: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       elements.push(element);
     }
@@ -334,19 +310,9 @@ export async function importExcalidraw(
         y: img.y + img.height / 2,
       };
 
-      const element: Element = {
+      const element: Element = importedElement(targetDossierId, {
         id: elementId,
-        dossierId: targetDossierId,
         label,
-        notes: '',
-        tags: [],
-        properties: [],
-        confidence: null,
-        source: '',
-        date: null,
-        dateRange: null,
-        events: [],
-        geo: null,
         visual: {
           ...DEFAULT_ELEMENT_VISUAL,
           shape: 'rectangle',
@@ -356,15 +322,8 @@ export async function importExcalidraw(
           image: visualImageId,
         },
         position,
-        isPositionLocked: false,
         assetIds: visualImageId ? [visualImageId] : [],
-        parentGroupId: null,
-        isGroup: false,
-        isAnnotation: false,
-        childIds: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       elements.push(element);
     }
@@ -384,19 +343,9 @@ export async function importExcalidraw(
         y: txt.y + txt.height / 2,
       };
 
-      const element: Element = {
+      const element: Element = importedElement(targetDossierId, {
         id: elementId,
-        dossierId: targetDossierId,
         label,
-        notes: '',
-        tags: [],
-        properties: [],
-        confidence: null,
-        source: '',
-        date: null,
-        dateRange: null,
-        events: [],
-        geo: null,
         visual: {
           ...DEFAULT_ELEMENT_VISUAL,
           shape: 'rectangle',
@@ -406,15 +355,7 @@ export async function importExcalidraw(
           borderWidth: 0,
         },
         position,
-        isPositionLocked: false,
-        assetIds: [],
-        parentGroupId: null,
-        isGroup: false,
-        isAnnotation: false,
-        childIds: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       elements.push(element);
     }
@@ -447,23 +388,10 @@ export async function importExcalidraw(
 
       const linkId = generateUUID() as LinkId;
 
-      const link: Link = {
+      const link: Link = importedLink(targetDossierId, fromId, toId, {
         id: linkId,
-        dossierId: targetDossierId,
-        fromId,
-        toId,
-        sourceHandle: null,
-        targetHandle: null,
         label,
-        notes: '',
-        tags: [],
-        properties: [],
-        directed: false,
         direction: mapArrowDirection(arrow.startArrowhead, arrow.endArrowhead),
-        confidence: null,
-        source: '',
-        date: null,
-        dateRange: null,
         visual: {
           ...DEFAULT_LINK_VISUAL,
           style: mapStrokeStyle(arrow.strokeStyle),
@@ -472,10 +400,7 @@ export async function importExcalidraw(
             ? (EXCALIDRAW_COLORS[arrow.strokeColor] || arrow.strokeColor)
             : DEFAULT_LINK_VISUAL.color,
         },
-        curveOffset: { x: 0, y: 0 },
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       links.push(link);
     }

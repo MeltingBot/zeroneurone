@@ -1,5 +1,5 @@
 import { generateUUID } from '../utils';
-import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
+import { DEFAULT_ELEMENT_VISUAL } from '../types';
 import type {
   DossierId,
   Element,
@@ -12,6 +12,7 @@ import { db } from '../db/database';
 import { fileService } from './fileService';
 import { dataUrlToFile } from '../utils/dataUrl';
 import type { ImportResult } from './importService';
+import { emptyImportResult, importedElement, importedLink } from './importCommon';
 import { errorText, importMessage } from './importMessages';
 
 // ============================================================================
@@ -93,15 +94,7 @@ export async function importOsintIndustries(
   content: string,
   targetDossierId: DossierId
 ): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const modules = JSON.parse(content) as OIModule[];
@@ -125,32 +118,16 @@ export async function importOsintIndustries(
     const queryId = generateUUID();
     const centerPosition: Position = { x: 0, y: 0 };
 
-    const queryElement: Element = {
+    const queryElement: Element = importedElement(targetDossierId, {
       id: queryId,
-      dossierId: targetDossierId,
       label: query,
-      notes: '',
       tags: [queryTag],
       properties: [
         { key: 'type', value: queryType, type: 'text' },
       ],
-      confidence: null,
       source: 'OSINT Industries',
-      date: null,
-      dateRange: null,
       position: centerPosition,
-      isPositionLocked: false,
-      geo: null,
-      visual: { ...DEFAULT_ELEMENT_VISUAL },
-      assetIds: [],
-      parentGroupId: null,
-      isGroup: false,
-      isAnnotation: false,
-      childIds: [],
-      events: [],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
+    });
 
     await db.elements.add(queryElement);
     result.elementsImported++;
@@ -285,56 +262,26 @@ export async function importOsintIndustries(
 
       const moduleId = generateUUID();
 
-      const moduleElement: Element = {
+      const moduleElement: Element = importedElement(targetDossierId, {
         id: moduleId,
-        dossierId: targetDossierId,
         label,
         notes,
         tags: [categoryTag],
         properties,
-        confidence: null,
         source: 'OSINT Industries',
-        date: null,
-        dateRange: null,
         position,
-        isPositionLocked: false,
         geo,
         visual: { ...DEFAULT_ELEMENT_VISUAL, image: moduleImageId },
         assetIds: moduleAssetIds,
-        parentGroupId: null,
-        isGroup: false,
-        isAnnotation: false,
-        childIds: [],
-        events: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       await db.elements.add(moduleElement);
       result.elementsImported++;
 
-      const link: Link = {
-        id: generateUUID(),
-        dossierId: targetDossierId,
-        fromId: queryId,
-        toId: moduleId,
-        sourceHandle: null,
-        targetHandle: null,
-        label: '',
-        notes: '',
-        tags: [],
-        properties: [],
-        confidence: null,
-        source: '',
-        date: null,
-        dateRange: null,
+      const link: Link = importedLink(targetDossierId, queryId, moduleId, {
         directed: true,
         direction: 'forward',
-        visual: { ...DEFAULT_LINK_VISUAL },
-        curveOffset: { x: 0, y: 0 },
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       await db.links.add(link);
       result.linksImported++;

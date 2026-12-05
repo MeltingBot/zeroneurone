@@ -11,6 +11,7 @@ import type {
 } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
 import type { ImportResult } from './importService';
+import { emptyImportResult, importedElement, importedLink } from './importCommon';
 import { ImportedRows } from './importedRows';
 
 // ============================================================================
@@ -254,21 +255,10 @@ function buildRefLink(
   label: string,
   tag: string,
 ): Link {
-  return {
-    id: generateUUID(),
-    dossierId,
-    fromId,
-    toId,
-    sourceHandle: null,
-    targetHandle: null,
+  return importedLink(dossierId, fromId, toId, {
     label,
-    notes: '',
     tags: [tag],
-    properties: [],
-    confidence: null,
     source: 'STIX 2.1',
-    date: null,
-    dateRange: null,
     directed: true,
     direction: 'forward',
     visual: {
@@ -276,10 +266,7 @@ function buildRefLink(
       style: 'dashed',
       color: '#9ca3af',
     },
-    curveOffset: { x: 0, y: 0 },
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
+  });
 }
 
 // ============================================================================
@@ -290,15 +277,7 @@ export async function importSTIX2(
   content: string,
   targetDossierId: DossierId
 ): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const rows = new ImportedRows();
@@ -545,35 +524,25 @@ export async function importSTIX2(
 
       const position = nextPosition();
 
-      const element: Element = {
+      const element: Element = importedElement(targetDossierId, {
         id: newId,
-        dossierId: targetDossierId,
         label,
         notes: elementNotes.trim(),
         tags,
         properties,
-        confidence: null,
         source: 'STIX 2.1',
         date: sdo.created ? new Date(sdo.created) : null,
         dateRange,
         position,
-        isPositionLocked: false,
-        geo: null,
         visual: {
           ...DEFAULT_ELEMENT_VISUAL,
           color: style.color,
           shape: style.shape,
           icon: style.icon || null,
         },
-        assetIds: [],
-        parentGroupId: null,
-        isGroup: false,
-        isAnnotation: false,
-        childIds: [],
-        events: [],
         createdAt: sdo.created ? new Date(sdo.created) : new Date(),
         updatedAt: sdo.modified ? new Date(sdo.modified) : new Date(),
-      };
+      });
 
       rows.addElement(element);
       result.elementsImported++;
@@ -622,30 +591,18 @@ export async function importSTIX2(
         }
       }
 
-      const link: Link = {
-        id: generateUUID(),
-        dossierId: targetDossierId,
-        fromId,
-        toId,
-        sourceHandle: null,
-        targetHandle: null,
+      const link: Link = importedLink(targetDossierId, fromId, toId, {
         label,
         notes: sro.description || '',
         tags: [`stix:${relType}`],
         properties: linkProperties,
-        confidence: null,
         source: 'STIX 2.1',
-        date: null,
         dateRange: sroDateRange,
         directed: true,
         direction: 'forward',
-        visual: {
-          ...DEFAULT_LINK_VISUAL,
-        },
-        curveOffset: { x: 0, y: 0 },
         createdAt: sro.created ? new Date(sro.created) : new Date(),
         updatedAt: sro.modified ? new Date(sro.modified) : new Date(),
-      };
+      });
 
       rows.addLink(link);
       result.linksImported++;
@@ -690,36 +647,26 @@ export async function importSTIX2(
         ? `**${note.abstract}**\n\n${note.content || ''}`
         : note.content || '';
 
-      const annotation: Element = {
+      const annotation: Element = importedElement(targetDossierId, {
         id: newId,
-        dossierId: targetDossierId,
         label: note.abstract || t('stix.labels.note'),
         notes: annotationContent,
         tags: note.authors ? note.authors.map(a => `author:${a}`) : [],
         properties: [
           { key: 'stix_id', value: note.id, type: 'text' },
         ],
-        confidence: null,
         source: 'STIX 2.1',
         date: note.created ? new Date(note.created) : null,
-        dateRange: null,
         position,
-        isPositionLocked: false,
-        geo: null,
         visual: {
           ...DEFAULT_ELEMENT_VISUAL,
           color: '#fef3c7',
           shape: 'rectangle',
         },
-        assetIds: [],
-        parentGroupId: null,
-        isGroup: false,
         isAnnotation: true,
-        childIds: [],
-        events: [],
         createdAt: note.created ? new Date(note.created) : new Date(),
         updatedAt: note.modified ? new Date(note.modified) : new Date(),
-      };
+      });
 
       rows.addElement(annotation);
       result.elementsImported++;

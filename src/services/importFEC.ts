@@ -23,6 +23,7 @@ import { generateUUID } from '../utils';
 import type { DossierId, Element, Link, Property } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
 import type { ImportResult } from './importService';
+import { emptyImportResult, importedElement, importedLink } from './importCommon';
 import { stripBom } from '../utils/csv';
 
 // ── Types ──
@@ -561,7 +562,6 @@ export function buildFECGraph(
   dossierId: DossierId
 ): { elements: Element[]; links: Link[]; cappedAux: number } {
   const { keptNodeKeys, links: flowLinks, cappedAux } = filterAggregate(agg, options);
-  const now = new Date();
 
   // Group kept nodes by family, largest totals first inside each column.
   const byFamily = new Map<FECFamily, NodeAgg[]>();
@@ -618,38 +618,24 @@ export function buildFECGraph(
         });
       }
 
-      elements.push({
+      elements.push(importedElement(dossierId, {
         id,
-        dossierId,
         label: bestLabel(node),
-        notes: '',
         tags: [tag, 'FEC'],
         properties,
-        confidence: null,
         source: 'FEC',
-        date: null,
         dateRange:
           node.minDate && node.maxDate ? { start: node.minDate, end: node.maxDate } : null,
         position: {
           x: 100 + (columnOffset + col) * GRID_SPACING_X,
           y: 100 + row * GRID_SPACING_Y,
         },
-        isPositionLocked: false,
-        geo: null,
-        events: [],
         visual: {
           ...DEFAULT_ELEMENT_VISUAL,
           shape: node.kind === 'aux' ? 'circle' : 'rectangle',
           color: FAMILY_COLORS[family],
         },
-        assetIds: [],
-        parentGroupId: null,
-        isGroup: false,
-        isAnnotation: false,
-        childIds: [],
-        createdAt: now,
-        updatedAt: now,
-      });
+      }));
     });
 
     columnOffset += subColumns + 1; // one empty column between families
@@ -660,24 +646,15 @@ export function buildFECGraph(
     const fromId = idByKey.get(flow.fromKey);
     const toId = idByKey.get(flow.toKey);
     if (!fromId || !toId) continue;
-    links.push({
-      id: generateUUID(),
-      dossierId,
-      fromId,
-      toId,
-      sourceHandle: null,
-      targetHandle: null,
+    links.push(importedLink(dossierId, fromId, toId, {
       label: formatAmount(flow.amount),
-      notes: '',
       tags: ['FEC'],
       properties: [
         { key: t('properties.amount', 'Montant cumulé'), value: round2(flow.amount), type: 'number' },
         { key: t('properties.entryCount', "Nombre d'écritures"), value: flow.entryCount, type: 'number' },
         { key: t('properties.journals', 'Journaux'), value: [...flow.journals].sort().join(', '), type: 'text' },
       ],
-      confidence: null,
       source: 'FEC',
-      date: null,
       dateRange: { start: flow.minDate, end: flow.maxDate },
       directed: true,
       direction: 'forward',
@@ -685,10 +662,7 @@ export function buildFECGraph(
         ...DEFAULT_LINK_VISUAL,
         thickness: amountThickness(flow.amount),
       },
-      curveOffset: { x: 0, y: 0 },
-      createdAt: now,
-      updatedAt: now,
-    });
+    }));
   }
 
   return { elements, links, cappedAux };
@@ -701,15 +675,7 @@ export async function importFEC(
   targetDossierId: DossierId,
   options?: FECImportOptions
 ): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     if (!isFECFormat(content)) {

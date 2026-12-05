@@ -13,6 +13,7 @@ import type { CSVImportOptions, ImportResult, ImportService } from './importServ
 import { isValidLinkStyle, isValidShape } from './importValidators';
 import { importedDate, importedPrecision, importedTimeZone } from './importDates';
 import { errorText, importMessage } from './importMessages';
+import { emptyImportResult, importedElement, importedLink } from './importCommon';
 
 /**
  * Properties of a CSV row from its free columns. A column whose every value
@@ -51,15 +52,7 @@ export async function importFromCSV(
     ...options,
   };
 
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const lines = splitCSVRecords(content);
@@ -233,9 +226,7 @@ export async function importFromCSV(
 
       const tags = tagsIdx >= 0 && values[tagsIdx] ? values[tagsIdx].split(';').map(t => t.trim()).filter(Boolean) : [];
 
-      const element: Element = {
-        id: generateUUID(),
-        dossierId: targetDossierId,
+      const element: Element = importedElement(targetDossierId, {
         label,
         notes: notesIdx >= 0 ? values[notesIdx] || '' : '',
         tags,
@@ -244,24 +235,16 @@ export async function importFromCSV(
         evaluation: parseEvaluation(values),
         source: sourceIdx >= 0 ? values[sourceIdx] || '' : '',
         date,
-        dateRange: null,
         position: { x: posX, y: posY },
-        isPositionLocked: false,
         geo,
         visual: buildCsvElementVisual(
           tags,
           colorIdx >= 0 ? values[colorIdx] : undefined,
           shapeIdx >= 0 ? values[shapeIdx] : undefined,
         ),
-        assetIds: [],
         parentGroupId,
         isGroup,
-        isAnnotation: false,
-        childIds: [],
-        events: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       await db.elements.add(element);
       elementsByLabel.set(label.toLowerCase(), element);
@@ -298,60 +281,20 @@ export async function importFromCSV(
 
       // Create missing elements if option enabled
       if (!fromElement && opts.createMissingElements) {
-        fromElement = {
-          id: generateUUID(),
-          dossierId: targetDossierId,
+        fromElement = importedElement(targetDossierId, {
           label: values[deIdx].trim(),
-          notes: '',
-          tags: [],
-          properties: [],
-          confidence: null,
-          source: '',
-          date: null,
-          dateRange: null,
           position: { x: Math.random() * 500, y: Math.random() * 500 },
-          isPositionLocked: false,
-          geo: null,
-          visual: { ...DEFAULT_ELEMENT_VISUAL },
-          assetIds: [],
-          parentGroupId: null,
-          isGroup: false,
-          isAnnotation: false,
-          childIds: [],
-          events: [],
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        };
+        });
         await db.elements.add(fromElement);
         elementsByLabel.set(deValue, fromElement);
         result.elementsImported++;
       }
 
       if (!toElement && opts.createMissingElements) {
-        toElement = {
-          id: generateUUID(),
-          dossierId: targetDossierId,
+        toElement = importedElement(targetDossierId, {
           label: values[versIdx].trim(),
-          notes: '',
-          tags: [],
-          properties: [],
-          confidence: null,
-          source: '',
-          date: null,
-          dateRange: null,
           position: { x: Math.random() * 500, y: Math.random() * 500 },
-          isPositionLocked: false,
-          geo: null,
-          visual: { ...DEFAULT_ELEMENT_VISUAL },
-          assetIds: [],
-          parentGroupId: null,
-          isGroup: false,
-          isAnnotation: false,
-          childIds: [],
-          events: [],
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        };
+        });
         await db.elements.add(toElement);
         elementsByLabel.set(versValue, toElement);
         result.elementsImported++;
@@ -394,21 +337,12 @@ export async function importFromCSV(
       // Parse custom properties from additional columns
       const linkProperties = customProperties(values);
 
-      const link: Link = {
-        id: generateUUID(),
-        dossierId: targetDossierId,
-        fromId: fromElement.id,
-        toId: toElement.id,
-        sourceHandle: null,
-        targetHandle: null,
+      const link: Link = importedLink(targetDossierId, fromElement.id, toElement.id, {
         label: labelIdx >= 0 ? values[labelIdx] || '' : '',
         notes: notesIdx >= 0 ? values[notesIdx] || '' : '',
-        tags: [],
         properties: linkProperties,
         confidence: linkConfidence,
         evaluation: parseEvaluation(values),
-        source: '',
-        date: null,
         dateRange,
         directed: isDirected,
         direction: isDirected ? 'forward' : 'none',
@@ -417,10 +351,7 @@ export async function importFromCSV(
           color: colorIdx >= 0 && values[colorIdx] ? values[colorIdx] : DEFAULT_LINK_VISUAL.color,
           style: styleIdx >= 0 && isValidLinkStyle(values[styleIdx]) ? values[styleIdx] as LinkStyle : DEFAULT_LINK_VISUAL.style,
         },
-        curveOffset: { x: 0, y: 0 },
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       await db.links.add(link);
       result.linksImported++;
@@ -454,30 +385,10 @@ export async function importFromCSV(
 
       let parentElement = elementsByLabel.get(parentValue);
       if (!parentElement && opts.createMissingElements) {
-        parentElement = {
-          id: generateUUID(),
-          dossierId: targetDossierId,
+        parentElement = importedElement(targetDossierId, {
           label: values[deIdx].trim(),
-          notes: '',
-          tags: [],
-          properties: [],
-          confidence: null,
-          source: '',
-          date: null,
-          dateRange: null,
           position: { x: Math.random() * 500, y: Math.random() * 500 },
-          isPositionLocked: false,
-          geo: null,
-          visual: { ...DEFAULT_ELEMENT_VISUAL },
-          assetIds: [],
-          parentGroupId: null,
-          isGroup: false,
-          isAnnotation: false,
-          childIds: [],
-          events: [],
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        };
+        });
         await db.elements.add(parentElement);
         elementsByLabel.set(parentValue, parentElement);
         result.elementsImported++;
@@ -590,15 +501,7 @@ async function importElementsFromCSV(
     ...options,
   };
 
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const lines = splitCSVRecords(content);
@@ -689,9 +592,7 @@ async function importElementsFromCSV(
           ? values[tagsIdx].split(';').map((t) => t.trim()).filter(Boolean)
           : [];
 
-        const element: Element = {
-          id: generateUUID(),
-          dossierId: targetDossierId,
+        const element: Element = importedElement(targetDossierId, {
           label,
           notes: notesIdx >= 0 ? values[notesIdx] || '' : '',
           tags,
@@ -699,24 +600,14 @@ async function importElementsFromCSV(
           confidence,
           source: sourceIdx >= 0 ? values[sourceIdx] || '' : '',
           date,
-          dateRange: null,
           position,
-          isPositionLocked: false,
           geo,
           visual: buildCsvElementVisual(
             tags,
             colorIdx >= 0 ? values[colorIdx] : undefined,
             shapeIdx >= 0 ? values[shapeIdx] : undefined,
           ),
-          assetIds: [],
-          parentGroupId: null,
-          isGroup: false,
-          isAnnotation: false,
-          childIds: [],
-          events: [],
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        };
+        });
 
         await db.elements.add(element);
         result.elementsImported++;
@@ -758,15 +649,7 @@ async function importLinksFromCSV(
     ...options,
   };
 
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const lines = splitCSVRecords(content);
@@ -832,60 +715,20 @@ async function importLinksFromCSV(
 
         // Create missing elements if option enabled
         if (!fromElement && opts.createMissingElements) {
-          fromElement = {
-            id: generateUUID(),
-            dossierId: targetDossierId,
+          fromElement = importedElement(targetDossierId, {
             label: values[fromIdx].trim(),
-            notes: '',
-            tags: [],
-            properties: [],
-            confidence: null,
-            source: '',
-            date: null,
-            dateRange: null,
             position: { x: Math.random() * 500, y: Math.random() * 500 },
-            isPositionLocked: false,
-            geo: null,
-            visual: { ...DEFAULT_ELEMENT_VISUAL },
-            assetIds: [],
-            parentGroupId: null,
-            isGroup: false,
-            isAnnotation: false,
-            childIds: [],
-            events: [],
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          };
+          });
           await db.elements.add(fromElement);
           elementsByLabel.set(fromValue, fromElement);
           result.elementsImported++;
         }
 
         if (!toElement && opts.createMissingElements) {
-          toElement = {
-            id: generateUUID(),
-            dossierId: targetDossierId,
+          toElement = importedElement(targetDossierId, {
             label: values[toIdx].trim(),
-            notes: '',
-            tags: [],
-            properties: [],
-            confidence: null,
-            source: '',
-            date: null,
-            dateRange: null,
             position: { x: Math.random() * 500, y: Math.random() * 500 },
-            isPositionLocked: false,
-            geo: null,
-            visual: { ...DEFAULT_ELEMENT_VISUAL },
-            assetIds: [],
-            parentGroupId: null,
-            isGroup: false,
-            isAnnotation: false,
-            childIds: [],
-            events: [],
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          };
+          });
           await db.elements.add(toElement);
           elementsByLabel.set(toValue, toElement);
           result.elementsImported++;
@@ -927,20 +770,11 @@ async function importLinksFromCSV(
           }
         }
 
-        const link: Link = {
-          id: generateUUID(),
-          dossierId: targetDossierId,
-          fromId: fromElement.id,
-          toId: toElement.id,
-          sourceHandle: null,
-          targetHandle: null,
+        const link: Link = importedLink(targetDossierId, fromElement.id, toElement.id, {
           label: labelIdx >= 0 ? values[labelIdx] || '' : '',
           notes: notesIdx >= 0 ? values[notesIdx] || '' : '',
-          tags: [],
           properties: [],
           confidence: linkConfidence,
-          source: '',
-          date: null,
           dateRange,
           directed: isDirected,
           direction: isDirected ? 'forward' : 'none',
@@ -951,10 +785,7 @@ async function importLinksFromCSV(
               ? (values[styleIdx] as LinkStyle)
               : DEFAULT_LINK_VISUAL.style,
           },
-          curveOffset: { x: 0, y: 0 },
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        };
+        });
 
         await db.links.add(link);
         result.linksImported++;
