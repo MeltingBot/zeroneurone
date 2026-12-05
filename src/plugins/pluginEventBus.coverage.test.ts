@@ -11,34 +11,9 @@ import type { PluginEvent } from './pluginEventBus';
 
 const ydoc = new Y.Doc();
 
-vi.mock('../services/syncService', () => ({
-  syncService: {
-    // Files document of a shared dossier (filesSync.ts), absent here
-    getFilesDoc: () => null,
-    onFilesChange: () => () => {},
-    setMessageHandler: () => {},
-    getYDoc: () => ydoc,
-    // The store only writes into the shown dossier's Y.Doc (getYDocFor)
-    getYDocFor: (id: string | null | undefined) => (id ? ydoc : null),
-    getDossierId: () => 'd1',
-    isConnected: () => false,
-    getProvider: () => null,
-    broadcastAsset: vi.fn(),
-    setAtRestDek: vi.fn(),
-    onStateChange: vi.fn(),
-    onAwarenessChange: vi.fn(),
-    getAwareness: () => null,
-  },
-}));
+vi.mock('../services/syncService', async () => (await import('../test/storeMocks')).syncServiceMock(() => ydoc, { getDossierId: () => 'd1' }));
 
-vi.mock('../services/fileService', () => ({
-  fileService: {
-    getAssetsByDossier: vi.fn().mockResolvedValue([]),
-    saveAsset: vi.fn(),
-    deleteAsset: vi.fn().mockResolvedValue(undefined),
-    getFileBlob: vi.fn().mockResolvedValue(null),
-  },
-}));
+vi.mock('../services/fileService', async () => (await import('../test/storeMocks')).fileServiceMock());
 
 const DOSSIER = {
   id: 'd1',

@@ -13,32 +13,9 @@ import { searchService } from '../services/searchService';
 
 const ydoc = new Y.Doc();
 
-vi.mock('../services/syncService', () => ({
-  syncService: {
-    // Files document of a shared dossier (filesSync.ts), absent here
-    getFilesDoc: () => null,
-    onFilesChange: () => () => {},
-    setMessageHandler: () => {},
-    getYDoc: () => ydoc,
-    getDossierId: () => 'd1',
-    isConnected: () => false,
-    getProvider: () => null,
-    broadcastAsset: vi.fn(),
-    setAtRestDek: vi.fn(),
-    onStateChange: vi.fn(),
-    onAwarenessChange: vi.fn(),
-    getAwareness: () => null,
-  },
-}));
+vi.mock('../services/syncService', async () => (await import('../test/storeMocks')).syncServiceMock(() => ydoc, { getDossierId: () => 'd1', getYDocFor: undefined }));
 
-vi.mock('../services/fileService', () => ({
-  fileService: {
-    getAssetsByDossier: vi.fn().mockResolvedValue([]),
-    saveAsset: vi.fn(),
-    deleteAsset: vi.fn().mockResolvedValue(undefined),
-    getFileBlob: vi.fn().mockResolvedValue(null),
-  },
-}));
+vi.mock('../services/fileService', async () => (await import('../test/storeMocks')).fileServiceMock());
 
 function el(id: string, label: string, tags: string[] = []): Element {
   return {

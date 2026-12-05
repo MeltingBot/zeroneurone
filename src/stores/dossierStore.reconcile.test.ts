@@ -10,23 +10,8 @@ import type { Dossier, Element, Link } from '../types';
  * when its row counts differ from the store.
  */
 
-vi.mock('../services/syncService', () => ({
-  syncService: {
-    // Files document of a shared dossier (filesSync.ts), absent here
-    getFilesDoc: () => null,
-    onFilesChange: () => () => {},
-    setMessageHandler: () => {},
-    getYDoc: () => null,
-    isConnected: () => false,
-    getProvider: () => null,
-    broadcastAsset: vi.fn(),
-    setAtRestDek: vi.fn(),
-    onStateChange: vi.fn(),
-    onAwarenessChange: vi.fn(),
-    getAwareness: () => null,
-  },
-}));
-vi.mock('../plugins/pluginEventBus', () => ({ emit: vi.fn(), setCurrentDossierIdGetter: vi.fn() }));
+vi.mock('../services/syncService', async () => (await import('../test/storeMocks')).syncServiceMock(() => null));
+vi.mock('../plugins/pluginEventBus', async () => (await import('../test/storeMocks')).pluginEventBusMock());
 
 const DOSSIER_ID = 'd-reconcile';
 
