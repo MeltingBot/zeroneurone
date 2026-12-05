@@ -3,31 +3,9 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Dossier } from '../types';
 
-vi.mock('../services/syncService', () => ({
-  syncService: {
-    getFilesDoc: () => null,
-    onFilesChange: () => () => {},
-    setMessageHandler: () => {},
-    getYDoc: () => null,
-    getYDocFor: () => null,
-    isConnected: () => false,
-    getProvider: () => null,
-    broadcastAsset: vi.fn(),
-    setAtRestDek: vi.fn(),
-    onStateChange: vi.fn(),
-    onAwarenessChange: vi.fn(),
-    getAwareness: () => null,
-  },
-}));
-vi.mock('../services/fileService', () => ({
-  fileService: {
-    getAssetsByDossier: vi.fn().mockResolvedValue([]),
-    saveAsset: vi.fn(),
-    deleteAsset: vi.fn().mockResolvedValue(undefined),
-    getFileBlob: vi.fn().mockResolvedValue(null),
-  },
-}));
-vi.mock('../plugins/pluginEventBus', () => ({ emit: vi.fn(), setCurrentDossierIdGetter: vi.fn() }));
+vi.mock('../services/syncService', async () => (await import('../test/storeMocks')).syncServiceMock(() => null));
+vi.mock('../services/fileService', async () => (await import('../test/storeMocks')).fileServiceMock());
+vi.mock('../plugins/pluginEventBus', async () => (await import('../test/storeMocks')).pluginEventBusMock());
 
 const { useDossierStore } = await import('./dossierStore');
 const { dossierRepository } = await import('../db/repositories/dossierRepository');
