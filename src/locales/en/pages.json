@@ -346,19 +346,15 @@
       "edit": "Edit",
       "done": "Done",
       "hide": "Hide legend",
-      "empty": "No entries",
       "labelPlaceholder": "Meaning",
       "remove": "Remove",
-      "used": "Visuals in use",
-      "noneLeft": "All already in legend",
-      "add": "Add",
       "kind": {
         "elementColor": "Element colour",
         "elementShape": "Element shape",
         "linkColor": "Link colour",
         "linkStyle": "Link style"
       },
-      "fromTags": "From tags"
+      "fromTags": "Add from tags ({{count}})"
     }
   },
   "map": {

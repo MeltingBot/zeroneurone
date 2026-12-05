@@ -346,19 +346,15 @@
       "edit": "Modifica",
       "done": "Fine",
       "hide": "Nascondi legenda",
-      "empty": "Nessuna voce",
       "labelPlaceholder": "Significato",
       "remove": "Rimuovi",
-      "used": "Elementi visivi usati",
-      "noneLeft": "Tutti già in legenda",
-      "add": "Aggiungi",
       "kind": {
         "elementColor": "Colore elemento",
         "elementShape": "Forma elemento",
         "linkColor": "Colore collegamento",
         "linkStyle": "Stile collegamento"
       },
-      "fromTags": "Dai tag"
+      "fromTags": "Aggiungi dai tag ({{count}})"
     }
   },
   "map": {

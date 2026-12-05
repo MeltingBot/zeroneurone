@@ -346,19 +346,15 @@
       "edit": "Editatu",
       "done": "Amaitu",
       "hide": "Ezkutatu legenda",
-      "empty": "Sarrerarik ez",
       "labelPlaceholder": "Esanahia",
       "remove": "Kendu",
-      "used": "Erabilitako itxurak",
-      "noneLeft": "Denak legendan daude",
-      "add": "Gehitu",
       "kind": {
         "elementColor": "Elementuaren kolorea",
         "elementShape": "Elementuaren forma",
         "linkColor": "Loturaren kolorea",
         "linkStyle": "Loturaren estiloa"
       },
-      "fromTags": "Etiketetatik"
+      "fromTags": "Gehitu etiketetatik ({{count}})"
     }
   },
   "map": {

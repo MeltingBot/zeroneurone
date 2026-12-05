@@ -346,19 +346,15 @@
       "edit": "Edita",
       "done": "Fet",
       "hide": "Amaga la llegenda",
-      "empty": "Cap entrada",
       "labelPlaceholder": "Significat",
       "remove": "Treu",
-      "used": "Visuals utilitzats",
-      "noneLeft": "Tots ja a la llegenda",
-      "add": "Afegeix",
       "kind": {
         "elementColor": "Color d'element",
         "elementShape": "Forma d'element",
         "linkColor": "Color d'enllaç",
         "linkStyle": "Estil d'enllaç"
       },
-      "fromTags": "Des de les etiquetes"
+      "fromTags": "Afegeix des de les etiquetes ({{count}})"
     }
   },
   "map": {

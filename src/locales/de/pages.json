@@ -346,19 +346,15 @@
       "edit": "Bearbeiten",
       "done": "Fertig",
       "hide": "Legende ausblenden",
-      "empty": "Keine Einträge",
       "labelPlaceholder": "Bedeutung",
       "remove": "Entfernen",
-      "used": "Verwendete Darstellungen",
-      "noneLeft": "Alle bereits in der Legende",
-      "add": "Hinzufügen",
       "kind": {
         "elementColor": "Elementfarbe",
         "elementShape": "Elementform",
         "linkColor": "Verbindungsfarbe",
         "linkStyle": "Verbindungsstil"
       },
-      "fromTags": "Aus Tags"
+      "fromTags": "Aus Tags hinzufügen ({{count}})"
     }
   },
   "map": {

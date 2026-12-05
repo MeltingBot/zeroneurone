@@ -346,19 +346,15 @@
       "edit": "Modifier",
       "done": "Terminer",
       "hide": "Masquer la légende",
-      "empty": "Aucune entrée",
       "labelPlaceholder": "Signification",
       "remove": "Retirer",
-      "used": "Visuels utilisés",
-      "noneLeft": "Tous déjà en légende",
-      "add": "Ajouter",
       "kind": {
         "elementColor": "Couleur d'élément",
         "elementShape": "Forme d'élément",
         "linkColor": "Couleur de lien",
         "linkStyle": "Style de lien"
       },
-      "fromTags": "Depuis les tags"
+      "fromTags": "Ajouter depuis les tags ({{count}})"
     }
   },
   "map": {

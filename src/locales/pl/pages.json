@@ -348,19 +348,15 @@
       "edit": "Edytuj",
       "done": "Gotowe",
       "hide": "Ukryj legendę",
-      "empty": "Brak pozycji",
       "labelPlaceholder": "Znaczenie",
       "remove": "Usuń",
-      "used": "Użyte wyglądy",
-      "noneLeft": "Wszystkie już w legendzie",
-      "add": "Dodaj",
       "kind": {
         "elementColor": "Kolor elementu",
         "elementShape": "Kształt elementu",
         "linkColor": "Kolor powiązania",
         "linkStyle": "Styl powiązania"
       },
-      "fromTags": "Z tagów"
+      "fromTags": "Dodaj z tagów ({{count}})"
     }
   },
   "map": {

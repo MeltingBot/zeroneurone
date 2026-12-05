@@ -44,7 +44,7 @@ test('dossier legend: import, edit from the visuals in use, exports', async ({ p
 
   // Add a visual in use and give it a meaning
   await canvas.getByTitle('Edit', { exact: true }).click();
-  await expect(canvas.getByText('Visuals in use')).toBeVisible();
+  await expect(canvas.getByRole('button', { name: /Element colour/ }).first()).toBeVisible();
   await canvas.getByRole('button', { name: /Element colour/ }).first().click();
   const input = canvas.getByPlaceholder('Meaning').last();
   // Typing in the legend does not reach the canvas shortcuts (view keys, delete)

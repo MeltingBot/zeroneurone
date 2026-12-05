@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { GripHorizontal, Pencil, Check, X, Plus } from 'lucide-react';
+import { GripHorizontal, Pencil, Check, X, Tags } from 'lucide-react';
 import { useDossierStore, useTagSetStore } from '../../stores';
 import type { LegendEntry, LegendKind } from '../../types';
 import { collectLegendCandidates, legendKey, LEGEND_MAX_ENTRIES, LEGEND_MAX_LABEL } from '../../utils/legend';
@@ -186,8 +186,7 @@ export function CanvasLegend() {
         </button>}
       </div>
 
-      <div className="px-2 py-1.5 space-y-1">
-        {empty && !editing && <p className="text-text-tertiary">{t('dossier.legend.empty')}</p>}
+      {!empty && <div className="px-2 py-1.5 space-y-1">
         {shown.map((entry) => {
           const key = legendKey(entry);
           return (
@@ -218,41 +217,31 @@ export function CanvasLegend() {
             </div>
           );
         })}
-      </div>
+      </div>}
 
-      {editing && (
-        <div className="px-2 py-1.5 border-t border-border-default" data-export-ignore>
-          <div className="flex items-center justify-between mb-1">
-            <p className="text-text-secondary">{t('dossier.legend.used')}</p>
-            {fromTags.length > 0 && (
-              <button
-                onClick={() => save([...entries, ...fromTags.map((c) => ({ kind: c.kind, value: c.value, label: c.tagLabel! }))].slice(0, LEGEND_MAX_ENTRIES))}
-                disabled={entries.length >= LEGEND_MAX_ENTRIES}
-                className="px-1 py-0.5 rounded text-text-secondary hover:bg-bg-tertiary disabled:opacity-50"
-              >
-                {t('dossier.legend.fromTags')}
-              </button>
-            )}
-          </div>
-          {candidates.length === 0 && <p className="text-text-tertiary">{t('dossier.legend.noneLeft')}</p>}
-          <div className="max-h-40 overflow-y-auto space-y-0.5">
-            {candidates.map((c) => (
-              <button
-                key={legendKey(c)}
-                disabled={entries.length >= LEGEND_MAX_ENTRIES}
-                onClick={() => save([...entries, { kind: c.kind, value: c.value, label: c.tagLabel ?? '' }])}
-                className="w-full flex items-center gap-2 px-1 py-0.5 rounded hover:bg-bg-tertiary disabled:opacity-50"
-                title={t('dossier.legend.add')}
-              >
-                <span className="w-5 flex justify-center"><LegendSwatch kind={c.kind} value={c.value} /></span>
-                <span className={`flex-1 text-left truncate ${c.tagLabel ? 'text-text-primary' : 'text-text-secondary'}`}>
-                  {c.tagLabel ?? t(`dossier.legend.kind.${c.kind}`)}
-                </span>
-                <span className="text-text-tertiary">{c.count}</span>
-                <Plus size={10} className="text-text-tertiary" />
-              </button>
-            ))}
-          </div>
+      {editing && (candidates.length > 0) && (
+        <div className="px-2 py-1.5 border-t border-border-default flex flex-wrap gap-0.5" data-export-ignore>
+          {fromTags.length > 0 && (
+            <button
+              onClick={() => save([...entries, ...fromTags.map((c) => ({ kind: c.kind, value: c.value, label: c.tagLabel! }))].slice(0, LEGEND_MAX_ENTRIES))}
+              disabled={entries.length >= LEGEND_MAX_ENTRIES}
+              className="w-6 h-6 flex items-center justify-center rounded text-text-secondary hover:bg-bg-tertiary disabled:opacity-50"
+              title={t('dossier.legend.fromTags', { count: fromTags.length })}
+            >
+              <Tags size={14} />
+            </button>
+          )}
+          {candidates.map((c) => (
+            <button
+              key={legendKey(c)}
+              disabled={entries.length >= LEGEND_MAX_ENTRIES}
+              onClick={() => save([...entries, { kind: c.kind, value: c.value, label: c.tagLabel ?? '' }])}
+              className="w-6 h-6 flex items-center justify-center rounded hover:bg-bg-tertiary disabled:opacity-50"
+              title={[c.tagLabel, t(`dossier.legend.kind.${c.kind}`), `${c.count}`].filter(Boolean).join(' · ')}
+            >
+              <LegendSwatch kind={c.kind} value={c.value} />
+            </button>
+          ))}
         </div>
       )}
     </div>
