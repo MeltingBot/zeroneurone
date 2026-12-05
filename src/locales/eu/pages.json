@@ -343,18 +343,17 @@
     "readOnlyLinkBanner": "Irakurtzeko soilik",
     "legend": {
       "title": "Legenda",
-      "edit": "Editatu",
-      "done": "Amaitu",
       "hide": "Ezkutatu legenda",
       "labelPlaceholder": "Esanahia",
       "remove": "Kendu",
       "kind": {
-        "elementColor": "Elementuaren kolorea",
-        "elementShape": "Elementuaren forma",
-        "linkColor": "Loturaren kolorea",
-        "linkStyle": "Loturaren estiloa"
+        "element": "Elementua",
+        "link": "Lotura"
       },
-      "fromTags": "Gehitu etiketetatik ({{count}})"
+      "fromTags": "Gehitu etiketetatik ({{count}})",
+      "dropColor": "Kendu kolorea",
+      "dropShape": "Kendu forma",
+      "dropStyle": "Kendu estiloa"
     }
   },
   "map": {

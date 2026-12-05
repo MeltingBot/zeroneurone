@@ -21,7 +21,8 @@
       "properties": "Propietateak",
       "retention": "Atxikipena",
       "evaluation": "Informazioaren ebaluazioa",
-      "options": "Aukerak"
+      "options": "Aukerak",
+      "legend": "Legenda"
     },
     "labels": {
       "name": "Izena",

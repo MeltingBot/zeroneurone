@@ -345,18 +345,17 @@
     "readOnlyLinkBanner": "Лише читання",
     "legend": {
       "title": "Легенда",
-      "edit": "Редагувати",
-      "done": "Готово",
       "hide": "Сховати легенду",
       "labelPlaceholder": "Значення",
       "remove": "Вилучити",
       "kind": {
-        "elementColor": "Колір елемента",
-        "elementShape": "Форма елемента",
-        "linkColor": "Колір зв'язку",
-        "linkStyle": "Стиль зв'язку"
+        "element": "Елемент",
+        "link": "Зв'язок"
       },
-      "fromTags": "Додати з тегів ({{count}})"
+      "fromTags": "Додати з тегів ({{count}})",
+      "dropColor": "Прибрати колір",
+      "dropShape": "Прибрати форму",
+      "dropStyle": "Прибрати стиль"
     }
   },
   "map": {

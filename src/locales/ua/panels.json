@@ -21,7 +21,8 @@
       "properties": "Властивості",
       "retention": "Зберігання",
       "evaluation": "Оцінка інформації",
-      "options": "Параметри"
+      "options": "Параметри",
+      "legend": "Легенда"
     },
     "labels": {
       "name": "Назва",

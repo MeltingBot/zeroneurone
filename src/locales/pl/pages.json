@@ -345,18 +345,17 @@
     "readOnlyLinkBanner": "Tylko odczyt",
     "legend": {
       "title": "Legenda",
-      "edit": "Edytuj",
-      "done": "Gotowe",
       "hide": "Ukryj legendę",
       "labelPlaceholder": "Znaczenie",
       "remove": "Usuń",
       "kind": {
-        "elementColor": "Kolor elementu",
-        "elementShape": "Kształt elementu",
-        "linkColor": "Kolor powiązania",
-        "linkStyle": "Styl powiązania"
+        "element": "Element",
+        "link": "Powiązanie"
       },
-      "fromTags": "Dodaj z tagów ({{count}})"
+      "fromTags": "Dodaj z tagów ({{count}})",
+      "dropColor": "Usuń kolor",
+      "dropShape": "Usuń kształt",
+      "dropStyle": "Usuń styl"
     }
   },
   "map": {

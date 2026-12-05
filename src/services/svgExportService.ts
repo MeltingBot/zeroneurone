@@ -196,24 +196,22 @@ const LEGEND_SWATCH = 24;
 
 function legendSwatchSVG(entry: LegendEntry, x: number, cy: number): string {
   const grey = '#6b6560';
-  switch (entry.kind) {
-    case 'elementColor':
-      return `<rect x="${x + 6}" y="${cy - 6}" width="12" height="12" rx="2" fill="${resolveColor(entry.value)}" stroke="#d6d3d1"/>`;
-    case 'linkColor':
-    case 'linkStyle': {
-      const stroke = entry.kind === 'linkColor' ? resolveColor(entry.value) : grey;
-      const dash = entry.kind === 'linkStyle' ? getStrokeDasharray(entry.value, 2) : undefined;
-      return `<line x1="${x + 2}" y1="${cy}" x2="${x + 22}" y2="${cy}" stroke="${stroke}" stroke-width="2" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
-    }
-    case 'elementShape': {
-      const c = `fill="none" stroke="${grey}" stroke-width="1.5"`;
-      const mx = x + 12;
-      if (entry.value === 'circle') return `<circle cx="${mx}" cy="${cy}" r="6" ${c}/>`;
-      if (entry.value === 'square') return `<rect x="${mx - 6}" y="${cy - 6}" width="12" height="12" ${c}/>`;
-      if (entry.value === 'rectangle') return `<rect x="${mx - 7}" y="${cy - 4}" width="14" height="8" ${c}/>`;
-      if (entry.value === 'diamond') return `<polygon points="${mx},${cy - 7} ${mx + 7},${cy} ${mx},${cy + 7} ${mx - 7},${cy}" ${c}/>`;
-      return `<polygon points="${mx - 4},${cy - 6} ${mx + 4},${cy - 6} ${mx + 7},${cy} ${mx + 4},${cy + 6} ${mx - 4},${cy + 6} ${mx - 7},${cy}" ${c}/>`;
-    }
+  if (entry.target === 'link') {
+    const stroke = entry.color ? resolveColor(entry.color) : grey;
+    const dash = entry.style ? getStrokeDasharray(entry.style, 2) : undefined;
+    return `<line x1="${x + 2}" y1="${cy}" x2="${x + 22}" y2="${cy}" stroke="${stroke}" stroke-width="2" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+  }
+  if (!entry.shape) {
+    return `<rect x="${x + 6}" y="${cy - 6}" width="12" height="12" rx="2" fill="${resolveColor(entry.color ?? '')}" stroke="#d6d3d1"/>`;
+  }
+  const c = `fill="${entry.color ? resolveColor(entry.color) : 'none'}" stroke="${grey}" stroke-width="1.25"`;
+  const mx = x + 12;
+  switch (entry.shape) {
+    case 'circle': return `<circle cx="${mx}" cy="${cy}" r="6" ${c}/>`;
+    case 'square': return `<rect x="${mx - 6}" y="${cy - 6}" width="12" height="12" ${c}/>`;
+    case 'rectangle': return `<rect x="${mx - 7}" y="${cy - 4}" width="14" height="8" ${c}/>`;
+    case 'diamond': return `<polygon points="${mx},${cy - 7} ${mx + 7},${cy} ${mx},${cy + 7} ${mx - 7},${cy}" ${c}/>`;
+    default: return `<polygon points="${mx - 4},${cy - 6} ${mx + 4},${cy - 6} ${mx + 7},${cy} ${mx + 4},${cy + 6} ${mx - 4},${cy + 6} ${mx - 7},${cy}" ${c}/>`;
   }
 }
 

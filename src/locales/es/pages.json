@@ -343,18 +343,17 @@
     "readOnlyLinkBanner": "Solo lectura",
     "legend": {
       "title": "Leyenda",
-      "edit": "Editar",
-      "done": "Terminar",
       "hide": "Ocultar leyenda",
       "labelPlaceholder": "Significado",
       "remove": "Quitar",
       "kind": {
-        "elementColor": "Color de elemento",
-        "elementShape": "Forma de elemento",
-        "linkColor": "Color de enlace",
-        "linkStyle": "Estilo de enlace"
+        "element": "Elemento",
+        "link": "Enlace"
       },
-      "fromTags": "Añadir desde las etiquetas ({{count}})"
+      "fromTags": "Añadir desde las etiquetas ({{count}})",
+      "dropColor": "Quitar el color",
+      "dropShape": "Quitar la forma",
+      "dropStyle": "Quitar el estilo"
     }
   },
   "map": {

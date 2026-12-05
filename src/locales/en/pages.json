@@ -343,18 +343,17 @@
     "readOnlyLinkBanner": "Read-only",
     "legend": {
       "title": "Legend",
-      "edit": "Edit",
-      "done": "Done",
       "hide": "Hide legend",
       "labelPlaceholder": "Meaning",
       "remove": "Remove",
       "kind": {
-        "elementColor": "Element colour",
-        "elementShape": "Element shape",
-        "linkColor": "Link colour",
-        "linkStyle": "Link style"
+        "element": "Element",
+        "link": "Link"
       },
-      "fromTags": "Add from tags ({{count}})"
+      "fromTags": "Add from tags ({{count}})",
+      "dropColor": "Drop the colour",
+      "dropShape": "Drop the shape",
+      "dropStyle": "Drop the style"
     }
   },
   "map": {

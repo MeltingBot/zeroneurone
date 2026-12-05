@@ -21,7 +21,8 @@
       "properties": "Eigenschappen",
       "retention": "Bewaring",
       "evaluation": "Beoordeling van informatie",
-      "options": "Opties"
+      "options": "Opties",
+      "legend": "Legenda"
     },
     "labels": {
       "name": "Naam",

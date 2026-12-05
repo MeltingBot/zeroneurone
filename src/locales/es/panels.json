@@ -21,7 +21,8 @@
       "properties": "Propiedades",
       "retention": "Retención",
       "evaluation": "Evaluación de la información",
-      "options": "Opciones"
+      "options": "Opciones",
+      "legend": "Leyenda"
     },
     "labels": {
       "name": "Nombre",

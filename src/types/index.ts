@@ -344,14 +344,19 @@ export interface Dossier {
   legend?: LegendEntry[];
 }
 
-/** Which visual a legend entry explains */
-export type LegendKind = 'elementColor' | 'elementShape' | 'linkColor' | 'linkStyle';
-
-/** One legend line: a visual as stored on elements or links, and its meaning */
+/**
+ * One legend line: a visual of elements (colour and/or shape) or of links
+ * (colour and/or style), as stored on them, and its meaning. A part left out
+ * means any: a colour alone stands for that colour whatever the shape.
+ */
 export interface LegendEntry {
-  kind: LegendKind;
-  /** Colour (hex or theme variable), ElementShape or LinkStyle */
-  value: string;
+  target: 'element' | 'link';
+  /** Hex or theme variable */
+  color?: string;
+  /** Elements only */
+  shape?: ElementShape;
+  /** Links only */
+  style?: LinkStyle;
   label: string;
 }
 

@@ -1,26 +1,30 @@
-import type { Element, ElementShape, LegendEntry, LegendKind, Link, LinkStyle, TagSet } from '../types';
+import type { Element, ElementShape, LegendEntry, Link, LinkStyle, TagSet } from '../types';
 
 export const LEGEND_MAX_ENTRIES = 50;
 export const LEGEND_MAX_LABEL = 80;
 
-const KINDS: readonly LegendKind[] = ['elementColor', 'elementShape', 'linkColor', 'linkStyle'];
 const SHAPES: readonly ElementShape[] = ['circle', 'square', 'diamond', 'rectangle', 'hexagon'];
 const LINK_STYLES: readonly LinkStyle[] = ['solid', 'dashed', 'dotted'];
 
-/** Identity of a legend entry: one line per visual */
-export function legendKey(entry: Pick<LegendEntry, 'kind' | 'value'>): string {
-  return `${entry.kind}:${entry.value}`;
+/** Identity of a legend entry: one line per visual (combination) */
+export function legendKey(entry: Pick<LegendEntry, 'target' | 'color' | 'shape' | 'style'>): string {
+  return `${entry.target}|${entry.color ?? ''}|${entry.shape ?? entry.style ?? ''}`;
 }
 
 function isLegendEntry(value: unknown): value is LegendEntry {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  if (!KINDS.includes(v.kind as LegendKind)) return false;
-  if (typeof v.value !== 'string' || v.value.length === 0 || v.value.length > 200) return false;
+  if (v.target !== 'element' && v.target !== 'link') return false;
   if (typeof v.label !== 'string' || v.label.length > LEGEND_MAX_LABEL) return false;
-  if (v.kind === 'elementShape') return SHAPES.includes(v.value as ElementShape);
-  if (v.kind === 'linkStyle') return LINK_STYLES.includes(v.value as LinkStyle);
-  return true;
+  if (v.color !== undefined && (typeof v.color !== 'string' || v.color.length === 0 || v.color.length > 200)) return false;
+  if (v.target === 'element') {
+    if (v.style !== undefined) return false;
+    if (v.shape !== undefined && !SHAPES.includes(v.shape as ElementShape)) return false;
+    return v.color !== undefined || v.shape !== undefined;
+  }
+  if (v.shape !== undefined) return false;
+  if (v.style !== undefined && !LINK_STYLES.includes(v.style as LinkStyle)) return false;
+  return v.color !== undefined || v.style !== undefined;
 }
 
 /** A legend as read from the Y.Doc meta map or an imported archive (untrusted shape) */
@@ -30,12 +34,21 @@ export function isLegend(value: unknown): value is LegendEntry[] {
   return new Set(value.map(legendKey)).size === value.length;
 }
 
-/** A visual used in the dossier, with how many elements or links carry it */
+/** The same entry without one of its visuals; null when nothing would be left */
+export function withoutPart(entry: LegendEntry, part: 'color' | 'shape' | 'style'): LegendEntry | null {
+  const { [part]: _, ...rest } = entry;
+  const next = rest as LegendEntry;
+  return next.color !== undefined || next.shape !== undefined || next.style !== undefined ? next : null;
+}
+
+/** A visual (combination) in use, with how many elements or links carry it */
 export interface LegendCandidate {
-  kind: LegendKind;
-  value: string;
+  target: 'element' | 'link';
+  color?: string;
+  shape?: ElementShape;
+  style?: LinkStyle;
   count: number;
-  /** Name of the tag whose default visual this is, on the elements that carry it */
+  /** Name of the tag whose default visual this is */
   tagLabel?: string;
 }
 
@@ -44,51 +57,61 @@ const sameValue = (a: string | null | undefined, b: string | null | undefined) =
   !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
- * Visuals used in the dossier, most used first within each kind. Groups and
- * annotations are left out: their colour frames or notes, it does not code
- * anything. Solid links are left out too, being the usual line.
+ * Visuals in use, most used first, elements before links: each element's
+ * colour + shape, each link's colour + style (a solid line, the usual one,
+ * leaves the style out). Groups and annotations are left out: their colour
+ * frames or notes, it does not code anything.
+ *
+ * Tags with a default visual carried by elements that show it add their own
+ * line, with only the parts the tag sets (a colour alone if it sets no shape),
+ * named after the tag.
  */
 export function collectLegendCandidates(elements: Element[], links: Link[], tagSets: Iterable<TagSet> = []): LegendCandidate[] {
-  const counts = new Map<string, LegendCandidate>();
+  const found = new Map<string, LegendCandidate>();
+  const add = (entry: Omit<LegendCandidate, 'count'>) => {
+    const key = legendKey(entry);
+    const known = found.get(key);
+    if (known) known.count++;
+    else found.set(key, { ...entry, count: 1 });
+  };
   const families = new Map<string, TagSet>();
-  for (const ts of tagSets) families.set(tagKey(ts.name), ts);
-  // Per visual, how many elements carry a tag whose default visual it is
-  const votes = new Map<string, Map<string, number>>();
-  const vote = (kind: LegendKind, value: string, name: string) => {
-    const key = legendKey({ kind, value });
-    const byName = votes.get(key) ?? new Map<string, number>();
-    byName.set(name, (byName.get(name) ?? 0) + 1);
-    votes.set(key, byName);
-  };
-  const add = (kind: LegendKind, value: string | null | undefined) => {
-    if (!value) return;
-    const key = legendKey({ kind, value });
-    const found = counts.get(key);
-    if (found) found.count++;
-    else counts.set(key, { kind, value, count: 1 });
-  };
+  for (const ts of tagSets) {
+    if (ts.defaultVisual.color || ts.defaultVisual.shape) families.set(tagKey(ts.name), ts);
+  }
+  const fromTags = new Map<string, LegendCandidate>();
+
   for (const el of elements) {
     if (el.isGroup || el.isAnnotation) continue;
-    add('elementColor', el.visual?.color);
-    add('elementShape', el.visual?.shape);
+    const color = el.visual?.color || undefined;
+    const shape = el.visual?.shape || undefined;
+    if (color || shape) add({ target: 'element', color, shape });
     for (const tag of el.tags ?? []) {
       const ts = families.get(tagKey(tag));
       if (!ts) continue;
-      if (sameValue(ts.defaultVisual.color, el.visual?.color)) vote('elementColor', el.visual.color, ts.name);
-      if (sameValue(ts.defaultVisual.shape, el.visual?.shape)) vote('elementShape', el.visual.shape, ts.name);
+      const { color: tsColor, shape: tsShape } = ts.defaultVisual;
+      if (tsColor && !sameValue(tsColor, color)) continue;
+      if (tsShape && tsShape !== shape) continue;
+      const entry = { target: 'element' as const, color: tsColor ? color : undefined, shape: tsShape ?? undefined };
+      const key = legendKey(entry);
+      const known = fromTags.get(key);
+      if (known) known.count++;
+      else fromTags.set(key, { ...entry, count: 1, tagLabel: ts.name.slice(0, LEGEND_MAX_LABEL) });
     }
   }
-  for (const [key, byName] of votes) {
-    const best = [...byName].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
-    const candidate = counts.get(key);
-    if (candidate && best) candidate.tagLabel = best[0].slice(0, LEGEND_MAX_LABEL);
-  }
   for (const link of links) {
-    add('linkColor', link.visual?.color);
-    if (link.visual?.style && link.visual.style !== 'solid') add('linkStyle', link.visual.style);
+    const color = link.visual?.color || undefined;
+    const style = link.visual?.style && link.visual.style !== 'solid' ? link.visual.style : undefined;
+    if (color || style) add({ target: 'link', color, style });
   }
-  return [...counts.values()].sort((a, b) =>
-    KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || b.count - a.count);
+
+  // A tag line that is also a combination in use names it
+  for (const [key, tagged] of fromTags) {
+    const known = found.get(key);
+    if (known) known.tagLabel = tagged.tagLabel;
+    else found.set(key, tagged);
+  }
+  return [...found.values()].sort((a, b) =>
+    (a.target === b.target ? 0 : a.target === 'element' ? -1 : 1) || b.count - a.count);
 }
 
 /** Entries of `incoming` whose visual `current` does not have yet, appended within the limit */

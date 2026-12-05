@@ -1,74 +1,85 @@
 import { describe, it, expect } from 'vitest';
 import type { Element, LegendEntry, Link, TagSet } from '../types';
-import { collectLegendCandidates, isLegend, LEGEND_MAX_ENTRIES, mergeLegend } from './legend';
+import { collectLegendCandidates, isLegend, LEGEND_MAX_ENTRIES, mergeLegend, withoutPart } from './legend';
 import { buildSVGExport } from '../services/svgExportService';
 
 const el = (color: string, shape = 'circle', over: Record<string, unknown> = {}) =>
   ({ id: Math.random().toString(), position: { x: 0, y: 0 }, label: 'A', visual: { color, shape }, ...over }) as unknown as Element;
 const lk = (color: string, style = 'solid') => ({ visual: { color, style } }) as unknown as Link;
+const family = (name: string, color: string | null, shape: string | null = null) =>
+  ({ name, defaultVisual: { color, shape, icon: null } }) as unknown as TagSet;
 
 describe('isLegend', () => {
-  it('accepts a well-formed legend', () => {
-    expect(isLegend([{ kind: 'elementColor', value: '#ff0000', label: 'Suspect' }, { kind: 'linkStyle', value: 'dashed', label: 'Supposé' }])).toBe(true);
+  it('accepts combined and single visuals', () => {
+    expect(isLegend([
+      { target: 'element', color: '#ff0000', shape: 'circle', label: 'Suspect' },
+      { target: 'element', color: '#00ff00', label: 'Témoin' },
+      { target: 'link', style: 'dashed', label: 'Supposé' },
+    ])).toBe(true);
   });
 
-  it('refuses unknown kinds, shapes and styles, duplicates and oversize', () => {
-    expect(isLegend([{ kind: 'nodeIcon', value: 'x', label: '' }])).toBe(false);
-    expect(isLegend([{ kind: 'elementShape', value: 'star', label: '' }])).toBe(false);
-    expect(isLegend([{ kind: 'linkStyle', value: 'wavy', label: '' }])).toBe(false);
-    expect(isLegend([{ kind: 'linkColor', value: '#000', label: 'a' }, { kind: 'linkColor', value: '#000', label: 'b' }])).toBe(false);
-    expect(isLegend([{ kind: 'linkColor', value: '#000', label: 'x'.repeat(81) }])).toBe(false);
+  it('refuses parts that do not fit the target, empty visuals, duplicates and oversize', () => {
+    expect(isLegend([{ target: 'node', color: '#000', label: '' }])).toBe(false);
+    expect(isLegend([{ target: 'element', shape: 'star', label: '' }])).toBe(false);
+    expect(isLegend([{ target: 'element', style: 'dashed', label: '' }])).toBe(false);
+    expect(isLegend([{ target: 'link', shape: 'circle', label: '' }])).toBe(false);
+    expect(isLegend([{ target: 'link', label: 'nothing' }])).toBe(false);
+    expect(isLegend([{ target: 'link', color: '#000', label: 'a' }, { target: 'link', color: '#000', label: 'b' }])).toBe(false);
+    expect(isLegend([{ target: 'link', color: '#000', label: 'x'.repeat(81) }])).toBe(false);
     expect(isLegend('legend')).toBe(false);
   });
 });
 
-describe('collectLegendCandidates', () => {
-  it('counts the visuals in use, leaving out groups, annotations and solid links', () => {
-    const candidates = collectLegendCandidates(
-      [el('#f00'), el('#f00', 'square'), el('#0f0'), el('#00f', 'circle', { isGroup: true }), el('#ff0', 'circle', { isAnnotation: true })],
-      [lk('#333'), lk('#333', 'dashed')],
-    );
-    expect(candidates).toEqual([
-      { kind: 'elementColor', value: '#f00', count: 2 },
-      { kind: 'elementColor', value: '#0f0', count: 1 },
-      { kind: 'elementShape', value: 'circle', count: 2 },
-      { kind: 'elementShape', value: 'square', count: 1 },
-      { kind: 'linkColor', value: '#333', count: 2 },
-      { kind: 'linkStyle', value: 'dashed', count: 1 },
-    ]);
+describe('withoutPart', () => {
+  it('leaves out a part, never the last one', () => {
+    const entry: LegendEntry = { target: 'element', color: '#f00', shape: 'circle', label: 'Suspect' };
+    expect(withoutPart(entry, 'shape')).toEqual({ target: 'element', color: '#f00', label: 'Suspect' });
+    expect(withoutPart({ target: 'element', color: '#f00', label: '' }, 'color')).toBeNull();
   });
 });
 
-describe('collectLegendCandidates with tags', () => {
-  const family = (name: string, color: string | null, shape: string | null = null) =>
-    ({ name, defaultVisual: { color, shape, icon: null } }) as unknown as TagSet;
-
-  it('names a visual after the tag whose default visual it is', () => {
+describe('collectLegendCandidates', () => {
+  it('proposes the combinations in use, leaving out groups, annotations and the solid style', () => {
     const candidates = collectLegendCandidates(
-      [el('#F00', 'circle', { tags: ['suspect'] }), el('#f00', 'circle', { tags: ['Suspect', 'témoin'] }), el('#0f0', 'diamond', { tags: ['Lieu'] }), el('#00f', 'circle', { tags: ['Suspect'] })],
-      [],
-      [family('Suspect', '#f00'), family('Témoin', '#f00'), family('Lieu', '#ff0', 'diamond')],
+      [el('#f00'), el('#f00'), el('#f00', 'square'), el('#00f', 'circle', { isGroup: true }), el('#ff0', 'circle', { isAnnotation: true })],
+      [lk('#333'), lk('#333', 'dashed')],
     );
-    const label = (kind: string, value: string) => candidates.find((c) => c.kind === kind && c.value === value)?.tagLabel;
-    expect(label('elementColor', '#F00')).toBe('Suspect');
-    expect(label('elementColor', '#0f0')).toBeUndefined();
-    expect(label('elementColor', '#00f')).toBeUndefined();
-    expect(label('elementShape', 'diamond')).toBe('Lieu');
+    expect(candidates).toEqual([
+      { target: 'element', color: '#f00', shape: 'circle', count: 2 },
+      { target: 'element', color: '#f00', shape: 'square', count: 1 },
+      { target: 'link', color: '#333', style: undefined, count: 1 },
+      { target: 'link', color: '#333', style: 'dashed', count: 1 },
+    ]);
+  });
+
+  it('adds a line per tag visual, with only the parts the tag sets, named after it', () => {
+    const candidates = collectLegendCandidates(
+      [el('#f00', 'circle', { tags: ['suspect'] }), el('#f00', 'square', { tags: ['Suspect'] }), el('#0f0', 'diamond', { tags: ['Lieu'] }), el('#00f', 'circle', { tags: ['Suspect'] })],
+      [],
+      [family('Suspect', '#F00'), family('Lieu', '#0f0', 'diamond')],
+    );
+    // Colour alone (the tag sets no shape), on the two red elements
+    expect(candidates).toContainEqual({ target: 'element', color: '#f00', shape: undefined, count: 2, tagLabel: 'Suspect' });
+    // Combination in use, named after the tag that sets both
+    expect(candidates).toContainEqual({ target: 'element', color: '#0f0', shape: 'diamond', count: 1, tagLabel: 'Lieu' });
+    // The blue element does not show the tag's colour
+    expect(candidates.find((c) => c.color === '#00f')?.tagLabel).toBeUndefined();
   });
 });
 
 describe('mergeLegend', () => {
   it('keeps the current meaning of a visual and adds the others', () => {
-    const current: LegendEntry[] = [{ kind: 'elementColor', value: '#f00', label: 'Mine' }];
+    const current: LegendEntry[] = [{ target: 'element', color: '#f00', label: 'Mine' }];
     const merged = mergeLegend(current, [
-      { kind: 'elementColor', value: '#f00', label: 'Theirs' },
-      { kind: 'linkStyle', value: 'dotted', label: 'Rumour' },
+      { target: 'element', color: '#f00', label: 'Theirs' },
+      { target: 'element', color: '#f00', shape: 'circle', label: 'Combined' },
+      { target: 'link', style: 'dotted', label: 'Rumour' },
     ]);
-    expect(merged.map((e) => e.label)).toEqual(['Mine', 'Rumour']);
+    expect(merged.map((e) => e.label)).toEqual(['Mine', 'Combined', 'Rumour']);
   });
 
   it('stays within the limit', () => {
-    const many = Array.from({ length: LEGEND_MAX_ENTRIES + 5 }, (_, i) => ({ kind: 'linkColor' as const, value: `#${i}`, label: '' }));
+    const many = Array.from({ length: LEGEND_MAX_ENTRIES + 5 }, (_, i) => ({ target: 'link' as const, color: `#${i}`, label: '' }));
     expect(mergeLegend([], many)).toHaveLength(LEGEND_MAX_ENTRIES);
   });
 });
@@ -77,15 +88,16 @@ describe('legend in the SVG export', () => {
   const nodes = [el('#ff8800')];
   const settings = { linkAnchorMode: 'auto', linkCurveMode: 'straight' } as const;
 
-  it('draws the labelled entries under the graph, escaped', () => {
+  it('draws the labelled entries under the graph, escaped, a shape filled with its colour', () => {
     const svg = buildSVGExport(nodes, [], {
       ...settings,
       legend: { title: 'Légende', entries: [
-        { kind: 'elementColor', value: '#ff8800', label: '<b>Cible</b>' },
-        { kind: 'linkStyle', value: 'dashed', label: '' },
+        { target: 'element', color: '#123456', shape: 'circle', label: '<b>Cible</b>' },
+        { target: 'link', style: 'dashed', label: '' },
       ] },
     });
     expect(svg).toContain('<g id="legend">');
+    expect(svg).toMatch(/<circle [^>]*fill="#123456"/);
     expect(svg).toContain('&lt;b&gt;Cible&lt;/b&gt;');
     expect(svg).not.toContain('<b>');
     expect(svg.match(/<line /g)).toBeNull();
@@ -94,7 +106,7 @@ describe('legend in the SVG export', () => {
   });
 
   it('draws nothing when no entry has a label', () => {
-    const svg = buildSVGExport(nodes, [], { ...settings, legend: { title: 'Légende', entries: [{ kind: 'linkColor', value: '#000', label: '' }] } });
+    const svg = buildSVGExport(nodes, [], { ...settings, legend: { title: 'Légende', entries: [{ target: 'link', color: '#000', label: '' }] } });
     expect(svg).not.toContain('id="legend"');
   });
 });

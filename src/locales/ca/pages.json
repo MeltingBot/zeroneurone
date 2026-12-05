@@ -343,18 +343,17 @@
     "readOnlyLinkBanner": "Només lectura",
     "legend": {
       "title": "Llegenda",
-      "edit": "Edita",
-      "done": "Fet",
       "hide": "Amaga la llegenda",
       "labelPlaceholder": "Significat",
       "remove": "Treu",
       "kind": {
-        "elementColor": "Color d'element",
-        "elementShape": "Forma d'element",
-        "linkColor": "Color d'enllaç",
-        "linkStyle": "Estil d'enllaç"
+        "element": "Element",
+        "link": "Enllaç"
       },
-      "fromTags": "Afegeix des de les etiquetes ({{count}})"
+      "fromTags": "Afegeix des de les etiquetes ({{count}})",
+      "dropColor": "Treu el color",
+      "dropShape": "Treu la forma",
+      "dropStyle": "Treu l'estil"
     }
   },
   "map": {

@@ -343,18 +343,17 @@
     "readOnlyLinkBanner": "Alleen lezen",
     "legend": {
       "title": "Legenda",
-      "edit": "Bewerken",
-      "done": "Klaar",
       "hide": "Legenda verbergen",
       "labelPlaceholder": "Betekenis",
       "remove": "Verwijderen",
       "kind": {
-        "elementColor": "Elementkleur",
-        "elementShape": "Elementvorm",
-        "linkColor": "Koppelingskleur",
-        "linkStyle": "Koppelingsstijl"
+        "element": "Element",
+        "link": "Koppeling"
       },
-      "fromTags": "Toevoegen uit tags ({{count}})"
+      "fromTags": "Toevoegen uit tags ({{count}})",
+      "dropColor": "Kleur weglaten",
+      "dropShape": "Vorm weglaten",
+      "dropStyle": "Stijl weglaten"
     }
   },
   "map": {

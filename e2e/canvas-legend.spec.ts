@@ -11,7 +11,7 @@ async function openDossierWithLegend(page: Page) {
   await waitForAppLoad(page);
   const data = JSON.parse(buildLargeDossierJson(10));
   // Swatch colour absent from the graph, to find it in the exported image
-  data.dossier = { options: { showLegend: true }, legend: [{ kind: 'elementColor', value: '#0000ff', label: 'Suspect' }] };
+  data.dossier = { options: { showLegend: true }, legend: [{ target: 'element', color: '#0000ff', label: 'Suspect' }] };
   const file = join(mkdtempSync(join(tmpdir(), 'zn-')), 'legend.json');
   writeFileSync(file, JSON.stringify(data));
   await page.click('[data-testid="import-button"]');
@@ -42,14 +42,13 @@ test('dossier legend: import, edit from the visuals in use, exports', async ({ p
   const canvas = page.locator('[data-report-capture="canvas"]');
   await expect(canvas.getByText('Suspect')).toBeVisible();
 
-  // Add a visual in use and give it a meaning
-  await canvas.getByTitle('Edit', { exact: true }).click();
-  await expect(canvas.getByRole('button', { name: /Element colour/ }).first()).toBeVisible();
-  await canvas.getByRole('button', { name: /Element colour/ }).first().click();
-  const input = canvas.getByPlaceholder('Meaning').last();
+  // Edited in the dossier detail: add a visual in use and give it a meaning
+  const section = page.locator('button', { hasText: 'Legend' }).locator('..');
+  await section.locator('button', { hasText: 'Legend' }).click();
+  await section.getByRole('button', { name: /^Element/ }).first().click();
+  const input = section.getByPlaceholder('Meaning').last();
   // Typing in the legend does not reach the canvas shortcuts (view keys, delete)
   const nodes = await page.locator('.react-flow__node').count();
-  await page.locator('.react-flow__node').first().click();
   await input.click();
   await input.pressSequentially('Zone 2x');
   await input.press('Backspace');
@@ -57,7 +56,6 @@ test('dossier legend: import, edit from the visuals in use, exports', async ({ p
   await expect(input).toHaveValue('Zone 2');
   await input.fill('Witness');
   await input.press('Enter');
-  await canvas.getByTitle('Done', { exact: true }).click();
   await expect(canvas.getByText('Witness')).toBeVisible();
 
   // Stored with the dossier
