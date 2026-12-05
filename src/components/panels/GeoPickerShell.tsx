@@ -1,10 +1,10 @@
 /** Shared dialog frame of GeoPicker and GeoRadiusPicker: title, place search, map, footer */
 
-import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Search, Check } from 'lucide-react';
-import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { geocodePlace } from '../../utils/geocode';
+import { DialogFrame } from '../common/DialogFrame';
 
 interface GeoPickerShellProps {
   title: string;
@@ -19,8 +19,6 @@ interface GeoPickerShellProps {
 /** Dialog frame: title, place search, map, footer. */
 export function GeoPickerShell({ title, onCancel, mapContainerRef, onPlaceFound, initialQuery, footer }: GeoPickerShellProps) {
   const { t } = useTranslation('panels');
-  const dialogRef = useRef<HTMLDivElement>(null);
-  useDialogA11y(true, dialogRef, onCancel);
 
   const [searchQuery, setSearchQuery] = useState(initialQuery ?? '');
   const [isSearching, setIsSearching] = useState(false);
@@ -43,56 +41,54 @@ export function GeoPickerShell({ title, onCancel, mapContainerRef, onPlaceFound,
   };
 
   return (
-    <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/50">
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="bg-bg-primary border border-border-default sketchy-border-soft modal-shadow w-[90vw] max-w-2xl h-[80vh] max-h-[600px] flex flex-col"
-      >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border-default">
-          <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
+    <DialogFrame
+      onClose={onCancel}
+      layer="z-[1100]"
+      closeOnBackdrop={false}
+      label={title}
+      className="bg-bg-primary border border-border-default sketchy-border-soft modal-shadow w-[90vw] max-w-2xl h-[80vh] max-h-[600px] flex flex-col"
+    >
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border-default">
+        <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
+        <button
+          onClick={onCancel}
+          aria-label={t('common:actions.close')}
+          className="p-1 hover:bg-bg-tertiary rounded transition-colors"
+        >
+          <X size={18} className="text-text-secondary" />
+        </button>
+      </div>
+
+      <div className="px-4 py-2 border-b border-border-default">
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); handleSearch(); }
+            }}
+            placeholder={t('detail.geoPicker.searchPlaceholder')}
+            className="flex-1 px-3 py-2 text-sm bg-bg-secondary border border-border-default sketchy-border focus:outline-none focus:border-accent input-focus-glow text-text-primary placeholder:text-text-tertiary"
+          />
           <button
-            onClick={onCancel}
-            aria-label={t('common:actions.close')}
-            className="p-1 hover:bg-bg-tertiary rounded transition-colors"
+            onClick={handleSearch}
+            disabled={isSearching || !searchQuery.trim()}
+            className="px-3 py-2 bg-accent text-white text-sm font-medium sketchy-border hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1"
           >
-            <X size={18} className="text-text-secondary" />
+            <Search size={14} />
+            {isSearching ? '...' : t('detail.geoPicker.search')}
           </button>
         </div>
-
-        <div className="px-4 py-2 border-b border-border-default">
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') { e.preventDefault(); handleSearch(); }
-              }}
-              placeholder={t('detail.geoPicker.searchPlaceholder')}
-              className="flex-1 px-3 py-2 text-sm bg-bg-secondary border border-border-default sketchy-border focus:outline-none focus:border-accent input-focus-glow text-text-primary placeholder:text-text-tertiary"
-            />
-            <button
-              onClick={handleSearch}
-              disabled={isSearching || !searchQuery.trim()}
-              className="px-3 py-2 bg-accent text-white text-sm font-medium sketchy-border hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1"
-            >
-              <Search size={14} />
-              {isSearching ? '...' : t('detail.geoPicker.search')}
-            </button>
-          </div>
-          {searchError && <p className="text-xs text-error mt-1">{searchError}</p>}
-        </div>
-
-        <div ref={mapContainerRef} className="flex-1" />
-
-        <div className="px-4 py-3 border-t border-border-default flex items-center justify-between gap-3">
-          {footer}
-        </div>
+        {searchError && <p className="text-xs text-error mt-1">{searchError}</p>}
       </div>
-    </div>
+
+      <div ref={mapContainerRef} className="flex-1" />
+
+      <div className="px-4 py-3 border-t border-border-default flex items-center justify-between gap-3">
+        {footer}
+      </div>
+    </DialogFrame>
   );
 }
 

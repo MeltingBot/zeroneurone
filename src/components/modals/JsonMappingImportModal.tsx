@@ -61,7 +61,7 @@ import { JsonMappingManagerModal } from './JsonMappingManagerModal';
 import { TagCombobox } from './TagCombobox';
 import { TimeZoneButton } from '../common/TimeZoneButton';
 import { JsonTablesDiagram, type DiagramTable } from './JsonTablesDiagram';
-import { useDialogA11y } from '../../hooks/useDialogA11y';
+import { DialogFrame } from '../common/DialogFrame';
 import { useSpreadsheetToCsv } from '../../hooks/useSpreadsheetToCsv';
 import { csvToRecords, detectCSVDelimiter, stripBom, CSV_DELIMITERS } from '../../utils/csv';
 
@@ -1498,9 +1498,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     fieldSig, mapping, childMappings, labelTemplate, tagName, filters, filterMode, maxImport, mergeField, eventMapping, linkMapping, importSource,
     attachExisting]);
 
-  const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  useDialogA11y(isOpen, dialogRef, handleClose);
 
   if (!isOpen) return null;
 
@@ -1517,659 +1515,658 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
 
   return (
     <>
-    <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/40">
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-testid="json-mapping-modal"
-        className={`bg-bg-primary border border-border-default sketchy-border-soft modal-shadow w-[92vw] ${showAttach ? 'max-w-5xl' : 'max-w-4xl'} max-h-[88vh] flex flex-col`}
-      >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border-default">
-          <div className="flex items-center gap-2">
-            <FileJson size={16} className="text-text-secondary" />
-            <h2 id={titleId} className="text-sm font-semibold text-text-primary">{t('importJsonMapping.title')}</h2>
-          </div>
-          <button onClick={handleClose} aria-label={t('common:actions.close')} className="p-1 hover:bg-bg-tertiary rounded transition-colors">
-            <X size={18} className="text-text-secondary" />
-          </button>
+    <DialogFrame
+      onClose={handleClose}
+      layer="z-[1100]"
+      backdrop="bg-black/40"
+      closeOnBackdrop={false}
+      labelledBy={titleId}
+      testId="json-mapping-modal"
+      className={`bg-bg-primary border border-border-default sketchy-border-soft modal-shadow w-[92vw] ${showAttach ? 'max-w-5xl' : 'max-w-4xl'} max-h-[88vh] flex flex-col`}
+    >
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border-default">
+        <div className="flex items-center gap-2">
+          <FileJson size={16} className="text-text-secondary" />
+          <h2 id={titleId} className="text-sm font-semibold text-text-primary">{t('importJsonMapping.title')}</h2>
         </div>
+        <button onClick={handleClose} aria-label={t('common:actions.close')} className="p-1 hover:bg-bg-tertiary rounded transition-colors">
+          <X size={18} className="text-text-secondary" />
+        </button>
+      </div>
 
-        <div className="p-4 overflow-y-auto flex-1 space-y-4">
-          {/* JSON input */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.pasteLabel')}</label>
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="text-xs text-text-secondary hover:text-accent"
-              >
-                {t('importJsonMapping.orFile')}
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json,.txt,.csv,text/csv,.tsv,.xlsx,.xlsm,.ods"
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }}
-                className="hidden"
-              />
-            </div>
-            {(loadedInfo || (rawHidden && parsed != null)) && (
-              <div className="flex items-center gap-3 px-2 py-1.5 text-xs bg-bg-secondary border border-border-default rounded" data-testid="json-mapping-raw-folded">
-                <span className="flex-1 text-text-secondary truncate">
-                  <FileJson size={12} className="inline mr-1 text-text-tertiary" />
-                  {loadedInfo ?? `${contentFile ?? t('importJsonMapping.pastedText')} — ${formatBytes(text.length, i18n.language)}`}
-                </span>
-                {!loadedInfo && (
-                  <button onClick={() => setRawHidden(false)} data-testid="json-mapping-raw-show" className="text-text-tertiary hover:text-text-secondary shrink-0">{t('importJsonMapping.showRaw')}</button>
-                )}
-                <button onClick={() => { setText(''); setParsed(null); setLoadedInfo(null); setRawHidden(false); setContentFile(undefined); setFromCsv(false); rawRef.current = ''; }} className="text-text-tertiary hover:text-text-secondary shrink-0">{t('importJsonMapping.clear')}</button>
-              </div>
-            )}
-            {fromCsv && (text.trim() !== '' || loadedInfo) && (
-              <div className="flex items-center gap-2">
-                <label htmlFor={`${titleId}-delim`} className="text-xs font-medium text-text-secondary">{t('importJsonMapping.delimiter')}</label>
-                <select
-                  id={`${titleId}-delim`}
-                  value={delimChoice}
-                  data-testid="json-mapping-delimiter"
-                  onChange={(e) => changeDelimiter(e.target.value as typeof delimChoice, customDelim)}
-                  className="px-2 py-1 text-xs rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent"
-                >
-                  <option value="auto">{t('importJsonMapping.delimiterAuto', { detected: delimLabel(detectedDelim) })}</option>
-                  {CSV_DELIMITERS.map((d) => <option key={d} value={d}>{delimLabel(d)}</option>)}
-                  <option value="custom">{t('importJsonMapping.delimiterOther')}</option>
-                </select>
-                {delimChoice === 'custom' && (
-                  <input
-                    value={customDelim}
-                    maxLength={1}
-                    autoFocus
-                    aria-label={t('importJsonMapping.delimiterOther')}
-                    data-testid="json-mapping-delimiter-custom"
-                    // A quote or a line break cannot split fields: they frame cells and rows
-                    onChange={(e) => changeDelimiter('custom', e.target.value.replace(/["\r\n]/g, ''))}
-                    className="w-10 px-2 py-1 text-xs font-mono text-center rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent"
-                  />
-                )}
-              </div>
-            )}
-            {!loadedInfo && (
-              <textarea
-                value={text}
-                onChange={(e) => { setText(e.target.value); parse(e.target.value, contentFile, delimiterOf(delimChoice, customDelim)); }}
-                onPaste={() => setRawHidden(true)}
-                placeholder={t('importJsonMapping.pastePlaceholder')}
-                spellCheck={false}
-                className={`${rawHidden && parsed != null ? 'hidden' : ''} w-full h-28 px-2 py-1.5 text-xs font-mono bg-bg-secondary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary resize-y`}
-              />
-            )}
+      <div className="p-4 overflow-y-auto flex-1 space-y-4">
+        {/* JSON input */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.pasteLabel')}</label>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="text-xs text-text-secondary hover:text-accent"
+            >
+              {t('importJsonMapping.orFile')}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json,.txt,.csv,text/csv,.tsv,.xlsx,.xlsm,.ods"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }}
+              className="hidden"
+            />
           </div>
-
-          {error && (
-            <div className="flex items-center gap-2 p-2 rounded bg-error/10 border border-error/30">
-              <AlertCircle size={14} className="text-error shrink-0" />
-              <span className="text-xs text-error">{error}</span>
+          {(loadedInfo || (rawHidden && parsed != null)) && (
+            <div className="flex items-center gap-3 px-2 py-1.5 text-xs bg-bg-secondary border border-border-default rounded" data-testid="json-mapping-raw-folded">
+              <span className="flex-1 text-text-secondary truncate">
+                <FileJson size={12} className="inline mr-1 text-text-tertiary" />
+                {loadedInfo ?? `${contentFile ?? t('importJsonMapping.pastedText')} — ${formatBytes(text.length, i18n.language)}`}
+              </span>
+              {!loadedInfo && (
+                <button onClick={() => setRawHidden(false)} data-testid="json-mapping-raw-show" className="text-text-tertiary hover:text-text-secondary shrink-0">{t('importJsonMapping.showRaw')}</button>
+              )}
+              <button onClick={() => { setText(''); setParsed(null); setLoadedInfo(null); setRawHidden(false); setContentFile(undefined); setFromCsv(false); rawRef.current = ''; }} className="text-text-tertiary hover:text-text-secondary shrink-0">{t('importJsonMapping.clear')}</button>
             </div>
           )}
+          {fromCsv && (text.trim() !== '' || loadedInfo) && (
+            <div className="flex items-center gap-2">
+              <label htmlFor={`${titleId}-delim`} className="text-xs font-medium text-text-secondary">{t('importJsonMapping.delimiter')}</label>
+              <select
+                id={`${titleId}-delim`}
+                value={delimChoice}
+                data-testid="json-mapping-delimiter"
+                onChange={(e) => changeDelimiter(e.target.value as typeof delimChoice, customDelim)}
+                className="px-2 py-1 text-xs rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent"
+              >
+                <option value="auto">{t('importJsonMapping.delimiterAuto', { detected: delimLabel(detectedDelim) })}</option>
+                {CSV_DELIMITERS.map((d) => <option key={d} value={d}>{delimLabel(d)}</option>)}
+                <option value="custom">{t('importJsonMapping.delimiterOther')}</option>
+              </select>
+              {delimChoice === 'custom' && (
+                <input
+                  value={customDelim}
+                  maxLength={1}
+                  autoFocus
+                  aria-label={t('importJsonMapping.delimiterOther')}
+                  data-testid="json-mapping-delimiter-custom"
+                  // A quote or a line break cannot split fields: they frame cells and rows
+                  onChange={(e) => changeDelimiter('custom', e.target.value.replace(/["\r\n]/g, ''))}
+                  className="w-10 px-2 py-1 text-xs font-mono text-center rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent"
+                />
+              )}
+            </div>
+          )}
+          {!loadedInfo && (
+            <textarea
+              value={text}
+              onChange={(e) => { setText(e.target.value); parse(e.target.value, contentFile, delimiterOf(delimChoice, customDelim)); }}
+              onPaste={() => setRawHidden(true)}
+              placeholder={t('importJsonMapping.pastePlaceholder')}
+              spellCheck={false}
+              className={`${rawHidden && parsed != null ? 'hidden' : ''} w-full h-28 px-2 py-1.5 text-xs font-mono bg-bg-secondary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary resize-y`}
+            />
+          )}
+        </div>
 
-          {records.length > 0 && (
-            <>
-              {/* Templates (save / load / manage) */}
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.template')}</label>
-                <select
-                  value={selectedTemplateId}
-                  data-testid="json-mapping-template"
-                  onChange={(e) => {
-                    const tpl = templates.find((x) => x.id === e.target.value);
-                    setSelectedTemplateId(e.target.value);
-                    if (tpl) applyConfig(tpl.config);
-                  }}
-                  className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+        {error && (
+          <div className="flex items-center gap-2 p-2 rounded bg-error/10 border border-error/30">
+            <AlertCircle size={14} className="text-error shrink-0" />
+            <span className="text-xs text-error">{error}</span>
+          </div>
+        )}
+
+        {records.length > 0 && (
+          <>
+            {/* Templates (save / load / manage) */}
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.template')}</label>
+              <select
+                value={selectedTemplateId}
+                data-testid="json-mapping-template"
+                onChange={(e) => {
+                  const tpl = templates.find((x) => x.id === e.target.value);
+                  setSelectedTemplateId(e.target.value);
+                  if (tpl) applyConfig(tpl.config);
+                }}
+                className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+              >
+                <option value="">{templates.length ? t('importJsonMapping.loadTemplate') : t('importJsonMapping.noTemplates')}</option>
+                {templates.map((tpl) => <option key={tpl.id} value={tpl.id}>{tpl.name}</option>)}
+              </select>
+              {savingName === null ? (
+                <button
+                  onClick={() => (templates.some((x) => x.id === selectedTemplateId) ? handleSaveTemplate(null) : setSavingName(''))}
+                  data-testid="json-mapping-save-template"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs text-text-secondary hover:text-text-primary hover:bg-bg-tertiary rounded border border-border-default"
                 >
-                  <option value="">{templates.length ? t('importJsonMapping.loadTemplate') : t('importJsonMapping.noTemplates')}</option>
-                  {templates.map((tpl) => <option key={tpl.id} value={tpl.id}>{tpl.name}</option>)}
-                </select>
-                {savingName === null ? (
-                  <button
-                    onClick={() => (templates.some((x) => x.id === selectedTemplateId) ? handleSaveTemplate(null) : setSavingName(''))}
-                    data-testid="json-mapping-save-template"
-                    className="inline-flex items-center gap-1 px-2 py-1 text-xs text-text-secondary hover:text-text-primary hover:bg-bg-tertiary rounded border border-border-default"
-                  >
-                    {templateSaved ? <Check size={12} className="text-success" /> : <Save size={12} />} {t('importJsonMapping.saveTemplate')}
-                  </button>
-                ) : (
-                  <span className="inline-flex items-center gap-1">
-                    <input
-                      type="text" value={savingName} autoFocus
-                      data-testid="json-mapping-template-name"
-                      onChange={(e) => setSavingName(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') handleSaveTemplate(savingName); if (e.key === 'Escape') setSavingName(null); }}
-                      placeholder={t('importJsonMapping.templateName')}
-                      className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                    />
-                    <button onClick={() => handleSaveTemplate(savingName)} disabled={!savingName.trim()} className="p-1 text-success hover:bg-bg-tertiary rounded disabled:opacity-40"><Check size={14} /></button>
-                    <button onClick={() => setSavingName(null)} className="p-1 text-text-tertiary hover:bg-bg-tertiary rounded"><X size={14} /></button>
-                  </span>
-                )}
-                <button onClick={() => setManagerOpen(true)} className="inline-flex items-center gap-1 px-2 py-1 text-xs text-text-secondary hover:text-text-primary hover:bg-bg-tertiary rounded border border-border-default">
-                  <FolderOpen size={12} /> {t('importJsonMapping.manage')}
+                  {templateSaved ? <Check size={12} className="text-success" /> : <Save size={12} />} {t('importJsonMapping.saveTemplate')}
                 </button>
-              </div>
-
-              {/* Suggestion banner */}
-              {suggestion && (
-                <div className="flex items-center gap-2 p-2 rounded bg-accent/10 border border-accent/30">
-                  <span className="text-xs text-text-primary flex-1">{t('importJsonMapping.suggestion', { name: suggestion.name })}</span>
-                  <button onClick={() => { applyConfig(suggestion.config); setSelectedTemplateId(suggestion.id); }} className="px-2 py-1 text-xs bg-accent text-white rounded hover:bg-accent-hover">{t('importJsonMapping.apply')}</button>
-                  <button onClick={() => setSuggestionDismissed(true)} className="px-2 py-1 text-xs text-text-secondary hover:bg-bg-tertiary rounded">{t('importJsonMapping.dismiss')}</button>
-                </div>
+              ) : (
+                <span className="inline-flex items-center gap-1">
+                  <input
+                    type="text" value={savingName} autoFocus
+                    data-testid="json-mapping-template-name"
+                    onChange={(e) => setSavingName(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') handleSaveTemplate(savingName); if (e.key === 'Escape') setSavingName(null); }}
+                    placeholder={t('importJsonMapping.templateName')}
+                    className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                  />
+                  <button onClick={() => handleSaveTemplate(savingName)} disabled={!savingName.trim()} className="p-1 text-success hover:bg-bg-tertiary rounded disabled:opacity-40"><Check size={14} /></button>
+                  <button onClick={() => setSavingName(null)} className="p-1 text-text-tertiary hover:bg-bg-tertiary rounded"><X size={14} /></button>
+                </span>
               )}
+              <button onClick={() => setManagerOpen(true)} className="inline-flex items-center gap-1 px-2 py-1 text-xs text-text-secondary hover:text-text-primary hover:bg-bg-tertiary rounded border border-border-default">
+                <FolderOpen size={12} /> {t('importJsonMapping.manage')}
+              </button>
+            </div>
 
-              {/* Tables: tick the ones to import, click one to set its mapping */}
-              {sources.length > 1 && (
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.tables')}</label>
-                  <div className="flex flex-wrap gap-1.5" data-testid="json-mapping-tables">
-                    {sources.map((src) => {
-                      const key = sourceKey(src);
-                      const active = key === activeKey;
-                      const on = included.has(key);
-                      return (
-                        <div
-                          key={key}
-                          className={`flex items-center gap-1.5 pl-2 pr-1 py-0.5 text-xs rounded border ${active ? 'border-accent bg-accent/10' : 'border-border-default bg-bg-primary'}`}
+            {/* Suggestion banner */}
+            {suggestion && (
+              <div className="flex items-center gap-2 p-2 rounded bg-accent/10 border border-accent/30">
+                <span className="text-xs text-text-primary flex-1">{t('importJsonMapping.suggestion', { name: suggestion.name })}</span>
+                <button onClick={() => { applyConfig(suggestion.config); setSelectedTemplateId(suggestion.id); }} className="px-2 py-1 text-xs bg-accent text-white rounded hover:bg-accent-hover">{t('importJsonMapping.apply')}</button>
+                <button onClick={() => setSuggestionDismissed(true)} className="px-2 py-1 text-xs text-text-secondary hover:bg-bg-tertiary rounded">{t('importJsonMapping.dismiss')}</button>
+              </div>
+            )}
+
+            {/* Tables: tick the ones to import, click one to set its mapping */}
+            {sources.length > 1 && (
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.tables')}</label>
+                <div className="flex flex-wrap gap-1.5" data-testid="json-mapping-tables">
+                  {sources.map((src) => {
+                    const key = sourceKey(src);
+                    const active = key === activeKey;
+                    const on = included.has(key);
+                    return (
+                      <div
+                        key={key}
+                        className={`flex items-center gap-1.5 pl-2 pr-1 py-0.5 text-xs rounded border ${active ? 'border-accent bg-accent/10' : 'border-border-default bg-bg-primary'}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          onChange={() => toggleIncluded(key)}
+                          aria-label={t('importJsonMapping.includeTable', { name: sourceName(src, wholeObject) })}
+                          className="rounded border-border-default"
+                        />
+                        <button
+                          onClick={() => selectSource(key)}
+                          className={`px-1 ${active ? 'text-text-primary font-medium' : 'text-text-secondary hover:text-text-primary'}`}
                         >
-                          <input
-                            type="checkbox"
-                            checked={on}
-                            onChange={() => toggleIncluded(key)}
-                            aria-label={t('importJsonMapping.includeTable', { name: sourceName(src, wholeObject) })}
-                            className="rounded border-border-default"
-                          />
-                          <button
-                            onClick={() => selectSource(key)}
-                            className={`px-1 ${active ? 'text-text-primary font-medium' : 'text-text-secondary hover:text-text-primary'}`}
-                          >
-                            {sourceName(src, wholeObject)}
-                            <span className="text-text-tertiary"> — {on ? (includedCounts.get(key) ?? 0) : src.length}</span>
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  {!included.has(activeKey) && (
-                    <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.tableNotIncluded')}</p>
-                  )}
-                  {diagramTables.length >= 2 && (
-                    <JsonTablesDiagram
-                      tables={diagramTables}
-                      activeKey={activeKey}
-                      onOpen={selectSource}
-                      onSetRef={setTableRef}
-                    />
-                  )}
+                          {sourceName(src, wholeObject)}
+                          <span className="text-text-tertiary"> — {on ? (includedCounts.get(key) ?? 0) : src.length}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
-
-              {/* Each record: an element, an event of an element, or a link between two */}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <label className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-text-secondary">{t('importJsonMapping.recordAs')}</span>
-                  <select
-                    id={recordAsId}
-                    value={eventMapping ? 'event' : linkMapping ? 'link' : 'element'}
-                    onChange={(e) => setRecordAs(e.target.value as 'element' | 'event' | 'link')}
-                    data-testid="json-mapping-record-as"
-                    className={modeSelectCls}
-                  >
-                    <option value="element">{t('importJsonMapping.recordAsElement')}</option>
-                    <option value="event">{t('importJsonMapping.recordAsEvent')}</option>
-                    <option value="link">{t('importJsonMapping.recordAsLink')}</option>
-                  </select>
-                </label>
-                {eventMapping && (
-                  <>
-                    {fieldSelect(eventMapping, setEventMapping, 'hostField', 'json-mapping-hostField', 'eventHost', false)}
-                    {datePair(<>
-                      {fieldSelect(eventMapping, setEventMapping, 'dateField', 'json-mapping-dateField', 'eventDate', false)}
-                      {fieldSelect(eventMapping, setEventMapping, 'timeField', 'json-mapping-timeField', 'fieldTime', true, true)}
-                      <TimeZoneButton value={eventMapping.timeZone} onChange={(timeZone) => setEventMapping({ ...eventMapping, timeZone })} />
-                    </>)}
-                    {datePair(<>
-                      {fieldSelect(eventMapping, setEventMapping, 'endField', 'json-mapping-endField', 'eventEnd', true)}
-                      {eventMapping.endField && fieldSelect(eventMapping, setEventMapping, 'endTimeField', 'json-mapping-endTimeField', 'fieldEndTime', true, true)}
-                    </>)}
-                  </>
+                {!included.has(activeKey) && (
+                  <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.tableNotIncluded')}</p>
                 )}
-                {linkMapping && (
-                  <>
-                    {fieldSelect(linkMapping, setLinkMapping, 'fromField', 'json-mapping-link-fromField', 'linkFrom', false)}
-                    {fieldSelect(linkMapping, setLinkMapping, 'toField', 'json-mapping-link-toField', 'linkTo', false)}
-                    {datePair(<>
-                      {fieldSelect(linkMapping, setLinkMapping, 'dateField', 'json-mapping-link-dateField', 'eventDate', true)}
-                      {linkMapping.dateField && fieldSelect(linkMapping, setLinkMapping, 'timeField', 'json-mapping-link-timeField', 'fieldTime', true, true)}
-                      {linkMapping.dateField && <TimeZoneButton value={linkMapping.timeZone} onChange={(timeZone) => setLinkMapping({ ...linkMapping, timeZone })} />}
-                    </>)}
-                    {linkMapping.dateField && datePair(<>
-                      {fieldSelect(linkMapping, setLinkMapping, 'endField', 'json-mapping-link-endField', 'eventEnd', true)}
-                      {linkMapping.endField && fieldSelect(linkMapping, setLinkMapping, 'endTimeField', 'json-mapping-link-endTimeField', 'fieldEndTime', true, true)}
-                    </>)}
-                  </>
+                {diagramTables.length >= 2 && (
+                  <JsonTablesDiagram
+                    tables={diagramTables}
+                    activeKey={activeKey}
+                    onOpen={selectSource}
+                    onSetRef={setTableRef}
+                  />
                 )}
               </div>
-              {homonymEnds.length > 0 && (
-                <p className="text-[10px] text-warning -mt-1" data-testid="json-mapping-link-homonyms">
-                  {t('importJsonMapping.linkHomonyms', { ends: homonymEnds.map((e) => t(e === 'from' ? 'importJsonMapping.linkFrom' : 'importJsonMapping.linkTo')).join(', ') })}
-                </p>
-              )}
+            )}
+
+            {/* Each record: an element, an event of an element, or a link between two */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <label className="flex items-center gap-2">
+                <span className="text-xs font-medium text-text-secondary">{t('importJsonMapping.recordAs')}</span>
+                <select
+                  id={recordAsId}
+                  value={eventMapping ? 'event' : linkMapping ? 'link' : 'element'}
+                  onChange={(e) => setRecordAs(e.target.value as 'element' | 'event' | 'link')}
+                  data-testid="json-mapping-record-as"
+                  className={modeSelectCls}
+                >
+                  <option value="element">{t('importJsonMapping.recordAsElement')}</option>
+                  <option value="event">{t('importJsonMapping.recordAsEvent')}</option>
+                  <option value="link">{t('importJsonMapping.recordAsLink')}</option>
+                </select>
+              </label>
               {eventMapping && (
                 <>
-                  <label className="flex items-center gap-1.5 text-xs text-text-secondary -mt-1">
-                    <input
-                      type="checkbox"
-                      checked={eventMapping.alsoOnPivots !== false}
-                      onChange={(e) => setEventMapping({ ...eventMapping, alsoOnPivots: e.target.checked })}
-                      data-testid="json-mapping-event-on-pivots"
-                      className="rounded border-border-default"
-                    />
-                    {t('importJsonMapping.eventOnPivots')}
-                  </label>
-                  <label className="flex items-center gap-1.5 text-xs text-text-secondary -mt-1">
-                    <input
-                      type="checkbox"
-                      checked={eventMapping.midnightIsDayBefore === true}
-                      onChange={(e) => setEventMapping({ ...eventMapping, midnightIsDayBefore: e.target.checked || undefined })}
-                      data-testid="json-mapping-midnight-day-before"
-                      className="rounded border-border-default"
-                    />
-                    {t('importJsonMapping.midnightIsDayBefore')}
-                  </label>
+                  {fieldSelect(eventMapping, setEventMapping, 'hostField', 'json-mapping-hostField', 'eventHost', false)}
+                  {datePair(<>
+                    {fieldSelect(eventMapping, setEventMapping, 'dateField', 'json-mapping-dateField', 'eventDate', false)}
+                    {fieldSelect(eventMapping, setEventMapping, 'timeField', 'json-mapping-timeField', 'fieldTime', true, true)}
+                    <TimeZoneButton value={eventMapping.timeZone} onChange={(timeZone) => setEventMapping({ ...eventMapping, timeZone })} />
+                  </>)}
+                  {datePair(<>
+                    {fieldSelect(eventMapping, setEventMapping, 'endField', 'json-mapping-endField', 'eventEnd', true)}
+                    {eventMapping.endField && fieldSelect(eventMapping, setEventMapping, 'endTimeField', 'json-mapping-endTimeField', 'fieldEndTime', true, true)}
+                  </>)}
                 </>
               )}
-
-              {/* Label template */}
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-text-secondary">{t(eventMapping ? 'importJsonMapping.eventLabelTemplate' : linkMapping ? 'importJsonMapping.linkLabelTemplate' : 'importJsonMapping.labelTemplate')}</label>
-                <input
-                  type="text"
-                  value={labelTemplate}
-                  onChange={(e) => setLabelTemplate(e.target.value)}
-                  placeholder="{first_name} {last_name}"
-                  className="w-full px-2 py-1.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary font-mono"
-                />
-                <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.labelTemplateHint')}</p>
-              </div>
-
-              {/* Tag + options */}
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.tag')}</label>
-                  <TagCombobox
-                    value={tagName}
-                    onChange={setTagName}
-                    placeholder={t('importJsonMapping.tagPlaceholder')}
-                    aria-label={t('importJsonMapping.tag')}
-                    className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <label htmlFor={importSourceId} className="text-xs font-medium text-text-secondary">{t('importJsonMapping.importSource')}</label>
+              {linkMapping && (
+                <>
+                  {fieldSelect(linkMapping, setLinkMapping, 'fromField', 'json-mapping-link-fromField', 'linkFrom', false)}
+                  {fieldSelect(linkMapping, setLinkMapping, 'toField', 'json-mapping-link-toField', 'linkTo', false)}
+                  {datePair(<>
+                    {fieldSelect(linkMapping, setLinkMapping, 'dateField', 'json-mapping-link-dateField', 'eventDate', true)}
+                    {linkMapping.dateField && fieldSelect(linkMapping, setLinkMapping, 'timeField', 'json-mapping-link-timeField', 'fieldTime', true, true)}
+                    {linkMapping.dateField && <TimeZoneButton value={linkMapping.timeZone} onChange={(timeZone) => setLinkMapping({ ...linkMapping, timeZone })} />}
+                  </>)}
+                  {linkMapping.dateField && datePair(<>
+                    {fieldSelect(linkMapping, setLinkMapping, 'endField', 'json-mapping-link-endField', 'eventEnd', true)}
+                    {linkMapping.endField && fieldSelect(linkMapping, setLinkMapping, 'endTimeField', 'json-mapping-link-endTimeField', 'fieldEndTime', true, true)}
+                  </>)}
+                </>
+              )}
+            </div>
+            {homonymEnds.length > 0 && (
+              <p className="text-[10px] text-warning -mt-1" data-testid="json-mapping-link-homonyms">
+                {t('importJsonMapping.linkHomonyms', { ends: homonymEnds.map((e) => t(e === 'from' ? 'importJsonMapping.linkFrom' : 'importJsonMapping.linkTo')).join(', ') })}
+              </p>
+            )}
+            {eventMapping && (
+              <>
+                <label className="flex items-center gap-1.5 text-xs text-text-secondary -mt-1">
                   <input
-                    id={importSourceId}
-                    type="text"
-                    value={importSource}
-                    onChange={(e) => setImportSource(e.target.value)}
-                    placeholder={t('importJsonMapping.importSourcePlaceholder')}
-                    data-testid="json-mapping-source"
-                    className="w-48 px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                    type="checkbox"
+                    checked={eventMapping.alsoOnPivots !== false}
+                    onChange={(e) => setEventMapping({ ...eventMapping, alsoOnPivots: e.target.checked })}
+                    data-testid="json-mapping-event-on-pivots"
+                    className="rounded border-border-default"
                   />
-                </div>
-                {mergeCandidates.length > 0 && !eventMapping && !linkMapping && (
-                  <div className="flex items-center gap-2">
-                    <label htmlFor={mergeSelectId} className="text-xs font-medium text-text-secondary">{t('importJsonMapping.mergeInto')}</label>
-                    <select
-                      id={mergeSelectId}
-                      value={mergeCandidates.some((c) => c.field === mergeField) ? mergeField : ''}
-                      onChange={(e) => setMergeField(e.target.value || undefined)}
-                      data-testid="json-mapping-merge"
-                      className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                    >
-                      <option value="">{t('importJsonMapping.mergeNone')}</option>
-                      {mergeCandidates.map((c) => (
-                        <option key={c.field} value={c.field}>{c.table} ({c.field})</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-                <label className="flex items-center gap-1.5 text-xs text-text-secondary">
-                  <input type="checkbox" checked={ignoreEmpty} onChange={(e) => setIgnoreEmpty(e.target.checked)} className="rounded border-border-default" />
-                  {t('importJsonMapping.ignoreEmpty')}
+                  {t('importJsonMapping.eventOnPivots')}
                 </label>
-                <label className="flex items-center gap-1.5 text-xs text-text-secondary">
-                  <input type="checkbox" checked={attachExisting} onChange={(e) => setAttachExisting(e.target.checked)} data-testid="json-mapping-attach-existing" className="rounded border-border-default" />
-                  {t('importJsonMapping.attachExisting')}
+                <label className="flex items-center gap-1.5 text-xs text-text-secondary -mt-1">
+                  <input
+                    type="checkbox"
+                    checked={eventMapping.midnightIsDayBefore === true}
+                    onChange={(e) => setEventMapping({ ...eventMapping, midnightIsDayBefore: e.target.checked || undefined })}
+                    data-testid="json-mapping-midnight-day-before"
+                    className="rounded border-border-default"
+                  />
+                  {t('importJsonMapping.midnightIsDayBefore')}
                 </label>
+              </>
+            )}
+
+            {/* Label template */}
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-text-secondary">{t(eventMapping ? 'importJsonMapping.eventLabelTemplate' : linkMapping ? 'importJsonMapping.linkLabelTemplate' : 'importJsonMapping.labelTemplate')}</label>
+              <input
+                type="text"
+                value={labelTemplate}
+                onChange={(e) => setLabelTemplate(e.target.value)}
+                placeholder="{first_name} {last_name}"
+                className="w-full px-2 py-1.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary font-mono"
+              />
+              <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.labelTemplateHint')}</p>
+            </div>
+
+            {/* Tag + options */}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.tag')}</label>
+                <TagCombobox
+                  value={tagName}
+                  onChange={setTagName}
+                  placeholder={t('importJsonMapping.tagPlaceholder')}
+                  aria-label={t('importJsonMapping.tag')}
+                  className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <label htmlFor={importSourceId} className="text-xs font-medium text-text-secondary">{t('importJsonMapping.importSource')}</label>
+                <input
+                  id={importSourceId}
+                  type="text"
+                  value={importSource}
+                  onChange={(e) => setImportSource(e.target.value)}
+                  placeholder={t('importJsonMapping.importSourcePlaceholder')}
+                  data-testid="json-mapping-source"
+                  className="w-48 px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                />
+              </div>
+              {mergeCandidates.length > 0 && !eventMapping && !linkMapping && (
                 <div className="flex items-center gap-2">
-                  <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.layout')}</label>
+                  <label htmlFor={mergeSelectId} className="text-xs font-medium text-text-secondary">{t('importJsonMapping.mergeInto')}</label>
                   <select
-                    value={layout}
-                    onChange={(e) => setLayout(e.target.value as LayoutType)}
+                    id={mergeSelectId}
+                    value={mergeCandidates.some((c) => c.field === mergeField) ? mergeField : ''}
+                    onChange={(e) => setMergeField(e.target.value || undefined)}
+                    data-testid="json-mapping-merge"
                     className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
                   >
-                    {LAYOUTS.map((l) => (
-                      <option key={l} value={l}>{t(`pages:dossier.layout.types.${l}.name`)}</option>
+                    <option value="">{t('importJsonMapping.mergeNone')}</option>
+                    {mergeCandidates.map((c) => (
+                      <option key={c.field} value={c.field}>{c.table} ({c.field})</option>
                     ))}
                   </select>
                 </div>
+              )}
+              <label className="flex items-center gap-1.5 text-xs text-text-secondary">
+                <input type="checkbox" checked={ignoreEmpty} onChange={(e) => setIgnoreEmpty(e.target.checked)} className="rounded border-border-default" />
+                {t('importJsonMapping.ignoreEmpty')}
+              </label>
+              <label className="flex items-center gap-1.5 text-xs text-text-secondary">
+                <input type="checkbox" checked={attachExisting} onChange={(e) => setAttachExisting(e.target.checked)} data-testid="json-mapping-attach-existing" className="rounded border-border-default" />
+                {t('importJsonMapping.attachExisting')}
+              </label>
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.layout')}</label>
+                <select
+                  value={layout}
+                  onChange={(e) => setLayout(e.target.value as LayoutType)}
+                  className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                >
+                  {LAYOUTS.map((l) => (
+                    <option key={l} value={l}>{t(`pages:dossier.layout.types.${l}.name`)}</option>
+                  ))}
+                </select>
               </div>
+            </div>
 
-              {/* Import filter (multi-condition) + cap */}
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.filter')}</label>
-                  {filters.length > 1 && (
-                    <select
-                      value={filterMode}
-                      onChange={(e) => setFilterMode(e.target.value as 'all' | 'any')}
-                      className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                    >
-                      <option value="all">{t('importJsonMapping.filterAll')}</option>
-                      <option value="any">{t('importJsonMapping.filterAny')}</option>
-                    </select>
-                  )}
-                  <button onClick={addFilter} className="text-xs text-text-secondary hover:text-accent">+ {t('importJsonMapping.addCondition')}</button>
-                  {!eventMapping && <div className="flex items-center gap-1.5 ml-auto">
-                    <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.max')}</label>
-                    <input
-                      type="number" min={0} value={maxImport}
-                      onChange={(e) => setMaxImport(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                      className="w-20 px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                      title={t('importJsonMapping.maxHint')}
-                    />
-                  </div>}
-                </div>
-                {filters.map((c, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <select
-                      value={c.field}
-                      onChange={(e) => updateFilter(i, { field: e.target.value })}
-                      className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary max-w-[180px]"
-                    >
-                      <option value="">{t('importJsonMapping.filterField')}</option>
-                      {scalarFields.map((f) => <option key={f.key} value={f.key}>{f.key}</option>)}
-                    </select>
-                    <select
-                      value={c.op}
-                      onChange={(e) => updateFilter(i, { op: e.target.value as FilterOp })}
-                      className="px-1 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                    >
-                      <option value="contains">{t('importJsonMapping.filterContains')}</option>
-                      <option value="equals">{t('importJsonMapping.filterEquals')}</option>
-                      <option value="nonempty">{t('importJsonMapping.filterNonEmpty')}</option>
-                    </select>
-                    {c.op !== 'nonempty' && (
-                      <input
-                        type="text" value={c.value}
-                        onChange={(e) => updateFilter(i, { value: e.target.value })}
-                        placeholder={t('importJsonMapping.filterValue')}
-                        className="flex-1 px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                      />
-                    )}
-                    <button onClick={() => removeFilter(i)} className="p-1 text-text-tertiary hover:text-error shrink-0"><X size={14} /></button>
-                  </div>
-                ))}
-              </div>
-
-              {/* Mapping table */}
-              <div className="border border-border-default rounded overflow-hidden">
-                <div className={`grid ${gridCols} gap-2 px-2 py-1.5 bg-bg-secondary text-[10px] font-medium text-text-secondary uppercase tracking-wider items-center`}>
+            {/* Import filter (multi-condition) + cap */}
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.filter')}</label>
+                {filters.length > 1 && (
+                  <select
+                    value={filterMode}
+                    onChange={(e) => setFilterMode(e.target.value as 'all' | 'any')}
+                    className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                  >
+                    <option value="all">{t('importJsonMapping.filterAll')}</option>
+                    <option value="any">{t('importJsonMapping.filterAny')}</option>
+                  </select>
+                )}
+                <button onClick={addFilter} className="text-xs text-text-secondary hover:text-accent">+ {t('importJsonMapping.addCondition')}</button>
+                {!eventMapping && <div className="flex items-center gap-1.5 ml-auto">
+                  <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.max')}</label>
                   <input
-                    type="checkbox"
-                    checked={allEnabled}
-                    onChange={toggleAll}
-                    className="rounded border-border-default"
-                    title={t('importJsonMapping.toggleAll')}
+                    type="number" min={0} value={maxImport}
+                    onChange={(e) => setMaxImport(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                    className="w-20 px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                    title={t('importJsonMapping.maxHint')}
                   />
-                  <span>{t('importJsonMapping.field')}</span>
-                  <span>{t('importJsonMapping.sample')}</span>
-                  <span>{t('importJsonMapping.target')}</span>
-                  {showAttach && <span>{t('importJsonMapping.pivotOwner')}</span>}
-                  <span>{t('importJsonMapping.propKey')}</span>
+                </div>}
+              </div>
+              {filters.map((c, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <select
+                    value={c.field}
+                    onChange={(e) => updateFilter(i, { field: e.target.value })}
+                    className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary max-w-[180px]"
+                  >
+                    <option value="">{t('importJsonMapping.filterField')}</option>
+                    {scalarFields.map((f) => <option key={f.key} value={f.key}>{f.key}</option>)}
+                  </select>
+                  <select
+                    value={c.op}
+                    onChange={(e) => updateFilter(i, { op: e.target.value as FilterOp })}
+                    className="px-1 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                  >
+                    <option value="contains">{t('importJsonMapping.filterContains')}</option>
+                    <option value="equals">{t('importJsonMapping.filterEquals')}</option>
+                    <option value="nonempty">{t('importJsonMapping.filterNonEmpty')}</option>
+                  </select>
+                  {c.op !== 'nonempty' && (
+                    <input
+                      type="text" value={c.value}
+                      onChange={(e) => updateFilter(i, { value: e.target.value })}
+                      placeholder={t('importJsonMapping.filterValue')}
+                      className="flex-1 px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                    />
+                  )}
+                  <button onClick={() => removeFilter(i)} className="p-1 text-text-tertiary hover:text-error shrink-0"><X size={14} /></button>
                 </div>
-                <div className="max-h-64 overflow-y-auto divide-y divide-border-default">
-                  {scalarFields.map((f) => {
-                    const m = mapping[f.key];
-                    if (!m) return null;
-                    const showKey = m.target === 'property' || m.target === 'date' || m.target === 'country' || m.target === 'ref' || m.target === 'link' || m.target === 'pivot' || m.target === 'notes';
-                    // Records as links: the field goes on the link or on one of its ends
-                    const holdable = !!linkMapping && HOLDABLE_TARGETS.includes(m.target);
-                    const owners = m.target === 'pivot' ? pivotOwners(f.key) : [];
-                    const role = roles.get(f.key);
-                    if (role) {
-                      return (
-                        <div key={f.key} className={`grid ${gridCols} gap-2 px-2 py-1 items-center`}>
-                          <span />
-                          <span className="text-xs font-mono text-text-primary truncate" title={f.key}>{f.key}</span>
-                          <span className="text-xs text-text-tertiary truncate" title={f.sample}>{f.sample}</span>
-                          <div className={`flex items-center gap-2 min-w-0 ${showAttach ? 'col-span-3' : 'col-span-2'}`}>
-                            <span className="text-xs text-text-secondary" data-testid={`json-mapping-role-${f.key}`}>{t(`importJsonMapping.${role}`)}</span>
-                            {(role === 'linkFrom' || role === 'linkTo' || role === 'eventHost') && endTables.length > 0 && (
-                              <select
-                                value={m.target === 'ref' && m.refSource && m.refSource !== activeKey ? m.refSource : ''}
-                                onChange={(e) => setEndTable(f.key, e.target.value || undefined)}
-                                aria-label={t('importJsonMapping.refTable')}
-                                data-testid={`json-mapping-end-table-${f.key}`}
-                                className="min-w-0 px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                              >
-                                <option value="">{t('importJsonMapping.endByValue')}</option>
-                                {endTables.map((src) => (
-                                  <option key={sourceKey(src)} value={sourceKey(src)}>→ {sourceName(src, wholeObject)}</option>
-                                ))}
-                              </select>
-                            )}
-                            {m.target === 'ref' && m.refSource && m.refSource !== activeKey && !included.has(m.refSource) && (
-                              <span className="text-[10px] text-warning leading-tight truncate">{t('importJsonMapping.endTableNotIncluded')}</span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    }
-                    const selectCls = 'w-full px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary';
+              ))}
+            </div>
+
+            {/* Mapping table */}
+            <div className="border border-border-default rounded overflow-hidden">
+              <div className={`grid ${gridCols} gap-2 px-2 py-1.5 bg-bg-secondary text-[10px] font-medium text-text-secondary uppercase tracking-wider items-center`}>
+                <input
+                  type="checkbox"
+                  checked={allEnabled}
+                  onChange={toggleAll}
+                  className="rounded border-border-default"
+                  title={t('importJsonMapping.toggleAll')}
+                />
+                <span>{t('importJsonMapping.field')}</span>
+                <span>{t('importJsonMapping.sample')}</span>
+                <span>{t('importJsonMapping.target')}</span>
+                {showAttach && <span>{t('importJsonMapping.pivotOwner')}</span>}
+                <span>{t('importJsonMapping.propKey')}</span>
+              </div>
+              <div className="max-h-64 overflow-y-auto divide-y divide-border-default">
+                {scalarFields.map((f) => {
+                  const m = mapping[f.key];
+                  if (!m) return null;
+                  const showKey = m.target === 'property' || m.target === 'date' || m.target === 'country' || m.target === 'ref' || m.target === 'link' || m.target === 'pivot' || m.target === 'notes';
+                  // Records as links: the field goes on the link or on one of its ends
+                  const holdable = !!linkMapping && HOLDABLE_TARGETS.includes(m.target);
+                  const owners = m.target === 'pivot' ? pivotOwners(f.key) : [];
+                  const role = roles.get(f.key);
+                  if (role) {
                     return (
-                      <div key={f.key} className={`grid ${gridCols} gap-2 px-2 py-1 items-center ${m.enabled ? '' : 'opacity-45'}`}>
-                        <input
-                          type="checkbox"
-                          checked={m.enabled}
-                          onChange={(e) => setFieldEnabled(f.key, e.target.checked)}
-                          className="rounded border-border-default"
-                        />
+                      <div key={f.key} className={`grid ${gridCols} gap-2 px-2 py-1 items-center`}>
+                        <span />
                         <span className="text-xs font-mono text-text-primary truncate" title={f.key}>{f.key}</span>
                         <span className="text-xs text-text-tertiary truncate" title={f.sample}>{f.sample}</span>
-                        <select
-                          value={m.target}
-                          disabled={!m.enabled}
-                          onChange={(e) => setFieldTarget(f.key, e.target.value as MappingTarget)}
-                          data-testid={`json-mapping-target-${f.key}`}
-                          className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary disabled:opacity-60"
-                        >
-                          {TARGETS.map((tg) => (
-                            <option key={tg} value={tg} disabled={(!!eventMapping && ['id', 'ref', 'asset'].includes(tg)) || (!!linkMapping && LINK_OFF_TARGETS.includes(tg))}>{t(`importJsonMapping.targets.${tg}`)}</option>
-                          ))}
-                        </select>
-                        {showAttach && (
-                          !m.enabled ? <span /> : holdable && linkMapping ? (
+                        <div className={`flex items-center gap-2 min-w-0 ${showAttach ? 'col-span-3' : 'col-span-2'}`}>
+                          <span className="text-xs text-text-secondary" data-testid={`json-mapping-role-${f.key}`}>{t(`importJsonMapping.${role}`)}</span>
+                          {(role === 'linkFrom' || role === 'linkTo' || role === 'eventHost') && endTables.length > 0 && (
                             <select
-                              value={m.holder ? (m.identifies ? `${m.holder}-id` : m.holder) : 'link'}
-                              onChange={(e) => setFieldHolder(f.key, e.target.value as HolderChoice)}
-                              aria-label={t('importJsonMapping.pivotOwner')}
-                              data-testid={`json-mapping-holder-${f.key}`}
-                              className={selectCls}
+                              value={m.target === 'ref' && m.refSource && m.refSource !== activeKey ? m.refSource : ''}
+                              onChange={(e) => setEndTable(f.key, e.target.value || undefined)}
+                              aria-label={t('importJsonMapping.refTable')}
+                              data-testid={`json-mapping-end-table-${f.key}`}
+                              className="min-w-0 px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
                             >
-                              <option value="link">{t('importJsonMapping.holderLink')}</option>
-                              <option value="from">{t('importJsonMapping.linkFrom')}</option>
-                              <option value="from-id">{t('importJsonMapping.holderFromId')}</option>
-                              <option value="to">{t('importJsonMapping.linkTo')}</option>
-                              <option value="to-id">{t('importJsonMapping.holderToId')}</option>
-                            </select>
-                          ) : owners.length > 0 ? (
-                            <select
-                              value={m.pivotOwner && owners.includes(m.pivotOwner) ? m.pivotOwner : ''}
-                              onChange={(e) => setFieldOwner(f.key, e.target.value || undefined)}
-                              aria-label={t('importJsonMapping.pivotOwner')}
-                              data-testid={`json-mapping-owner-${f.key}`}
-                              className={selectCls}
-                            >
-                              <option value="">{linkMapping ? t('importJsonMapping.linkFrom') : t('importJsonMapping.eventHost')}</option>
-                              {owners.map((k) => (
-                                <option key={k} value={k}>{k === linkMapping?.toField ? t('importJsonMapping.linkTo') : k}</option>
+                              <option value="">{t('importJsonMapping.endByValue')}</option>
+                              {endTables.map((src) => (
+                                <option key={sourceKey(src)} value={sourceKey(src)}>→ {sourceName(src, wholeObject)}</option>
                               ))}
                             </select>
-                          ) : <span />
-                        )}
-                        <div className="flex flex-col gap-1 min-w-0">
-                        {m.enabled && m.target === 'polygon' ? (
-                          <select
-                            value={m.coordOrder ?? 'latlng'}
-                            onChange={(e) => setFieldOrder(f.key, e.target.value as CoordOrder)}
-                            className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                            title={t('importJsonMapping.coordOrder')}
-                          >
-                            <option value="latlng">lat, lng</option>
-                            <option value="lnglat">lng, lat</option>
-                          </select>
-                        ) : showKey && m.enabled ? (
-                          <div className="flex flex-col gap-1">
-                            {m.target === 'ref' && tableSources.length > 1 && (
-                              <select
-                                value={m.refSource || activeKey}
-                                onChange={(e) => setFieldRefSource(f.key, e.target.value === activeKey ? undefined : e.target.value)}
-                                title={t('importJsonMapping.refTable')}
-                                aria-label={t('importJsonMapping.refTable')}
-                                className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                              >
-                                {tableSources.map((src) => (
-                                  <option key={sourceKey(src)} value={sourceKey(src)}>→ {sourceName(src, wholeObject)}</option>
-                                ))}
-                              </select>
-                            )}
-                            {m.target === 'ref' && m.refSource && !included.has(m.refSource) && (
-                              <span className="text-[10px] text-warning leading-tight">{t('importJsonMapping.refTableNotIncluded')}</span>
-                            )}
-                            <input
-                              type="text"
-                              value={m.propKey}
-                              onChange={(e) => setFieldKey(f.key, e.target.value)}
-                              placeholder={m.target === 'ref' ? t('importJsonMapping.linkLabel') : undefined}
-                              className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                            />
-                          </div>
-                        ) : <span />}
+                          )}
+                          {m.target === 'ref' && m.refSource && m.refSource !== activeKey && !included.has(m.refSource) && (
+                            <span className="text-[10px] text-warning leading-tight truncate">{t('importJsonMapping.endTableNotIncluded')}</span>
+                          )}
                         </div>
                       </div>
                     );
-                  })}
-                </div>
+                  }
+                  const selectCls = 'w-full px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary';
+                  return (
+                    <div key={f.key} className={`grid ${gridCols} gap-2 px-2 py-1 items-center ${m.enabled ? '' : 'opacity-45'}`}>
+                      <input
+                        type="checkbox"
+                        checked={m.enabled}
+                        onChange={(e) => setFieldEnabled(f.key, e.target.checked)}
+                        className="rounded border-border-default"
+                      />
+                      <span className="text-xs font-mono text-text-primary truncate" title={f.key}>{f.key}</span>
+                      <span className="text-xs text-text-tertiary truncate" title={f.sample}>{f.sample}</span>
+                      <select
+                        value={m.target}
+                        disabled={!m.enabled}
+                        onChange={(e) => setFieldTarget(f.key, e.target.value as MappingTarget)}
+                        data-testid={`json-mapping-target-${f.key}`}
+                        className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary disabled:opacity-60"
+                      >
+                        {TARGETS.map((tg) => (
+                          <option key={tg} value={tg} disabled={(!!eventMapping && ['id', 'ref', 'asset'].includes(tg)) || (!!linkMapping && LINK_OFF_TARGETS.includes(tg))}>{t(`importJsonMapping.targets.${tg}`)}</option>
+                        ))}
+                      </select>
+                      {showAttach && (
+                        !m.enabled ? <span /> : holdable && linkMapping ? (
+                          <select
+                            value={m.holder ? (m.identifies ? `${m.holder}-id` : m.holder) : 'link'}
+                            onChange={(e) => setFieldHolder(f.key, e.target.value as HolderChoice)}
+                            aria-label={t('importJsonMapping.pivotOwner')}
+                            data-testid={`json-mapping-holder-${f.key}`}
+                            className={selectCls}
+                          >
+                            <option value="link">{t('importJsonMapping.holderLink')}</option>
+                            <option value="from">{t('importJsonMapping.linkFrom')}</option>
+                            <option value="from-id">{t('importJsonMapping.holderFromId')}</option>
+                            <option value="to">{t('importJsonMapping.linkTo')}</option>
+                            <option value="to-id">{t('importJsonMapping.holderToId')}</option>
+                          </select>
+                        ) : owners.length > 0 ? (
+                          <select
+                            value={m.pivotOwner && owners.includes(m.pivotOwner) ? m.pivotOwner : ''}
+                            onChange={(e) => setFieldOwner(f.key, e.target.value || undefined)}
+                            aria-label={t('importJsonMapping.pivotOwner')}
+                            data-testid={`json-mapping-owner-${f.key}`}
+                            className={selectCls}
+                          >
+                            <option value="">{linkMapping ? t('importJsonMapping.linkFrom') : t('importJsonMapping.eventHost')}</option>
+                            {owners.map((k) => (
+                              <option key={k} value={k}>{k === linkMapping?.toField ? t('importJsonMapping.linkTo') : k}</option>
+                            ))}
+                          </select>
+                        ) : <span />
+                      )}
+                      <div className="flex flex-col gap-1 min-w-0">
+                      {m.enabled && m.target === 'polygon' ? (
+                        <select
+                          value={m.coordOrder ?? 'latlng'}
+                          onChange={(e) => setFieldOrder(f.key, e.target.value as CoordOrder)}
+                          className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                          title={t('importJsonMapping.coordOrder')}
+                        >
+                          <option value="latlng">lat, lng</option>
+                          <option value="lnglat">lng, lat</option>
+                        </select>
+                      ) : showKey && m.enabled ? (
+                        <div className="flex flex-col gap-1">
+                          {m.target === 'ref' && tableSources.length > 1 && (
+                            <select
+                              value={m.refSource || activeKey}
+                              onChange={(e) => setFieldRefSource(f.key, e.target.value === activeKey ? undefined : e.target.value)}
+                              title={t('importJsonMapping.refTable')}
+                              aria-label={t('importJsonMapping.refTable')}
+                              className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                            >
+                              {tableSources.map((src) => (
+                                <option key={sourceKey(src)} value={sourceKey(src)}>→ {sourceName(src, wholeObject)}</option>
+                              ))}
+                            </select>
+                          )}
+                          {m.target === 'ref' && m.refSource && !included.has(m.refSource) && (
+                            <span className="text-[10px] text-warning leading-tight">{t('importJsonMapping.refTableNotIncluded')}</span>
+                          )}
+                          <input
+                            type="text"
+                            value={m.propKey}
+                            onChange={(e) => setFieldKey(f.key, e.target.value)}
+                            placeholder={m.target === 'ref' ? t('importJsonMapping.linkLabel') : undefined}
+                            className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                          />
+                        </div>
+                      ) : <span />}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-              <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.enabledCount', { enabled: scalarFields.filter((f) => !roles.has(f.key) && mapping[f.key]?.enabled).length, total: scalarFields.filter((f) => !roles.has(f.key)).length })}</p>
+            </div>
+            <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.enabledCount', { enabled: scalarFields.filter((f) => !roles.has(f.key) && mapping[f.key]?.enabled).length, total: scalarFields.filter((f) => !roles.has(f.key)).length })}</p>
 
-              {/* Linked sub-elements (array-of-objects fields) */}
-              {childArrayFields.length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.subElements')}</label>
-                    {childArrayFields.length > 1 && (
-                      <label className="flex items-center gap-1.5 text-[11px] text-text-secondary cursor-pointer">
-                        <input type="checkbox" checked={allChildrenEnabled} onChange={toggleAllChildren} className="rounded border-border-default" />
-                        {t('importJsonMapping.toggleAll')}
+            {/* Linked sub-elements (array-of-objects fields) */}
+            {childArrayFields.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.subElements')}</label>
+                  {childArrayFields.length > 1 && (
+                    <label className="flex items-center gap-1.5 text-[11px] text-text-secondary cursor-pointer">
+                      <input type="checkbox" checked={allChildrenEnabled} onChange={toggleAllChildren} className="rounded border-border-default" />
+                      {t('importJsonMapping.toggleAll')}
+                    </label>
+                  )}
+                </div>
+                <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.subElementsHint')}</p>
+                {childArrayFields.map((f) => {
+                  const cm = childMappings[f.key];
+                  if (!cm) return null;
+                  const count = records.reduce((n, r) => n + (Array.isArray(r[f.key]) ? (r[f.key] as unknown[]).length : 0), 0);
+                  return (
+                    <div key={f.key} className={`border border-border-default rounded p-2 space-y-2 ${cm.enabled ? '' : 'opacity-60'}`}>
+                      <label className="flex items-center gap-2 text-xs">
+                        <input type="checkbox" checked={cm.enabled} onChange={(e) => setChild(f.key, { enabled: e.target.checked })} className="rounded border-border-default" />
+                        <span className="font-mono text-text-primary">{f.key}</span>
+                        <span className="text-text-tertiary">— {t('importJsonMapping.subElementsCount', { count })}</span>
                       </label>
-                    )}
-                  </div>
-                  <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.subElementsHint')}</p>
-                  {childArrayFields.map((f) => {
-                    const cm = childMappings[f.key];
-                    if (!cm) return null;
-                    const count = records.reduce((n, r) => n + (Array.isArray(r[f.key]) ? (r[f.key] as unknown[]).length : 0), 0);
-                    return (
-                      <div key={f.key} className={`border border-border-default rounded p-2 space-y-2 ${cm.enabled ? '' : 'opacity-60'}`}>
-                        <label className="flex items-center gap-2 text-xs">
-                          <input type="checkbox" checked={cm.enabled} onChange={(e) => setChild(f.key, { enabled: e.target.checked })} className="rounded border-border-default" />
-                          <span className="font-mono text-text-primary">{f.key}</span>
-                          <span className="text-text-tertiary">— {t('importJsonMapping.subElementsCount', { count })}</span>
+                      {cm.enabled && (
+                        <label className="flex items-center gap-2 pl-6 text-xs text-text-secondary">
+                          <input type="checkbox" checked={!!cm.asEvents} onChange={(e) => setChild(f.key, { asEvents: e.target.checked })} className="rounded border-border-default" />
+                          {t('importJsonMapping.childAsEvents')}
                         </label>
-                        {cm.enabled && (
-                          <label className="flex items-center gap-2 pl-6 text-xs text-text-secondary">
-                            <input type="checkbox" checked={!!cm.asEvents} onChange={(e) => setChild(f.key, { asEvents: e.target.checked })} className="rounded border-border-default" />
-                            {t('importJsonMapping.childAsEvents')}
+                      )}
+                      {cm.enabled && cm.asEvents && (
+                        <label className="flex flex-col gap-0.5 pl-6">
+                          <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.eventLabelTemplate')}</span>
+                          <input type="text" value={cm.labelTemplate} onChange={(e) => setChild(f.key, { labelTemplate: e.target.value })} className="px-1 py-0.5 text-xs font-mono bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
+                        </label>
+                      )}
+                      {cm.enabled && !cm.asEvents && (
+                        <div className="grid grid-cols-[1fr_1fr_1fr] gap-2 pl-6">
+                          <label className="flex flex-col gap-0.5">
+                            <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.childTag')}</span>
+                            <TagCombobox value={cm.tag} onChange={(tag) => setChild(f.key, { tag })} aria-label={t('importJsonMapping.childTag')} className="w-full px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
                           </label>
-                        )}
-                        {cm.enabled && cm.asEvents && (
-                          <label className="flex flex-col gap-0.5 pl-6">
-                            <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.eventLabelTemplate')}</span>
+                          <label className="flex flex-col gap-0.5">
+                            <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.childLabel')}</span>
                             <input type="text" value={cm.labelTemplate} onChange={(e) => setChild(f.key, { labelTemplate: e.target.value })} className="px-1 py-0.5 text-xs font-mono bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
                           </label>
-                        )}
-                        {cm.enabled && !cm.asEvents && (
-                          <div className="grid grid-cols-[1fr_1fr_1fr] gap-2 pl-6">
-                            <label className="flex flex-col gap-0.5">
-                              <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.childTag')}</span>
-                              <TagCombobox value={cm.tag} onChange={(tag) => setChild(f.key, { tag })} aria-label={t('importJsonMapping.childTag')} className="w-full px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
-                            </label>
-                            <label className="flex flex-col gap-0.5">
-                              <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.childLabel')}</span>
-                              <input type="text" value={cm.labelTemplate} onChange={(e) => setChild(f.key, { labelTemplate: e.target.value })} className="px-1 py-0.5 text-xs font-mono bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
-                            </label>
-                            <label className="flex flex-col gap-0.5">
-                              <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.linkLabel')}</span>
-                              <input type="text" value={cm.linkLabel} onChange={(e) => setChild(f.key, { linkLabel: e.target.value })} className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
-                            </label>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {recordCount > SAMPLE && (
-                <p className="text-[10px] text-warning">{t('importJsonMapping.largeNotice', { sample: SAMPLE, count: recordCount })}</p>
-              )}
-
-              {/* Preview */}
-              <div className="text-xs text-text-secondary">
-                {eventMapping && included.size <= 1
-                  ? t('importJsonMapping.willCreateEvents', { count: importCount })
-                  : linkMapping && included.size <= 1
-                    ? t('importJsonMapping.willCreateLinks', { count: importCount })
-                    : t('importJsonMapping.willCreate', { count: included.size > 1 ? totalImportCount : importCount })}
-                {included.size > 1 && <span className="text-text-tertiary"> ({t('importJsonMapping.fromTables', { count: included.size })})</span>}
-                {matchedCount !== recordCount && <span className="text-text-tertiary"> ({t('importJsonMapping.matchedOf', { matched: matchedCount, total: recordCount })})</span>}
-                {importCount < matchedCount && <span className="text-warning"> — {t('importJsonMapping.capped', { max: maxImport })}</span>}
-                {previewLabel && (
-                  <span className="text-text-tertiary"> — {t('importJsonMapping.previewLabel')} <span className="text-text-primary font-medium">{previewLabel}</span></span>
-                )}
+                          <label className="flex flex-col gap-0.5">
+                            <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.linkLabel')}</span>
+                            <input type="text" value={cm.linkLabel} onChange={(e) => setChild(f.key, { linkLabel: e.target.value })} className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            </>
-          )}
-        </div>
+            )}
 
-        <div className="flex justify-end gap-2 px-4 py-3 border-t border-border-default bg-bg-secondary">
-          <button onClick={handleClose} className="px-3 py-1.5 text-sm text-text-secondary hover:bg-bg-tertiary rounded">
-            {t('importJsonMapping.cancel')}
-          </button>
-          <button
-            onClick={handleImport}
-            disabled={!canImport}
-            data-testid="json-mapping-import"
-            className="px-3 py-1.5 bg-accent text-white text-sm font-medium rounded hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {creating ? t('importJsonMapping.importing') : t('importJsonMapping.import')}
-          </button>
-        </div>
+            {recordCount > SAMPLE && (
+              <p className="text-[10px] text-warning">{t('importJsonMapping.largeNotice', { sample: SAMPLE, count: recordCount })}</p>
+            )}
+
+            {/* Preview */}
+            <div className="text-xs text-text-secondary">
+              {eventMapping && included.size <= 1
+                ? t('importJsonMapping.willCreateEvents', { count: importCount })
+                : linkMapping && included.size <= 1
+                  ? t('importJsonMapping.willCreateLinks', { count: importCount })
+                  : t('importJsonMapping.willCreate', { count: included.size > 1 ? totalImportCount : importCount })}
+              {included.size > 1 && <span className="text-text-tertiary"> ({t('importJsonMapping.fromTables', { count: included.size })})</span>}
+              {matchedCount !== recordCount && <span className="text-text-tertiary"> ({t('importJsonMapping.matchedOf', { matched: matchedCount, total: recordCount })})</span>}
+              {importCount < matchedCount && <span className="text-warning"> — {t('importJsonMapping.capped', { max: maxImport })}</span>}
+              {previewLabel && (
+                <span className="text-text-tertiary"> — {t('importJsonMapping.previewLabel')} <span className="text-text-primary font-medium">{previewLabel}</span></span>
+              )}
+            </div>
+          </>
+        )}
       </div>
-    </div>
+
+      <div className="flex justify-end gap-2 px-4 py-3 border-t border-border-default bg-bg-secondary">
+        <button onClick={handleClose} className="px-3 py-1.5 text-sm text-text-secondary hover:bg-bg-tertiary rounded">
+          {t('importJsonMapping.cancel')}
+        </button>
+        <button
+          onClick={handleImport}
+          disabled={!canImport}
+          data-testid="json-mapping-import"
+          className="px-3 py-1.5 bg-accent text-white text-sm font-medium rounded hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {creating ? t('importJsonMapping.importing') : t('importJsonMapping.import')}
+        </button>
+      </div>
+    </DialogFrame>
     <JsonMappingManagerModal isOpen={managerOpen} onClose={() => setManagerOpen(false)} />
     {sheetPicker}
     </>

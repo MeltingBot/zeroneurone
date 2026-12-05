@@ -8,7 +8,7 @@
 import { useState, useRef, useEffect, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Lock, Eye, EyeOff, AlertTriangle, TriangleAlert, KeyRound } from 'lucide-react';
-import { useDialogA11y } from '../../hooks/useDialogA11y';
+import { DialogFrame } from '../common/DialogFrame';
 
 interface PasswordModalProps {
   /** Called with the password when the user submits */
@@ -73,144 +73,140 @@ export function PasswordModal({ onUnlock, error, isVerifying = false, hasWebAuth
     }
   };
 
-  const dialogRef = useRef<HTMLDivElement>(null);
   // Blocking modal: the app is inaccessible until the password is valid, so
   // Escape closes nothing. Only the focus trap matters.
-  useDialogA11y(true, dialogRef, () => {});
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="password-modal-title"
-      ref={dialogRef}
+    <DialogFrame
+      onClose={() => {}}
+      layer="z-50"
+      closeOnBackdrop={false}
+      labelledBy="password-modal-title"
+      className="bg-bg-primary border border-border-default shadow-lg w-full max-w-sm mx-4 p-6 rounded"
     >
-      <div className="bg-bg-primary border border-border-default shadow-lg w-full max-w-sm mx-4 p-6 rounded">
-        <div className="flex items-center gap-3 mb-5">
-          <Lock size={16} className="text-text-secondary shrink-0" />
-          <div>
-            <h2 id="password-modal-title" className="text-sm font-semibold text-text-primary">
-              {t('passwordModal.title')}
-            </h2>
-            <p className="text-xs text-text-secondary mt-0.5">
-              {t('passwordModal.subtitle')}
-            </p>
-          </div>
+      <div className="flex items-center gap-3 mb-5">
+        <Lock size={16} className="text-text-secondary shrink-0" />
+        <div>
+          <h2 id="password-modal-title" className="text-sm font-semibold text-text-primary">
+            {t('passwordModal.title')}
+          </h2>
+          <p className="text-xs text-text-secondary mt-0.5">
+            {t('passwordModal.subtitle')}
+          </p>
         </div>
+      </div>
 
-        {/* Password field */}
-        <div className="mb-4">
-          <label
-            htmlFor="encryption-password"
-            className="block text-xs font-medium text-text-primary mb-1.5"
-          >
-            {t('passwordModal.passwordLabel')}
-          </label>
-          <div className="relative">
-            <input
-              ref={inputRef}
-              id="encryption-password"
-              data-testid="unlock-password-input"
-              type={showPassword ? 'text' : 'password'}
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder={t('passwordModal.placeholder')}
-              disabled={isVerifying}
-              className="w-full text-sm border border-border-default rounded px-3 py-2 pr-9 bg-bg-primary text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-accent disabled:bg-bg-secondary disabled:text-text-tertiary"
-              autoComplete="current-password"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(v => !v)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-text-secondary"
-              aria-label={showPassword ? t('passwordModal.hidePassword') : t('passwordModal.showPassword')}
-            >
-              {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-            </button>
-          </div>
-        </div>
-
-        {error && (
-          <div className="flex items-center gap-2 mb-4 px-3 py-2 bg-bg-secondary border border-border-default rounded text-xs text-error">
-            <AlertTriangle size={13} className="shrink-0" />
-            {error}
-          </div>
-        )}
-
-        <button
-          data-testid="unlock-submit-button"
-          onClick={handleSubmit}
-          disabled={!password || isVerifying || isWebAuthnBusy}
-          className="w-full text-sm font-medium bg-accent text-white rounded px-4 py-2 hover:bg-accent/90 disabled:opacity-40 disabled:cursor-not-allowed"
+      {/* Password field */}
+      <div className="mb-4">
+        <label
+          htmlFor="encryption-password"
+          className="block text-xs font-medium text-text-primary mb-1.5"
         >
-          {isVerifying ? t('passwordModal.verifying') : t('passwordModal.unlock')}
-        </button>
-
-        {/* WebAuthn */}
-        {hasWebAuthn && onUnlockWebAuthn && (
+          {t('passwordModal.passwordLabel')}
+        </label>
+        <div className="relative">
+          <input
+            ref={inputRef}
+            id="encryption-password"
+            data-testid="unlock-password-input"
+            type={showPassword ? 'text' : 'password'}
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={t('passwordModal.placeholder')}
+            disabled={isVerifying}
+            className="w-full text-sm border border-border-default rounded px-3 py-2 pr-9 bg-bg-primary text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-accent disabled:bg-bg-secondary disabled:text-text-tertiary"
+            autoComplete="current-password"
+          />
           <button
             type="button"
-            onClick={async () => {
-              setIsWebAuthnBusy(true);
-              try { await onUnlockWebAuthn(); }
-              finally { setIsWebAuthnBusy(false); }
-            }}
-            disabled={isVerifying || isWebAuthnBusy}
-            className="w-full mt-2 text-sm font-medium border border-border-default rounded px-4 py-2 text-text-primary hover:bg-bg-secondary disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            onClick={() => setShowPassword(v => !v)}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-text-secondary"
+            aria-label={showPassword ? t('passwordModal.hidePassword') : t('passwordModal.showPassword')}
           >
-            <KeyRound size={14} />
-            {isWebAuthnBusy ? t('encryption.webauthn.unlocking') : t('passwordModal.useSecurityKey')}
+            {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
           </button>
-        )}
+        </div>
+      </div>
 
-        {/* Local storage reminder */}
-        <p className="text-[11px] text-text-tertiary mt-3 text-center border-t border-border-default pt-3">
-          {t('passwordModal.storageReminder')}
+      {error && (
+        <div className="flex items-center gap-2 mb-4 px-3 py-2 bg-bg-secondary border border-border-default rounded text-xs text-error">
+          <AlertTriangle size={13} className="shrink-0" />
+          {error}
+        </div>
+      )}
+
+      <button
+        data-testid="unlock-submit-button"
+        onClick={handleSubmit}
+        disabled={!password || isVerifying || isWebAuthnBusy}
+        className="w-full text-sm font-medium bg-accent text-white rounded px-4 py-2 hover:bg-accent/90 disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        {isVerifying ? t('passwordModal.verifying') : t('passwordModal.unlock')}
+      </button>
+
+      {/* WebAuthn */}
+      {hasWebAuthn && onUnlockWebAuthn && (
+        <button
+          type="button"
+          onClick={async () => {
+            setIsWebAuthnBusy(true);
+            try { await onUnlockWebAuthn(); }
+            finally { setIsWebAuthnBusy(false); }
+          }}
+          disabled={isVerifying || isWebAuthnBusy}
+          className="w-full mt-2 text-sm font-medium border border-border-default rounded px-4 py-2 text-text-primary hover:bg-bg-secondary disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+        >
+          <KeyRound size={14} />
+          {isWebAuthnBusy ? t('encryption.webauthn.unlocking') : t('passwordModal.useSecurityKey')}
+        </button>
+      )}
+
+      {/* Local storage reminder */}
+      <p className="text-[11px] text-text-tertiary mt-3 text-center border-t border-border-default pt-3">
+        {t('passwordModal.storageReminder')}
+      </p>
+
+      {/* Forgotten password */}
+      {!showReset ? (
+        <p className="text-xs text-text-tertiary mt-3 text-center">
+          {t('passwordModal.forgotHint')}{' '}
+          <button
+            type="button"
+            onClick={() => setShowReset(true)}
+            className="underline hover:text-text-secondary"
+          >
+            {t('passwordModal.forgotLink')}
+          </button>
         </p>
-
-        {/* Forgotten password */}
-        {!showReset ? (
-          <p className="text-xs text-text-tertiary mt-3 text-center">
-            {t('passwordModal.forgotHint')}{' '}
+      ) : (
+        <div className="mt-3 p-3 border border-error/40 rounded bg-bg-secondary">
+          <div className="flex items-start gap-2 mb-2">
+            <TriangleAlert size={13} className="text-error shrink-0 mt-0.5" />
+            <p className="text-xs text-text-secondary">
+              {t('passwordModal.resetWarning')}
+            </p>
+          </div>
+          <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => setShowReset(true)}
-              className="underline hover:text-text-secondary"
+              onClick={() => setShowReset(false)}
+              disabled={isResetting}
+              className="flex-1 text-xs py-1.5 border border-border-default rounded text-text-secondary hover:text-text-primary disabled:opacity-40"
             >
-              {t('passwordModal.forgotLink')}
+              {t('passwordModal.resetCancel')}
             </button>
-          </p>
-        ) : (
-          <div className="mt-3 p-3 border border-error/40 rounded bg-bg-secondary">
-            <div className="flex items-start gap-2 mb-2">
-              <TriangleAlert size={13} className="text-error shrink-0 mt-0.5" />
-              <p className="text-xs text-text-secondary">
-                {t('passwordModal.resetWarning')}
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setShowReset(false)}
-                disabled={isResetting}
-                className="flex-1 text-xs py-1.5 border border-border-default rounded text-text-secondary hover:text-text-primary disabled:opacity-40"
-              >
-                {t('passwordModal.resetCancel')}
-              </button>
-              <button
-                type="button"
-                onClick={handleReset}
-                disabled={isResetting}
-                className="flex-1 text-xs py-1.5 border border-error/40 rounded text-error hover:bg-error/5 disabled:opacity-40"
-              >
-                {isResetting ? t('passwordModal.resetBusy') : t('passwordModal.resetConfirm')}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleReset}
+              disabled={isResetting}
+              className="flex-1 text-xs py-1.5 border border-error/40 rounded text-error hover:bg-error/5 disabled:opacity-40"
+            >
+              {isResetting ? t('passwordModal.resetBusy') : t('passwordModal.resetConfirm')}
+            </button>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </DialogFrame>
   );
 }

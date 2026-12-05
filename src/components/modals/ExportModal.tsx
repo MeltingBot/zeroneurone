@@ -13,6 +13,7 @@ import { db } from '../../db/database';
 import { useDossierStore, useQueryStore, useUIStore, toast } from '../../stores';
 import { redactExport, REDACTED_FILE_BASE } from '../../utils/redactExport';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
+import { DialogFrame } from '../common/DialogFrame';
 import { isExportedNode, isExportedRedactedNode, withLayersAt } from '../canvas/overview/exportLayers';
 import { emitExport } from '../../plugins/pluginEventBus';
 import { downloadBlob } from '../../utils/download';
@@ -388,9 +389,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
     }
   }, [currentDossier, buildCanvasSvg, paper, orientation, redact, onClose, t]);
 
-  const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  useDialogA11y(isOpen, dialogRef, onClose);
   const confirmRef = useRef<HTMLDivElement>(null);
   const confirmTitleId = useId();
   const closeConfirm = useCallback(() => setConfirmRedact(false), []);
@@ -502,18 +501,11 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
 
   return (
     <>
-      <div
-        className="fixed inset-0 z-[1000] bg-black/50"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="fixed z-[1000] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-3xl h-[min(560px,calc(100dvh-2rem))] bg-bg-primary sketchy-border-soft modal-shadow flex flex-col"
+      <DialogFrame
+        onClose={onClose}
+        layer="z-[1000]"
+        labelledBy={titleId}
+        className="w-[calc(100vw-2rem)] max-w-3xl h-[min(560px,calc(100dvh-2rem))] bg-bg-primary sketchy-border-soft modal-shadow flex flex-col"
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border-default">
           <div className="min-w-0">
@@ -722,7 +714,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
             {isProcessing ? t('export.exporting') : t('common:actions.export')}
           </button>
         </div>
-      </div>
+      </DialogFrame>
 
       {confirmRedact && (
         <>

@@ -1,6 +1,6 @@
-import { useState, useCallback, useEffect, useRef, useId } from 'react';
+import { useState, useCallback, useEffect, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDialogA11y } from '../../hooks/useDialogA11y';
+import { DialogFrame } from '../common/DialogFrame';
 import { X, Plus, Tag } from 'lucide-react';
 import type { Dossier } from '../../types';
 
@@ -64,26 +64,16 @@ export function DossierTagsModal({
   // Suggestions: existing tags not already selected
   const suggestions = allTags.filter((t) => !tags.includes(t));
 
-  const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  useDialogA11y(isOpen, dialogRef, onClose);
 
   if (!isOpen || !dossier) return null;
 
   return (
-    <>
-      <div
-        className="fixed inset-0 z-[1000] bg-black/50"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="fixed z-[1000] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-bg-primary sketchy-border-soft modal-shadow flex flex-col max-h-[calc(100dvh-2rem)]"
+      <DialogFrame
+        onClose={onClose}
+        layer="z-[1000]"
+        labelledBy={titleId}
+        className="w-full max-w-md bg-bg-primary sketchy-border-soft modal-shadow flex flex-col max-h-[calc(100dvh-2rem)]"
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border-default">
           <div className="flex items-center gap-2">
@@ -198,7 +188,6 @@ export function DossierTagsModal({
             {t('common.save')}
           </button>
         </div>
-      </div>
-    </>
+      </DialogFrame>
   );
 }

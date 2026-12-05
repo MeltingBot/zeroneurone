@@ -9,7 +9,7 @@ import { useProgressStore } from '../../stores/progressStore';
 import type { Element, ElementEvent, SearchResult } from '../../types';
 import { getCountryByCode, getCountryName } from '../../data/countries';
 import { formatPreciseDate } from '../../utils/dates';
-import { useDialogA11y } from '../../hooks/useDialogA11y';
+import { DialogFrame } from '../common/DialogFrame';
 import { canvasPosition } from '../../utils/revealElement';
 import { parseRegexQuery, textMatcher, type TextMatch } from '../../utils/textMatcher';
 
@@ -74,9 +74,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
     [links]
   );
 
-  const dialogRef = useRef<HTMLDivElement>(null);
   // autoFocus off: the component already focuses the search input itself.
-  useDialogA11y(isOpen, dialogRef, onClose, { autoFocus: false });
 
   // Focus input when opened
   useEffect(() => {
@@ -444,217 +442,212 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 bg-black/50 flex items-start justify-center pt-[15vh] z-[1000]"
-      onClick={onClose}
+    <DialogFrame
+      onClose={onClose}
+      layer="z-[1000]"
+      placement="items-start pt-[15vh]"
+      autoFocus={false}
+      label={t('search.title')}
+      className="bg-bg-primary rounded shadow-lg w-full max-w-xl overflow-hidden"
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('search.title')}
-        className="bg-bg-primary rounded shadow-lg w-full max-w-xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Search input */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-border-default">
-          <Search size={18} className="text-text-tertiary" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={t('search.placeholder')}
-            aria-invalid={regexQuery?.kind === 'invalid' || undefined}
-            className={`flex-1 bg-transparent placeholder:text-text-tertiary focus:outline-none ${regexQuery?.kind === 'invalid' ? 'text-error' : 'text-text-primary'}`}
-            data-testid="search-input"
-          />
-          <div className="flex items-center shrink-0 rounded border border-border-default overflow-hidden">
-            {(['fuzzy', 'exact', 'regex'] as const).map((mode) => {
-              // Typed between slashes, the search is a regex whatever the mode
-              const active = regexQuery !== null ? mode === 'regex' : searchMode === mode;
-              return (
-              <button
-                key={mode}
-                onClick={() => { setSearchMode(mode); inputRef.current?.focus(); }}
-                aria-pressed={active}
-                title={t(`search.mode.${mode}Desc`)}
-                className={`px-2 py-0.5 text-xs ${
-                  active
-                    ? 'bg-bg-tertiary text-text-primary font-medium'
-                    : 'text-text-tertiary hover:text-text-primary'
-                }`}
-              >
-                {t(`search.mode.${mode}`)}
-              </button>
-              );
-            })}
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 text-text-tertiary hover:text-text-primary"
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        {/* Results */}
-        <div ref={resultsRef} className="max-h-96 overflow-y-auto">
-          {query && results.length === 0 && (
-            <div className="px-4 py-8 text-center text-text-tertiary">
-              <p className="text-sm">{regexTimedOut ? t('search.regexTimeout') : indexing ? t('common:activity.searchIndex') : t('search.noResults', { query })}</p>
-            </div>
-          )}
-
-          {results.map((result, index) => {
-            const matchingProp = getMatchingProperty(result);
-            const tags = getResultTags(result);
-            const notes = getResultNotes(result);
-            const extractedSnippets = getMatchingExtractedText(result);
-            const matchingComment = matchingProp ? null : getMatchingComment(result);
-            const matchingEvent = matchingProp || matchingComment ? null : getMatchingEvent(result);
-            const tabNames = getResultTabNames(result);
-
+      {/* Search input */}
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border-default">
+        <Search size={18} className="text-text-tertiary" />
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={t('search.placeholder')}
+          aria-invalid={regexQuery?.kind === 'invalid' || undefined}
+          className={`flex-1 bg-transparent placeholder:text-text-tertiary focus:outline-none ${regexQuery?.kind === 'invalid' ? 'text-error' : 'text-text-primary'}`}
+          data-testid="search-input"
+        />
+        <div className="flex items-center shrink-0 rounded border border-border-default overflow-hidden">
+          {(['fuzzy', 'exact', 'regex'] as const).map((mode) => {
+            // Typed between slashes, the search is a regex whatever the mode
+            const active = regexQuery !== null ? mode === 'regex' : searchMode === mode;
             return (
-              <button
-                key={result.id}
-                onClick={() => handleSelect(result)}
-                data-testid="search-result"
-                className={`w-full px-4 py-3 flex items-start gap-3 text-left transition-colors ${
-                  index === selectedIndex
-                    ? 'bg-accent/10'
-                    : 'hover:bg-bg-secondary'
-                }`}
-              >
-                <div
-                  className={`w-8 h-8 rounded flex items-center justify-center flex-shrink-0 ${
-                    result.type === 'element'
-                      ? 'bg-accent/20 text-accent'
-                      : 'bg-bg-tertiary text-text-secondary'
-                  }`}
-                >
-                  {result.type === 'element' ? (
-                    <Box size={16} />
-                  ) : (
-                    <Link2 size={16} />
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-text-primary truncate">
-                    {getResultLabel(result)}
-                  </div>
-                  {/* Matching property */}
-                  {matchingProp && (
-                    <div className="text-xs text-accent mt-0.5">
-                      <span className="text-text-tertiary">{matchingProp.key}:</span> {matchingProp.value}
-                    </div>
-                  )}
-                  {/* Matching comment */}
-                  {matchingComment && (
-                    <div className="flex items-center gap-1 text-xs text-text-secondary truncate mt-0.5">
-                      <MessageSquare size={10} className="shrink-0 text-text-tertiary" />
-                      <span className="text-text-tertiary shrink-0">{matchingComment.author}:</span>
-                      <span className="truncate">{highlightMatch(matchingComment.text)}</span>
-                    </div>
-                  )}
-                  {/* Matching event */}
-                  {matchingEvent && (
-                    <div className="flex items-center gap-1 text-xs text-text-secondary truncate mt-0.5">
-                      <CalendarDays size={10} className="shrink-0 text-text-tertiary" />
-                      {matchingEvent.date && <span className="text-text-tertiary shrink-0">{matchingEvent.date}:</span>}
-                      <span className="truncate">{highlightMatch(matchingEvent.text)}</span>
-                    </div>
-                  )}
-                  {/* Notes excerpt */}
-                  {notes && !matchingProp && !matchingComment && !matchingEvent && !extractedSnippets && (
-                    <div className="text-xs text-text-tertiary truncate mt-0.5">
-                      {highlightMatch(notes)}
-                    </div>
-                  )}
-                  {/* Extracted text snippets */}
-                  {extractedSnippets && (
-                    <div className="mt-0.5 space-y-0.5">
-                      {extractedSnippets.map((snippet, i) => (
-                        <div key={i} className="text-xs text-text-secondary truncate pl-2 border-l-2 border-accent/30">
-                          {highlightMatch(snippet)}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {/* Tags */}
-                  {showTags && tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      {tags.slice(0, 4).map((tag) => (
-                        <span
-                          key={tag}
-                          className="px-1.5 py-0.5 text-[10px] bg-bg-tertiary text-text-secondary rounded"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                      {tags.length > 4 && (
-                        <span className="text-[10px] text-text-tertiary">
-                          +{tags.length - 4}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  {/* Tab badges */}
-                  {tabNames.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-0.5">
-                      {tabNames.map((name) => (
-                        <span
-                          key={name}
-                          className="px-1.5 py-0.5 text-[10px] bg-accent/10 text-accent rounded border border-accent/20"
-                        >
-                          {name}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div className="text-xs text-text-tertiary">
-                  {result.type === 'element' ? t('search.element') : t('search.link')}
-                </div>
-              </button>
+            <button
+              key={mode}
+              onClick={() => { setSearchMode(mode); inputRef.current?.focus(); }}
+              aria-pressed={active}
+              title={t(`search.mode.${mode}Desc`)}
+              className={`px-2 py-0.5 text-xs ${
+                active
+                  ? 'bg-bg-tertiary text-text-primary font-medium'
+                  : 'text-text-tertiary hover:text-text-primary'
+              }`}
+            >
+              {t(`search.mode.${mode}`)}
+            </button>
             );
           })}
         </div>
+        <button
+          onClick={onClose}
+          className="p-1 text-text-tertiary hover:text-text-primary"
+        >
+          <X size={16} />
+        </button>
+      </div>
 
-        {/* Footer hint */}
-        {results.length > 0 && (
-          <div className="px-4 py-2 border-t border-border-default text-xs text-text-tertiary flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <span>
-                <kbd className="px-1 py-0.5 bg-bg-tertiary rounded">↑↓</kbd> {t('search.navigate')}
-              </span>
-              <span>
-                <kbd className="px-1 py-0.5 bg-bg-tertiary rounded">↵</kbd> {t('search.select')}
-              </span>
-              <span>
-                <kbd className="px-1 py-0.5 bg-bg-tertiary rounded">Esc</kbd> {t('search.close')}
-              </span>
-              <span>
-                <kbd className="px-1 py-0.5 bg-bg-tertiary rounded">?</kbd> {t('search.queryHint')}
-              </span>
-            </div>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowTags(!showTags);
-              }}
-              className={`flex items-center gap-1 px-2 py-1 rounded transition-colors ${
-                showTags ? 'bg-accent/10 text-accent' : 'hover:bg-bg-tertiary'
-              }`}
-              title={t('search.showTags')}
-            >
-              <Tag size={12} />
-              <span>{t('common:labels.tags')}</span>
-            </button>
+      {/* Results */}
+      <div ref={resultsRef} className="max-h-96 overflow-y-auto">
+        {query && results.length === 0 && (
+          <div className="px-4 py-8 text-center text-text-tertiary">
+            <p className="text-sm">{regexTimedOut ? t('search.regexTimeout') : indexing ? t('common:activity.searchIndex') : t('search.noResults', { query })}</p>
           </div>
         )}
+
+        {results.map((result, index) => {
+          const matchingProp = getMatchingProperty(result);
+          const tags = getResultTags(result);
+          const notes = getResultNotes(result);
+          const extractedSnippets = getMatchingExtractedText(result);
+          const matchingComment = matchingProp ? null : getMatchingComment(result);
+          const matchingEvent = matchingProp || matchingComment ? null : getMatchingEvent(result);
+          const tabNames = getResultTabNames(result);
+
+          return (
+            <button
+              key={result.id}
+              onClick={() => handleSelect(result)}
+              data-testid="search-result"
+              className={`w-full px-4 py-3 flex items-start gap-3 text-left transition-colors ${
+                index === selectedIndex
+                  ? 'bg-accent/10'
+                  : 'hover:bg-bg-secondary'
+              }`}
+            >
+              <div
+                className={`w-8 h-8 rounded flex items-center justify-center flex-shrink-0 ${
+                  result.type === 'element'
+                    ? 'bg-accent/20 text-accent'
+                    : 'bg-bg-tertiary text-text-secondary'
+                }`}
+              >
+                {result.type === 'element' ? (
+                  <Box size={16} />
+                ) : (
+                  <Link2 size={16} />
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-medium text-text-primary truncate">
+                  {getResultLabel(result)}
+                </div>
+                {/* Matching property */}
+                {matchingProp && (
+                  <div className="text-xs text-accent mt-0.5">
+                    <span className="text-text-tertiary">{matchingProp.key}:</span> {matchingProp.value}
+                  </div>
+                )}
+                {/* Matching comment */}
+                {matchingComment && (
+                  <div className="flex items-center gap-1 text-xs text-text-secondary truncate mt-0.5">
+                    <MessageSquare size={10} className="shrink-0 text-text-tertiary" />
+                    <span className="text-text-tertiary shrink-0">{matchingComment.author}:</span>
+                    <span className="truncate">{highlightMatch(matchingComment.text)}</span>
+                  </div>
+                )}
+                {/* Matching event */}
+                {matchingEvent && (
+                  <div className="flex items-center gap-1 text-xs text-text-secondary truncate mt-0.5">
+                    <CalendarDays size={10} className="shrink-0 text-text-tertiary" />
+                    {matchingEvent.date && <span className="text-text-tertiary shrink-0">{matchingEvent.date}:</span>}
+                    <span className="truncate">{highlightMatch(matchingEvent.text)}</span>
+                  </div>
+                )}
+                {/* Notes excerpt */}
+                {notes && !matchingProp && !matchingComment && !matchingEvent && !extractedSnippets && (
+                  <div className="text-xs text-text-tertiary truncate mt-0.5">
+                    {highlightMatch(notes)}
+                  </div>
+                )}
+                {/* Extracted text snippets */}
+                {extractedSnippets && (
+                  <div className="mt-0.5 space-y-0.5">
+                    {extractedSnippets.map((snippet, i) => (
+                      <div key={i} className="text-xs text-text-secondary truncate pl-2 border-l-2 border-accent/30">
+                        {highlightMatch(snippet)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {/* Tags */}
+                {showTags && tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {tags.slice(0, 4).map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-1.5 py-0.5 text-[10px] bg-bg-tertiary text-text-secondary rounded"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                    {tags.length > 4 && (
+                      <span className="text-[10px] text-text-tertiary">
+                        +{tags.length - 4}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {/* Tab badges */}
+                {tabNames.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-0.5">
+                    {tabNames.map((name) => (
+                      <span
+                        key={name}
+                        className="px-1.5 py-0.5 text-[10px] bg-accent/10 text-accent rounded border border-accent/20"
+                      >
+                        {name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="text-xs text-text-tertiary">
+                {result.type === 'element' ? t('search.element') : t('search.link')}
+              </div>
+            </button>
+          );
+        })}
       </div>
-    </div>
+
+      {/* Footer hint */}
+      {results.length > 0 && (
+        <div className="px-4 py-2 border-t border-border-default text-xs text-text-tertiary flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <span>
+              <kbd className="px-1 py-0.5 bg-bg-tertiary rounded">↑↓</kbd> {t('search.navigate')}
+            </span>
+            <span>
+              <kbd className="px-1 py-0.5 bg-bg-tertiary rounded">↵</kbd> {t('search.select')}
+            </span>
+            <span>
+              <kbd className="px-1 py-0.5 bg-bg-tertiary rounded">Esc</kbd> {t('search.close')}
+            </span>
+            <span>
+              <kbd className="px-1 py-0.5 bg-bg-tertiary rounded">?</kbd> {t('search.queryHint')}
+            </span>
+          </div>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowTags(!showTags);
+            }}
+            className={`flex items-center gap-1 px-2 py-1 rounded transition-colors ${
+              showTags ? 'bg-accent/10 text-accent' : 'hover:bg-bg-tertiary'
+            }`}
+            title={t('search.showTags')}
+          >
+            <Tag size={12} />
+            <span>{t('common:labels.tags')}</span>
+          </button>
+        </div>
+      )}
+    </DialogFrame>
   );
 }

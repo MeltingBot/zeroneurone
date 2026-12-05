@@ -4,6 +4,7 @@ export { IconButton } from './IconButton';
 export { Input } from './Input';
 export { Textarea } from './Textarea';
 export { Modal } from './Modal';
+export { DialogFrame } from './DialogFrame';
 export { EmptyState } from './EmptyState';
 export { DropdownMenu, DropdownItem } from './DropdownMenu';
 export { ToastContainer } from './Toast';

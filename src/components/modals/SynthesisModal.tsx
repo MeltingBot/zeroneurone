@@ -13,7 +13,7 @@ import {
 import { useDossierStore, useViewStore, useUIStore, useTabStore, useSelectionStore, toast } from '../../stores';
 import { scopeReportData, type ReportScope } from '../../services/reportScope';
 import { useShallow } from 'zustand/react/shallow';
-import { useDialogA11y } from '../../hooks/useDialogA11y';
+import { DialogFrame } from '../common/DialogFrame';
 import { useEvaluationModel } from '../../hooks/useEvaluationModel';
 import { emitExport } from '../../plugins/pluginEventBus';
 import { downloadBlob } from '../../utils/download';
@@ -304,11 +304,9 @@ export function SynthesisModal({ isOpen, onClose }: SynthesisModalProps) {
     }
   }, [currentDossier, elements, links, assets, allElements, primaryElementIds, scopeKey, options, captures, setDisplayMode, themeMode, setThemeMode, t, i18n]);
 
-  const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   // Frozen while generating: the views are being switched behind it
   const closeUnlessGenerating = useCallback(() => { if (!isGenerating) onClose(); }, [isGenerating, onClose]);
-  useDialogA11y(isOpen, dialogRef, closeUnlessGenerating);
 
   if (!isOpen) return null;
 
@@ -331,19 +329,12 @@ export function SynthesisModal({ isOpen, onClose }: SynthesisModalProps) {
         </div>
       )}
 
-      <div
-        className="fixed inset-0 z-[1000] bg-black/50"
-        onClick={closeUnlessGenerating}
-        aria-hidden="true"
-      />
-
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-busy={isGenerating}
-        className="fixed z-[1000] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-3xl bg-bg-primary sketchy-border-soft modal-shadow max-h-[90vh] overflow-hidden flex flex-col"
+      <DialogFrame
+        onClose={closeUnlessGenerating}
+        layer="z-[1000]"
+        labelledBy={titleId}
+        busy={isGenerating}
+        className="w-full max-w-3xl bg-bg-primary sketchy-border-soft modal-shadow max-h-[90vh] overflow-hidden flex flex-col"
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0">
           <h2 id={titleId} className="text-sm font-semibold text-text-primary flex items-center gap-2">
@@ -643,7 +634,7 @@ export function SynthesisModal({ isOpen, onClose }: SynthesisModalProps) {
           </>
           )}
         </div>
-      </div>
+      </DialogFrame>
     </>
   );
 }
