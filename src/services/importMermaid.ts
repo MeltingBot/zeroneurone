@@ -17,6 +17,7 @@ import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
 import type { DossierId, Element, ElementShape, Link, LinkDirection, LinkStyle } from '../types';
 import { computeElementDimensions } from '../utils/elementDimensions';
 import type { ImportResult } from './importService';
+import { emptyImportResult, importedElement, importedLink } from './importCommon';
 
 // ============================================================================
 // Types
@@ -580,27 +581,15 @@ export interface MermaidGraph {
  * near (0, 0); placement mode shifts them to the click point.
  */
 export function buildMermaidGraph(parsed: ParsedMermaid, dossierId: DossierId): MermaidGraph {
-  const now = new Date();
   const idMap = new Map<string, string>();
 
   const elements: Element[] = parsed.nodes.map((node) => {
     const id = crypto.randomUUID();
     idMap.set(node.id, id);
-    return {
+    return importedElement(dossierId, {
       id,
-      dossierId,
       label: node.label,
-      notes: '',
       tags: node.subgraph ? [node.subgraph] : [],
-      properties: [],
-      confidence: null,
-      source: '',
-      date: null,
-      dateRange: null,
-      position: { x: 0, y: 0 },
-      isPositionLocked: false,
-      geo: null,
-      events: [],
       visual: {
         ...DEFAULT_ELEMENT_VISUAL,
         shape: node.shape,
@@ -608,39 +597,16 @@ export function buildMermaidGraph(parsed: ParsedMermaid, dossierId: DossierId): 
         ...(node.style.stroke ? { borderColor: node.style.stroke } : {}),
         ...(node.style.dashed ? { borderStyle: 'dashed' as const } : {}),
       },
-      assetIds: [],
-      parentGroupId: null,
-      isGroup: false,
-      isAnnotation: false,
-      childIds: [],
-      createdAt: now,
-      updatedAt: now,
-    };
+    });
   });
 
   const links: Link[] = parsed.edges
     .filter((e) => e.from !== e.to)
-    .map((e) => ({
-      id: crypto.randomUUID(),
-      dossierId,
-      fromId: idMap.get(e.from)!,
-      toId: idMap.get(e.to)!,
-      sourceHandle: null,
-      targetHandle: null,
+    .map((e) => importedLink(dossierId, idMap.get(e.from)!, idMap.get(e.to)!, {
       label: e.label,
-      notes: '',
-      tags: [],
-      properties: [],
       directed: e.direction !== 'none',
       direction: e.direction,
-      confidence: null,
-      source: '',
-      date: null,
-      dateRange: null,
       visual: { ...DEFAULT_LINK_VISUAL, style: e.style, thickness: e.thick ? 4 : DEFAULT_LINK_VISUAL.thickness },
-      curveOffset: { x: 0, y: 0 },
-      createdAt: now,
-      updatedAt: now,
     }));
 
   layoutMermaid(elements, links, parsed.direction);
@@ -714,15 +680,7 @@ export function mermaidErrorMessage(error: unknown): string {
  * placement step). Same result shape as the other file importers.
  */
 export async function importMermaid(content: string, dossierId: DossierId): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
   try {
     const parsed = parseMermaid(content);
     if (parsed.nodes.length === 0) throw new MermaidParseError('empty');

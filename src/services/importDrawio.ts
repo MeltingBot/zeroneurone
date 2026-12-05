@@ -8,7 +8,6 @@ import type {
   ElementShape,
   Link,
   LinkDirection,
-  LinkId,
   LinkStyle,
   Property,
 } from '../types';
@@ -18,6 +17,7 @@ import type { ImportResult } from './importService';
 import { stripBom } from '../utils/csv';
 import { dataUrlMimeType, dataUrlToFile } from '../utils/dataUrl';
 import { errorText, importMessage } from './importMessages';
+import { emptyImportResult, importedElement, importedLink } from './importCommon';
 
 // ============================================================================
 // draw.io (diagrams.net) format
@@ -383,15 +383,7 @@ export async function importDrawio(
   content: string,
   targetDossierId: DossierId
 ): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const parsed = await parseDrawio(content);
@@ -421,20 +413,10 @@ export async function importDrawio(
         }
       }
 
-      const now = new Date();
-      elements.push({
+      elements.push(importedElement(targetDossierId, {
         id: elementId,
-        dossierId: targetDossierId,
         label: node.label || (image ? `Image ${imageCount}` : node.isText ? '' : 'Sans titre'),
-        notes: '',
-        tags: [],
         properties: node.properties,
-        confidence: null,
-        source: '',
-        date: null,
-        dateRange: null,
-        events: [],
-        geo: null,
         visual: node.isText
           ? {
               ...DEFAULT_ELEMENT_VISUAL,
@@ -456,15 +438,8 @@ export async function importDrawio(
               image,
             },
         position: { x: Math.round(node.x), y: Math.round(node.y) },
-        isPositionLocked: false,
         assetIds: image ? [image] : [],
-        parentGroupId: null,
-        isGroup: false,
-        isAnnotation: false,
-        childIds: [],
-        createdAt: now,
-        updatedAt: now,
-      });
+      }));
     }
 
     const links: Link[] = [];
@@ -472,34 +447,18 @@ export async function importDrawio(
       const fromId = idMap.get(edge.source);
       const toId = idMap.get(edge.target);
       if (!fromId || !toId) continue;
-      const now = new Date();
-      links.push({
-        id: generateUUID() as LinkId,
-        dossierId: targetDossierId,
-        fromId,
-        toId,
-        sourceHandle: null,
-        targetHandle: null,
+      links.push(importedLink(targetDossierId, fromId, toId, {
         label: edge.label,
-        notes: '',
-        tags: [],
         properties: edge.properties,
         directed: edge.direction !== 'none',
         direction: edge.direction,
-        confidence: null,
-        source: '',
-        date: null,
-        dateRange: null,
         visual: {
           ...DEFAULT_LINK_VISUAL,
           style: edge.style,
           thickness: edge.width ?? DEFAULT_LINK_VISUAL.thickness,
           color: edge.color && edge.color !== 'transparent' ? edge.color : DEFAULT_LINK_VISUAL.color,
         },
-        curveOffset: { x: 0, y: 0 },
-        createdAt: now,
-        updatedAt: now,
-      });
+      }));
     }
 
     await db.elements.bulkAdd(elements);

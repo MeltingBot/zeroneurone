@@ -1,5 +1,6 @@
 import type { Confidence, Element, ElementId, EvaluationModel, Link, LinkId } from '../../types';
 import { EVALUATION_GRIDS, isInModel } from '../../utils/evaluation';
+import { linkDirectionOf } from '../../utils/graphFormat';
 import { dateEndInclusive, linkInterval, overlaps, toMinuteStart } from '../../utils/temporalUtils';
 
 /**
@@ -156,7 +157,7 @@ export function buildFilteredAdjacency(
     if (link.fromId === link.toId) continue;
     if (!nodes.has(link.fromId) || !nodes.has(link.toId)) continue;
     if (!linkPasses(link, constraints, model)) continue;
-    const direction = link.direction ?? (link.directed ? 'forward' : 'none');
+    const direction = linkDirectionOf(link);
     if (!constraints.respectDirection || direction === 'none' || direction === 'both') {
       addArc(adj, link.fromId, link.toId, link.id);
       addArc(adj, link.toId, link.fromId, link.id);

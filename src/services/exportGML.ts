@@ -12,6 +12,7 @@
 import type { Dossier, Element, ElementShape, Link, Property } from '../types';
 import { computeElementDimensions } from '../utils/elementDimensions';
 import { formatEvaluation } from '../utils/evaluation';
+import { formatNumber, hexColor, linkDirectionOf } from '../utils/graphFormat';
 
 const GML_SHAPES: Record<ElementShape, string> = {
   circle: 'ellipse',
@@ -43,19 +44,9 @@ export function gmlKey(key: string): string {
   return /^[A-Za-z_]/.test(k) ? k : `_${k}`;
 }
 
-function gmlNumber(n: number): string {
-  return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : '0';
-}
-
-const HEX_RE = /^#[0-9a-f]{6}$/i;
-const SHORT_HEX_RE = /^#[0-9a-f]{3}$/i;
-
 /** #RRGGBB, or undefined for theme variables and other CSS colors. */
-function hexColor(color: string | undefined): string | undefined {
-  if (!color) return undefined;
-  if (HEX_RE.test(color)) return color.toUpperCase();
-  if (SHORT_HEX_RE.test(color)) return `#${color[1]}${color[1]}${color[2]}${color[2]}${color[3]}${color[3]}`.toUpperCase();
-  return undefined;
+function gmlColor(color: string | undefined): string | undefined {
+  return hexColor(color)?.toUpperCase();
 }
 
 function propertyLines(properties: Property[] | undefined, indent: string): string[] {
@@ -69,7 +60,7 @@ function propertyLines(properties: Property[] | undefined, indent: string): stri
     used.add(key);
     const value = prop.value instanceof Date ? prop.value.toISOString() : prop.value;
     lines.push(typeof value === 'number' && Number.isFinite(value)
-      ? `${indent}${key} ${gmlNumber(value)}`
+      ? `${indent}${key} ${formatNumber(value)}`
       : `${indent}${key} ${gmlString(String(value))}`);
   }
   return lines;
@@ -93,23 +84,23 @@ export function buildGMLExport(dossier: Dossier, elements: Element[], links: Lin
     'Creator "ZeroNeurone"',
     'graph [',
     `  label ${gmlString(dossier.name ?? '')}`,
-    `  directed ${links.some((l) => (l.direction ?? (l.directed ? 'forward' : 'none')) !== 'none') ? 1 : 0}`,
+    `  directed ${links.some((l) => linkDirectionOf(l) !== 'none') ? 1 : 0}`,
   ];
 
   elements.forEach((el, i) => {
     const { width, height } = computeElementDimensions(el.visual, el.label, false);
-    const fill = hexColor(el.visual.color);
-    const outline = hexColor(el.visual.borderColor);
+    const fill = gmlColor(el.visual.color);
+    const outline = gmlColor(el.visual.borderColor);
     out.push('  node [');
     out.push(`    id ${i}`);
     out.push(`    label ${gmlString(el.label)}`);
     out.push(...commonLines(el, '    '));
     out.push(...propertyLines(el.properties, '    '));
     out.push('    graphics [');
-    out.push(`      x ${gmlNumber(el.position.x + width / 2)}`);
-    out.push(`      y ${gmlNumber(el.position.y + height / 2)}`);
-    out.push(`      w ${gmlNumber(width)}`);
-    out.push(`      h ${gmlNumber(height)}`);
+    out.push(`      x ${formatNumber(el.position.x + width / 2)}`);
+    out.push(`      y ${formatNumber(el.position.y + height / 2)}`);
+    out.push(`      w ${formatNumber(width)}`);
+    out.push(`      h ${formatNumber(height)}`);
     out.push(`      type ${gmlString(GML_SHAPES[el.visual.shape] ?? 'ellipse')}`);
     if (fill) out.push(`      fill ${gmlString(fill)}`);
     if (outline) out.push(`      outline ${gmlString(outline)}`);
@@ -121,8 +112,8 @@ export function buildGMLExport(dossier: Dossier, elements: Element[], links: Lin
     const from = index.get(link.fromId);
     const to = index.get(link.toId);
     if (from === undefined || to === undefined) continue;
-    const dir = link.direction ?? (link.directed ? 'forward' : 'none');
-    const color = hexColor(link.visual.color);
+    const dir = linkDirectionOf(link);
+    const color = gmlColor(link.visual.color);
     out.push('  edge [');
     out.push(`    source ${from}`);
     out.push(`    target ${to}`);
@@ -131,7 +122,7 @@ export function buildGMLExport(dossier: Dossier, elements: Element[], links: Lin
     out.push(...propertyLines(link.properties, '    '));
     out.push('    graphics [');
     if (color) out.push(`      fill ${gmlString(color)}`);
-    out.push(`      width ${gmlNumber(link.visual.thickness ?? 2)}`);
+    out.push(`      width ${formatNumber(link.visual.thickness ?? 2)}`);
     out.push(`      targetArrow ${gmlString(dir === 'forward' || dir === 'both' ? 'standard' : 'none')}`);
     if (dir === 'backward' || dir === 'both') out.push('      sourceArrow "standard"');
     out.push('    ]');

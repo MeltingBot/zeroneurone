@@ -22,14 +22,6 @@ export const customIconRepository = {
   },
 
   /**
-   * Get a custom icon by ID
-   */
-  async getById(id: CustomIconId): Promise<CustomIcon | undefined> {
-    const icon = await db.customIcons.get(id);
-    return icon ? rehydrateCustomIcon(icon) : undefined;
-  },
-
-  /**
    * Find an icon with identical SVG content (dedup on import)
    */
   async findBySvg(svg: string): Promise<CustomIcon | undefined> {

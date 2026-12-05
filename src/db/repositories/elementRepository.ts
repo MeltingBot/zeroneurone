@@ -8,17 +8,14 @@ import type {
   Position,
 } from '../../types';
 import { DEFAULT_ELEMENT_VISUAL as defaultVisual } from '../../types';
+import { deleteDossierRowsNotIn, rehydrateDateRange, touchDossier } from './repositoryHelpers';
 
 // Helper to rehydrate dates from IndexedDB (they come back as strings)
 function rehydrateElement(element: Element): Element {
   return {
     ...element,
     date: element.date ? new Date(element.date) : null,
-    dateRange: element.dateRange ? {
-      ...element.dateRange, // keeps precision / approximate
-      start: element.dateRange.start ? new Date(element.dateRange.start) : null,
-      end: element.dateRange.end ? new Date(element.dateRange.end) : null,
-    } : null,
+    dateRange: rehydrateDateRange(element.dateRange),
     events: (element.events || []).map(event => ({
       ...event,
       date: new Date(event.date),
@@ -71,7 +68,7 @@ export const elementRepository = {
     Object.assign(element, options);
 
     await db.elements.add(element);
-    await db.dossiers.update(dossierId, { updatedAt: new Date() });
+    await touchDossier(dossierId);
 
     return element;
   },
@@ -107,9 +104,7 @@ export const elementRepository = {
       updatedAt: new Date(),
     });
 
-    await db.dossiers.update(element.dossierId, {
-      updatedAt: new Date(),
-    });
+    await touchDossier(element.dossierId);
   },
 
   async delete(id: ElementId): Promise<void> {
@@ -131,9 +126,7 @@ export const elementRepository = {
 
       await db.elements.delete(id);
 
-      await db.dossiers.update(element.dossierId, {
-        updatedAt: new Date(),
-      });
+      await touchDossier(element.dossierId);
     });
   },
 
@@ -153,9 +146,7 @@ export const elementRepository = {
 
       await db.elements.where('id').anyOf(ids).delete();
 
-      await db.dossiers.update(dossierId, {
-        updatedAt: new Date(),
-      });
+      await touchDossier(dossierId);
     });
   },
 
@@ -275,12 +266,6 @@ export const elementRepository = {
    * Used for syncing deletions from Y.Doc to IndexedDB
    */
   async deleteNotIn(dossierId: DossierId, keepIds: ElementId[]): Promise<void> {
-    const keepSet = new Set(keepIds);
-    const allElements = await db.elements.where({ dossierId }).toArray();
-    const toDelete = allElements.filter(el => !keepSet.has(el.id)).map(el => el.id);
-
-    if (toDelete.length > 0) {
-      await db.elements.where('id').anyOf(toDelete).delete();
-    }
+    await deleteDossierRowsNotIn(db.elements, dossierId, keepIds);
   },
 };

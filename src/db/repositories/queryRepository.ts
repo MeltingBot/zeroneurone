@@ -1,24 +1,12 @@
 import { db } from '../database';
 import { generateUUID } from '../../utils';
+import { rehydrateTimestamps } from './repositoryHelpers';
 import type { SavedQuery, SavedQueryId, DossierId } from '../../types';
-
-function rehydrate(q: SavedQuery): SavedQuery {
-  return {
-    ...q,
-    createdAt: new Date(q.createdAt),
-    updatedAt: new Date(q.updatedAt),
-  };
-}
 
 export const queryRepository = {
   async getByDossierId(dossierId: DossierId): Promise<SavedQuery[]> {
     const rows = await db.savedQueries.where('dossierId').equals(dossierId).toArray();
-    return rows.map(rehydrate);
-  },
-
-  async getById(id: SavedQueryId): Promise<SavedQuery | undefined> {
-    const row = await db.savedQueries.get(id);
-    return row ? rehydrate(row) : undefined;
+    return rows.map(rehydrateTimestamps);
   },
 
   async create(
@@ -51,9 +39,5 @@ export const queryRepository = {
 
   async delete(id: SavedQueryId): Promise<void> {
     await db.savedQueries.delete(id);
-  },
-
-  async deleteByDossierId(dossierId: DossierId): Promise<void> {
-    await db.savedQueries.where('dossierId').equals(dossierId).delete();
   },
 };

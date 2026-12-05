@@ -21,6 +21,7 @@ import { isLegend, mergeLegend } from '../utils/legend';
 import type { ExportData, ExportedAssetMeta } from './exportService';
 import { fileService, FileValidationError } from './fileService';
 import { parseOsintrackerFile } from './importOsintracker';
+import { emptyImportResult, importedLink } from './importCommon';
 import { dataUrlToFile } from '../utils/dataUrl';
 import i18next from 'i18next';
 import { importPredicaGraph, isPredicaGraphFormat } from './importPredictagraph';
@@ -198,15 +199,7 @@ export class ImportService {
     /** Stops the import between two media files, before the graph is written */
     signal?: AbortSignal,
   ): Promise<ImportResult> {
-    const result: ImportResult = {
-      success: false,
-      elementsImported: 0,
-      linksImported: 0,
-      assetsImported: 0,
-      reportImported: false,
-      errors: [],
-      warnings: [],
-    };
+    const result: ImportResult = emptyImportResult();
 
     try {
       // ========== SECURITY CHECK: ZIP file size ==========
@@ -435,15 +428,7 @@ export class ImportService {
     content: string,
     targetDossierId: DossierId
   ): Promise<ImportResult> {
-    const result: ImportResult = {
-      success: false,
-      elementsImported: 0,
-      linksImported: 0,
-      assetsImported: 0,
-      reportImported: false,
-      errors: [],
-      warnings: [],
-    };
+    const result: ImportResult = emptyImportResult();
 
     try {
       const data = JSON.parse(content);
@@ -763,15 +748,7 @@ export class ImportService {
     data: ExportData,
     targetDossierId: DossierId
   ): Promise<ImportResult> {
-    const result: ImportResult = {
-      success: false,
-      elementsImported: 0,
-      linksImported: 0,
-      assetsImported: 0,
-      reportImported: false,
-      errors: [],
-      warnings: [],
-    };
+    const result: ImportResult = emptyImportResult();
 
     try {
       if (!data.version || !data.elements || !data.links) {
@@ -815,15 +792,7 @@ export class ImportService {
     content: string,
     targetDossierId: DossierId
   ): Promise<ImportResult> {
-    const result: ImportResult = {
-      success: false,
-      elementsImported: 0,
-      linksImported: 0,
-      assetsImported: 0,
-      reportImported: false,
-      errors: [],
-      warnings: [],
-    };
+    const result: ImportResult = emptyImportResult();
 
     try {
       // Parse the OSINTracker file (async to load type mappings)
@@ -895,15 +864,10 @@ export class ImportService {
           continue;
         }
 
-        const link: Link = {
-          id: generateUUID(),
-          dossierId: targetDossierId,
-          fromId,
-          toId,
+        const link: Link = importedLink(targetDossierId, fromId, toId, {
           sourceHandle: parsedLink.sourceHandle,
           targetHandle: parsedLink.targetHandle,
           label: parsedLink.label,
-          notes: '',
           tags: parsedLink.tags || [],
           properties: parsedLink.properties,
           confidence: parsedLink.confidence,
@@ -913,10 +877,9 @@ export class ImportService {
           directed: parsedLink.direction !== 'none',
           direction: parsedLink.direction,
           visual: parsedLink.visual,
-          curveOffset: { x: 0, y: 0 },
           createdAt: parsedLink.createdAt,
           updatedAt: parsedLink.updatedAt,
-        };
+        });
 
         await db.links.add(link);
         result.linksImported++;
@@ -1349,15 +1312,7 @@ export class ImportService {
     targetDossierId: DossierId,
     options?: Partial<GenealogyImportOptions>
   ): Promise<ImportResult> {
-    const result: ImportResult = {
-      success: false,
-      elementsImported: 0,
-      linksImported: 0,
-      assetsImported: 0,
-      reportImported: false,
-      errors: [],
-      warnings: [],
-    };
+    const result: ImportResult = emptyImportResult();
 
     try {
       const importData = await importGenealogyFile(file, targetDossierId, options);

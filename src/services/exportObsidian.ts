@@ -30,7 +30,7 @@ import type {
 import { formatEvaluation } from '../utils/evaluation';
 import { getGeoCenter } from '../utils/geo';
 import { computeElementDimensions } from '../utils/elementDimensions';
-import { resolveAbsolutePosition } from './svgExportService';
+import { linkDirectionOf, resolveAbsolutePosition } from '../utils/graphFormat';
 import { dateInputKeys, isDayOnly, parseDateValue, parsePropertyDate, toLocalDateKey, toLocalTimeKey } from '../utils/dates';
 import {
   SOURCE_LINE_SEPARATOR, assetHashOf, findAssetByHash, isWebScheme, parseSourceLinks, splitSourceItems, targetValue,
@@ -221,16 +221,11 @@ interface RelationView {
   outgoing: boolean;
 }
 
-/** `direction` with a fallback on the deprecated `directed` flag. */
-function linkDirection(link: Link): Link['direction'] {
-  return link.direction ?? (link.directed ? 'forward' : 'none');
-}
-
 /** How a link reads from one of its ends. */
 function viewFrom(link: Link, selfId: string): RelationView {
   const isFrom = link.fromId === selfId;
   const otherId = isFrom ? link.toId : link.fromId;
-  switch (linkDirection(link)) {
+  switch (linkDirectionOf(link)) {
     case 'both': return { link, otherId, arrow: '↔', outgoing: true };
     case 'none': return { link, otherId, arrow: '—', outgoing: true };
     case 'backward': return { link, otherId, arrow: isFrom ? '←' : '→', outgoing: !isFrom };
@@ -613,7 +608,7 @@ export function buildCanvas(
   const edges: CanvasEdge[] = [];
   for (const link of links) {
     if (!memberIds.has(link.fromId) || !memberIds.has(link.toId)) continue;
-    const dir = linkDirection(link);
+    const dir = linkDirectionOf(link);
     const color = canvasColor(link.visual?.color);
     edges.push({
       id: link.id,

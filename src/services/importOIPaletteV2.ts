@@ -1,5 +1,4 @@
 import { generateUUID } from '../utils';
-import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
 import type {
   DossierId,
   Element,
@@ -14,6 +13,7 @@ import { db } from '../db/database';
 import { fileService } from './fileService';
 import { dataUrlToFile } from '../utils/dataUrl';
 import type { ImportResult } from './importService';
+import { emptyImportResult, importedElement, importedLink } from './importCommon';
 import { errorText, importMessage } from './importMessages';
 
 // ============================================================================
@@ -417,30 +417,16 @@ function convertNode(
     if (devNotes) notes.push(devNotes);
   }
 
-  const element: Element = {
-    id: generateUUID(),
-    dossierId,
+  const element: Element = importedElement(dossierId, {
     label,
     notes: notes.join('\n\n'),
     tags,
     properties: c.properties,
-    confidence: null,
     source: SOURCE,
-    date: null,
-    dateRange: null,
     position: { x: node.x ?? 0, y: node.y ?? 0 },
-    isPositionLocked: false,
     geo: c.geo,
-    visual: { ...DEFAULT_ELEMENT_VISUAL },
-    assetIds: [],
-    parentGroupId: null,
-    isGroup: false,
-    isAnnotation: false,
-    childIds: [],
     events: c.events.sort((a, b) => a.date.getTime() - b.date.getTime()),
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
+  });
 
   return { element, imageDataUrl: c.imageDataUrl };
 }
@@ -472,28 +458,10 @@ export function convertPaletteV2(data: PaletteV2Graph, dossierId: DossierId): Pa
     const toId = nodeIdMap.get(edge?.target);
     if (!fromId || !toId || fromId === toId) continue;
 
-    links.push({
-      id: generateUUID(),
-      dossierId,
-      fromId,
-      toId,
-      sourceHandle: null,
-      targetHandle: null,
-      label: '',
-      notes: '',
-      tags: [],
-      properties: [],
-      confidence: null,
-      source: '',
-      date: null,
-      dateRange: null,
+    links.push(importedLink(dossierId, fromId, toId, {
       directed: true,
       direction: 'forward',
-      visual: { ...DEFAULT_LINK_VISUAL },
-      curveOffset: { x: 0, y: 0 },
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+    }));
   }
 
   return { elements, links, images, warnings };
@@ -516,15 +484,7 @@ export async function importOIPaletteV2(
   data: PaletteV2Graph,
   targetDossierId: DossierId
 ): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const { elements, links, images, warnings } = convertPaletteV2(data, targetDossierId);

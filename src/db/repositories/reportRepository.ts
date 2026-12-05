@@ -2,19 +2,11 @@ import * as Y from 'yjs';
 import { EncryptedIndexeddbPersistence } from '../../services/encryption/encryptedIndexeddbPersistence';
 import { db } from '../database';
 import { generateUUID } from '../../utils';
+import { rehydrateTimestamps } from './repositoryHelpers';
 import type { Report, ReportSection, DossierId, UUID, ReportSectionId } from '../../types';
 import { getYMaps } from '../../types/yjs';
 import { yMapToReport } from '../../services/yjs/reportMapper';
 import { ydocDatabaseName } from '../../services/yjs/ydocName';
-
-// Helper to rehydrate dates from IndexedDB
-function rehydrateReport(report: Report): Report {
-  return {
-    ...report,
-    createdAt: new Date(report.createdAt),
-    updatedAt: new Date(report.updatedAt),
-  };
-}
 
 function createDefaultSection(title: string, order: number): ReportSection {
   return {
@@ -30,12 +22,7 @@ function createDefaultSection(title: string, order: number): ReportSection {
 export const reportRepository = {
   async getByDossier(dossierId: DossierId): Promise<Report | null> {
     const reports = await db.reports.where({ dossierId }).toArray();
-    return reports.length > 0 ? rehydrateReport(reports[0]) : null;
-  },
-
-  async getById(id: UUID): Promise<Report | null> {
-    const report = await db.reports.get(id);
-    return report ? rehydrateReport(report) : null;
+    return reports.length > 0 ? rehydrateTimestamps(reports[0]) : null;
   },
 
   async create(dossierId: DossierId, title: string): Promise<Report> {
@@ -56,10 +43,6 @@ export const reportRepository = {
       ...changes,
       updatedAt: new Date(),
     });
-  },
-
-  async delete(id: UUID): Promise<void> {
-    await db.reports.delete(id);
   },
 
   async addSection(reportId: UUID, title: string): Promise<ReportSection> {
@@ -165,7 +148,7 @@ export const reportRepository = {
       if (foundReport && foundReport.sections.length > 0) {
         // Persist to Dexie for future use
         await db.reports.add(foundReport);
-        return rehydrateReport(foundReport);
+        return rehydrateTimestamps(foundReport);
       }
 
       return null;

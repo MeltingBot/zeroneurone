@@ -1,7 +1,6 @@
 /** GeoJSON import: features become located elements, with their properties */
 
 import { db } from '../db/database';
-import { generateUUID } from '../utils';
 import type { DossierId, Element, Position, GeoData, Confidence, ElementShape, TagSetDefaultVisual, Property } from '../types';
 import { DEFAULT_ELEMENT_VISUAL } from '../types';
 import { useTagSetStore } from '../stores/tagSetStore';
@@ -11,6 +10,7 @@ import { isValidShape } from './importValidators';
 import { importedDate } from './importDates';
 import type { ImportResult } from './importService';
 import { errorText, importMessage } from './importMessages';
+import { emptyImportResult, importedElement } from './importCommon';
 
 /**
  * Properties of a GeoJSON FeatureCollection that hold a value in at least one
@@ -74,15 +74,7 @@ export async function importFromGeoJSON(
     tagVisual = tagSet.defaultVisual;
   }
   const keptFields = options.fields ? new Set(options.fields) : null;
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const data = JSON.parse(content);
@@ -267,9 +259,7 @@ export async function importFromGeoJSON(
         gridY++;
       }
 
-      const element: Element = {
-        id: generateUUID(),
-        dossierId: targetDossierId,
+      const element: Element = importedElement(targetDossierId, {
         label,
         notes,
         tags,
@@ -277,9 +267,7 @@ export async function importFromGeoJSON(
         confidence,
         source,
         date,
-        dateRange: null,
         position,
-        isPositionLocked: false,
         geo,
         visual: {
           ...DEFAULT_ELEMENT_VISUAL,
@@ -287,15 +275,7 @@ export async function importFromGeoJSON(
           shape,
           ...(tagVisual?.icon ? { icon: tagVisual.icon, iconColor: tagVisual.iconColor ?? null } : {}),
         },
-        assetIds: [],
-        parentGroupId: null,
-        isGroup: false,
-        isAnnotation: false,
-        childIds: [],
-        events: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       await db.elements.add(element);
       result.elementsImported++;

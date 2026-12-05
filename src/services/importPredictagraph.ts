@@ -1,5 +1,5 @@
 import { generateUUID, isSafeExternalUrl } from '../utils';
-import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
+import { DEFAULT_LINK_VISUAL } from '../types';
 import type {
   DossierId,
   Element,
@@ -10,6 +10,7 @@ import type {
 } from '../types';
 import { db } from '../db/database';
 import type { ImportResult } from './importService';
+import { emptyImportResult, importedElement, importedLink } from './importCommon';
 import { ImportedRows } from './importedRows';
 import { errorText, importMessage } from './importMessages';
 
@@ -115,15 +116,7 @@ export async function importPredicaGraph(
   content: string,
   targetDossierId: DossierId
 ): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const rows = new ImportedRows();
@@ -218,30 +211,16 @@ export async function importPredicaGraph(
       const newId = generateUUID();
       nodeIdMap.set(node.id, newId);
 
-      const element: Element = {
+      const element: Element = importedElement(targetDossierId, {
         id: newId,
-        dossierId: targetDossierId,
         label: String(label),
         notes,
         tags: [tag],
         properties,
-        confidence: null,
         source: 'PredicaGraph',
-        date: null,
-        dateRange: null,
         position,
-        isPositionLocked: false,
         geo,
-        visual: { ...DEFAULT_ELEMENT_VISUAL },
-        assetIds: [],
-        parentGroupId: null,
-        isGroup: false,
-        isAnnotation: false,
-        childIds: [],
-        events: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       rows.addElement(element);
       result.elementsImported++;
@@ -267,31 +246,15 @@ export async function importPredicaGraph(
 
         const edgeColor = edge.style?.stroke || DEFAULT_LINK_VISUAL.color;
 
-        const link: Link = {
-          id: generateUUID(),
-          dossierId: targetDossierId,
-          fromId,
-          toId,
-          sourceHandle: null,
-          targetHandle: null,
+        const link: Link = importedLink(targetDossierId, fromId, toId, {
           label: edge.label || '',
-          notes: '',
-          tags: [],
-          properties: [],
-          confidence: null,
-          source: '',
-          date: null,
-          dateRange: null,
           directed: !!edge.markerEnd,
           direction: edge.markerEnd ? 'forward' : 'none',
           visual: {
             ...DEFAULT_LINK_VISUAL,
             color: edgeColor,
           },
-          curveOffset: { x: 0, y: 0 },
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        };
+        });
 
         rows.addLink(link);
         result.linksImported++;

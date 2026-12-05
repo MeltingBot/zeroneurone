@@ -14,11 +14,11 @@
  * Other scalar keys become properties.
  */
 
-import i18next from 'i18next';
 import { db } from '../db/database';
 import { generateUUID } from '../utils';
-import type { DossierId, Element, ElementId, ElementShape, Link, LinkDirection, LinkId, Property } from '../types';
+import type { DossierId, Element, ElementId, ElementShape, Link, LinkDirection, Property } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
+import { emptyImportResult, importedElement, importedLink, importT } from './importCommon';
 import type { ImportResult } from './importService';
 import { darkenColor, inferPropertyType, scaleGephiSizes } from './importGephi';
 import { stripBom } from '../utils/csv';
@@ -211,8 +211,7 @@ function toConfidence(list: GmlList): Element['confidence'] {
   return (Math.round(n / 10) * 10) as Element['confidence'];
 }
 
-const t = (key: string, options?: Record<string, unknown>) =>
-  i18next.t(`importData:gml.${key}`, options) as string;
+const t = importT('gml');
 
 // ============================================================================
 // GML → ZN objects (pure, no DB)
@@ -233,7 +232,6 @@ export function buildGMLGraph(content: string, dossierId: DossierId): GMLGraph {
   const directedGraph = getNumber(graph, 'directed') === 1;
   // Gephi writes Y pointing up, like in GEXF; yEd, Cytoscape and ZN point down
   const flipY = /gephi/i.test(getString(root, 'Creator') ?? '');
-  const now = new Date();
 
   // Pass 1: nodes, with their raw size for proportional scaling
   const nodeIdMap = new Map<string, ElementId>();
@@ -279,20 +277,15 @@ export function buildGMLGraph(content: string, dossierId: DossierId): GMLGraph {
 
     parsed.push({
       rawSize: sizeSource && sizeSource > 0 ? sizeSource : null,
-      element: {
+      element: importedElement(dossierId, {
         id,
-        dossierId,
         label,
         notes: getString(node, 'notes') ?? '',
         tags: toTags(node),
         properties,
         confidence: toConfidence(node),
         source: getString(node, 'source') ?? 'GML',
-        date: null,
-        dateRange: null,
         position,
-        isPositionLocked: false,
-        geo: null,
         visual: {
           ...DEFAULT_ELEMENT_VISUAL,
           color,
@@ -300,15 +293,7 @@ export function buildGMLGraph(content: string, dossierId: DossierId): GMLGraph {
           shape,
           size: 'medium',
         },
-        assetIds: [],
-        parentGroupId: null,
-        isGroup: false,
-        isAnnotation: false,
-        childIds: [],
-        events: [],
-        createdAt: now,
-        updatedAt: now,
-      },
+      }),
     });
   }
 
@@ -350,21 +335,13 @@ export function buildGMLGraph(content: string, dossierId: DossierId): GMLGraph {
     const width = getNumber(graphics, 'width');
     const color = normalizeColor(getString(graphics, 'fill'));
 
-    links.push({
-      id: generateUUID() as LinkId,
-      dossierId,
-      fromId,
-      toId,
-      sourceHandle: null,
-      targetHandle: null,
+    links.push(importedLink(dossierId, fromId, toId, {
       label: getString(edge, 'label') ?? getString(labelGraphics, 'text') ?? '',
       notes: getString(edge, 'notes') ?? '',
       tags: toTags(edge),
       properties: toProperties(edge, EDGE_RESERVED),
       confidence: toConfidence(edge),
       source: 'GML',
-      date: null,
-      dateRange: null,
       directed: direction !== 'none',
       direction,
       visual: {
@@ -372,10 +349,7 @@ export function buildGMLGraph(content: string, dossierId: DossierId): GMLGraph {
         ...(color ? { color } : {}),
         thickness: width && width > 0 ? Math.max(1, Math.min(10, Math.round(width))) : DEFAULT_LINK_VISUAL.thickness,
       },
-      curveOffset: { x: 0, y: 0 },
-      createdAt: now,
-      updatedAt: now,
-    });
+    }));
   }
 
   return { elements, links, warnings };
@@ -386,15 +360,7 @@ export function buildGMLGraph(content: string, dossierId: DossierId): GMLGraph {
 // ============================================================================
 
 export async function importGML(content: string, targetDossierId: DossierId): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   let graph: GMLGraph;
   try {

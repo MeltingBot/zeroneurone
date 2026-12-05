@@ -5,7 +5,6 @@
  * - Gephi Lite JSON - Gephi Lite workspace format
  */
 
-import i18next from 'i18next';
 import { db } from '../db/database';
 import { generateUUID } from '../utils';
 import { getBaseSize } from '../utils/elementDimensions';
@@ -16,9 +15,9 @@ import type {
   Link,
   Property,
   ElementShape,
-  LinkId,
 } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
+import { emptyImportResult, importedElement, importedLink, importT } from './importCommon';
 import type { ImportResult } from './importService';
 
 // ============================================================================
@@ -34,8 +33,7 @@ const MAX_SIZE_PX = 120;
 // i18n helper
 // ============================================================================
 
-const t = (key: string, options?: Record<string, unknown>) =>
-  i18next.t(`importData:gephi.${key}`, options) as string;
+const t = importT('gephi');
 
 // ============================================================================
 // Format Detection
@@ -69,15 +67,7 @@ export async function importGEXF(
   content: string,
   targetDossierId: DossierId,
 ): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const parser = new DOMParser();
@@ -226,20 +216,13 @@ export async function importGEXF(
       parsedNodes.push({
         rawSize,
         positioned,
-        element: {
+        element: importedElement(targetDossierId, {
           id: newId,
-          dossierId: targetDossierId,
           label,
-          notes: '',
           tags: ['gephi'],
           properties,
-          confidence: null,
           source: 'GEXF',
-          date: null,
-          dateRange: null,
           position,
-          isPositionLocked: false,
-          geo: null,
           visual: {
             ...DEFAULT_ELEMENT_VISUAL,
             color,
@@ -247,15 +230,7 @@ export async function importGEXF(
             shape,
             size: 'medium', // placeholder, scaled below
           },
-          assetIds: [],
-          parentGroupId: null,
-          isGroup: false,
-          isAnnotation: false,
-          childIds: [],
-          events: [],
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
+        }),
       });
     }
 
@@ -357,21 +332,11 @@ export async function importGEXF(
         thickness = Math.max(1, Math.min(10, Math.round(weight)));
       }
 
-      const link: Link = {
-        id: generateUUID() as LinkId,
-        dossierId: targetDossierId,
-        fromId,
-        toId,
-        sourceHandle: null,
-        targetHandle: null,
+      const link: Link = importedLink(targetDossierId, fromId, toId, {
         label: edgeLabel,
-        notes: '',
         tags: ['gephi'],
         properties: linkProperties,
-        confidence: null,
         source: 'GEXF',
-        date: null,
-        dateRange: null,
         directed: isDirected,
         direction: isDirected ? 'forward' : 'none',
         visual: {
@@ -379,10 +344,7 @@ export async function importGEXF(
           color: edgeColor,
           thickness,
         },
-        curveOffset: { x: 0, y: 0 },
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
 
       await db.links.add(link);
       result.linksImported++;
@@ -500,15 +462,7 @@ export async function importGephiLiteJSON(
   content: string,
   targetDossierId: DossierId,
 ): Promise<ImportResult> {
-  const result: ImportResult = {
-    success: false,
-    elementsImported: 0,
-    linksImported: 0,
-    assetsImported: 0,
-    reportImported: false,
-    errors: [],
-    warnings: [],
-  };
+  const result: ImportResult = emptyImportResult();
 
   try {
     const data = JSON.parse(content) as GephiLiteWorkspace;
@@ -637,20 +591,13 @@ export async function importGephiLiteJSON(
       parsedLiteNodes.push({
         rawSize,
         positioned,
-        element: {
+        element: importedElement(targetDossierId, {
           id: newId,
-          dossierId: targetDossierId,
           label,
-          notes: '',
           tags: ['gephi'],
           properties,
-          confidence: null,
           source: 'Gephi Lite',
-          date: null,
-          dateRange: null,
           position,
-          isPositionLocked: false,
-          geo: null,
           visual: {
             ...DEFAULT_ELEMENT_VISUAL,
             color,
@@ -658,15 +605,7 @@ export async function importGephiLiteJSON(
             shape: 'circle',
             size: 'medium', // placeholder, scaled below
           },
-          assetIds: [],
-          parentGroupId: null,
-          isGroup: false,
-          isAnnotation: false,
-          childIds: [],
-          events: [],
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
+        }),
       });
     }
 
@@ -758,21 +697,11 @@ export async function importGephiLiteJSON(
 
         parsedLiteEdges.push({
           rawThicknessField,
-          link: {
-            id: generateUUID() as LinkId,
-            dossierId: targetDossierId,
-            fromId,
-            toId,
-            sourceHandle: null,
-            targetHandle: null,
+          link: importedLink(targetDossierId, fromId, toId, {
             label: edgeLabel,
-            notes: '',
             tags: ['gephi'],
             properties: linkProperties,
-            confidence: null,
             source: 'Gephi Lite',
-            date: null,
-            dateRange: null,
             directed: isDirected,
             direction: isDirected ? 'forward' : 'none',
             visual: {
@@ -780,10 +709,7 @@ export async function importGephiLiteJSON(
               color: edgeColor,
               thickness,
             },
-            curveOffset: { x: 0, y: 0 },
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          },
+          }),
         });
       }
     }
