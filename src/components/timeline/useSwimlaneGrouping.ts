@@ -268,10 +268,57 @@ export function groupByElementLanes(
       ? { key, label: elements.get(key)?.label || unnamedLabel, items: laneItems }
       : { key: '__fallback__', label: otherLabel, items: laneItems });
   }
-  lanes.sort((a, b) => {
-    if (a.key === '__fallback__') return 1;
-    if (b.key === '__fallback__') return -1;
-    return a.label.localeCompare(b.label);
+  const other = lanes.filter(l => l.key === '__fallback__');
+  return [...orderBySharedItems(lanes.filter(l => l.key !== '__fallback__')), ...other];
+}
+
+/**
+ * Lanes sharing items side by side, so that a meeting shown in several lanes
+ * reads as one column. Greedy: start from the lane sharing the most, then
+ * append the lane sharing the most with the last one placed (ties: with all
+ * the placed lanes, then the most shared overall, then the label); a lane
+ * sharing nothing starts a new cluster. Lanes sharing nothing at all come
+ * last, by label. Pure and deterministic.
+ */
+export function orderBySharedItems(lanes: LaneGroup[]): LaneGroup[] {
+  const lanesOfItem = new Map<string, number[]>();
+  lanes.forEach((lane, index) => {
+    for (const item of lane.items) {
+      if (!lanesOfItem.has(item.id)) lanesOfItem.set(item.id, []);
+      lanesOfItem.get(item.id)!.push(index);
+    }
   });
-  return lanes;
+  const shared = lanes.map(() => new Array<number>(lanes.length).fill(0));
+  for (const indexes of lanesOfItem.values()) {
+    for (const a of indexes) for (const b of indexes) if (a !== b) shared[a][b]++;
+  }
+  const total = shared.map(row => row.reduce((sum, n) => sum + n, 0));
+
+  // Lexicographic: [shares with the last placed lane, with all placed lanes, overall]
+  const compare = (a: number[], b: number[]) => {
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return 0;
+  };
+  const remaining = new Set(lanes.map((_, index) => index));
+  const placed: number[] = [];
+  while (remaining.size > 0) {
+    const last = placed[placed.length - 1];
+    let best = -1;
+    let bestScore: number[] = [];
+    for (const index of remaining) {
+      const withLast = last === undefined ? 0 : shared[last][index];
+      // Nothing shared with the last lane: a new cluster starts from the most shared lane
+      const score = withLast > 0
+        ? [withLast, placed.reduce((sum, p) => sum + shared[p][index], 0), total[index]]
+        : [0, 0, total[index]];
+      const diff = best === -1 ? 1 : compare(score, bestScore);
+      if (diff > 0 || (diff === 0 && lanes[index].label.localeCompare(lanes[best].label) < 0)) {
+        best = index;
+        bestScore = score;
+      }
+    }
+    placed.push(best);
+    remaining.delete(best);
+  }
+  return placed.map(index => lanes[index]);
 }

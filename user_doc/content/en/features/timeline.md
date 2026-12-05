@@ -84,6 +84,7 @@ When grouping by element, the **Lanes** selector picks the tags of the elements 
 - A dated link shows in the lanes of its ends that have one.
 - Whatever is linked to none of these elements goes in a last **Other** lane.
 - With no tag checked, every dated element has its own lane.
+- Lanes sharing elements sit side by side: a meeting forms one continuous column. Drag and drop still reorders them.
 
 #### Tag Filtering
 

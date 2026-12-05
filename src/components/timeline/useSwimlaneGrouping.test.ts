@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Element } from '../../types';
 import type { TimelineItem } from './timelineItems';
-import { groupByElementLanes } from './useSwimlaneGrouping';
+import { groupByElementLanes, orderBySharedItems, type LaneGroup } from './useSwimlaneGrouping';
 
 function element(id: string, tags: string[] = []): Element {
   return { id, label: id.toUpperCase(), tags, properties: [] } as unknown as Element;
@@ -41,5 +41,17 @@ describe('groupByElementLanes', () => {
     const items = [item('link-1', 'l1', { type: 'link', parentElementIds: ['a', 'e'] })];
     expect(lanesOf(groupByElementLanes(items, elements, new Set(), '?', '-'))).toEqual({ a: ['link-1'], e: ['link-1'] });
     expect(lanesOf(groupByElementLanes(items, elements, new Set(['Personne']), '?', '-'))).toEqual({ a: ['link-1'] });
+  });
+
+  it('orders the lanes so that those sharing items sit side by side', () => {
+    const lane = (key: string, ids: string[]): LaneGroup => ({ key, label: key, items: ids.map((id) => item(id, key)) });
+    const lanes = [
+      lane('anna', ['meeting', 'call']),
+      lane('bob', ['trip']),
+      lane('carl', ['solo']),
+      lane('dora', ['meeting', 'trip']),
+      lane('eve', ['meeting', 'call']),
+    ];
+    expect(orderBySharedItems(lanes).map((l) => l.key)).toEqual(['anna', 'eve', 'dora', 'bob', 'carl']);
   });
 });

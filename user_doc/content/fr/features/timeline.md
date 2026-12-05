@@ -84,6 +84,7 @@ En groupement par élément, le sélecteur **Couloirs** choisit les tags des él
 - Une relation datée s'affiche dans le couloir de ses extrémités qui en ont un.
 - Ce qui n'est relié à aucun de ces éléments va dans un dernier couloir **Autres**.
 - Sans tag coché, chaque élément daté a son propre couloir.
+- Les couloirs qui partagent des éléments sont placés côte à côte : une réunion forme une colonne continue. Le glisser-déposer reste possible.
 
 #### Filtrage des tags
 
