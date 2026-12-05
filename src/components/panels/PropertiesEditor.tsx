@@ -541,7 +541,7 @@ function PropertyRow({ property, onUpdate, onUpdateTimeZone, onRemove, onUpdateG
   }, [choicesInput, onUpdateChoices]);
 
   return (
-    <div className="flex items-start gap-2">
+    <div className="group/grading flex items-start gap-2">
       {/* Display toggle checkbox */}
       {onToggleDisplay && (
         <button
@@ -564,6 +564,16 @@ function PropertyRow({ property, onUpdate, onUpdateTimeZone, onRemove, onUpdateG
           <span className="text-[10px] text-text-tertiary bg-bg-tertiary px-1 py-0.5 rounded">
             {t(`detail.properties.types.${type}`)}
           </span>
+          {/* On the name line, so the value field keeps its width */}
+          {onUpdateGrading && (
+            <GradingBadge
+              confidence={property.confidence}
+              evaluation={property.evaluation}
+              onChange={onUpdateGrading}
+              label={property.key}
+              revealOnRowHover
+            />
+          )}
         </div>
         {editingChoices ? (
           <div className="flex items-center gap-1 mt-1">
@@ -602,14 +612,6 @@ function PropertyRow({ property, onUpdate, onUpdateTimeZone, onRemove, onUpdateG
         >
           <Settings2 size={14} />
         </button>
-      )}
-      {onUpdateGrading && (
-        <GradingBadge
-          confidence={property.confidence}
-          evaluation={property.evaluation}
-          onChange={onUpdateGrading}
-          label={property.key}
-        />
       )}
       {onExtract && (
         <button

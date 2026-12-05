@@ -130,5 +130,5 @@ For graded properties and events:
 The grading of properties and events is only kept by the ZeroNeurone and ANX formats.
 
 {{< hint info >}}
-The ANX export does not write grade labels: i2 shows the positions with its own labels. When importing an ANX file, grades are read according to the dossier model: with the ZeroNeurone model, grade 1 gives the confidence (and grade 2 a property); with the Europol or Admiralty model, grades 1 and 2 give the grading. The same goes for a card's grades, which come back on the event; a "(cotation)" attribute comes back on its property.
+The ANX export does not write grade labels: i2 shows the positions with its own labels. When importing an ANX file, grades are read according to the dossier model: with the ZeroNeurone model, grade 1 gives the confidence (and grade 2 a property); with the Europol or Admiralty model, grades 1 and 2 give the grading. The same goes for a card's grades, which come back on the event; a "(cotation)" attribute comes back on its property. An i2 file only stores a position in the grid: when the chart declares grade labels, each must start with a code of the dossier's grid (`B`, `B - …`), otherwise the grades are read as with the ZeroNeurone model, so they do not change meaning.
 {{< /hint >}}

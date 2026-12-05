@@ -15,6 +15,8 @@ interface GradingBadgeProps {
   onChange: (patch: GradingPatch) => void;
   /** Distinguishes the buttons of a list in tests and screen readers */
   label?: string;
+  /** Ungraded, the icon only shows while the row (a `group/grading`) is hovered or focused */
+  revealOnRowHover?: boolean;
 }
 
 /**
@@ -22,7 +24,7 @@ interface GradingBadgeProps {
  * code (muted when graded in another scale). The popover holds the input of
  * the dossier's model.
  */
-export function GradingBadge({ confidence, evaluation, onChange, label }: GradingBadgeProps) {
+export function GradingBadge({ confidence, evaluation, onChange, label, revealOnRowHover }: GradingBadgeProps) {
   const { t } = useTranslation('common');
   const model = useEvaluationModel();
   const scale = getModelScale(model);
@@ -60,11 +62,15 @@ export function GradingBadge({ confidence, evaluation, onChange, label }: Gradin
         aria-haspopup="dialog"
         aria-expanded={open}
         title={badge ? `${title}: ${badge.text}` : title}
-        className={`p-1 rounded text-xs focus:outline-none focus-visible:ring-1 focus-visible:ring-accent hover:bg-bg-secondary ${
+        className={`px-0.5 rounded text-[11px] leading-4 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent hover:bg-bg-secondary ${
           badge ? (badge.muted ? 'text-text-tertiary' : 'text-text-primary font-medium') : 'text-text-tertiary hover:text-text-secondary'
+        } ${
+          !badge && revealOnRowHover && !open
+            ? 'opacity-0 group-hover/grading:opacity-100 group-focus-within/grading:opacity-100 focus-visible:opacity-100'
+            : ''
         }`}
       >
-        {badge ? <span data-testid="grading-badge-text">{badge.text}</span> : <Gauge size={14} />}
+        {badge ? <span data-testid="grading-badge-text">{badge.text}</span> : <Gauge size={12} />}
       </button>
       <DropdownPortal anchorRef={anchorRef} isOpen={open} onClose={close} className="w-56 p-2">
         <div role="dialog" aria-label={title} data-testid="grading-popover">

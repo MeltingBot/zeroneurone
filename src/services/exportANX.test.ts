@@ -838,6 +838,34 @@ describe('ANX — grading of events and properties', () => {
     });
   }
 
+  /** An export whose chart declares its own grade labels, as an i2 chart may */
+  const withGradeLabels = (xml: string, one: string[], two: string[]) => {
+    const strings = (labels: string[]) => labels.map((text) => `<String Text="${text}"/>`).join('');
+    return xml.replace(/(<Chart\b[^>]*>)/, `$1<GradeOne><StringCollection>${strings(one)}</StringCollection></GradeOne><GradeTwo><StringCollection>${strings(two)}</StringCollection></GradeTwo>`);
+  };
+  const europolChart = () => buildANXExport({ ...DOSSIER, evaluationModel: 'europol' } as Dossier, [
+    makeElement({ evaluation: { scale: 'europol', source: 'B', info: '2' } }),
+  ], []);
+
+  it('reads the grades by the labels a chart declares', async () => {
+    await target('europol');
+    // Index 0 is "not graded" in i2; index 2 is labelled B, index 2 of grade two is 2
+    await importANX(withGradeLabels(europolChart(), ['-', 'A - Aucun doute', 'B - Le plus souvent fiable'], ['-', '1', '2']), 'd-target' as never);
+    const [el] = await db.elements.where({ dossierId: 'd-target' }).toArray();
+    expect(el.evaluation).toEqual({ scale: 'europol', source: 'B', info: '2' });
+  });
+
+  it('falls back on the confidence when the chart grades on another grid', async () => {
+    await target('europol');
+    // Admiralty labels: D, E, F have no Europol code, positions would change meaning
+    const admiralty = ['A - Completely reliable', 'B', 'C', 'D', 'E', 'F'];
+    await importANX(withGradeLabels(europolChart(), admiralty, ['1', '2', '3', '4', '5', '6']), 'd-target' as never);
+    const [el] = await db.elements.where({ dossierId: 'd-target' }).toArray();
+    expect(el.evaluation ?? null).toBeNull();
+    expect(el.confidence).toBe(40);
+    expect(el.properties).toContainEqual({ key: 'i2_info_reliability', value: 2, type: 'number' });
+  });
+
   it('keeps a companion attribute as a plain property when it grades nothing', async () => {
     await target('europol');
     const source = [makeElement({ properties: [{ key: 'Autre (cotation)', value: 'B2', type: 'text' }] as never })];

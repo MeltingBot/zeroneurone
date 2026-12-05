@@ -130,5 +130,5 @@ Pour les propriétés et les événements cotés :
 La cotation des propriétés et des événements n'est conservée que par les formats ZeroNeurone et ANX.
 
 {{< hint info >}}
-L'export ANX n'écrit pas les libellés de grades : i2 affiche les positions avec ses propres libellés. À l'import d'un fichier ANX, les grades sont lus selon le modèle du dossier : en modèle ZeroNeurone, le grade 1 donne la confiance (et le grade 2 une propriété) ; en modèle Europol ou Amirauté, les grades 1 et 2 donnent la cotation. Il en va de même pour les grades d'une fiche, qui reviennent sur l'événement ; un attribut « (cotation) » revient sur sa propriété.
+L'export ANX n'écrit pas les libellés de grades : i2 affiche les positions avec ses propres libellés. À l'import d'un fichier ANX, les grades sont lus selon le modèle du dossier : en modèle ZeroNeurone, le grade 1 donne la confiance (et le grade 2 une propriété) ; en modèle Europol ou Amirauté, les grades 1 et 2 donnent la cotation. Il en va de même pour les grades d'une fiche, qui reviennent sur l'événement ; un attribut « (cotation) » revient sur sa propriété. Un fichier i2 ne stocke qu'une position dans la grille : si le graphe déclare des libellés de grades, chacun doit commencer par un code de la grille du dossier (`B`, `B - …`), sinon les grades sont lus comme en modèle ZeroNeurone, pour ne pas changer de sens.
 {{< /hint >}}
