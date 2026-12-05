@@ -71,7 +71,8 @@
       "unusedFiles": "File inutilizzati",
       "unusedFilesErase": "Cancella",
       "unusedFilesRestore": "Ripristina",
-      "unusedFilesConfirm": "Cancellare questi file?"
+      "unusedFilesConfirm": "Cancellare questi file?",
+      "showLegend": "Legenda sulla tela"
     },
     "placeholders": {
       "name": "Nome delil fascicolo",

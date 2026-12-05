@@ -328,8 +328,12 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       // A redacted drawing writes no dates on the links, as the anonymous mode of the canvas
       linkDatesLanguage: settings?.showLinkDates && !redact ? i18n.language : undefined,
       background,
+      // As on the canvas: a hidden legend is not exported
+      legend: currentDossier.options?.showLegend && currentDossier.legend?.length
+        ? { title: i18n.t('pages:dossier.legend.title'), entries: currentDossier.legend }
+        : undefined,
     });
-  }, [currentDossier, elements, links, redact, i18n.language]);
+  }, [currentDossier, elements, links, redact, i18n]);
 
   const handleExportSvg = useCallback(async () => {
     if (!currentDossier) return;

@@ -1,4 +1,4 @@
-import type { Element, Link, Position, ElementSize } from '../types';
+import type { Element, Link, Position, ElementSize, LegendEntry } from '../types';
 import { GROUP_TINT } from '../types';
 import { bundleLine, bundleLinks, type LinkBundle, type LinkMultiplicity } from '../utils/linkBundles';
 import { safeColor, escapeXml } from '../utils/escapeHtml';
@@ -26,6 +26,8 @@ interface SVGExportSettings {
   linkMultiplicity?: LinkMultiplicity;
   /** Dossier setting "link dates": language the dates are written in; absent = no dates */
   linkDatesLanguage?: string;
+  /** Dossier legend drawn under the graph; entries without a label are left out */
+  legend?: { title: string; entries: LegendEntry[] };
 }
 
 interface NodeDimensions {
@@ -186,6 +188,55 @@ function getStrokeDasharray(style: string, thickness: number): string | undefine
 // ============================================================================
 // SVG BUILDING
 // ============================================================================
+
+const FONT = `font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"`;
+const LEGEND_ROW = 18;
+const LEGEND_PAD = 8;
+const LEGEND_SWATCH = 24;
+
+function legendSwatchSVG(entry: LegendEntry, x: number, cy: number): string {
+  const grey = '#6b6560';
+  switch (entry.kind) {
+    case 'elementColor':
+      return `<rect x="${x + 6}" y="${cy - 6}" width="12" height="12" rx="2" fill="${resolveColor(entry.value)}" stroke="#d6d3d1"/>`;
+    case 'linkColor':
+    case 'linkStyle': {
+      const stroke = entry.kind === 'linkColor' ? resolveColor(entry.value) : grey;
+      const dash = entry.kind === 'linkStyle' ? getStrokeDasharray(entry.value, 2) : undefined;
+      return `<line x1="${x + 2}" y1="${cy}" x2="${x + 22}" y2="${cy}" stroke="${stroke}" stroke-width="2" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+    }
+    case 'elementShape': {
+      const c = `fill="none" stroke="${grey}" stroke-width="1.5"`;
+      const mx = x + 12;
+      if (entry.value === 'circle') return `<circle cx="${mx}" cy="${cy}" r="6" ${c}/>`;
+      if (entry.value === 'square') return `<rect x="${mx - 6}" y="${cy - 6}" width="12" height="12" ${c}/>`;
+      if (entry.value === 'rectangle') return `<rect x="${mx - 7}" y="${cy - 4}" width="14" height="8" ${c}/>`;
+      if (entry.value === 'diamond') return `<polygon points="${mx},${cy - 7} ${mx + 7},${cy} ${mx},${cy + 7} ${mx - 7},${cy}" ${c}/>`;
+      return `<polygon points="${mx - 4},${cy - 6} ${mx + 4},${cy - 6} ${mx + 7},${cy} ${mx + 4},${cy + 6} ${mx - 4},${cy + 6} ${mx - 7},${cy}" ${c}/>`;
+    }
+  }
+}
+
+/** The legend box, its top-left corner at (x, y) */
+export function buildLegendSVG(title: string, entries: LegendEntry[], x: number, y: number): { svg: string; width: number; height: number } {
+  const shown = entries.filter((e) => e.label);
+  // Label widths estimated: no text measuring outside a browser
+  const textWidth = Math.max(title.length * 7, ...shown.map((e) => e.label.length * 6.5));
+  const width = Math.ceil(LEGEND_PAD * 2 + LEGEND_SWATCH + 6 + textWidth);
+  const height = LEGEND_PAD * 2 + 16 + shown.length * LEGEND_ROW;
+  const parts = [
+    `  <g id="legend">`,
+    `    <rect x="${x}" y="${y}" width="${width}" height="${height}" rx="4" fill="#ffffff" stroke="#e5e7eb"/>`,
+    `    <text x="${x + LEGEND_PAD}" y="${y + LEGEND_PAD + 8}" dominant-baseline="middle" font-size="12" font-weight="600" ${FONT} fill="#111827">${escapeXml(title)}</text>`,
+  ];
+  shown.forEach((entry, i) => {
+    const cy = y + LEGEND_PAD + 16 + i * LEGEND_ROW + LEGEND_ROW / 2;
+    parts.push(`    ${legendSwatchSVG(entry, x + LEGEND_PAD, cy)}`);
+    parts.push(`    <text x="${x + LEGEND_PAD + LEGEND_SWATCH + 6}" y="${cy}" dominant-baseline="middle" font-size="11" ${FONT} fill="#3d3833">${escapeXml(entry.label)}</text>`);
+  });
+  parts.push(`  </g>`);
+  return { svg: parts.join('\n'), width, height };
+}
 
 function buildNodeSVG(element: Element, pos: Position, dims: NodeDimensions, imageDataUrl?: string): string {
   const color = resolveColor(element.visual.color);
@@ -619,8 +670,17 @@ export function buildSVGExport(
 
   minX -= padding;
   minY -= padding;
-  const svgWidth = (maxX - minX) + padding;
-  const svgHeight = (maxY - minY) + padding;
+  let svgWidth = (maxX - minX) + padding;
+  let svgHeight = (maxY - minY) + padding;
+
+  // Legend under the graph: the drawing grows to hold it
+  const legend = settings.legend && settings.legend.entries.some((e) => e.label)
+    ? buildLegendSVG(settings.legend.title, settings.legend.entries, minX + padding, maxY + padding / 2)
+    : null;
+  if (legend) {
+    svgHeight += legend.height + padding / 2;
+    svgWidth = Math.max(svgWidth, legend.width + padding * 2);
+  }
 
   // Assemble SVG
   const svgParts: string[] = [
@@ -655,6 +715,8 @@ export function buildSVGExport(
     svgParts.push(...annotationSvgs);
     svgParts.push(`  </g>`);
   }
+
+  if (legend) svgParts.push(legend.svg);
 
   svgParts.push(`</svg>`);
 

@@ -131,7 +131,8 @@
       "hideMinimap": "Сховати мінікарту",
       "oneElement": "1 елемент",
       "oneLink": "1 зв'язок",
-      "selectedCount": "{{count}} вибрано"
+      "selectedCount": "{{count}} вибрано",
+      "legend": "Легенда"
     },
     "contextMenu": {
       "addElement": "Новий елемент",
@@ -341,7 +342,25 @@
     "closedBanner": "Закрито {{date}} — лише для читання",
     "undecryptableUpdates": "Нечитабельні зміни: {{count}}. Їх збережено; див. Сховище > Обслуговування.",
     "popupBlocked": "Вікно заблоковано браузером",
-    "readOnlyLinkBanner": "Лише читання"
+    "readOnlyLinkBanner": "Лише читання",
+    "legend": {
+      "title": "Легенда",
+      "edit": "Редагувати",
+      "done": "Готово",
+      "hide": "Сховати легенду",
+      "empty": "Немає записів",
+      "labelPlaceholder": "Значення",
+      "remove": "Вилучити",
+      "used": "Використані візуали",
+      "noneLeft": "Усі вже в легенді",
+      "add": "Додати",
+      "kind": {
+        "elementColor": "Колір елемента",
+        "elementShape": "Форма елемента",
+        "linkColor": "Колір зв'язку",
+        "linkStyle": "Стиль зв'язку"
+      }
+    }
   },
   "map": {
     "noGeoElements": "Немає геолокалізованих елементів",

@@ -3,7 +3,7 @@ import { propertiesOf, VALUES_SEPARATOR } from '../../utils/propertyRows';
 import { useTranslation } from 'react-i18next';
 import { ReactFlow, ReactFlowProvider, useReactFlow, useStoreApi as useFlowStoreApi, applyNodeChanges, type Connection, type Node, type Edge, type OnNodesChange, type OnEdgesChange, type NodeMouseHandler, type OnConnect, type OnConnectStart, type OnReconnect, type HandleType, SelectionMode, ConnectionMode, type NodeChange } from '@xyflow/react';
 
-import { Grid3x3, Magnet, Map as MapIcon, Box, Link2, X, Eye, EyeOff } from 'lucide-react';
+import { Grid3x3, Magnet, Map as MapIcon, Box, Link2, X, Eye, EyeOff, List } from 'lucide-react';
 import '@xyflow/react/dist/style.css';
 
 import { ElementNode, LowDetailContext } from './ElementNode';
@@ -11,6 +11,7 @@ import { LowDetailHandleRepair } from './lowDetailHandles';
 import { GroupNode } from './GroupNode';
 import { AnnotationNode } from './AnnotationNode';
 import { DraggableMinimap } from './DraggableMinimap';
+import { CanvasLegend } from './CanvasLegend';
 import { CanvasGrid } from './CanvasGrid';
 import { SuggestionPreviewLines } from './SuggestionPreviewLines';
 import { AlignmentGuides, computeGuides } from './AlignmentGuides';
@@ -536,6 +537,12 @@ export function Canvas() {
   const toggleAlignGuides = useUIStore((state) => state.toggleAlignGuides);
   const showMinimap = useUIStore((state) => state.showMinimap);
   const toggleMinimap = useUIStore((state) => state.toggleMinimap);
+  const showLegend = currentDossier?.options?.showLegend === true;
+  const toggleLegend = useCallback(() => {
+    if (!currentDossier) return;
+    const options = { ...currentDossier.options, showLegend: !showLegend };
+    useDossierStore.getState().updateDossier(currentDossier.id, { options }).catch(() => {});
+  }, [currentDossier, showLegend]);
 
   // Import placement mode
   const importPlacementMode = useUIStore((state) => state.importPlacementMode);
@@ -3091,6 +3098,13 @@ export function Canvas() {
                 <Magnet size={16} />
               </button>
               <button
+                onClick={toggleLegend}
+                className={`p-1.5 rounded transition-colors ${showLegend ? 'bg-accent/10 text-accent' : 'text-text-secondary hover:bg-bg-tertiary'}`}
+                title={tPages('dossier.toolbar.legend')}
+              >
+                <List size={16} />
+              </button>
+              <button
                 onClick={toggleMinimap}
                 className={`p-1.5 rounded transition-colors ${showMinimap ? 'bg-accent/10 text-accent' : 'text-text-secondary hover:bg-bg-tertiary'}`}
                 title={tPages('dossier.toolbar.minimap')}
@@ -3268,6 +3282,7 @@ export function Canvas() {
               {/* With the overview layer, drawn from a scene on a canvas: React Flow's
                   minimap skips hidden nodes and costs one component per node */}
               <DraggableMinimap scene={overviewActive ? overviewScene : minimapScene} />
+              <CanvasLegend />
               <ImportPlacementOverlay />
               <SuggestionPreviewLines />
             </ReactFlow>

@@ -71,7 +71,8 @@
       "unusedFiles": "Ongebruikte bestanden",
       "unusedFilesErase": "Wissen",
       "unusedFilesRestore": "Herstellen",
-      "unusedFilesConfirm": "Deze bestanden wissen?"
+      "unusedFilesConfirm": "Deze bestanden wissen?",
+      "showLegend": "Legenda op het canvas"
     },
     "placeholders": {
       "name": "Naam van het dossier",

@@ -71,7 +71,8 @@
       "unusedFiles": "Fichiers inutilisés",
       "unusedFilesErase": "Effacer",
       "unusedFilesRestore": "Restaurer",
-      "unusedFilesConfirm": "Effacer ces fichiers ?"
+      "unusedFilesConfirm": "Effacer ces fichiers ?",
+      "showLegend": "Légende sur le canvas"
     },
     "placeholders": {
       "name": "Nom du dossier",

@@ -71,7 +71,8 @@
       "unusedFiles": "Archivos sin uso",
       "unusedFilesErase": "Borrar",
       "unusedFilesRestore": "Restaurar",
-      "unusedFilesConfirm": "¿Borrar estos archivos?"
+      "unusedFilesConfirm": "¿Borrar estos archivos?",
+      "showLegend": "Leyenda en el lienzo"
     },
     "placeholders": {
       "name": "Nombre de el expediente",

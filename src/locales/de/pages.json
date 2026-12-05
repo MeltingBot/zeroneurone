@@ -131,7 +131,8 @@
       "hideMinimap": "Minimap ausblenden",
       "oneElement": "1 Element",
       "oneLink": "1 Verbindung",
-      "selectedCount": "{{count}} ausgewählt"
+      "selectedCount": "{{count}} ausgewählt",
+      "legend": "Legende"
     },
     "contextMenu": {
       "addElement": "Neues Element",
@@ -339,7 +340,25 @@
     "closedBanner": "Abgeschlossen am {{date}} — schreibgeschützt",
     "undecryptableUpdates": "Unlesbare Änderungen: {{count}}. Sie bleiben erhalten; siehe Speicher > Wartung.",
     "popupBlocked": "Popup vom Browser blockiert",
-    "readOnlyLinkBanner": "Nur lesen"
+    "readOnlyLinkBanner": "Nur lesen",
+    "legend": {
+      "title": "Legende",
+      "edit": "Bearbeiten",
+      "done": "Fertig",
+      "hide": "Legende ausblenden",
+      "empty": "Keine Einträge",
+      "labelPlaceholder": "Bedeutung",
+      "remove": "Entfernen",
+      "used": "Verwendete Darstellungen",
+      "noneLeft": "Alle bereits in der Legende",
+      "add": "Hinzufügen",
+      "kind": {
+        "elementColor": "Elementfarbe",
+        "elementShape": "Elementform",
+        "linkColor": "Verbindungsfarbe",
+        "linkStyle": "Verbindungsstil"
+      }
+    }
   },
   "map": {
     "noGeoElements": "Keine geolokalisierte Elemente",

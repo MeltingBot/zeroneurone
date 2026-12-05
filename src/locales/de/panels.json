@@ -71,7 +71,8 @@
       "unusedFiles": "Ungenutzte Dateien",
       "unusedFilesErase": "Löschen",
       "unusedFilesRestore": "Wiederherstellen",
-      "unusedFilesConfirm": "Diese Dateien löschen?"
+      "unusedFilesConfirm": "Diese Dateien löschen?",
+      "showLegend": "Legende auf der Arbeitsfläche"
     },
     "placeholders": {
       "name": "Name der Akte",

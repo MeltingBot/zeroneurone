@@ -71,7 +71,8 @@
       "unusedFiles": "Nieużywane pliki",
       "unusedFilesErase": "Usuń",
       "unusedFilesRestore": "Przywróć",
-      "unusedFilesConfirm": "Usunąć te pliki?"
+      "unusedFilesConfirm": "Usunąć te pliki?",
+      "showLegend": "Legenda na kanwie"
     },
     "placeholders": {
       "name": "Nazwa teczki",

@@ -71,7 +71,8 @@
       "unusedFiles": "Ficheiros não utilizados",
       "unusedFilesErase": "Apagar",
       "unusedFilesRestore": "Restaurar",
-      "unusedFilesConfirm": "Apagar estes ficheiros?"
+      "unusedFilesConfirm": "Apagar estes ficheiros?",
+      "showLegend": "Legenda na tela"
     },
     "placeholders": {
       "name": "Nome do dossiê",

@@ -71,7 +71,8 @@
       "unusedFiles": "Невикористані файли",
       "unusedFilesErase": "Стерти",
       "unusedFilesRestore": "Відновити",
-      "unusedFilesConfirm": "Стерти ці файли?"
+      "unusedFilesConfirm": "Стерти ці файли?",
+      "showLegend": "Легенда на полотні"
     },
     "placeholders": {
       "name": "Назва справа",

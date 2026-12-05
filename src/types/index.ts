@@ -337,6 +337,22 @@ export interface Dossier {
   dismissedSuggestions?: string[];
   /** Per-dossier options, shared through the Y.Doc meta map as one object. */
   options?: DossierOptions;
+  /**
+   * Legend of the dossier: what the user means by a colour, a shape or a link
+   * style. Shared through the Y.Doc meta map under its own key.
+   */
+  legend?: LegendEntry[];
+}
+
+/** Which visual a legend entry explains */
+export type LegendKind = 'elementColor' | 'elementShape' | 'linkColor' | 'linkStyle';
+
+/** One legend line: a visual as stored on elements or links, and its meaning */
+export interface LegendEntry {
+  kind: LegendKind;
+  /** Colour (hex or theme variable), ElementShape or LinkStyle */
+  value: string;
+  label: string;
 }
 
 /** Per-dossier options. Each one is optional: absent = default behaviour. */
@@ -347,6 +363,8 @@ export interface DossierOptions {
   blurMediaOnOpen?: boolean;
   /** Link labels wrap past this many characters (at spaces); absent = one line. */
   linkLabelWrap?: number;
+  /** Legend box shown on the canvas, and drawn in the exports. */
+  showLegend?: boolean;
 }
 
 export interface DossierSettings {

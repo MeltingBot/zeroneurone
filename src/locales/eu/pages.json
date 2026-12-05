@@ -131,7 +131,8 @@
       "hideMinimap": "Minimapa ezkutatu",
       "oneElement": "Elementu 1",
       "oneLink": "Lotura 1",
-      "selectedCount": "{{count}} hautatuta"
+      "selectedCount": "{{count}} hautatuta",
+      "legend": "Legenda"
     },
     "contextMenu": {
       "addElement": "Elementu berria",
@@ -339,7 +340,25 @@
     "closedBanner": "{{date}}(e)an itxita — irakurtzeko soilik",
     "undecryptableUpdates": "Aldaketa irakurtezinak: {{count}}. Gorde egin dira; ikus Biltegiratzea > Mantentzea.",
     "popupBlocked": "Nabigatzaileak leihoa blokeatu du",
-    "readOnlyLinkBanner": "Irakurtzeko soilik"
+    "readOnlyLinkBanner": "Irakurtzeko soilik",
+    "legend": {
+      "title": "Legenda",
+      "edit": "Editatu",
+      "done": "Amaitu",
+      "hide": "Ezkutatu legenda",
+      "empty": "Sarrerarik ez",
+      "labelPlaceholder": "Esanahia",
+      "remove": "Kendu",
+      "used": "Erabilitako itxurak",
+      "noneLeft": "Denak legendan daude",
+      "add": "Gehitu",
+      "kind": {
+        "elementColor": "Elementuaren kolorea",
+        "elementShape": "Elementuaren forma",
+        "linkColor": "Loturaren kolorea",
+        "linkStyle": "Loturaren estiloa"
+      }
+    }
   },
   "map": {
     "noGeoElements": "Ez dago geolokalizatutako elementurik",

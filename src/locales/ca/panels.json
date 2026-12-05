@@ -71,7 +71,8 @@
       "unusedFiles": "Fitxers sense ús",
       "unusedFilesErase": "Esborra",
       "unusedFilesRestore": "Restaura",
-      "unusedFilesConfirm": "Vols esborrar aquests fitxers?"
+      "unusedFilesConfirm": "Vols esborrar aquests fitxers?",
+      "showLegend": "Llegenda al llenç"
     },
     "placeholders": {
       "name": "Nom de l'expedient",

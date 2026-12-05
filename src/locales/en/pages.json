@@ -131,7 +131,8 @@
       "hideMinimap": "Hide minimap",
       "oneElement": "1 element",
       "oneLink": "1 link",
-      "selectedCount": "{{count}} selected"
+      "selectedCount": "{{count}} selected",
+      "legend": "Legend"
     },
     "contextMenu": {
       "addElement": "New element",
@@ -339,7 +340,25 @@
     "closedBanner": "Closed on {{date}} — read-only",
     "undecryptableUpdates": "Unreadable changes: {{count}}. They are kept; see Storage > Maintenance.",
     "popupBlocked": "Popup blocked by the browser",
-    "readOnlyLinkBanner": "Read-only"
+    "readOnlyLinkBanner": "Read-only",
+    "legend": {
+      "title": "Legend",
+      "edit": "Edit",
+      "done": "Done",
+      "hide": "Hide legend",
+      "empty": "No entries",
+      "labelPlaceholder": "Meaning",
+      "remove": "Remove",
+      "used": "Visuals in use",
+      "noneLeft": "All already in legend",
+      "add": "Add",
+      "kind": {
+        "elementColor": "Element colour",
+        "elementShape": "Element shape",
+        "linkColor": "Link colour",
+        "linkStyle": "Link style"
+      }
+    }
   },
   "map": {
     "noGeoElements": "No geolocated elements",

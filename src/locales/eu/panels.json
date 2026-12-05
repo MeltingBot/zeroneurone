@@ -71,7 +71,8 @@
       "unusedFiles": "Erabili gabeko fitxategiak",
       "unusedFilesErase": "Ezabatu",
       "unusedFilesRestore": "Berreskuratu",
-      "unusedFilesConfirm": "Fitxategi hauek ezabatu?"
+      "unusedFilesConfirm": "Fitxategi hauek ezabatu?",
+      "showLegend": "Legenda oihalean"
     },
     "placeholders": {
       "name": "Espedienteren izena",

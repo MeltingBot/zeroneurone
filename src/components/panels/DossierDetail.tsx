@@ -423,6 +423,15 @@ function OptionsSection({ dossier }: { dossier: Dossier }) {
       <label className="flex items-center gap-2 cursor-pointer mt-2">
         <input
           type="checkbox"
+          checked={options.showLegend === true}
+          onChange={(e) => updateDossier(dossier.id, { options: { ...options, showLegend: e.target.checked } })}
+          className="w-3.5 h-3.5 rounded border-border-default accent-accent"
+        />
+        <span className="text-sm text-text-primary">{t('dossier.labels.showLegend')}</span>
+      </label>
+      <label className="flex items-center gap-2 cursor-pointer mt-2">
+        <input
+          type="checkbox"
           checked={options.linkLabelWrap !== undefined}
           onChange={(e) => {
             const rest = { ...options };

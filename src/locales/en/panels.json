@@ -71,7 +71,8 @@
       "unusedFiles": "Unused files",
       "unusedFilesErase": "Erase",
       "unusedFilesRestore": "Restore",
-      "unusedFilesConfirm": "Erase these files?"
+      "unusedFilesConfirm": "Erase these files?",
+      "showLegend": "Legend on the canvas"
     },
     "placeholders": {
       "name": "Dossier name",

@@ -47,6 +47,7 @@ import { shareRoomId } from '../services/syncService';
 import { onPersistFailure } from '../utils/persistError';
 import { getEvaluationModel, isEvaluationModel } from '../utils/evaluation';
 import { isDossierOptions } from '../utils/dossierOptions';
+import { isLegend } from '../utils/legend';
 import { useHistoryStore } from './historyStore';
 import { getYMaps, yFields } from '../types/yjs';
 import { attachPluginDataSync } from '../services/yjs/pluginDataSync';
@@ -738,7 +739,7 @@ function emitCommentEvent(type: 'comment:resolved' | 'comment:unresolved' | 'com
 /** Dossier fields frozen while the dossier is closed (its lifecycle fields stay editable) */
 const CLOSED_FROZEN_FIELDS: (keyof Dossier)[] = [
   'name', 'description', 'creator', 'startDate', 'tags', 'properties',
-  'evaluationModel', 'dismissedSuggestions',
+  'evaluationModel', 'dismissedSuggestions', 'legend',
 ];
 
 /**
@@ -1267,6 +1268,8 @@ export const useDossierStore = create<DossierState>((set, get) => ({
         if (Array.isArray(metaDismissed)) joinerChanges.dismissedSuggestions = metaDismissed as string[];
         const metaOptions = metaMap.get('options');
         if (isDossierOptions(metaOptions)) joinerChanges.options = metaOptions;
+        const metaLegend = metaMap.get('legend');
+        if (isLegend(metaLegend)) joinerChanges.legend = metaLegend;
         dossier = { ...dossier, ...joinerChanges };
         await dossierRepository.update(id, joinerChanges);
       }
@@ -1598,6 +1601,9 @@ export const useDossierStore = create<DossierState>((set, get) => ({
             if (!deferredMeta.has('options') && srcDossier.options) {
               deferredMeta.set('options', srcDossier.options);
             }
+            if (!deferredMeta.has('legend') && srcDossier.legend?.length) {
+              deferredMeta.set('legend', srcDossier.legend);
+            }
           });
 
           // File binaries only go into the Y.Doc for peers to fetch: a local
@@ -1687,6 +1693,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
         if (changes.evaluationModel !== undefined) metaMap.set('evaluationModel', changes.evaluationModel);
         if (changes.dismissedSuggestions !== undefined) metaMap.set('dismissedSuggestions', changes.dismissedSuggestions);
         if (changes.options !== undefined) metaMap.set('options', changes.options);
+        if (changes.legend !== undefined) metaMap.set('legend', changes.legend);
       });
     }
 
@@ -3439,6 +3446,8 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       const metaDismissed = Array.isArray(rawDismissed) ? rawDismissed as string[] : undefined;
       const rawOptions = metaMap.get('options');
       const metaOptions = isDossierOptions(rawOptions) ? rawOptions : undefined;
+      const rawLegend = metaMap.get('legend');
+      const metaLegend = isLegend(rawLegend) ? rawLegend : undefined;
 
       const hasMetaChanges =
         (metaName !== undefined && metaName !== currentDossier.name) ||
@@ -3454,7 +3463,8 @@ export const useDossierStore = create<DossierState>((set, get) => ({
         (metaClosureHistory !== undefined && JSON.stringify(serializeClosureHistory(metaClosureHistory)) !== JSON.stringify(serializeClosureHistory(currentDossier.closureHistory ?? []))) ||
         (metaEvaluationModel !== undefined && metaEvaluationModel !== getEvaluationModel(currentDossier)) ||
         (metaDismissed !== undefined && JSON.stringify(metaDismissed) !== JSON.stringify(currentDossier.dismissedSuggestions || [])) ||
-        (metaOptions !== undefined && JSON.stringify(metaOptions) !== JSON.stringify(currentDossier.options || {}));
+        (metaOptions !== undefined && JSON.stringify(metaOptions) !== JSON.stringify(currentDossier.options || {})) ||
+        (metaLegend !== undefined && JSON.stringify(metaLegend) !== JSON.stringify(currentDossier.legend || []));
 
       if (hasMetaChanges) {
         const changes: Partial<Dossier> = {};
@@ -3472,6 +3482,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
         if (metaEvaluationModel !== undefined) changes.evaluationModel = metaEvaluationModel;
         if (metaDismissed !== undefined) changes.dismissedSuggestions = metaDismissed;
         if (metaOptions !== undefined) changes.options = metaOptions;
+        if (metaLegend !== undefined) changes.legend = metaLegend;
 
         updatedDossier = {
           ...currentDossier,

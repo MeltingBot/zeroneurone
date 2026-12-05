@@ -131,7 +131,8 @@
       "hideMinimap": "Amagar minimapa",
       "oneElement": "1 element",
       "oneLink": "1 enllaç",
-      "selectedCount": "{{count}} seleccionats"
+      "selectedCount": "{{count}} seleccionats",
+      "legend": "Llegenda"
     },
     "contextMenu": {
       "addElement": "Nou element",
@@ -339,7 +340,25 @@
     "closedBanner": "Tancat el {{date}} — només lectura",
     "undecryptableUpdates": "Canvis il·legibles: {{count}}. Es conserven; vegeu Emmagatzematge > Manteniment.",
     "popupBlocked": "Finestra bloquejada pel navegador",
-    "readOnlyLinkBanner": "Només lectura"
+    "readOnlyLinkBanner": "Només lectura",
+    "legend": {
+      "title": "Llegenda",
+      "edit": "Edita",
+      "done": "Fet",
+      "hide": "Amaga la llegenda",
+      "empty": "Cap entrada",
+      "labelPlaceholder": "Significat",
+      "remove": "Treu",
+      "used": "Visuals utilitzats",
+      "noneLeft": "Tots ja a la llegenda",
+      "add": "Afegeix",
+      "kind": {
+        "elementColor": "Color d'element",
+        "elementShape": "Forma d'element",
+        "linkColor": "Color d'enllaç",
+        "linkStyle": "Estil d'enllaç"
+      }
+    }
   },
   "map": {
     "noGeoElements": "Cap element geolocalitzat",
