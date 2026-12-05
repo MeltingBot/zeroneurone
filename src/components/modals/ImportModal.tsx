@@ -18,7 +18,7 @@ import { withImportProgress } from '../../services/importProgress';
 import { isNativeCSV } from '../../utils/csv';
 import { exportService } from '../../services/exportService';
 import { useDossierStore, useUIStore, useViewStore, toast } from '../../stores';
-import { useDialogA11y } from '../../hooks/useDialogA11y';
+import { DialogFrame } from '../common/DialogFrame';
 import { emitImported, importFormatOf } from '../../plugins/pluginEventBus';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -403,9 +403,7 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
     exportService.download(template, filename, 'text/csv');
   }, [i18n.language]);
 
-  const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  useDialogA11y(isOpen, dialogRef, handleClose);
   // Import started from the drop zone (not an FEC/GeoJSON step, which has its own buttons)
   const importRunning = isProcessing && !pendingFEC && !pendingGeoJSON && !pendingEncryptedFile;
 
@@ -413,18 +411,12 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
 
   return (
     <>
-      <div
-        className="fixed inset-0 z-[1000] bg-black/50"
-        onClick={handleClose}
-        aria-hidden="true"
-      />
-
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="fixed z-[1000] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-bg-primary sketchy-border-soft modal-shadow flex flex-col max-h-[calc(100dvh-2rem)]" data-testid="import-modal"
+      <DialogFrame
+        onClose={handleClose}
+        layer="z-[1000]"
+        labelledBy={titleId}
+        testId="import-modal"
+        className="w-full max-w-md bg-bg-primary sketchy-border-soft modal-shadow flex flex-col max-h-[calc(100dvh-2rem)]"
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border-default">
           <h2 id={titleId} className="text-sm font-semibold text-text-primary">
@@ -677,7 +669,7 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
             </div>
           )}
         </div>
-      </div>
+      </DialogFrame>
       {sheetPicker}
     </>
   );

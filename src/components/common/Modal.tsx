@@ -1,8 +1,8 @@
-import { useRef, useId, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { IconButton } from './IconButton';
-import { useDialogA11y } from '../../hooks/useDialogA11y';
+import { DialogFrame } from './DialogFrame';
 
 interface ModalProps {
   isOpen: boolean;
@@ -32,52 +32,32 @@ export function Modal({
 }: ModalProps) {
   const { t } = useTranslation('common');
   const titleId = useId();
-  const modalRef = useRef<HTMLDivElement>(null);
-
-  useDialogA11y(isOpen, modalRef, onClose);
-
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Overlay */}
-      <div
-        className="absolute inset-0 bg-text-primary/40"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Modal */}
-      <div
-        ref={modalRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className={`
-          relative
-          bg-bg-primary sketchy-border-soft modal-shadow
-          ${fixedHeight ? 'h-[80vh]' : 'max-h-[80vh]'} overflow-hidden
-          flex flex-col
-          ${widthStyles[width]}
-        `}
-      >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border-default">
-          <h2 id={titleId} className="text-sm font-semibold text-text-primary">{title}</h2>
-          <IconButton onClick={onClose} size="sm" aria-label={t('actions.close')}>
-            <X size={16} />
-          </IconButton>
-        </div>
-
-        <div className="p-4 overflow-y-auto flex-1">
-          {children}
-        </div>
-
-        {footer && (
-          <div className="flex justify-end gap-2 px-4 py-3 border-t border-border-default bg-bg-secondary">
-            {footer}
-          </div>
-        )}
+    <DialogFrame
+      onClose={onClose}
+      layer="z-50"
+      backdrop="bg-text-primary/40"
+      labelledBy={titleId}
+      className={`bg-bg-primary sketchy-border-soft modal-shadow ${fixedHeight ? 'h-[80vh]' : 'max-h-[80vh]'} overflow-hidden flex flex-col ${widthStyles[width]}`}
+    >
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border-default">
+        <h2 id={titleId} className="text-sm font-semibold text-text-primary">{title}</h2>
+        <IconButton onClick={onClose} size="sm" aria-label={t('actions.close')}>
+          <X size={16} />
+        </IconButton>
       </div>
-    </div>
+
+      <div className="p-4 overflow-y-auto flex-1">
+        {children}
+      </div>
+
+      {footer && (
+        <div className="flex justify-end gap-2 px-4 py-3 border-t border-border-default bg-bg-secondary">
+          {footer}
+        </div>
+      )}
+    </DialogFrame>
   );
 }

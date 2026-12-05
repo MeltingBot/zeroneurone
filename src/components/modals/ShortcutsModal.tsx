@@ -1,6 +1,6 @@
-import { useRef, useId } from 'react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDialogA11y } from '../../hooks/useDialogA11y';
+import { DialogFrame } from '../common/DialogFrame';
 import { X, Keyboard } from 'lucide-react';
 
 interface ShortcutsModalProps {
@@ -71,27 +71,16 @@ const shortcutsByCategory = [
 
 export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
   const { t } = useTranslation('modals');
-  const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-
-  useDialogA11y(isOpen, dialogRef, onClose);
 
   if (!isOpen) return null;
 
   return (
-    <>
-      <div
-        className="fixed inset-0 z-[1000] bg-black/50"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="fixed z-[1000] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-bg-primary sketchy-border-soft modal-shadow max-h-[90vh] overflow-hidden flex flex-col"
+      <DialogFrame
+        onClose={onClose}
+        layer="z-[1000]"
+        labelledBy={titleId}
+        className="w-full max-w-lg bg-bg-primary sketchy-border-soft modal-shadow max-h-[90vh] overflow-hidden flex flex-col"
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border-default shrink-0">
           <h2 id={titleId} className="text-sm font-semibold text-text-primary flex items-center gap-2">
@@ -148,7 +137,6 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
             {t('shortcuts.helpHint', { key: '?' })}
           </p>
         </div>
-      </div>
-    </>
+      </DialogFrame>
   );
 }
