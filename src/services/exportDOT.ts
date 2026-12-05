@@ -13,6 +13,7 @@
 import type { Element, ElementShape, Link, Property } from '../types';
 import { computeElementDimensions } from '../utils/elementDimensions';
 import { formatEvaluation } from '../utils/evaluation';
+import { formatNumber, hexColor, linkDirectionOf } from '../utils/graphFormat';
 import { EDGE_READ, NODE_READ } from './importDOT';
 
 const DOT_SHAPES: Record<ElementShape, string> = {
@@ -48,21 +49,6 @@ function dotId(id: string): string {
     : dotString(id);
 }
 
-function dotNumber(n: number): string {
-  return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : '0';
-}
-
-const HEX_RE = /^#[0-9a-f]{6}$/i;
-const SHORT_HEX_RE = /^#[0-9a-f]{3}$/i;
-
-/** #rrggbb, or undefined for theme variables and other CSS colours. */
-function hexColor(color: string | undefined): string | undefined {
-  if (!color) return undefined;
-  if (HEX_RE.test(color)) return color.toLowerCase();
-  if (SHORT_HEX_RE.test(color)) return `#${color[1]}${color[1]}${color[2]}${color[2]}${color[3]}${color[3]}`.toLowerCase();
-  return undefined;
-}
-
 /** Properties as attributes; a key Graphviz or the import reads gets a `prop_` prefix. */
 function propertyAttrs(properties: Property[] | undefined, read: Set<string>): string[] {
   const attrs: string[] = [];
@@ -74,7 +60,7 @@ function propertyAttrs(properties: Property[] | undefined, read: Set<string>): s
     if (used.has(key)) continue;
     used.add(key);
     const value = prop.value instanceof Date ? prop.value.toISOString() : prop.value;
-    attrs.push(`${dotId(key)}=${typeof value === 'number' && Number.isFinite(value) ? dotNumber(value) : dotString(String(value))}`);
+    attrs.push(`${dotId(key)}=${typeof value === 'number' && Number.isFinite(value) ? formatNumber(value) : dotString(String(value))}`);
   }
   return attrs;
 }
@@ -114,11 +100,10 @@ function nodeIds(elements: Element[]): Map<string, string> {
   return ids;
 }
 
-const directionOf = (l: Link) => l.direction ?? (l.directed ? 'forward' : 'none');
 
 export function buildDOTExport(name: string, elements: Element[], links: Link[]): string {
   const ids = nodeIds(elements);
-  const directed = links.some((l) => directionOf(l) !== 'none');
+  const directed = links.some((l) => linkDirectionOf(l) !== 'none');
   const op = directed ? '->' : '--';
 
   const out: string[] = [
@@ -140,9 +125,9 @@ export function buildDOTExport(name: string, elements: Element[], links: Link[])
       `style=${dotString(style.join(','))}`,
       ...(fill ? [`fillcolor=${dotString(fill)}`] : []),
       ...(outline ? [`color=${dotString(outline)}`] : []),
-      `pos=${dotString(`${dotNumber(cx)},${dotNumber(cy)}!`)}`,
-      `width=${dotNumber(width / PX_PER_POINT / POINTS_PER_INCH)}`,
-      `height=${dotNumber(height / PX_PER_POINT / POINTS_PER_INCH)}`,
+      `pos=${dotString(`${formatNumber(cx)},${formatNumber(cy)}!`)}`,
+      `width=${formatNumber(width / PX_PER_POINT / POINTS_PER_INCH)}`,
+      `height=${formatNumber(height / PX_PER_POINT / POINTS_PER_INCH)}`,
       ...commonAttrs(el),
       ...propertyAttrs(el.properties, NODE_READ),
     ];
@@ -153,14 +138,14 @@ export function buildDOTExport(name: string, elements: Element[], links: Link[])
     const from = ids.get(link.fromId);
     const to = ids.get(link.toId);
     if (!from || !to) continue;
-    const dir = directionOf(link);
+    const dir = linkDirectionOf(link);
     const color = hexColor(link.visual.color);
     const attrs = [
       ...(link.label ? [`label=${dotLabel(link.label)}`] : []),
       // A digraph draws forward by default; a graph has no arrows
       ...(directed && dir !== 'forward' ? [`dir=${dir === 'backward' ? 'back' : dir}`] : []),
       ...(color ? [`color=${dotString(color)}`] : []),
-      ...(link.visual.thickness && link.visual.thickness !== 2 ? [`penwidth=${dotNumber(link.visual.thickness)}`] : []),
+      ...(link.visual.thickness && link.visual.thickness !== 2 ? [`penwidth=${formatNumber(link.visual.thickness)}`] : []),
       ...(link.visual.style === 'dashed' || link.visual.style === 'dotted' ? [`style=${link.visual.style}`] : []),
       ...commonAttrs(link),
       ...propertyAttrs(link.properties, EDGE_READ),

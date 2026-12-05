@@ -2,6 +2,7 @@ import Graph from 'graphology';
 import betweennessCentrality from 'graphology-metrics/centrality/betweenness';
 import type { Element, Link, ElementId, LinkId, Cluster, CentralityResult, EvaluationModel } from '../types';
 import { findArticulationPoints } from './graph/algorithms';
+import { linkDirectionOf } from '../utils/graphFormat';
 import { findConstrainedPaths, type PathConstraints } from './graph/constrainedPaths';
 import { computeCommunities, computeStructuralRoles, type StructuralRoles } from './graph/structuralRoles';
 
@@ -76,7 +77,7 @@ class InsightsService {
     for (const link of links) {
       // Only add edge if both nodes exist
       if (this.graph.hasNode(link.fromId) && this.graph.hasNode(link.toId)) {
-        const direction = link.direction ?? (link.directed ? 'forward' : 'none');
+        const direction = linkDirectionOf(link);
         this.graph.addEdge(link.fromId, link.toId, { id: link.id, direction });
       }
     }

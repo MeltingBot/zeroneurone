@@ -6,6 +6,7 @@ import { arrowPolygon, computeEdgeRoute, computeHandleSlots, withLineJumps, type
 import { svgLabelTspans, wrapLabelLines } from '../utils/wrapLabel';
 import { isLightColor } from '../utils/themeColors';
 import { linkDatesLabel } from '../utils/linkDates';
+import { linkDirectionOf, resolveAbsolutePosition } from '../utils/graphFormat';
 
 // ============================================================================
 // TYPES
@@ -130,21 +131,6 @@ function computeNodeDimensions(element: Element): NodeDimensions {
     return { width: size, height: size };
   }
   return { width: baseSize, height: baseSize };
-}
-
-// ============================================================================
-// POSITION RESOLUTION (groups → absolute positions)
-// ============================================================================
-
-export function resolveAbsolutePosition(element: Element, elementsMap: Map<string, Element>): Position {
-  if (!element.parentGroupId) return element.position;
-  const parent = elementsMap.get(element.parentGroupId);
-  if (!parent) return element.position;
-  const parentPos = resolveAbsolutePosition(parent, elementsMap);
-  return {
-    x: parentPos.x + element.position.x,
-    y: parentPos.y + element.position.y,
-  };
 }
 
 // ============================================================================
@@ -624,7 +610,7 @@ export function computeLinkRoutes(
   const routed = placed.map(({ link, sourceHandle, targetHandle, parallelIndex, parallelCount }) => {
     const sourcePoint = getConnectionPoint(positions.get(link.fromId)!, dimensions.get(link.fromId)!, sourceHandle);
     const targetPoint = getConnectionPoint(positions.get(link.toId)!, dimensions.get(link.toId)!, targetHandle);
-    const direction = link.direction ?? (link.directed ? 'forward' : 'none');
+    const direction = linkDirectionOf(link);
     const hasEndArrow = direction === 'forward' || direction === 'both';
     const hasStartArrow = direction === 'backward' || direction === 'both';
     const slots = handleSlots.get(link.id);

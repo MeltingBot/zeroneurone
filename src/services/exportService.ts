@@ -20,6 +20,7 @@ import { downloadBlob } from '../utils/download';
 import { escapeXml } from '../utils/escapeHtml';
 import { escapeCsvField } from '../utils/csv';
 import { hexToRgb } from '../utils/themeColors';
+import { linkDirectionOf } from '../utils/graphFormat';
 import { redactExport, REDACTED_FILE_BASE } from '../utils/redactExport';
 
 /** CSV text of a property value: dates as local `YYYY-MM-DD[ HH:mm]` (not `Date.toString()`). */
@@ -666,7 +667,7 @@ class ExportService {
     const edges = links
       .map((link) => {
         // Map ZN direction to GEXF edge type; 'backward' swaps endpoints.
-        const dir = link.direction ?? (link.directed ? 'forward' : 'none');
+        const dir = linkDirectionOf(link);
         let source = link.fromId;
         let target = link.toId;
         let type = 'directed';

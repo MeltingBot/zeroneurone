@@ -59,6 +59,8 @@ import { effectivePrecision, parseDateValue, toLocalDateKey } from '../utils/dat
 import { flattenSourceLines, sourceToPlainText } from '../utils/sourceLinks';
 import { getSourceSchemeNames } from '../plugins/sourceSchemes';
 import { hexToRgb } from '../utils/themeColors';
+import { escapeXml } from '../utils/escapeHtml';
+import { linkDirectionOf, resolveAbsolutePosition } from '../utils/graphFormat';
 import type { AnxImage } from './anxImages';
 import { computeLinkRoutes, computeNodeLayout } from './svgExportService';
 import { bundleLinks } from '../utils/linkBundles';
@@ -113,12 +115,7 @@ function stripControlChars(value: string): string {
  * convention: Label="543WER&#xA;Honda Accord LX".
  */
 function escapeAttr(value: unknown): string {
-  return stripControlChars(String(value ?? ''))
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
+  return escapeXml(stripControlChars(String(value ?? '')))
     .replace(/\n/g, '&#xA;')
     .replace(/\r/g, '&#xD;')
     .replace(/\t/g, '&#x9;');
@@ -190,15 +187,6 @@ function chartItemDateAttrs(value: unknown, precision?: DatePrecision): string {
 // GEOMETRY
 // ============================================================================
 
-/** Children of a group hold positions relative to their parent. */
-function resolveAbsolutePosition(element: Element, byId: Map<string, Element>): Position {
-  if (!element.parentGroupId) return element.position;
-  const parent = byId.get(element.parentGroupId);
-  if (!parent) return element.position;
-  const parentPos = resolveAbsolutePosition(parent, byId);
-  return { x: parentPos.x + element.position.x, y: parentPos.y + element.position.y };
-}
-
 // ============================================================================
 // ENUMERATION INVERSES (see importANX.ts for the forward direction)
 // ============================================================================
@@ -220,7 +208,7 @@ function sizeToEnlargement(size: unknown): string {
 }
 
 function directionToArrowStyle(link: Link): string {
-  const direction = link.direction ?? (link.directed ? 'forward' : 'none');
+  const direction = linkDirectionOf(link);
   switch (direction) {
     case 'forward': return 'ArrowOnHead';
     case 'backward': return 'ArrowOnTail';
