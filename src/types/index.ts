@@ -79,6 +79,10 @@ export interface ElementEvent {
   approximate?: boolean;
   /** Time zone (IANA) the hours were given in at the source; system zone when absent */
   timeZone?: string;
+  /** Optional grading of this event (confidence model), 0-100; absent when not graded */
+  confidence?: number;
+  /** Optional grading of this event (two-axis models); absent when not graded */
+  evaluation?: Evaluation;
 }
 
 /**
@@ -110,6 +114,10 @@ export interface Property {
   type?: PropertyType;
   /** `datetime` only: time zone (IANA) the hour was given in at the source; system zone when absent */
   timeZone?: string;
+  /** Optional grading of this value (confidence model), 0-100; absent when not graded */
+  confidence?: number;
+  /** Optional grading of this value (two-axis models); absent when not graded */
+  evaluation?: Evaluation;
 }
 
 /** Property definition for suggestions (includes type info) */

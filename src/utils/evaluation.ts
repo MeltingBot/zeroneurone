@@ -70,6 +70,29 @@ export function sanitizeEvaluation(raw: unknown): Evaluation | null {
   return evaluation.source === null && evaluation.info === null ? null : evaluation;
 }
 
+/** The optional grading of a property or an event: only the fields that are set */
+export interface Grading {
+  confidence?: number;
+  evaluation?: Evaluation;
+}
+
+/**
+ * Normalize the grading of a property or an event read from untrusted data
+ * (Y.Doc, import files). Each field is kept only when valid, so an ungraded
+ * value keeps the shape older versions write.
+ */
+export function sanitizeGrading(raw: { confidence?: unknown; evaluation?: unknown } | null | undefined): Grading {
+  if (!raw) return {};
+  const grading: Grading = {};
+  const { confidence } = raw;
+  if (typeof confidence === 'number' && Number.isFinite(confidence)) {
+    grading.confidence = Math.round(Math.min(100, Math.max(0, confidence)));
+  }
+  const evaluation = sanitizeEvaluation(raw.evaluation);
+  if (evaluation) grading.evaluation = evaluation;
+  return grading;
+}
+
 /** "B2", "B-" or "-2"; empty string when there is no evaluation */
 export function formatEvaluation(evaluation: Evaluation | null | undefined): string {
   if (!evaluation || (evaluation.source === null && evaluation.info === null)) return '';
