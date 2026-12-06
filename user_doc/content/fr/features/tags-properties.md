@@ -103,6 +103,8 @@ Dans le panneau **Vues**, configurez l'affichage des tags :
 
 Dans le panneau **Vues**, l'option **Icônes de tag** affiche chaque élément qui a une icône par cette icône, à la place de son libellé ou de son média. L'élément garde sa couleur et sa forme, et son nom passe dessous. La carte a la même option, dans ses réglages d'affichage.
 
+{{< screenshot "canvas-tag-icons.webp" "Éléments affichés par l'icône de leur tag, avec la légende du dossier" >}}
+
 - L'icône et sa couleur sont celles du **tag principal** (le premier), recopiées sur l'élément quand le tag est posé, comme la couleur et la forme. Elles voyagent donc avec le dossier et sont partagées en collaboration.
 - Un élément sans icône à lui (tagué avant que son tag en ait une) affiche celle de son premier tag qui en a une, et suit ses changements. **Apparence** la montre.
 - Changer l'icône d'un jeu de tags ne change pas les éléments qui ont déjà la leur : utilisez **Appliquer au dossier ouvert**, ou la section **Apparence** de l'élément (aussi en sélection multiple), qui permet de choisir une autre icône, sa couleur, ou de la retirer.

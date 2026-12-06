@@ -80,6 +80,8 @@ Seuls les critères ayant au moins 2 valeurs distinctes sont proposés (le crit�
 
 En groupement par élément, le sélecteur **Couloirs** choisit les tags des éléments qui ont un couloir (par exemple « Personne »). Un élément daté relié à l'un d'eux s'affiche dans son couloir : une réunion reliée à trois personnes apparaît dans les trois couloirs, au même instant, et la rencontre se lit d'un coup d'œil.
 
+{{< screenshot "timeline-element-lanes.webp" "Couloirs par élément : la réunion apparaît chez les trois personnes reliées" >}}
+
 - Les dates propres d'un élément de ces tags restent dans son couloir.
 - Une relation datée s'affiche dans le couloir de ses extrémités qui en ont un.
 - Ce qui n'est relié à aucun de ces éléments va dans un dernier couloir **Autres**.
