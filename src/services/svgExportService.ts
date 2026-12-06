@@ -1,5 +1,6 @@
-import type { Element, Link, Position, ElementSize, LegendEntry } from '../types';
-import { GROUP_TINT } from '../types';
+import type { Element, Link, Position, LegendEntry } from '../types';
+import { FONT_SIZE_PX, GROUP_TINT } from '../types';
+import { computeElementDimensions } from '../utils/elementDimensions';
 import { bundleLine, bundleLinks, type LinkBundle, type LinkMultiplicity } from '../utils/linkBundles';
 import { safeColor, escapeXml } from '../utils/escapeHtml';
 import { arrowPolygon, computeEdgeRoute, computeHandleSlots, withLineJumps, type EdgeRoute } from '../utils/edgeRouting';
@@ -93,44 +94,31 @@ export function resolveExportColor(color: string | undefined, fallback = '#9a948
 const resolveColor = (color: string) => resolveExportColor(color);
 
 // ============================================================================
-// NODE DIMENSIONS (replicates ElementNode.tsx logic)
+// NODE DIMENSIONS (shared with the canvas)
 // ============================================================================
 
-const SIZE_MAP: Record<string, number> = { small: 40, medium: 56, large: 72 };
-
-function getBaseSize(size: ElementSize): number {
-  if (typeof size === 'number') return size;
-  return SIZE_MAP[size] ?? 56;
+/** Same footprint as the canvas draws (elementDimensions.ts), media aside */
+function computeNodeDimensions(element: Element): NodeDimensions {
+  // A size missing or unknown (older or hand-made archives) is the medium one, as before
+  const { size } = element.visual;
+  const known = typeof size === 'number' || size === 'small' || size === 'medium' || size === 'large';
+  return computeElementDimensions({ ...element.visual, size: known ? size : 'medium' }, element.label || 'Sans nom', false);
 }
 
-function computeNodeDimensions(element: Element): NodeDimensions {
-  if (element.visual.customWidth && element.visual.customHeight) {
-    return { width: element.visual.customWidth, height: element.visual.customHeight };
-  }
-
-  const baseSize = getBaseSize(element.visual.size);
-  const label = element.label || 'Sans nom';
-  const estimatedTextWidth = label.length * 7 + 24;
-  const shape = element.visual.shape;
-
-  if (shape === 'rectangle') {
-    const width = Math.min(Math.max(estimatedTextWidth * 1.2, 120), 280);
-    const height = Math.max(baseSize * 0.5, 40);
-    return { width, height };
-  }
-  if (shape === 'square') {
-    const size = Math.max(baseSize, 60);
-    return { width: size, height: size };
-  }
-  if (shape === 'circle') {
-    const size = Math.min(Math.max(estimatedTextWidth * 0.8, baseSize, 50), 150);
-    return { width: size, height: size };
-  }
-  if (shape === 'diamond') {
-    const size = Math.min(Math.max(estimatedTextWidth * 0.9, baseSize, 60), 150);
-    return { width: size, height: size };
-  }
-  return { width: baseSize, height: baseSize };
+/**
+ * A label in lines as the canvas lays it out: words wrapped to the width, a
+ * word longer than a line cut, and an ellipsis when it runs past `maxLines`.
+ */
+export function fitLabelLines(label: string, maxChars: number, maxLines: number): string[] {
+  const width = Math.max(1, maxChars);
+  const words = label.split(/\s+/).filter(Boolean)
+    .flatMap((w) => (w.length <= width ? [w] : w.match(new RegExp(`.{1,${width}}`, 'gu')) ?? [w]));
+  const lines = wrapLabelLines(words.join(' '), width);
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, Math.max(1, maxLines || 1));
+  const last = kept[kept.length - 1];
+  kept[kept.length - 1] = (last.length >= width ? last.slice(0, width - 1) : last) + '\u2026';
+  return kept;
 }
 
 // ============================================================================
@@ -262,6 +250,15 @@ function shapeOutlineSVG(
       const points = `${cx},${pos.y} ${pos.x + dims.width},${cy} ${cx},${pos.y + dims.height} ${pos.x},${cy}`;
       return `<polygon points="${points}" fill="${color}" stroke="${borderColor}" stroke-width="${borderWidth}"${dashArray}/>`;
     }
+    case 'hexagon': {
+      // Same outline as the canvas clip-path (25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)
+      const { x, y } = pos;
+      const w = dims.width;
+      const h = dims.height;
+      const points = [[x + w * 0.25, y], [x + w * 0.75, y], [x + w, cy], [x + w * 0.75, y + h], [x + w * 0.25, y + h], [x, cy]]
+        .map(([px, py]) => `${px},${py}`).join(' ');
+      return `<polygon points="${points}" fill="${color}" stroke="${borderColor}" stroke-width="${borderWidth}"${dashArray}/>`;
+    }
     default:
       return '';
   }
@@ -275,10 +272,12 @@ function shapeOutlineSVG(
 function mediaLabelSVG(element: Element, pos: Position, dims: NodeDimensions, cx: number, borderColor: string, clipId?: string): string[] {
   const label = element.label || 'Sans nom';
   const labelBarHeight = MEDIA_LABEL_BAR_HEIGHT;
-  const maxChars = Math.floor(dims.width / 6);
-  const displayLabel = label.length > maxChars ? label.slice(0, maxChars - 1) + '\u2026' : label;
   const shape = element.visual.shape;
-  if (shape === 'square' || shape === 'rectangle') {
+  const barShape = shape === 'square' || shape === 'rectangle';
+  // Under the shape, up to 150% of its width as on the canvas
+  const maxChars = Math.floor((barShape ? dims.width : dims.width * 1.5) / 6);
+  const displayLabel = label.length > maxChars ? label.slice(0, maxChars - 1) + '\u2026' : label;
+  if (barShape) {
     const barY = pos.y + dims.height - labelBarHeight;
     return [
       // Background bar
@@ -327,11 +326,18 @@ function buildNodeSVG(element: Element, pos: Position, dims: NodeDimensions, ima
 
   const shapeSvg = shapeOutlineSVG(element, pos, dims, cx, cy, color, borderColor, borderWidth, dashArray);
 
-  // Truncate long labels for display
-  const maxChars = Math.floor(dims.width / 7);
-  const displayLabel = label.length > maxChars ? label.slice(0, maxChars - 1) + '\u2026' : label;
+  // Label laid out as on the canvas: as many lines as the body holds
+  const fontSize = FONT_SIZE_PX[element.visual.fontSize || 'sm'];
+  const lineHeight = Math.round(fontSize * 1.25);
+  const isDiamond = element.visual.shape === 'diamond';
+  const side = Math.min(dims.width, dims.height) - 2 * borderWidth - 4;
+  const boxWidth = isDiamond ? Math.max(0, side * 0.85) : dims.width - 16;
+  const maxLines = isDiamond
+    ? Math.max(1, Math.floor(Math.max(0, side * Math.SQRT2 - boxWidth) / lineHeight))
+    : Math.max(1, Math.floor(dims.height / 16));
+  const lines = fitLabelLines(label, Math.floor(boxWidth / (fontSize * 0.52)), maxLines);
 
-  const textSvg = `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-size="12" font-weight="500" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" fill="${textColor}">${escapeXml(displayLabel)}</text>`;
+  const textSvg = `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-size="${fontSize}" font-weight="500" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" fill="${textColor}">${svgLabelTspans(lines, cx, cy, lineHeight, escapeXml)}</text>`;
 
   return `  <g id="node-${element.id}">\n    ${shapeSvg}\n    ${textSvg}\n  </g>`;
 }
