@@ -1,5 +1,5 @@
 ==============================================================================
-ZeroNeurone 2.97.0 — Licences des composants tiers
+ZeroNeurone 2.98.0 — Licences des composants tiers
 ==============================================================================
 
 ZeroNeurone est distribué sous licence MIT (voir le fichier LICENSE).

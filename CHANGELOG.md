@@ -1,5 +1,57 @@
 # Changelog
 
+## 2.98.0
+
+### Cotation des propriétés et des événements
+
+- **Cotation facultative** — une propriété d'élément ou de lien, et un
+  événement, se cotent à part de leur élément : pourcentage en modèle
+  ZeroNeurone, source et information en Europol ou Amirauté. Pastille
+  (icône de jauge) sur la ligne du nom de la propriété et dans l'en-tête
+  de l'événement ; une fois coté, elle affiche le code (`B2`, `70%`).
+  La cotation garde son échelle quand le modèle du dossier change.
+- **Filtres** — sur la frise et la carte, un événement coté hors des
+  filtres de cotation disparaît ; un événement non coté suit son élément.
+- **Requêtes** — suffixes `.confidence`, `.evaluation`,
+  `.evaluation.source`, `.evaluation.info` sur le nom d'une propriété
+  (`Téléphone.evaluation.source = "A"`) et champs `event.confidence`,
+  `event.evaluation`…
+- **Rapports** — le code suit la propriété ou l'événement dans la
+  synthèse (HTML, impression, DOCX, Markdown, JSON) ; le rapport
+  interactif l'affiche pour les propriétés.
+- **Exports et imports** — conservée par les formats ZeroNeurone. ANX :
+  grades sur la fiche (Card) de l'événement et attribut
+  « Téléphone (cotation) » pour une propriété, relus à l'import. CSV et
+  matrice (CSV, xlsx, ods) : colonne « Téléphone (cotation) », relue par
+  l'import CSV ; les lignes d'événement du CSV portent leur cotation.
+- **Compagnon mobile** — codes affichés, et cotation saisie sur
+  l'élément, les propriétés, les événements et les liens.
+- **Collaboration** — un participant resté en version antérieure efface
+  ces cotations en modifiant une propriété ou un événement du même
+  élément : faites mettre à jour tous les participants avant de coter.
+
+### Import ANX
+
+- **Grades selon le modèle du dossier** — en Europol ou Amirauté, les
+  grades 1 et 2 d'une entité ou d'un lien deviennent sa cotation (ils
+  étaient lus comme une confiance). Un graphe qui déclare des libellés
+  de grades hors de la grille du dossier reste lu comme avant.
+
+### Rapports
+
+- **Rapport interactif** — le Markdown y est rendu comme dans la
+  synthèse et l'éditeur : tableaux, texte barré, liens nus.
+
+### Corrections
+
+- **Matrice** — une colonne qui contient plusieurs valeurs trie sur la
+  plus petite (ordre croissant) ou la plus grande (décroissant), et non
+  plus sur la première.
+- **Aperçu PDF** — le moteur pdf.js embarqué correspond de nouveau à la
+  version installée.
+- **Accessibilité** — les listes de cotation sont reliées à leur
+  libellé.
+
 ## 2.97.0
 
 ### Légende du dossier
