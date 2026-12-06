@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.98.2
+
+### Export SVG
+
+- **Noms des éléments** — ils passent à la ligne comme sur le canvas, avec
+  « … » seulement quand le corps de l'élément ne peut pas tout contenir
+  (au lieu d'une ligne coupée).
+- **Taille des éléments** — la même que sur le canvas : un carré suit la
+  longueur de son nom.
+- **Hexagone** — son contour est dessiné (seul son texte l'était).
+
 ## 2.98.1
 
 ### Frise : couloirs par élément
