@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.98.1
+
+### Frise : couloirs par élément
+
+- **Groupement par élément** — un couloir par élément. Le sélecteur
+  **Couloirs** choisit les tags des éléments qui en ont un (par exemple
+  « Personne ») ; un élément daté relié à l'un d'eux s'affiche dans son
+  couloir : une réunion reliée à trois personnes apparaît dans les trois
+  couloirs, au même instant. Une relation datée s'affiche dans le couloir
+  de ses extrémités ; le reste va dans un couloir **Autres**.
+- **Ordre des couloirs** — les couloirs qui partagent des éléments sont
+  placés côte à côte. L'ordre choisi au glisser-déposer est enregistré
+  par dossier et par critère, dans ce navigateur ; un bouton le
+  réinitialise.
+
 ## 2.98.0
 
 ### Cotation des propriétés et des événements
