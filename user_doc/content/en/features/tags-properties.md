@@ -104,7 +104,9 @@ In the **Views** panel, configure tag display:
 In the **Views** panel, the **Tag icons** option shows each element that has an icon as that icon, in place of its label or media. The element keeps its colour and shape, and its name goes under it. The map has the same option in its display settings.
 
 - The icon and its colour are those of the **main tag** (the first one), copied onto the element when the tag is added, like the colour and shape. They travel with the dossier and are shared in collaboration.
-- Changing a tag set's icon does not change the elements already tagged: use **Apply to the open dossier**, or the element's **Appearance** section (also for a multiple selection), which lets you pick another icon, its colour, or remove it.
+- An element without an icon of its own (tagged before its tag had one) shows the icon of its first tag that has one, and follows its changes. **Appearance** shows it.
+- Changing a tag set's icon does not change the elements that already have their own: use **Apply to the open dossier**, or the element's **Appearance** section (also for a multiple selection), which lets you pick another icon, its colour, or remove it.
+- An icon removed in **Appearance** stays removed: the element no longer takes its tag's.
 - A **custom icon** shows only on the devices where it was imported. Elsewhere, the element is shown as usual.
 - The option applies to this device. It is kept in the canvas PNG and SVG exports and in the map SVG export.
 

@@ -1,13 +1,17 @@
 /**
  * An element drawn as its icon, in place of its label or media: the icon and
  * its colour are copied onto the element from its main tag (as its colour and
- * shape are), so they travel with the dossier and its collaborators.
+ * shape are), so they travel with the dossier and its collaborators. The copy
+ * is made when the element gets its first tag: an element tagged before its
+ * tag had an icon has none of its own, and shows the one of its tag, unless
+ * its icon was removed in Appearance (NO_ICON).
  *
  * One place resolves the icon and builds its markup, for the canvas, the map
  * and the SVG exports alike.
  */
 import * as Lucide from 'lucide-react';
 import { useCustomIconStore } from '../stores/customIconStore';
+import { useTagSetStore } from '../stores/tagSetStore';
 import { customIconIdFromName, isCustomIconName, type Element } from '../types';
 import { escapeXml, safeColor } from './escapeHtml';
 import { getThemeAwareColor, isLightColor } from './themeColors';
@@ -41,21 +45,53 @@ export function iconResolves(name: string | null | undefined): name is string {
 }
 
 /**
- * The icon an element is drawn as, null when it is drawn as usual: option off,
- * no icon, an icon unknown here (a custom icon not imported on this device),
- * or a group or an annotation.
+ * Icon of an element removed in Appearance: unlike null (none set), the
+ * element does not take its tag's. Empty, it reads as no icon everywhere else
+ * (exports, imports, older versions).
  */
-export function displayedIcon(element: Pick<Element, 'visual' | 'isGroup' | 'isAnnotation'>, enabled: boolean | undefined): string | null {
-  if (!enabled || element.isGroup || element.isAnnotation) return null;
-  const name = element.visual?.icon;
-  return iconResolves(name) ? name : null;
+export const NO_ICON = '';
+
+/** An element as its icon reads it: its visual, and its tags when it has none of its own */
+type IconBearer = Pick<Element, 'visual'> & { tags?: readonly string[] };
+
+/** The icon of the first of these tags that has one (tag families of this device), and its colour */
+export function tagIcon(tags: readonly string[] | undefined): { name: string; color: string | null } | null {
+  const { getByName } = useTagSetStore.getState();
+  for (const tag of tags ?? []) {
+    const visual = getByName(tag)?.defaultVisual;
+    const name = visual?.icon;
+    if (iconResolves(name)) return { name, color: visual?.iconColor ?? null };
+  }
+  return null;
 }
 
-/** Colour of the icon on the element: its own, else dark or light after the background */
-export function elementIconColor(visual: Element['visual'], dark: boolean): string {
-  const background = getThemeAwareColor(visual.color, dark);
+/** The icon an element carries and the colour set with it: its own, else its tag's (none when removed) */
+function iconOf(element: IconBearer): { name: string; color: string | null } | null {
+  const own = element.visual?.icon;
+  if (own === NO_ICON) return null;
+  if (iconResolves(own)) return { name: own, color: element.visual.iconColor ?? null };
+  return tagIcon(element.tags);
+}
+
+/**
+ * The icon an element is drawn as, null when it is drawn as usual: option off,
+ * no icon on it nor on its tags, an icon unknown here (a custom icon not
+ * imported on this device), or a group or an annotation.
+ */
+export function displayedIcon(element: IconBearer & Pick<Element, 'isGroup' | 'isAnnotation'>, enabled: boolean | undefined): string | null {
+  if (!enabled || element.isGroup || element.isAnnotation) return null;
+  return iconOf(element)?.name ?? null;
+}
+
+/**
+ * Colour of the icon on the element: its own, else the one set with its tag's
+ * icon, else dark or light after the background
+ */
+export function elementIconColor(element: IconBearer, dark: boolean): string {
+  const background = getThemeAwareColor(element.visual.color, dark);
   const auto = isLightColor(background) ? '#111827' : '#ffffff';
-  const own = visual.iconColor ? safeColor(visual.iconColor, '') : '';
+  const color = element.visual.iconColor || iconOf(element)?.color;
+  const own = color ? safeColor(color, '') : '';
   return own ? getThemeAwareColor(own, dark) : auto;
 }
 

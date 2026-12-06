@@ -659,7 +659,7 @@ function FullElementNode({ data }: NodeProps) {
               <ResolvedIcon
                 name={shownIcon}
                 size={Math.round(Math.min(width, height) * (isDiamond ? 0.45 : 0.55))}
-                style={{ color: elementIconColor(element.visual, themeMode === 'dark') }}
+                style={{ color: elementIconColor(element, themeMode === 'dark') }}
               />
             </div>
           ) : (
@@ -668,7 +668,7 @@ function FullElementNode({ data }: NodeProps) {
                 <ResolvedIcon
                   name={shownIcon}
                   size={Math.round(Math.max(12, Math.min(width, height - 18) * 0.6))}
-                  style={{ color: elementIconColor(element.visual, themeMode === 'dark') }}
+                  style={{ color: elementIconColor(element, themeMode === 'dark') }}
                 />
               </div>
               {mediaLabelBar}

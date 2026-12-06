@@ -39,7 +39,7 @@ import { linkVisualState, type LinkVisualContext } from '../../utils/linkVisualS
 import { estimateHandles } from './estimatedHandles';
 import { ViewToolbar } from '../common/ViewToolbar';
 
-import { useDossierStore, useSelectionStore, useViewStore, useInsightsStore, useHistoryStore, useUIStore, useSyncStore, useTabStore, useQueryStore, useClipboardStore } from '../../stores';
+import { useDossierStore, useSelectionStore, useViewStore, useInsightsStore, useHistoryStore, useUIStore, useSyncStore, useTabStore, useQueryStore, useClipboardStore, useTagSetStore } from '../../stores';
 import type { Element, Link, OrthogonalRoute, Position, Asset } from '../../types';
 import type { Point } from '../../utils/freeBends';
 import { CLEARED_ROUTE, routeFields } from '../../utils/routeFollow';
@@ -839,6 +839,8 @@ export function Canvas() {
   const showTagIcons = useDossierStore(
     (state) => state.currentDossier?.settings?.showTagIcons === true
   );
+  // An element without an icon of its own shows its tag's (displayedIcon)
+  const tagSets = useTagSetStore((state) => state.tagSets);
   const linkAnchorMode = useDossierStore(
     (state) => state.currentDossier?.settings?.linkAnchorMode ?? 'manual'
   );
@@ -1032,7 +1034,7 @@ export function Canvas() {
     }
 
     return result;
-  }, [elements, degreeMap, viewHiddenIds, temporalHiddenElementIds, assetMap, commentCountMap, filters.badgePropertyKey, displayedProperties, propertyDateLocale, activeTabId, tabMemberSet, localGhostIds, showTagIcons]);
+  }, [elements, degreeMap, viewHiddenIds, temporalHiddenElementIds, assetMap, commentCountMap, filters.badgePropertyKey, displayedProperties, propertyDateLocale, activeTabId, tabMemberSet, localGhostIds, showTagIcons, tagSets]);
 
   // --- Measured dimensions cache ---
   // --- Phase B: Final node assembly (incremental patching for performance) ---

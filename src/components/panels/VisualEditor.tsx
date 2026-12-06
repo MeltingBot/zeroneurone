@@ -1,8 +1,10 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ElementVisual, ElementShape, FontSize } from '../../types';
 import { DEFAULT_COLORS, FONT_SIZE_PX, ICON_COLORS, LINE_WIDTHS } from '../../types';
 import { IconPicker, ColorSwatches } from '../common';
+import { useTagSetStore } from '../../stores';
+import { NO_ICON, tagIcon } from '../../utils/elementIcon';
 
 interface VisualEditorProps {
   visual: ElementVisual;
@@ -10,6 +12,8 @@ interface VisualEditorProps {
   hideShape?: boolean;
   /** No icon choice (annotations, groups: never drawn as an icon) */
   hideIcon?: boolean;
+  /** Tags of the element: their icon is shown while the element has none of its own */
+  tags?: readonly string[];
 }
 
 const SHAPES: ElementShape[] = ['circle', 'square', 'diamond', 'rectangle', 'hexagon'];
@@ -24,8 +28,16 @@ const FONT_SIZES: { value: FontSize; label: string }[] = [
 
 const BORDER_STYLES = ['solid', 'dashed', 'dotted'] as const;
 
-export function VisualEditor({ visual, onChange, hideShape, hideIcon }: VisualEditorProps) {
+export function VisualEditor({ visual, onChange, hideShape, hideIcon, tags }: VisualEditorProps) {
   const { t } = useTranslation('panels');
+  // The icon the element is drawn as: its own, else its tag's while none is set
+  const tagSets = useTagSetStore((state) => state.tagSets);
+  const shownIcon = useMemo(
+    () => (visual.icon == null ? tagIcon(tags)?.name ?? null : visual.icon || null),
+    // tagSets: the tag's icon changes with them
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visual.icon, tags, tagSets],
+  );
   const handleColorChange = useCallback(
     (color: string) => {
       onChange({ color });
@@ -249,8 +261,9 @@ export function VisualEditor({ visual, onChange, hideShape, hideIcon }: VisualEd
       {!hideIcon && (
       <div className="space-y-1.5">
         <label className="text-xs text-text-tertiary">{t('detail.appearance.icon')}</label>
-        <IconPicker value={visual.icon} onChange={(icon) => onChange({ icon })} />
-        {visual.icon && (
+        {/* Cleared: NO_ICON, so that the element no longer takes its tag's */}
+        <IconPicker value={shownIcon} onChange={(icon) => onChange({ icon: icon ?? NO_ICON })} />
+        {shownIcon && (
           <ColorSwatches
             value={visual.iconColor ?? null}
             onChange={(iconColor) => onChange({ iconColor })}

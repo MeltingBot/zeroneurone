@@ -1554,6 +1554,7 @@ export function ElementDetail({ element }: ElementDetailProps) {
             visual={element.visual}
             onChange={handleVisualChange}
             hideIcon={element.isGroup}
+            tags={element.tags}
           />
         </div>
       </AccordionSection>

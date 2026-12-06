@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 import * as maplibregl from 'maplibre-gl';
 import Supercluster from 'supercluster';
 
-import { useCustomIconStore, useDossierStore, useSelectionStore } from '../../stores';
+import { useCustomIconStore, useDossierStore, useSelectionStore, useTagSetStore } from '../../stores';
 import { displayedIcon, elementIconColor, iconSvgMarkup } from '../../utils/elementIcon';
 import type { useHistoryStore } from '../../stores/historyStore';
 import type { Element, GeoData } from '../../types';
@@ -140,12 +140,14 @@ export function useMapMarkers({
 
   // Custom icons load after the map: redraw the markers once they are there
   const customIcons = useCustomIconStore((state) => state.icons);
+  // An element without an icon of its own shows its tag's (displayedIcon)
+  const tagSets = useTagSetStore((state) => state.tagSets);
   /** Side of a marker's shape: larger when it holds the element's icon */
   const shapeSizeOf = useCallback(
     (element: Element) => (displayedIcon(element, showTagIcons) ? ICON_MARKER_SIZE : DOT_MARKER_SIZE),
-    // customIcons: whether a custom icon resolves changes once they load
+    // customIcons, tagSets: the icon shown changes once they load
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [showTagIcons, customIcons],
+    [showTagIcons, customIcons, tagSets],
   );
 
   const createMarkerHtml = useCallback((element: Element, isSelected: boolean, isDimmed: boolean, unresolvedCommentCount?: number, isBreadcrumb?: boolean, eventSummary?: TemporalEventSummary, offMap?: { count: number; expanded: boolean }): string => {
@@ -191,7 +193,7 @@ export function useMapMarkers({
 
     // Drawn as its icon: in a larger shape, in place of the image
     const icon = displayedIcon(element, showTagIcons);
-    const iconSvg = icon ? iconSvgMarkup(icon, elementIconColor(element.visual, false), Math.round(ICON_MARKER_SIZE * 0.55)) : null;
+    const iconSvg = icon ? iconSvgMarkup(icon, elementIconColor(element, false), Math.round(ICON_MARKER_SIZE * 0.55)) : null;
     const size = iconSvg ? ICON_MARKER_SIZE : DOT_MARKER_SIZE;
 
     if (thumbnail && !iconSvg) {
@@ -218,9 +220,9 @@ export function useMapMarkers({
           ${eventBadge}
         </div>`;
     }
-    // customIcons: a custom icon resolves once they load
+    // customIcons, tagSets: the icon shown changes once they load
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [getThumbnail, anonymousMode, showLabels, showTagIcons, customIcons, hideMedia, showCommentBadges, t]);
+  }, [getThumbnail, anonymousMode, showLabels, showTagIcons, customIcons, tagSets, hideMedia, showCommentBadges, t]);
 
   const createMarkerElement = useCallback((element: Element, isSelected: boolean, isDimmed: boolean, commentCount?: number, isBreadcrumb?: boolean, eventSummary?: TemporalEventSummary, offMap?: { count: number; expanded: boolean }): HTMLDivElement => {
     const el = document.createElement('div');
