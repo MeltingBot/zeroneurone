@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { ChevronRight, ChevronDown, GripVertical } from 'lucide-react';
 import type { LaneLayout, LayoutItem } from './useSwimlaneLayout';
 import type { TimelineItem } from './timelineItems';
@@ -30,6 +31,8 @@ interface SwimlaneLaneProps {
   isSelected: (item: TimelineItem) => boolean;
   anonymousMode: boolean;
   isDragOver?: boolean;
+  /** This lane is the one being dragged: drawn faded */
+  isDragSource?: boolean;
   onDragStart?: (laneKey: string) => void;
   onDragOver?: (laneKey: string) => void;
   onDragEnd?: () => void;
@@ -51,6 +54,7 @@ export function SwimlaneLane({
   isSelected,
   anonymousMode,
   isDragOver,
+  isDragSource,
   onDragStart,
   onDragOver,
   onDragEnd,
@@ -67,10 +71,11 @@ export function SwimlaneLane({
   );
 
   const CollapseIcon = lane.collapsed ? ChevronRight : ChevronDown;
+  const labelRef = useRef<HTMLDivElement>(null);
 
   return (
     <div
-      className="absolute left-0 right-0 border-b border-border-default"
+      className={`absolute left-0 right-0 border-b border-border-default ${isDragSource ? 'opacity-40' : ''}`}
       style={{
         top: lane.yOffset,
         height: lane.height,
@@ -84,12 +89,16 @@ export function SwimlaneLane({
 
       {/* Lane label (sticky left) */}
       <div
+        ref={labelRef}
         className="absolute left-0 top-0 flex items-center z-10 border-r border-border-default group"
         style={{
           width: SWIMLANE_LABEL_WIDTH,
           height: lane.height,
           backgroundColor: bgColor,
         }}
+        // The label column never pans the timeline: a press there would scroll it
+        // sideways while the lane is being dragged to another place
+        onMouseDown={(e) => e.stopPropagation()}
         onDragOver={(e) => {
           e.preventDefault();
           e.dataTransfer.dropEffect = 'move';
@@ -106,6 +115,11 @@ export function SwimlaneLane({
             if (!onDragStart) return;
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', lane.key);
+            // The ghost is the whole lane label, not just the grip
+            if (labelRef.current) {
+              const rect = labelRef.current.getBoundingClientRect();
+              e.dataTransfer.setDragImage(labelRef.current, e.clientX - rect.left, e.clientY - rect.top);
+            }
             onDragStart(lane.key);
           }}
           onDragEnd={() => onDragEnd?.()}

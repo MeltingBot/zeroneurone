@@ -29,6 +29,7 @@ interface TimelineState {
   mode: 'scatter' | 'swimlane';
   groupingCriterion: string;
   activeTags: string[] | null; // null = all tags, [] = none, [...] = specific
+  laneTags: string[]; // Lanes by element: only elements with these tags get a lane ([] = every element)
   laneOrder: string[] | null; // null = default alphabetical, [...] = custom order of lane keys
   showLinksInSwimlane: boolean;
   newestFirst: boolean;
@@ -46,6 +47,7 @@ const DEFAULT_TIMELINE: TimelineState = {
   mode: 'scatter',
   groupingCriterion: 'tag',
   activeTags: null,
+  laneTags: [],
   laneOrder: null,
   showLinksInSwimlane: false,
   newestFirst: false,

@@ -24,6 +24,8 @@ export interface TimelineItem {
   sourceId?: string; // For selection
   eventId?: string; // For type === 'event': the ElementEvent.id, used to focus the event in the side panel
   parentElementIds?: string[]; // Element IDs this item belongs to (for swimlane grouping)
+  /** Visible elements linked to the item's element (swimlanes by element: copies into their lanes) */
+  relatedElementIds?: string[];
   isDimmed?: boolean; // For filter dimming
   unresolvedCommentCount?: number; // Number of unresolved comments
   // Thumbnail info from source element
@@ -177,6 +179,27 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
 
   // === Normal mode: links dateRange, element events, date properties ===
 
+  // Visible neighbours of each element, through links whose both ends are shown
+  const isShown = (id: string) => !viewHiddenIds.has(id)
+    && (activeTabId === null || tabMemberSet.has(id) || tabGhostIds.has(id));
+  const elementIds = new Set(elements.map(el => el.id));
+  const neighbours = new Map<string, Set<string>>();
+  const addNeighbour = (a: string, b: string) => {
+    if (!neighbours.has(a)) neighbours.set(a, new Set());
+    neighbours.get(a)!.add(b);
+  };
+  for (const link of links) {
+    if (link.fromId === link.toId) continue;
+    if (!elementIds.has(link.fromId) || !elementIds.has(link.toId)) continue;
+    if (!isShown(link.fromId) || !isShown(link.toId)) continue;
+    addNeighbour(link.fromId, link.toId);
+    addNeighbour(link.toId, link.fromId);
+  }
+  const relatedOf = (id: string): string[] | undefined => {
+    const set = neighbours.get(id);
+    return set && set.size > 0 ? [...set] : undefined;
+  };
+
   // 1. Process links with dateRange
   links.forEach((link) => {
     if (!link.dateRange?.start) return;
@@ -313,6 +336,7 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
         color: element.visual.color,
         type: 'event',
         sourceId: element.id,
+        relatedElementIds: relatedOf(element.id),
         eventId: event.id,
         isDimmed: isElementDimmed,
         unresolvedCommentCount: getUnresolvedCommentCount(element.id, 'element'),
@@ -356,6 +380,7 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
         color: element.visual.color,
         type: 'property',
         sourceId: element.id,
+        relatedElementIds: relatedOf(element.id),
         isDimmed: isElementDimmed,
         unresolvedCommentCount: getUnresolvedCommentCount(element.id, 'element'),
         thumbLetter: elementLabel.charAt(0).toUpperCase(),

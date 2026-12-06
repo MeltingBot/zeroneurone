@@ -64,4 +64,16 @@ describe('buildTimelineItems', () => {
     })).items.map((i) => i.eventId);
     expect(res).toEqual(['a1', 'none']);
   });
+
+  it('lists the shown elements linked to an element, for swimlanes by element', () => {
+    const c = element('c');
+    const links = [
+      { id: 'l2', fromId: 'a', toId: 'b', visual: {} },
+      { id: 'l3', fromId: 'c', toId: 'a', visual: {} },
+    ] as unknown as Link[];
+    const items = buildTimelineItems(input({ elements: [a, b, c], links })).items;
+    expect(items.find((i) => i.sourceId === 'a')?.relatedElementIds?.sort()).toEqual(['b', 'c']);
+    const hidden = buildTimelineItems(input({ elements: [a, b, c], links, viewHiddenIds: new Set(['c']) })).items;
+    expect(hidden.find((i) => i.sourceId === 'a')?.relatedElementIds).toEqual(['b']);
+  });
 });
