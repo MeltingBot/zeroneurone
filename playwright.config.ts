@@ -51,6 +51,8 @@ export default defineConfig({
     {
       command: 'npm run dev',
       url: 'http://localhost:5173',
+      // The app alone, without this machine's vite.config.local.mjs
+      env: { ZN_LOCAL_CONFIG: '0' },
       reuseExistingServer: !process.env.CI,
       timeout: 120 * 1000,
     },
