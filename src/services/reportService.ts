@@ -1,5 +1,5 @@
-import type { Dossier, Element, Link, Asset, EvaluationModel } from '../types';
-import { evaluationSortKey, formatEvaluation, getEvaluationModel, isInModel } from '../utils/evaluation';
+import type { Dossier, Element, Link, Asset, EvaluationModel, Evaluation } from '../types';
+import { evaluationSortKey, formatEvaluation, getEvaluationModel, gradingCode, isInModel } from '../utils/evaluation';
 import { getGeoCenter, isGeoPolygon } from '../utils/geo';
 import { safeColor, safeDataImageUrl, escapeHtml } from '../utils/escapeHtml';
 import { insightsService } from './insightsService';
@@ -35,6 +35,7 @@ export function normalizeSectionOrder(order: unknown): ReportSection[] {
 
 /** Where the synthesis says it comes from */
 export const ZERONEURONE_URL = 'https://zeroneurone.com';
+
 
 export interface ReportOptions {
   title: string;
@@ -123,6 +124,23 @@ class ReportService {
     return isInModel(item.evaluation, this.evaluationModel) ? formatEvaluation(item.evaluation) : '-';
   }
 
+  /** Parenthesised code after a graded property or event, '' when ungraded */
+  private gradingMd(item: { confidence?: number | null; evaluation?: Evaluation | null }): string {
+    const code = this.gradingText(item);
+    return code ? ` (${code})` : '';
+  }
+
+  /** Muted code after a graded property or event, '' when ungraded */
+  private gradingHTML(item: { confidence?: number | null; evaluation?: Evaluation | null }): string {
+    const code = this.gradingText(item);
+    return code ? ` <span style="color:var(--color-secondary);font-size:0.9em">(${escapeHtml(code)})</span>` : '';
+  }
+
+  /** Code of a graded property or event, '' when ungraded */
+  private gradingText(item: { confidence?: number | null; evaluation?: Evaluation | null }): string {
+    return gradingCode(item, this.evaluationModel);
+  }
+
   /**
    * Translation of a synthesis content key
    */
@@ -209,6 +227,7 @@ class ReportService {
       t: (key, opts) => this.t(key, opts),
       evaluationTitle: () => this.evaluationTitle(),
       evaluationText: (item) => this.evaluationText(item),
+      gradingText: (item) => this.gradingText(item),
       groupByTags: (list) => this.groupByTags(list),
       splitPrimary: (list) => this.splitPrimary(list, options),
       tagCount: Object.keys(this.getTagCounts(elements)).length,
@@ -654,7 +673,7 @@ class ReportService {
               if (el.properties.length > 0) {
                 out += `      <table class="fiche-table">
         <tr><th colspan="2" style="background:var(--color-bg-alt)">${this.t('properties')} (${el.properties.length})</th></tr>
-        ${el.properties.map(p => `<tr><td>${escapeHtml(p.key)}</td><td>${escapeHtml(formatPropertyValue(p.value, p.type, locale, p.timeZone))}</td></tr>`).join('\n        ')}
+        ${el.properties.map(p => `<tr><td>${escapeHtml(p.key)}</td><td>${escapeHtml(formatPropertyValue(p.value, p.type, locale, p.timeZone))}${this.gradingHTML(p)}</td></tr>`).join('\n        ')}
       </table>\n`;
               }
 
@@ -665,7 +684,7 @@ class ReportService {
         ${el.events.map(ev => {
               const dateStr = formatEventWhen(ev, locale);
               const geo = ev.geo ? ` [${getGeoCenter(ev.geo).lat.toFixed(4)}, ${getGeoCenter(ev.geo).lng.toFixed(4)}${isGeoPolygon(ev.geo) ? ' zone' : ''}]` : '';
-              return `<tr><td>${escapeHtml(dateStr)}</td><td><b>${escapeHtml(ev.label)}</b>${ev.description ? ` - ${escapeHtml(ev.description)}` : ''}${geo}</td></tr>`;
+              return `<tr><td>${escapeHtml(dateStr)}</td><td><b>${escapeHtml(ev.label)}</b>${ev.description ? ` - ${escapeHtml(ev.description)}` : ''}${geo}${this.gradingHTML(ev)}</td></tr>`;
             }).join('\n        ')}
       </table>\n`;
               }
@@ -722,7 +741,7 @@ class ReportService {
       </tr>
       ${elements.map(el => {
         const propsHtml = showProps && el.properties.length > 0
-          ? el.properties.map(p => `<b>${escapeHtml(p.key)}:</b> ${escapeHtml(formatPropertyValue(p.value, p.type, i18next.language, p.timeZone))}`).join('<br>')
+          ? el.properties.map(p => `<b>${escapeHtml(p.key)}:</b> ${escapeHtml(formatPropertyValue(p.value, p.type, i18next.language, p.timeZone))}${this.gradingHTML(p)}`).join('<br>')
           : '-';
         const filesHtml = options.includeFiles && el.assetIds.length > 0
           ? el.assetIds.map(id => {
@@ -1001,7 +1020,7 @@ class ReportService {
                 out += `| ${this.t('property')} | ${this.t('value')} |\n`;
                 out += `|-----------|--------|\n`;
                 for (const p of el.properties) {
-                  out += `| ${p.key} | ${formatPropertyValue(p.value, p.type, locale, p.timeZone)} |\n`;
+                  out += `| ${p.key} | ${formatPropertyValue(p.value, p.type, locale, p.timeZone)}${this.gradingMd(p)} |\n`;
                 }
                 out += `\n`;
               }
@@ -1014,7 +1033,7 @@ class ReportService {
                 for (const ev of el.events) {
                   const dateStr = formatEventWhen(ev, locale);
                   const geo = ev.geo ? ` [${getGeoCenter(ev.geo).lat.toFixed(4)}, ${getGeoCenter(ev.geo).lng.toFixed(4)}${isGeoPolygon(ev.geo) ? ' zone' : ''}]` : '';
-                  out += `| ${dateStr} | ${ev.label} | ${ev.description || '-'}${geo} |\n`;
+                  out += `| ${dateStr} | ${ev.label} | ${ev.description || '-'}${geo}${this.gradingMd(ev)} |\n`;
                 }
                 out += `\n`;
               }
@@ -1066,7 +1085,7 @@ class ReportService {
       const tags = el.tags.length > 0 ? el.tags.join(', ') : '-';
       const confidence = this.evaluationText(el);
       const props = showProps && el.properties.length > 0
-        ? el.properties.map(p => `**${p.key}:** ${formatPropertyValue(p.value, p.type, i18next.language, p.timeZone)}`).join(', ')
+        ? el.properties.map(p => `**${p.key}:** ${formatPropertyValue(p.value, p.type, i18next.language, p.timeZone)}${this.gradingMd(p)}`).join(', ')
         : '-';
       const files = showFiles && el.assetIds.length > 0
         ? el.assetIds.map(id => {
@@ -1155,7 +1174,19 @@ class ReportService {
           label: ev.label,
           description: ev.description || null,
           geo: ev.geo || null,
+          ...(ev.confidence != null ? { confidence: ev.confidence } : {}),
+          ...(ev.evaluation ? { evaluation: ev.evaluation } : {}),
         })),
+        // Gradings of the properties, by key (only the graded ones)
+        ...(el.properties.some(p => p.confidence != null || p.evaluation) ? {
+          propertyGradings: el.properties
+            .filter(p => p.confidence != null || p.evaluation)
+            .map(p => ({
+              key: p.key,
+              ...(p.confidence != null ? { confidence: p.confidence } : {}),
+              ...(p.evaluation ? { evaluation: p.evaluation } : {}),
+            })),
+        } : {}),
         connectionCount: links.filter(l => l.fromId === el.id || l.toId === el.id).length,
         fileCount: el.assetIds.length,
       })),

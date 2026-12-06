@@ -7,7 +7,7 @@ import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
 import { useTagSetStore } from '../stores/tagSetStore';
 import { splitCSVRecords, detectCSVDelimiter, parseCSVLine, stripBom } from '../utils/csv';
 import { isNumericColumn, parseNumericText } from '../utils/numericText';
-import { sanitizeEvaluation } from '../utils/evaluation';
+import { getEvaluationModel, sanitizeEvaluation, sanitizeGrading, withGradingColumns } from '../utils/evaluation';
 
 import type { CSVImportOptions, ImportResult, ImportService } from './importService';
 import { isValidLinkStyle, isValidShape } from './importValidators';
@@ -133,10 +133,13 @@ export async function importFromCSV(
         customPropertyIndices.push({ index, name: header });
       }
     });
-    const customProperties = csvPropertyReader(
+    const readProperties = csvPropertyReader(
       customPropertyIndices,
       dataLines.map((line) => parseCSVLine(line, opts.delimiter)),
     );
+    // "<X> (cotation)" columns carry the grading of the property X, in the dossier's model
+    const evaluationModel = getEvaluationModel(await db.dossiers.get(targetDossierId));
+    const customProperties = (values: string[]) => withGradingColumns(readProperties(values), evaluationModel);
 
     // Track created elements by label for linking
     const elementsByLabel = new Map<string, Element>();
@@ -434,8 +437,11 @@ export async function importFromCSV(
         }
       }
 
-      // Parse custom properties from additional columns
-      const eventProperties = customProperties(values);
+      // Parse custom properties from additional columns (an event's properties are not graded)
+      const eventProperties = readProperties(values);
+      // The event's own grading, in the element's columns
+      const eventConfidence = confidenceIdx >= 0 && values[confidenceIdx]?.trim() ? Number(values[confidenceIdx]) : undefined;
+      const eventGrading = sanitizeGrading({ confidence: eventConfidence, evaluation: parseEvaluation(values) });
 
       const event: ElementEvent = {
         id: generateUUID(),
@@ -448,6 +454,7 @@ export async function importFromCSV(
         ...(sourceIdx >= 0 && values[sourceIdx]?.trim() ? { source: values[sourceIdx].trim() } : {}),
         ...importedPrecision(eventDateText),
         ...(rowTimeZone(values) ? { timeZone: rowTimeZone(values) } : {}),
+        ...eventGrading,
       };
 
       const list = eventsByElementId.get(parentElement.id) ?? [];

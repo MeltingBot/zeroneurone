@@ -288,3 +288,17 @@ describe('exportInteractiveReport graph', () => {
     expect(node.getAttribute('y')).toBe('0');
   });
 });
+
+describe('exportInteractiveReport — grading of properties', () => {
+  it('shows the code of graded properties only', async () => {
+    const el = makeElement({
+      properties: [
+        { key: 'Phone', value: '0102', type: 'text', confidence: 70 },
+        { key: 'City', value: 'Lyon', type: 'text' },
+      ],
+    } as Partial<Element>);
+    const html = await exportHtml(makeReport('x'), [el]);
+    expect(html).toContain('(70%)');
+    expect(html).toMatch(/Lyon(<|\\u003c)\\?\/dd/);
+  });
+});

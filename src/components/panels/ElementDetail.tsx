@@ -1506,6 +1506,7 @@ export function ElementDetail({ element }: ElementDetailProps) {
           displayedProperties={currentDossier?.settings.displayedProperties}
           onToggleDisplayProperty={togglePropertyDisplay}
           onExtractToElement={handleExtractProperty}
+          gradable
         />
         {element.tags.length > 0 && element.properties.some((p) => p.key.trim()) && (
           <button

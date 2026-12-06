@@ -51,10 +51,10 @@
  */
 
 import type {
-  DatePrecision, Dossier, Element, EvaluationModel, Link, Position, PropertyType, Property,
+  DatePrecision, Dossier, Element, Evaluation, EvaluationModel, Link, Position, PropertyType, Property,
 } from '../types';
 import { getGeoCenter } from '../utils/geo';
-import { EVALUATION_GRIDS, getEvaluationModel, getModelScale } from '../utils/evaluation';
+import { EVALUATION_GRIDS, getEvaluationBadge, getEvaluationModel, getModelScale, GRADING_COLUMN_SUFFIX } from '../utils/evaluation';
 import { effectivePrecision, parseDateValue, toLocalDateKey } from '../utils/dates';
 import { flattenSourceLines, sourceToPlainText } from '../utils/sourceLinks';
 import { getSourceSchemeNames } from '../plugins/sourceSchemes';
@@ -285,7 +285,10 @@ function confidenceToGrade(confidence: number | null | undefined): number {
  * 0 when not graded in the dossier's scale), the 1-5 confidence otherwise.
  * No grade collection is emitted, so i2 shows the indices with its own labels.
  */
-function itemGrades(item: Element | Link, model: EvaluationModel): { one: number; two: number } {
+function itemGrades(
+  item: { confidence?: number | null; evaluation?: Evaluation | null },
+  model: EvaluationModel,
+): { one: number; two: number } {
   const scale = getModelScale(model);
   if (!scale) return { one: confidenceToGrade(item.confidence), two: 0 };
   const evaluation = item.evaluation;
@@ -374,6 +377,7 @@ const ATTR_LAT = 'Latitude';
 const ATTR_LON = 'Longitude';
 const ATTR_DATE_START = 'Date start';
 const ATTR_DATE_END = 'Date end';
+/** Companion attribute of a graded property: "<key> (cotation)" holds its grading code. Fixed, not translated, so importANX recognises it. */
 
 // ============================================================================
 // EMITTER
@@ -563,6 +567,14 @@ export function buildANXExport(
       out.push(
         `        <Attribute AttributeClass="${escapeAttr(def.name)}" Value="${escapeAttr(value)}" AttributeClassReference="${def.id}" />`,
       );
+      // Grading in the dossier's model; out-of-scale gradings are not carried
+      const badge = getEvaluationBadge(prop.confidence, prop.evaluation, model);
+      if (badge && !badge.muted) {
+        const gradeDef = declareAttr(`${prop.key.trim()}${GRADING_COLUMN_SUFFIX}`, 'text');
+        out.push(
+          `        <Attribute AttributeClass="${escapeAttr(gradeDef.name)}" Value="${escapeAttr(badge.text)}" AttributeClassReference="${gradeDef.id}" />`,
+        );
+      }
     }
     for (const { key, value, type } of extra) {
       if (!value) continue;
@@ -651,8 +663,11 @@ export function buildANXExport(
     for (const ev of el.events ?? []) {
       collectDate(ev.date);
       const evDate = formatI2Date(ev.date);
+      // Grade indices only when graded (the schema default is 0)
+      const grades = itemGrades(ev, model);
+      const gradeAttrs = (grades.one ? ` GradeOneIndex="${grades.one}"` : '') + (grades.two ? ` GradeTwoIndex="${grades.two}"` : '');
       cards.push(
-        `        <Card Summary="${escapeAttr(ev.label)}" Text="${escapeAttr(ev.description ?? '')}"${evDate ? ` DateTime="${evDate}" DateSet="true" TimeSet="true"` : ''} SourceReference="${escapeSourceRef(ev.source)}" SourceType="ZeroNeurone" />`,
+        `        <Card Summary="${escapeAttr(ev.label)}" Text="${escapeAttr(ev.description ?? '')}"${evDate ? ` DateTime="${evDate}" DateSet="true" TimeSet="true"` : ''}${gradeAttrs} SourceReference="${escapeSourceRef(ev.source)}" SourceType="ZeroNeurone" />`,
       );
     }
 

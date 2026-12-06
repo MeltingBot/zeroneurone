@@ -8,7 +8,8 @@
  * - Thumbnails of image assets
  */
 
-import type { Element, Link, Asset, Dossier, Report } from '../types';
+import type { Element, Link, Asset, Dossier, Report, Evaluation, EvaluationModel } from '../types';
+import { getEvaluationModel, gradingCode } from '../utils/evaluation';
 import { fileService } from './fileService';
 import { computeLinkRoutes, computeNodeLayout, resolveExportColor } from './svgExportService';
 import { arrowPolygon } from '../utils/edgeRouting';
@@ -297,8 +298,14 @@ async function generateThumbnails(assets: Asset[]): Promise<Record<string, strin
   return thumbnails;
 }
 
+// Small muted code after a graded property, nothing when ungraded
+function gradingSpan(item: { confidence?: number | null; evaluation?: Evaluation | null }, model: EvaluationModel): string {
+  const code = gradingCode(item, model);
+  return code ? ` <span class="grading" style="opacity:.65;font-size:.9em">(${escapeXml(code)})</span>` : '';
+}
+
 // Build element and link details HTML for tooltip/panel
-function buildElementDetails(elements: Element[], thumbnails: Record<string, string>, links: Link[] = [], assets: Asset[] = []): string {
+function buildElementDetails(elements: Element[], thumbnails: Record<string, string>, links: Link[] = [], assets: Asset[] = [], model: EvaluationModel = 'zeroneurone'): string {
   const details: Record<string, string> = {};
 
   for (const el of elements) {
@@ -313,7 +320,7 @@ function buildElementDetails(elements: Element[], thumbnails: Record<string, str
     if (el.properties && el.properties.length > 0) {
       html += '<dl class="properties">';
       for (const prop of el.properties) {
-        html += `<dt>${escapeXml(prop.key)}</dt><dd>${escapeXml(formatPropertyValue(prop.value, prop.type, i18next.language, prop.timeZone))}</dd>`;
+        html += `<dt>${escapeXml(prop.key)}</dt><dd>${escapeXml(formatPropertyValue(prop.value, prop.type, i18next.language, prop.timeZone))}${gradingSpan(prop, model)}</dd>`;
       }
       html += '</dl>';
     }
@@ -428,7 +435,7 @@ export async function exportInteractiveReport(
   }
 
   // Element details for tooltips
-  const elementDetails = buildElementDetails(elements, thumbnails, links, assets);
+  const elementDetails = buildElementDetails(elements, thumbnails, links, assets, getEvaluationModel(dossier));
 
   // Stats
   const groupCount = elements.filter((e) => e.isGroup).length;

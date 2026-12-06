@@ -5,7 +5,7 @@
  */
 
 import * as Y from 'yjs';
-import type { Asset, CanvasTab, CommentTargetType, DossierId, ElementEvent, ElementId, GeoData, GeoPoint, LinkDirection, LinkId, Property } from '../types';
+import type { Asset, CanvasTab, CommentTargetType, Confidence, DossierId, ElementEvent, Evaluation, ElementId, GeoData, GeoPoint, LinkDirection, LinkId, Property } from '../types';
 import { getYMaps } from '../types/yjs';
 import { elementToYMap, updateElementYMap, yMapToElement } from '../services/yjs/elementMapper';
 import { commentToYMap, updateCommentYMap } from '../services/yjs/commentMapper';
@@ -146,12 +146,12 @@ export async function createCapture(
   return element.id;
 }
 
-/** Edits an existing element's label, notes, properties, source, tags, events or position */
+/** Edits an existing element's label, notes, properties, source, tags, events, position or grading */
 export function updateElementFields(
   ydoc: Y.Doc,
   dossierId: DossierId,
   elementId: ElementId,
-  changes: { label?: string; notes?: string; properties?: Property[]; source?: string; tags?: string[]; events?: ElementEvent[]; geo?: GeoData | null },
+  changes: { label?: string; notes?: string; properties?: Property[]; source?: string; tags?: string[]; events?: ElementEvent[]; geo?: GeoData | null; confidence?: Confidence | null; evaluation?: Evaluation | null },
   connected: boolean,
 ): boolean {
   const ymap = getYMaps(ydoc).elements.get(elementId) as Y.Map<unknown> | undefined;
@@ -217,12 +217,12 @@ export function deleteElement(ydoc: Y.Doc, dossierId: DossierId, elementId: Elem
   });
 }
 
-/** Edits an existing link's label or direction (directed follows the direction, as on creation) */
+/** Edits an existing link's label, direction (directed follows it, as on creation) or grading */
 export function updateLink(
   ydoc: Y.Doc,
   dossierId: DossierId,
   linkId: LinkId,
-  changes: { label?: string; direction?: LinkDirection },
+  changes: { label?: string; direction?: LinkDirection; confidence?: Confidence | null; evaluation?: Evaluation | null },
   connected: boolean,
 ): boolean {
   const ymap = getYMaps(ydoc).links.get(linkId) as Y.Map<unknown> | undefined;
@@ -231,6 +231,8 @@ export function updateLink(
   updateLinkYMap(ymap, {
     ...(changes.label !== undefined ? { label: changes.label } : {}),
     ...(changes.direction !== undefined ? { direction: changes.direction, directed: changes.direction !== 'none' } : {}),
+    ...(changes.confidence !== undefined ? { confidence: changes.confidence } : {}),
+    ...(changes.evaluation !== undefined ? { evaluation: changes.evaluation } : {}),
   }, ydoc);
   return true;
 }

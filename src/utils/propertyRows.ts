@@ -1,4 +1,4 @@
-import type { Property } from '../types';
+import type { Evaluation, Property } from '../types';
 
 /**
  * Property rows are addressed by position: a key may come back several times
@@ -29,4 +29,19 @@ export function removePropertyAt(properties: readonly Property[], index: number)
 
 export function updatePropertyAt(properties: readonly Property[], index: number, change: (prop: Property) => Property): Property[] {
   return properties.map((prop, i) => (i === index ? change(prop) : prop));
+}
+
+/** Grading fields of a property or an event; a key is present only when graded */
+export interface GradingPatch {
+  confidence?: number;
+  evaluation?: Evaluation;
+}
+
+/** Applies a grading patch: an undefined field is removed, never stored as null */
+export function withGrading<T extends GradingPatch>(item: T, patch: GradingPatch): T {
+  const next = { ...item, ...patch };
+  for (const key of Object.keys(patch) as (keyof GradingPatch)[]) {
+    if (patch[key] === undefined) delete next[key];
+  }
+  return next;
 }

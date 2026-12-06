@@ -152,6 +152,12 @@ Les éléments peuvent contenir des **événements**. Les champs `event.*` utili
 | `event.description` | texte | Description |
 | `event.source` | texte | Source de l'événement |
 | `event.geo` | booléen / géo | Événement géolocalisé |
+| `event.confidence` | nombre | Confiance de l'événement (0-100) |
+| `event.evaluation` | texte | Cotation de l'événement (ex. `"B2"`) |
+| `event.evaluation.source` | texte | Code source de la cotation |
+| `event.evaluation.info` | texte | Code information de la cotation |
+
+Ces quatre champs lisent la [cotation de l'événement]({{< relref "evaluation" >}}) ; ils l'emportent sur une propriété d'événement qui porterait le même nom.
 
 ### Champs géographiques
 
@@ -172,6 +178,16 @@ ville = "Paris"
 ```
 
 Un élément peut porter plusieurs fois la même propriété (après une fusion, par exemple trois « Identité ») : la condition est vraie si **une** des valeurs la remplit, et `!=` est vrai si **aucune** n'est égale. `Identité != "SFR"` écarte donc un élément qui a « SFR » parmi ses valeurs. Il en va de même pour les tags.
+
+La [cotation d'une propriété]({{< relref "evaluation" >}}) se lit en ajoutant un suffixe à son nom : `.confidence`, `.evaluation`, `.evaluation.source`, `.evaluation.info`.
+
+```
+Téléphone.evaluation.source = "A"
+"Numéro SIREN.confidence" >= 70
+Téléphone.evaluation NOT EXISTS
+```
+
+Une propriété qui s'appelle réellement « Téléphone.evaluation » reste prioritaire sur le suffixe.
 
 ---
 

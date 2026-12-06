@@ -12,6 +12,7 @@ import { DEFAULT_LINK_VISUAL } from '../../types';
 import { dateToYjs, dateFromYjs, dateRangeToYjs, dateRangeFromYjs, yFields, type YMeta, type YStored } from '../../types/yjs';
 import { sanitizeEvaluation } from '../../utils/evaluation';
 import { plainBendPoints } from '../../utils/freeBends';
+import { propertiesFromYjs, propertyToYjs } from './propertyCodec';
 
 // ============================================================================
 // LINK -> Y.MAP (FOR MIGRATION - uses primitive values)
@@ -63,12 +64,7 @@ export function linkToYMap(link: Link): Y.Map<unknown> {
 
   // Properties as plain array of objects
   const props = Array.isArray(link.properties) ? link.properties : [];
-  map.set('properties', props.map(prop => ({
-    key: prop.key,
-    value: serializePropertyValue(prop.value),
-    type: prop.type || 'text',
-    ...(prop.timeZone ? { timeZone: prop.timeZone } : {}),
-  })));
+  map.set('properties', props.map(propertyToYjs));
 
   // DateRange as plain object or null
   map.set('dateRange', dateRangeToYjs(link.dateRange));
@@ -134,18 +130,8 @@ export function yMapToLink(ymap: Y.Map<unknown>): Link {
     ? tagsRaw.toArray()
     : (Array.isArray(tagsRaw) ? tagsRaw : []);
 
-  // Handle properties - can be Y.Array of Y.Map or plain array
-  let properties: Property[] = [];
-  if (propsRaw instanceof Y.Array) {
-    properties = propsRaw.toArray().map((item) => {
-      if (item instanceof Y.Map) {
-        return parsePropertyFromYMap(item);
-      }
-      return parsePropertyFromPlain(item);
-    });
-  } else if (Array.isArray(propsRaw)) {
-    properties = propsRaw.map(parsePropertyFromPlain);
-  }
+  // Properties - a Y.Array or a plain array
+  const properties: Property[] = propertiesFromYjs(propsRaw);
 
   // Handle dateRange - can be Y.Map, plain object, or null
   const dateRange = dateRangeFromYjs(dateRangeRaw);
@@ -278,12 +264,7 @@ export function updateLinkYMap(
 
     if (changes.properties !== undefined) {
       const cp = Array.isArray(changes.properties) ? changes.properties : [];
-      ymap.set('properties', cp.map(prop => ({
-        key: prop.key,
-        value: serializePropertyValue(prop.value),
-        type: prop.type || 'text',
-        ...(prop.timeZone ? { timeZone: prop.timeZone } : {}),
-      })));
+      ymap.set('properties', cp.map(propertyToYjs));
     }
 
     if (changes.directed !== undefined) {
@@ -359,53 +340,6 @@ export function updateLinkYMap(
 // ============================================================================
 // HELPER FUNCTIONS
 // ============================================================================
-
-/** A property as stored: value serialized (dates as { _type: 'date', value }) */
-interface YProperty {
-  key: string;
-  value: unknown;
-  type: Property['type'];
-  timeZone?: string;
-}
-
-function parsePropertyFromYMap(map: Y.Map<unknown>): Property {
-  const ymap = yFields<YProperty>(map);
-  return {
-    key: ymap.get('key') || '',
-    value: deserializePropertyValue(ymap.get('value')),
-    type: ymap.get('type') || 'text',
-    ...propertyTimeZone(ymap.get('timeZone')),
-  };
-}
-
-function parsePropertyFromPlain(raw: unknown): Property {
-  const obj = raw as Partial<YProperty>;
-  return {
-    key: obj.key || '',
-    value: deserializePropertyValue(obj.value),
-    type: obj.type || 'text',
-    ...propertyTimeZone(obj.timeZone),
-  };
-}
-
-/** Source zone of a property, only written when set so older peers see the same shape */
-function propertyTimeZone(raw: unknown): Pick<Property, 'timeZone'> {
-  return typeof raw === 'string' && raw ? { timeZone: raw } : {};
-}
-
-function serializePropertyValue(value: Property['value']): unknown {
-  if (value instanceof Date) {
-    return { _type: 'date', value: value.toISOString() };
-  }
-  return value;
-}
-
-function deserializePropertyValue(value: unknown): Property['value'] {
-  if (value && typeof value === 'object' && (value as { _type?: unknown })._type === 'date') {
-    return new Date((value as { value: string }).value);
-  }
-  return value as Property['value'];
-}
 
 /** Evaluation stored as a plain object (or a Y.Map, should a peer write one) */
 function readEvaluation(raw: unknown) {

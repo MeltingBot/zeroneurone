@@ -31,7 +31,7 @@ import { AccordionSection, IconPicker, ColorSwatches } from '../common';
 import { TagsEditor } from './TagsEditor';
 import { PropertiesEditor } from './PropertiesEditor';
 import { EvaluationInput } from './EvaluationInput';
-import { getModelScale } from '../../utils/evaluation';
+import { getModelScale, sanitizeGrading } from '../../utils/evaluation';
 import { useEvaluationModel } from '../../hooks/useEvaluationModel';
 import { SuggestedPropertiesPopup } from './SuggestedPropertiesPopup';
 import { useShallow } from 'zustand/react/shallow';
@@ -61,9 +61,15 @@ const FONT_SIZES: { value: FontSize; label: string }[] = [
   { value: 'xl', label: 'XL' },
 ];
 
-/** `target` taking the value, type and source zone of `source` */
+/** `target` taking the value, type and source zone of `source`; it keeps its own grading, as a value edited on one row does */
 function withValueOf(target: Property, source: Property): Property {
-  return { key: target.key, value: source.value, type: source.type, ...(source.timeZone ? { timeZone: source.timeZone } : {}) };
+  return {
+    key: target.key,
+    value: source.value,
+    type: source.type,
+    ...(source.timeZone ? { timeZone: source.timeZone } : {}),
+    ...sanitizeGrading(target),
+  };
 }
 
 /**

@@ -8,6 +8,7 @@ import type { CaptureResult } from '../../stores/uiStore';
 import { useHistoryStore } from '../../stores/historyStore';
 import { useEvaluationModel } from '../../hooks/useEvaluationModel';
 import { getDimmedElementIds } from '../../utils/filterUtils';
+import { withGradedEvents } from './gradedEvents';
 import type { Element, GeoData, GeoPolygon, Link, MapCamera } from '../../types';
 import { getGeoCenter, isGeoPolygon, isGeoInRange, computePolygonCenter, computePolygonAreaKm2, formatAreaKm2 } from '../../utils/geo';
 import { MapPin, Upload, Search, Pentagon, Trash2, Circle, Square, ChevronDown, Maximize2, Crosshair, Route, Plus } from 'lucide-react';
@@ -159,7 +160,7 @@ export function MapView() {
     useViewStore.getState().setMapTemporal({ active: false, dateMs: null });
   }, []);
 
-  const { elements, links, assets, comments, updateElement, createElement, deleteElements, currentDossier } = useDossierStore(useShallow((s) => ({ elements: s.elements, links: s.links, assets: s.assets, comments: s.comments, updateElement: s.updateElement, createElement: s.createElement, deleteElements: s.deleteElements, currentDossier: s.currentDossier })));
+  const { elements: storeElements, links, assets, comments, updateElement, createElement, deleteElements, currentDossier } = useDossierStore(useShallow((s) => ({ elements: s.elements, links: s.links, assets: s.assets, comments: s.comments, updateElement: s.updateElement, createElement: s.createElement, deleteElements: s.deleteElements, currentDossier: s.currentDossier })));
   const evaluationModel = useEvaluationModel();
   const pushAction = useHistoryStore((s) => s.pushAction);
   const { selectedElementIds, selectedLinkIds, selectElement, selectLink, clearSelection, setFocusedEventId } = useSelectionStore(useShallow((s) => ({ selectedElementIds: s.selectedElementIds, selectedLinkIds: s.selectedLinkIds, selectElement: s.selectElement, selectLink: s.selectLink, clearSelection: s.clearSelection, setFocusedEventId: s.setFocusedEventId })));
@@ -170,6 +171,13 @@ export function MapView() {
   const registerCaptureHandler = useUIStore((state) => state.registerCaptureHandler);
   const unregisterCaptureHandler = useUIStore((state) => state.unregisterCaptureHandler);
   const { filters, hiddenElementIds } = useViewStore(useShallow((s) => ({ filters: s.filters, hiddenElementIds: s.hiddenElementIds })));
+  // Graded events outside the grading filters are left out of the map
+  // (markers, trajectories, temporal steps); the store keeps them
+  const { minConfidence, evaluationSources, evaluationInfos } = filters;
+  const elements = useMemo(
+    () => withGradedEvents(storeElements, { minConfidence, evaluationSources, evaluationInfos }, evaluationModel),
+    [storeElements, minConfidence, evaluationSources, evaluationInfos, evaluationModel],
+  );
   // Hidden by hand, or outside the filters when the user chose to hide them
   const viewHiddenIds = useHiddenElementIds();
   const { highlightedElementIds: insightsHighlightedIds } = useInsightsStore(useShallow((s) => ({ highlightedElementIds: s.highlightedElementIds })));

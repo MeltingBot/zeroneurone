@@ -40,4 +40,28 @@ describe('buildTimelineItems', () => {
     expect(buildTimelineItems(input({ elements: [a, b], viewHiddenIds: new Set(['a']) })).items.map((i) => i.sourceId)).toEqual(['b']);
     expect(buildTimelineItems(input({ elements: [a, b], activeTabId: 't', tabMemberSet: new Set(['b']) })).items.map((i) => i.sourceId)).toEqual(['b']);
   });
+
+  it('hides graded events outside the grading filters, ungraded ones follow their element', () => {
+    const el = element('g', [
+      { id: 'low', date: new Date(2024, 1, 1), confidence: 20 },
+      { id: 'high', date: new Date(2024, 2, 1), confidence: 80 },
+      { id: 'none', date: new Date(2024, 3, 1) },
+    ] as never);
+    const ids = (gradingFilters: TimelineItemsInput['gradingFilters'], evaluationModel?: TimelineItemsInput['evaluationModel']) =>
+      buildTimelineItems(input({ elements: [el], gradingFilters, evaluationModel })).items.map((i) => i.eventId);
+    const none = { minConfidence: null, evaluationSources: null, evaluationInfos: null };
+    expect(ids(none)).toEqual(['low', 'high', 'none']);
+    expect(ids({ ...none, minConfidence: 50 })).toEqual(['high', 'none']);
+
+    const graded = element('e', [
+      { id: 'a1', date: new Date(2024, 1, 1), evaluation: { scale: 'europol', source: 'A', info: '1' } },
+      { id: 'c3', date: new Date(2024, 2, 1), evaluation: { scale: 'europol', source: 'C', info: '3' } },
+      { id: 'none', date: new Date(2024, 3, 1) },
+    ] as never);
+    const res = buildTimelineItems(input({
+      elements: [graded], evaluationModel: 'europol',
+      gradingFilters: { ...none, evaluationSources: ['A', 'B'] },
+    })).items.map((i) => i.eventId);
+    expect(res).toEqual(['a1', 'none']);
+  });
 });

@@ -21,12 +21,16 @@ import type {
   LinkDirection,
   Confidence,
   ElementEvent,
+  Evaluation,
+  EvaluationScale,
+  EvaluationModel,
 } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
 import { emptyImportResult, importedElement, importedLink, importT } from './importCommon';
 import type { ImportResult } from './importService';
 import { ImportedRows } from './importedRows';
 import { parseDateValue } from '../utils/dates';
+import { EVALUATION_GRIDS, getEvaluationModel, getModelScale, sanitizeEvaluation, withGradingColumns } from '../utils/evaluation';
 import { darkenColor } from './importGephi';
 import { stripBom } from '../utils/csv';
 import { chartTransform, normalizeChartPositions } from '../utils/chartScale';
@@ -112,6 +116,59 @@ function mapDotStyleToLinkStyle(dotStyle: string | null): LinkStyle {
 function mapGradeToConfidence(grade: number): Confidence | null {
   if (grade <= 0 || grade > 5) return null;
   return (grade * 20) as Confidence;
+}
+
+/** The dossier's grid as the chart's grades read in it: the code of each grade index (0 = not graded) */
+interface GradeGrid {
+  scale: EvaluationScale;
+  one: readonly (string | null)[];
+  two: readonly (string | null)[];
+}
+
+/**
+ * Codes of the grid for each index of a chart grade (GradeOne, GradeTwo), or
+ * null when the chart grades on another grid. A chart without grade labels
+ * (as exportANX writes it) counts in grid positions, A = 1. With labels, each
+ * one must start with a code of the grid ("B", "B - Usually reliable"): an
+ * i2 chart only stores positions, and a position in another grid means
+ * something else.
+ */
+function chartGradeCodes(chart: globalThis.Element, grade: 'GradeOne' | 'GradeTwo', codes: readonly string[]): (string | null)[] | null {
+  const declared = Array.from(chart.children).find((c) => c.localName === grade);
+  const labels = declared ? Array.from(declared.querySelectorAll('String')).map((el) => (el.getAttribute('Text') ?? '').trim()) : [];
+  if (labels.length === 0) return [null, ...codes];
+  const mapped: (string | null)[] = [];
+  for (const label of labels) {
+    if (label === '' || label === '-') { mapped.push(null); continue; }
+    const code = /^([A-Za-z0-9])(?![A-Za-z0-9])/.exec(label)?.[1].toUpperCase();
+    if (!code || !codes.includes(code)) return null;
+    mapped.push(code);
+  }
+  return mapped;
+}
+
+/** How the chart's grades read in the dossier's grid; null reads them as a 1-5 confidence */
+function chartGradeGrid(chart: globalThis.Element, model: EvaluationModel): GradeGrid | null {
+  const scale = getModelScale(model);
+  if (!scale) return null;
+  const grid = EVALUATION_GRIDS[scale];
+  const one = chartGradeCodes(chart, 'GradeOne', grid.sources);
+  const two = chartGradeCodes(chart, 'GradeTwo', grid.infos);
+  return one && two ? { scale, one, two } : null;
+}
+
+/** Grades of a card or a chart item: codes of the dossier's grid, else a 1-5 confidence */
+function gradesToGrading(
+  one: number,
+  two: number,
+  gradeGrid: GradeGrid | null,
+): { confidence?: number; evaluation?: Evaluation } {
+  if (!gradeGrid) {
+    const confidence = mapGradeToConfidence(one);
+    return confidence === null ? {} : { confidence };
+  }
+  const evaluation = sanitizeEvaluation({ scale: gradeGrid.scale, source: gradeGrid.one[one], info: gradeGrid.two[two] });
+  return evaluation ? { evaluation } : {};
 }
 
 function mapDataType(dataType: string): PropertyType {
@@ -281,6 +338,9 @@ export async function importANX(
       return result;
     }
 
+    // Grading model of the target dossier, which tells how grades are read
+    const evalModel = getEvaluationModel(await db.dossiers.get(targetDossierId));
+    const gradeGrid = chartGradeGrid(chart, evalModel);
     const strengthLookup = buildStrengthLookup(doc);
     const entityTypeLookup = buildEntityTypeLookup(doc);
     const linkTypeLookup = buildLinkTypeLookup(doc);
@@ -313,7 +373,8 @@ export async function importANX(
         props.push({ key, value, type: mapDataType(acDef?.type || 'AttText') });
         if (acDef?.shown && !shownKeys.includes(key)) shownKeys.push(key);
       }
-      return props;
+      // "<X> (cotation)" is the grading of the property X of the same item
+      return withGradingColumns(props, evalModel);
     };
 
     // EntityId → ElementId mapping
@@ -394,17 +455,18 @@ export async function importANX(
         }
       }
 
-      // ── Confidence ──
+      // ── Grading ── confidence in the confidence model, the grid's grading in the others
       const gradeOne = parseInt(ci.getAttribute('GradeOneIndex') || '0', 10);
-      const confidence = mapGradeToConfidence(gradeOne);
+      const gradeTwo = parseInt(ci.getAttribute('GradeTwoIndex') || '0', 10);
+      const grading = gradesToGrading(gradeOne, gradeTwo, gradeGrid);
+      const confidence = (grading.confidence ?? null) as Confidence | null;
 
       // ── Properties ──
       const properties: Property[] = [];
 
-      // Grade 2 & 3
-      const gradeTwo = parseInt(ci.getAttribute('GradeTwoIndex') || '0', 10);
+      // Grade 2 (read into the grading in the grid models) & 3
       const gradeThree = parseInt(ci.getAttribute('GradeThreeIndex') || '0', 10);
-      if (gradeTwo > 0) properties.push({ key: 'i2_info_reliability', value: gradeTwo, type: 'number' });
+      if (gradeTwo > 0 && !gradeGrid) properties.push({ key: 'i2_info_reliability', value: gradeTwo, type: 'number' });
       if (gradeThree > 0) properties.push({ key: 'i2_handling_code', value: gradeThree, type: 'number' });
 
       // DatabaseProperties
@@ -468,6 +530,12 @@ export async function importANX(
         const eSrcRef = card.getAttribute('SourceReference') || '';
         const eSrcType = card.getAttribute('SourceType') || '';
 
+        const eventGrading = gradesToGrading(
+          parseInt(card.getAttribute('GradeOneIndex') || '0', 10),
+          parseInt(card.getAttribute('GradeTwoIndex') || '0', 10),
+          gradeGrid,
+        );
+
         events.push({
           id: generateUUID(),
           date: eDate,
@@ -476,6 +544,7 @@ export async function importANX(
           label: card.getAttribute('Summary') || `Event ${c}`,
           description: card.getAttribute('Text') || undefined,
           source: [eSrcType, eSrcRef].filter(Boolean).join(' — ') || undefined,
+          ...eventGrading,
         });
       }
 
@@ -487,6 +556,7 @@ export async function importANX(
         tags,
         properties,
         confidence,
+        ...(grading.evaluation ? { evaluation: grading.evaluation } : {}),
         source,
         date,
         events,
@@ -583,8 +653,12 @@ export async function importANX(
       if (typeName) linkTags.push(typeName);
       if (strengthName) linkTags.push(strengthName);
 
-      // ── Confidence ──
-      const gradeOne = parseInt(ci.getAttribute('GradeOneIndex') || '0', 10);
+      // ── Grading ── as for entities
+      const linkGrading = gradesToGrading(
+        parseInt(ci.getAttribute('GradeOneIndex') || '0', 10),
+        parseInt(ci.getAttribute('GradeTwoIndex') || '0', 10),
+        gradeGrid,
+      );
 
       // ── Link properties ──
       const linkProperties: Property[] = [];
@@ -633,7 +707,8 @@ export async function importANX(
         notes: linkNotes,
         tags: linkTags,
         properties: linkProperties,
-        confidence: mapGradeToConfidence(gradeOne),
+        confidence: (linkGrading.confidence ?? null) as Confidence | null,
+        ...(linkGrading.evaluation ? { evaluation: linkGrading.evaluation } : {}),
         source: linkSource,
         date: linkDate,
         // The timeline reads dateRange, not `date`. A card date is an instant: end = start, since

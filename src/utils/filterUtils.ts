@@ -1,6 +1,24 @@
-import type { CanvasTab, Element, EvaluationModel, TabId, ViewFilters } from '../types';
+import type { CanvasTab, Element, ElementEvent, EvaluationModel, TabId, ViewFilters } from '../types';
 import { matchesEvaluationFilters } from './evaluation';
 import { dateEndInclusive, datePropertyRules, elementDateIntervals, overlaps, toMinuteStart } from './temporalUtils';
+
+/**
+ * Whether an event of an element the filters kept stays shown (timeline, map).
+ * An ungraded event follows its element; a graded one is judged on its own
+ * grading, as an element is: outside the grading filters, graded in another
+ * scale, or under the minimum confidence, it is hidden.
+ */
+export function eventMatchesGradingFilters(
+  event: Pick<ElementEvent, 'confidence' | 'evaluation'>,
+  filters: Pick<ViewFilters, 'minConfidence' | 'evaluationSources' | 'evaluationInfos'>,
+  evaluationModel: EvaluationModel = 'zeroneurone'
+): boolean {
+  if (evaluationModel === 'zeroneurone') {
+    return filters.minConfidence === null || event.confidence === undefined || event.confidence >= filters.minConfidence;
+  }
+  if (!event.evaluation) return true;
+  return matchesEvaluationFilters(event.evaluation, evaluationModel, filters.evaluationSources, filters.evaluationInfos);
+}
 
 /**
  * Check if an element matches the given filters

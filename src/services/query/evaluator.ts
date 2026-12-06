@@ -5,6 +5,7 @@ import type { Element, Link } from '../../types';
 import { formatEvaluation } from '../../utils/evaluation';
 import { fuzzyMatch } from '../../utils/fuzzyMatch';
 import { parsePropertyDate } from '../../utils/dates';
+import { GRADING_SUFFIXES } from './types';
 import type { QueryNode, QueryCondition, QueryWithin, QueryOperator, QueryValue, QueryResult } from './types';
 import { queryRegex } from './regexes';
 
@@ -147,7 +148,40 @@ function resolveField(
   const props = item.properties.filter(p => p.key.toLowerCase() === lower);
   if (props.length === 1) return props[0].value;
   if (props.length > 1) return props.flatMap(p => (Array.isArray(p.value) ? p.value : [p.value]));
+  // No property of that exact key: `<Key>.evaluation`, `<Key>.confidence`...
+  // read the grading of the property `<Key>`. Exact key first, so a real
+  // property named "Phone.evaluation" is never shadowed
+  const dot = lower.indexOf('.');
+  for (let at = dot; at > 0; at = lower.indexOf('.', at + 1)) {
+    const suffix = lower.slice(at + 1);
+    if (!(GRADING_SUFFIXES as readonly string[]).includes(suffix)) continue;
+    const base = lower.slice(0, at);
+    const graded = item.properties.filter(p => p.key.toLowerCase() === base);
+    if (graded.length === 0) continue;
+    const values = graded
+      .map(p => gradingValue(p, suffix))
+      .filter(v => v !== undefined && v !== null);
+    if (values.length === 0) return null; // Property exists, ungraded
+    return values.length === 1 ? values[0] : values;
+  }
   return undefined; // Property does not exist
+}
+
+/**
+ * Grading field of a property or an event, same semantics as the element
+ * fields: `evaluation` is the code ("B2"), null when missing.
+ */
+function gradingValue(
+  g: { confidence?: number; evaluation?: import('../../types').Evaluation },
+  name: string,
+): unknown {
+  switch (name) {
+    case 'evaluation': return formatEvaluation(g.evaluation) || null;
+    case 'evaluation.source': return g.evaluation?.source ?? null;
+    case 'evaluation.info': return g.evaluation?.info ?? null;
+    case 'confidence': return g.confidence ?? null;
+    default: return undefined;
+  }
 }
 
 // ── Comparison helpers ──
@@ -347,6 +381,13 @@ function resolveEventSubField(
     case 'description': return event.description ?? null;
     case 'source': return event.source ?? null;
     case 'geo': return event.geo != null;
+    // Grading of the event itself: takes precedence over an event property
+    // named "evaluation" or "confidence"
+    case 'evaluation':
+    case 'evaluation.source':
+    case 'evaluation.info':
+    case 'confidence':
+      return gradingValue(event, subField);
     case 'geo.lat': {
       if (!event.geo) return null;
       return event.geo.type === 'point' ? event.geo.lat : event.geo.center?.lat ?? null;

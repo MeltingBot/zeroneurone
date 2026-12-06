@@ -9,7 +9,8 @@
 import * as Y from 'yjs';
 import type { Element, ElementVisual, ElementEvent, GeoData, GeoPoint, GeoPolygon, Property, Position } from '../../types';
 import { normalizeGeo } from '../../utils/geo';
-import { sanitizeEvaluation } from '../../utils/evaluation';
+import { sanitizeEvaluation, sanitizeGrading } from '../../utils/evaluation';
+import { propertiesFromYjs, propertyToYjs } from './propertyCodec';
 import { DEFAULT_ELEMENT_VISUAL } from '../../types';
 import { dateToYjs, dateFromYjs, dateRangeToYjs, dateRangeFromYjs, isDatePrecision, yFields, type YMeta, type YStored } from '../../types/yjs';
 
@@ -66,12 +67,7 @@ export function elementToYMap(element: Element): Y.Map<unknown> {
 
   // Properties as plain array of objects
   const props = Array.isArray(element.properties) ? element.properties : [];
-  map.set('properties', props.map(prop => ({
-    key: prop.key,
-    value: serializePropertyValue(prop.value),
-    type: prop.type || 'text',
-    ...(prop.timeZone ? { timeZone: prop.timeZone } : {}),
-  })));
+  map.set('properties', props.map(propertyToYjs));
 
   // Position as separate fields for better CRDT conflict resolution
   // Each coordinate is a separate field so Y.js can merge them independently
@@ -153,18 +149,8 @@ export function yMapToElement(ymap: Y.Map<unknown>): Element {
     ? tagsRaw.toArray()
     : (Array.isArray(tagsRaw) ? tagsRaw : []);
 
-  // Handle properties - can be Y.Array of Y.Map or plain array
-  let properties: Property[] = [];
-  if (propsRaw instanceof Y.Array) {
-    properties = propsRaw.toArray().map((item) => {
-      if (item instanceof Y.Map) {
-        return parsePropertyFromYMap(item);
-      }
-      return parsePropertyFromPlain(item);
-    });
-  } else if (Array.isArray(propsRaw)) {
-    properties = propsRaw.map(parsePropertyFromPlain);
-  }
+  // Properties - a Y.Array or a plain array
+  const properties: Property[] = propertiesFromYjs(propsRaw);
 
   // Handle position - prefer separate fields for CRDT, fallback to nested object.
   // If none yields a valid (finite numeric) pair, throw MissingPositionError so
@@ -363,12 +349,7 @@ export function updateElementYMap(
 
     if (changes.properties !== undefined) {
       const cp = Array.isArray(changes.properties) ? changes.properties : [];
-      ymap.set('properties', cp.map(prop => ({
-        key: prop.key,
-        value: serializePropertyValue(prop.value),
-        type: prop.type || 'text',
-        ...(prop.timeZone ? { timeZone: prop.timeZone } : {}),
-      })));
+      ymap.set('properties', cp.map(propertyToYjs));
     }
 
     if (changes.position !== undefined && changes.position !== null) {
@@ -470,30 +451,35 @@ function eventToPlainObject(event: ElementEvent): Record<string, unknown> {
     geo: event.geo || null,
     // Date values must go through the property serializer: Y.js would encode
     // a Date as an empty object for the other peers
-    properties: event.properties
-      ? event.properties.map((p) => ({ ...p, value: serializePropertyValue(p.value) }))
-      : null,
+    properties: event.properties ? event.properties.map(propertyToYjs) : null,
     // Optional: only written when set, so older peers see the same shape
     ...(event.precision ? { precision: event.precision } : {}),
     ...(event.approximate ? { approximate: true } : {}),
     ...(event.timeZone ? { timeZone: event.timeZone } : {}),
+    ...sanitizeGrading(event),
   };
 }
 
-function eventPrecisionFromYjs(read: (key: string) => unknown): Pick<ElementEvent, 'precision' | 'approximate' | 'timeZone'> {
+/** The optional fields of an event: dating precision and grading, each only when set */
+function eventOptionsFromYjs(
+  read: (key: string) => unknown
+): Pick<ElementEvent, 'precision' | 'approximate' | 'timeZone' | 'confidence' | 'evaluation'> {
   const precision = read('precision');
   const timeZone = read('timeZone');
+  const evaluation = read('evaluation');
   return {
     ...(isDatePrecision(precision) ? { precision } : {}),
     ...(read('approximate') === true ? { approximate: true } : {}),
     ...(typeof timeZone === 'string' && timeZone ? { timeZone } : {}),
+    ...sanitizeGrading({
+      confidence: read('confidence'),
+      evaluation: evaluation instanceof Y.Map ? evaluation.toJSON() : evaluation,
+    }),
   };
 }
 
 function eventPropertiesFromYjs(raw: unknown): ElementEvent['properties'] {
-  const list = raw instanceof Y.Array ? raw.toJSON() : raw;
-  if (!Array.isArray(list)) return undefined;
-  return list.map((p) => ({ ...p, value: deserializePropertyValue(p?.value) }));
+  return raw instanceof Y.Array || Array.isArray(raw) ? propertiesFromYjs(raw) : undefined;
 }
 
 function plainObjectToEvent(raw: unknown): ElementEvent {
@@ -507,7 +493,7 @@ function plainObjectToEvent(raw: unknown): ElementEvent {
     geo: normalizeGeo(obj.geo) || undefined,
     properties: eventPropertiesFromYjs(obj.properties),
     source: obj.source || undefined,
-    ...eventPrecisionFromYjs((key) => obj[key]),
+    ...eventOptionsFromYjs((key) => obj[key]),
   };
 }
 
@@ -531,55 +517,8 @@ function yMapToEvent(ymap: Y.Map<unknown>): ElementEvent {
     geo,
     properties: eventPropertiesFromYjs(fields.get('properties')),
     source: fields.get('source') || undefined,
-    ...eventPrecisionFromYjs((key) => ymap.get(key)),
+    ...eventOptionsFromYjs((key) => ymap.get(key)),
   };
-}
-
-/** A property as stored: value serialized (dates as { _type: 'date', value }) */
-interface YProperty {
-  key: string;
-  value: unknown;
-  type: Property['type'];
-  timeZone?: string;
-}
-
-function parsePropertyFromYMap(map: Y.Map<unknown>): Property {
-  const ymap = yFields<YProperty>(map);
-  return {
-    key: ymap.get('key') || '',
-    value: deserializePropertyValue(ymap.get('value')),
-    type: ymap.get('type') || 'text',
-    ...propertyTimeZone(ymap.get('timeZone')),
-  };
-}
-
-function parsePropertyFromPlain(raw: unknown): Property {
-  const obj = raw as Partial<YProperty>;
-  return {
-    key: obj.key || '',
-    value: deserializePropertyValue(obj.value),
-    type: obj.type || 'text',
-    ...propertyTimeZone(obj.timeZone),
-  };
-}
-
-/** Source zone of a property, only written when set so older peers see the same shape */
-function propertyTimeZone(raw: unknown): Pick<Property, 'timeZone'> {
-  return typeof raw === 'string' && raw ? { timeZone: raw } : {};
-}
-
-function serializePropertyValue(value: Property['value']): unknown {
-  if (value instanceof Date) {
-    return { _type: 'date', value: value.toISOString() };
-  }
-  return value;
-}
-
-function deserializePropertyValue(value: unknown): Property['value'] {
-  if (value && typeof value === 'object' && (value as { _type?: unknown })._type === 'date') {
-    return new Date((value as { value: string }).value);
-  }
-  return value as Property['value'];
 }
 
 /** Evaluation stored as a plain object (or a Y.Map, should a peer write one) */

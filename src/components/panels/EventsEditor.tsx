@@ -10,6 +10,7 @@ import { useUIStore } from '../../stores';
 import { PropertiesEditor } from './PropertiesEditor';
 import { isGeoPolygon, getGeoCenter, computePolygonAreaKm2, computePolygonCenter, parseLatLngPair, formatAreaKm2 } from '../../utils/geo';
 import { SourceField } from '../common/SourceField';
+import { GradingBadge } from './GradingBadge';
 
 interface EventsEditorProps {
   events: ElementEvent[];
@@ -279,6 +280,12 @@ const EventItem = memo(function EventItem({
               <FileText size={12} className="text-text-tertiary" />
             </span>
           )}
+          <GradingBadge
+            confidence={event.confidence}
+            evaluation={event.evaluation}
+            onChange={onUpdate}
+            label={label || undefined}
+          />
           <button
             type="button"
             onClick={onToggleExpand}
@@ -720,6 +727,9 @@ export function EventsEditor({
       const newEvents = events.map((e) => {
         if (e.id !== eventId) return e;
         const next = { ...e, ...updates };
+        // Clearing a grading removes the field rather than storing undefined
+        if ('confidence' in updates && updates.confidence === undefined) delete next.confidence;
+        if ('evaluation' in updates && updates.evaluation === undefined) delete next.evaluation;
         // A date entered by hand is a full date: drop the partial / approximate
         // dating an import may have set ("1890", "~1890"), which has no editor
         if (('date' in updates || 'dateEnd' in updates) && (next.precision || next.approximate)) {

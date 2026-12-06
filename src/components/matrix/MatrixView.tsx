@@ -1,5 +1,6 @@
 import { useMemo, useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { propertiesOf, VALUES_SEPARATOR } from '../../utils/propertyRows';
+import { compareSortValues, propertiesSortValue, type SortDirection, type SortValue } from './matrixSort';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpDown, ArrowUp, ArrowDown, Columns3, Check, Filter, GripVertical, RotateCcw, Upload, Pin, Copy, Rows3, Search } from 'lucide-react';
 import { matrixFiltersToQuery } from '../../utils/matrixFilterQuery';
@@ -16,7 +17,7 @@ import type { Element, Link, Confidence, EvaluationModel, Property } from '../..
 import type { SheetCell, SheetData } from '../../utils/spreadsheetWriter';
 import { dateFromInputKeys, dateInputKeys, formatPropertyValue, parsePropertyDate, toLocalDateKey, toLocalTimeKey } from '../../utils/dates';
 import { parseFlexibleDate } from '../../utils';
-import { evaluationStrength, formatEvaluation, getModelScale, isInModel, sanitizeEvaluation } from '../../utils/evaluation';
+import { evaluationStrength, formatEvaluation, getModelScale, gradingCode, GRADING_COLUMN_SUFFIX, isInModel, sanitizeEvaluation } from '../../utils/evaluation';
 import { useEvaluationModel } from '../../hooks/useEvaluationModel';
 import { joinSourceLines, sourceToPlainText } from '../../utils/sourceLinks';
 import { useTabFilterIds } from '../../hooks/useTabFilterIds';
@@ -26,7 +27,6 @@ import { downloadBlob } from '../../utils/download';
 import { escapeCsvField } from '../../utils/csv';
 import { useShallow } from 'zustand/react/shallow';
 
-type SortDirection = 'asc' | 'desc';
 interface SortState {
   column: string;
   direction: SortDirection;
@@ -150,7 +150,7 @@ function parsePropertyEdit(text: string, prop: Property | undefined): Property['
 }
 
 /** Get a sortable raw value (number-aware) */
-function getSortValue(row: MatrixRow, column: string, ctx: RowContext): string | number {
+function getSortValue(row: MatrixRow, column: string, ctx: RowContext, direction: SortDirection): SortValue {
   const link = row as Link;
   switch (column) {
     case 'label':
@@ -173,13 +173,9 @@ function getSortValue(row: MatrixRow, column: string, ctx: RowContext): string |
       return linkEnd(link) ? new Date(linkEnd(link)!).getTime() : '';
     case 'link:direction':
       return directionText(link).toLowerCase();
-    default: {
-      const prop = row.properties.find((p) => p.key === column);
-      if (!prop || prop.value == null) return '';
-      if (typeof prop.value === 'number') return prop.value;
-      if (prop.value instanceof Date || isDateProperty(prop)) return parsePropertyDate(prop.value)?.getTime() ?? '';
-      return String(prop.value).toLowerCase();
-    }
+    default:
+      // Every value of the key, as the cell shows them
+      return propertiesSortValue(propertiesOf(row.properties, column), direction);
   }
 }
 
@@ -211,6 +207,12 @@ function getCellValue(row: MatrixRow, colKey: string, ctx: RowContext): string {
     default:
       return getPropertyValue(row, colKey) || '—';
   }
+}
+
+/** Codes of the values of a property cell ("B2", "70%"), as the cell joins its values; '' when none is graded */
+function getPropertyGrading(row: MatrixRow, key: string, model: EvaluationModel): string {
+  const codes = propertiesOf(row.properties, key).map((p) => gradingCode(p, model));
+  return codes.some(Boolean) ? codes.join(VALUES_SEPARATOR) : '';
 }
 
 /**
@@ -595,14 +597,7 @@ function MatrixTable({ kind, active, onKindChange, registerSheet, onWorkbook }: 
   const sortedRows = useMemo(() => {
     const sorted = [...filteredRows];
     sorted.sort((a, b) => {
-      const aVal = getSortValue(a, sort.column, ctx);
-      const bVal = getSortValue(b, sort.column, ctx);
-      let cmp: number;
-      if (typeof aVal === 'number' && typeof bVal === 'number') {
-        cmp = aVal - bVal;
-      } else {
-        cmp = String(aVal).localeCompare(String(bVal));
-      }
+      const cmp = compareSortValues(getSortValue(a, sort.column, ctx, sort.direction), getSortValue(b, sort.column, ctx, sort.direction));
       return sort.direction === 'asc' ? cmp : -cmp;
     });
     return sorted;
@@ -907,12 +902,23 @@ function MatrixTable({ kind, active, onKindChange, registerSheet, onWorkbook }: 
     };
   }, [contextMenu, closeContextMenu]);
 
+  // Exported columns: a property with graded values is followed by its "<key> (cotation)" column
+  const exportCols = useMemo(() => {
+    const properties = new Set(propertyKeys);
+    return visibleCols.flatMap((col) => {
+      const cell = { label: col.label, text: (row: MatrixRow) => getCellValue(row, col.key, ctx), value: (row: MatrixRow) => getExportValue(row, col.key, ctx) };
+      if (!properties.has(col.key) || !sortedRows.some((row) => getPropertyGrading(row, col.key, ctx.model))) return [cell];
+      const grading = (row: MatrixRow) => getPropertyGrading(row, col.key, ctx.model);
+      return [cell, { label: `${col.label}${GRADING_COLUMN_SUFFIX}`, text: grading, value: (row: MatrixRow) => grading(row) || null }];
+    });
+  }, [visibleCols, propertyKeys, sortedRows, ctx]);
+
   const handleExportCSV = useCallback(() => {
     const escape = (v: string) => escapeCsvField(v);
-    const headers = visibleCols.map((c) => escape(c.label)).join(',');
+    const headers = exportCols.map((c) => escape(c.label)).join(',');
     const rows = sortedRows.map((el) =>
-      visibleCols.map((col) => {
-        const v = getCellValue(el, col.key, ctx);
+      exportCols.map((col) => {
+        const v = col.text(el);
         return escape(v === '—' ? '' : v);
       }).join(',')
     );
@@ -924,17 +930,17 @@ function MatrixTable({ kind, active, onKindChange, registerSheet, onWorkbook }: 
     const ts = `${pad(now.getDate())}${pad(now.getMonth() + 1)}${now.getFullYear()}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
     downloadBlob(blob, `${slug}_${isLinks ? 'matrice-liens' : 'matrice'}_${ts}.csv`);
     emitExport('matrix-csv', { rows: kind });
-  }, [sortedRows, visibleCols, ctx, dossierName, isLinks, kind]);
+  }, [sortedRows, exportCols, dossierName, isLinks, kind]);
 
   // This table as a workbook sheet: its columns, sort and filters, typed values
   useEffect(() => {
     registerSheet(kind, () => ({
       name: isLinks ? t('matrix.sheetLinks') : t('matrix.sheetElements'),
-      columns: visibleCols.map((c) => c.label),
-      rows: sortedRows.map((row) => visibleCols.map((col) => getExportValue(row, col.key, ctx))),
+      columns: exportCols.map((c) => c.label),
+      rows: sortedRows.map((row) => exportCols.map((col) => col.value(row))),
     }));
     return () => registerSheet(kind, null);
-  }, [registerSheet, kind, isLinks, t, visibleCols, sortedRows, ctx]);
+  }, [registerSheet, kind, isLinks, t, exportCols, sortedRows]);
 
   // Keyboard shortcuts (Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y / Ctrl+C)
   useEffect(() => {

@@ -445,7 +445,10 @@ Not imported: ports (`a:north`, the link starts from the element), invisible edg
 | Own embedded icon (CustomImage) | Attached media (PNG) |
 | DatabaseProperty[] | Typed properties |
 | Attribute[] | Typed properties |
-| GradeOneIndex (1-5) | Confidence (20-100) |
+| GradeOneIndex (1-5) | Confidence (20-100), with the ZeroNeurone model |
+| GradeOneIndex + GradeTwoIndex | Source + information grading (position in the grid, A = 1), with the Europol or Admiralty model |
+| Card grades | Grading of the event, depending on the model |
+| "X (cotation)" attribute | Grading of property X |
 | Card.DateTime | Date + Event |
 | Card.SourceType + SourceReference | Source |
 | Card.Text | Notes (appended) |
@@ -464,6 +467,7 @@ Not imported: ports (`a:north`, the link starts from the element), invisible edg
 | Strength.Name | Tag |
 | DatabaseProperty[] | Properties |
 | Attribute[] | Typed properties |
+| GradeOneIndex, GradeTwoIndex | Confidence or grading, as for entities |
 | Card.DateTime | Date |
 | CornerCollection (corners) | Bend points (shown with the **straight** curve) |
 

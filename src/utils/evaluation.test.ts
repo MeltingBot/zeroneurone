@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  sanitizeGrading,
   countEvaluationsOutsideModel,
   evaluationSortKey,
   formatEvaluation,
@@ -59,5 +60,17 @@ describe('evaluation utils', () => {
     expect(matchesEvaluationFilters(b2, 'admiralty', ['B'], null)).toBe(false);
     expect(matchesEvaluationFilters(null, 'zeroneurone', ['A'], null)).toBe(true);
     expect(matchesEvaluationFilters(null, 'europol', [], [])).toBe(true);
+  });
+});
+
+describe('sanitizeGrading', () => {
+  it('keeps only the valid fields, each when set', () => {
+    expect(sanitizeGrading(undefined)).toEqual({});
+    expect(sanitizeGrading({})).toEqual({});
+    expect(sanitizeGrading({ confidence: 72.4 })).toEqual({ confidence: 72 });
+    expect(sanitizeGrading({ confidence: 140 })).toEqual({ confidence: 100 });
+    expect(sanitizeGrading({ confidence: '50', evaluation: { scale: 'europol', source: 'Z', info: '9' } })).toEqual({});
+    expect(sanitizeGrading({ evaluation: { scale: 'admiralty', source: 'b', info: 2 } }))
+      .toEqual({ evaluation: { scale: 'admiralty', source: 'B', info: '2' } });
   });
 });

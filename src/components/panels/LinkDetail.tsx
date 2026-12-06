@@ -631,6 +631,7 @@ export function LinkDetail({ link }: LinkDetailProps) {
           suggestions={currentDossier?.settings.suggestedProperties}
           onNewProperty={handleNewProperty}
           onUpdateChoices={updateSuggestedPropertyChoices}
+          gradable
         />
       </AccordionSection>
 

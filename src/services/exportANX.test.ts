@@ -738,3 +738,139 @@ describe('buildANXExport — merged links', () => {
     expect(buildANXExport(withMultiplicity('multiple'), [a, b, c], links)).not.toContain('ConnectionCollection');
   });
 });
+
+describe('ANX — grading of events and properties', () => {
+  beforeEach(async () => {
+    await db.open();
+    await db.elements.clear();
+    await db.links.clear();
+    await db.dossiers.clear();
+  });
+
+  const target = (evaluationModel?: string) =>
+    db.dossiers.put({ id: 'd-target', name: 'Cible', description: '', evaluationModel, settings: {}, createdAt: new Date(), updatedAt: new Date() } as never);
+
+  const gradedElement = () => makeElement({
+    properties: [
+      { key: 'Téléphone', value: '0102030405', type: 'text', confidence: 70, evaluation: { scale: 'europol', source: 'B', info: '2' } },
+      { key: 'Ville', value: 'Lyon', type: 'text' },
+    ] as never,
+    events: [
+      { id: 'ev1', date: new Date(2026, 2, 9), label: 'Séjour', confidence: 80, evaluation: { scale: 'europol', source: 'B', info: '2' } },
+      { id: 'ev2', date: new Date(2026, 2, 10), label: 'Retour' },
+    ] as never,
+  });
+
+  it('writes the card grades and a companion attribute in a grading model', () => {
+    const europol = { ...DOSSIER, evaluationModel: 'europol' } as Dossier;
+    const doc = expectWellFormed(buildANXExport(europol, [gradedElement()], []));
+    const [graded, plain] = Array.from(doc.querySelectorAll('Card'));
+    expect(graded.getAttribute('GradeOneIndex')).toBe('2');
+    expect(graded.getAttribute('GradeTwoIndex')).toBe('2');
+    expect(plain.hasAttribute('GradeOneIndex')).toBe(false);
+    const attrs = Array.from(doc.querySelectorAll('ChartItem > End > Entity AttributeCollection > Attribute, AttributeCollection > Attribute'));
+    const byClass = (n: string) => attrs.filter((a) => a.getAttribute('AttributeClass') === n).map((a) => a.getAttribute('Value'));
+    expect(byClass('Téléphone (cotation)')).toEqual(['B2']);
+    expect(byClass('Ville (cotation)')).toEqual([]);
+  });
+
+  it('uses the confidence in the default model', () => {
+    const doc = expectWellFormed(buildANXExport(DOSSIER, [gradedElement()], []));
+    expect(doc.querySelector('Card')?.getAttribute('GradeOneIndex')).toBe('4');
+    expect(Array.from(doc.querySelectorAll('Attribute')).find((a) => a.getAttribute('AttributeClass') === 'Téléphone (cotation)')?.getAttribute('Value')).toBe('70%');
+  });
+
+  it('writes nothing new for an ungraded item', () => {
+    const doc = expectWellFormed(buildANXExport(DOSSIER, [makeElement({
+      properties: [{ key: 'Ville', value: 'Lyon', type: 'text' }] as never,
+      events: [{ id: 'ev', date: new Date(2026, 2, 9), label: 'Séjour' }] as never,
+    })], []));
+    expect(doc.querySelector('Card')?.hasAttribute('GradeOneIndex')).toBe(false);
+    expect(doc.documentElement.innerHTML).not.toContain('(cotation)');
+  });
+
+  for (const model of ['europol', 'zeroneurone'] as const) {
+    it(`round-trips the gradings in the ${model} model`, async () => {
+      await target(model);
+      const dossier = { ...DOSSIER, evaluationModel: model } as Dossier;
+      await importANX(buildANXExport(dossier, [gradedElement()], []), 'd-target' as never);
+      const [el] = await db.elements.where({ dossierId: 'd-target' }).toArray();
+      const phone = el.properties.find((p) => p.key === 'Téléphone');
+      expect(el.properties.some((p) => p.key.includes('(cotation)'))).toBe(false);
+      const ev = el.events.find((e) => e.label === 'Séjour')!;
+      expect(el.events.find((e) => e.label === 'Retour')?.evaluation).toBeUndefined();
+      if (model === 'europol') {
+        expect(phone?.evaluation).toEqual({ scale: 'europol', source: 'B', info: '2' });
+        expect(ev.evaluation).toEqual({ scale: 'europol', source: 'B', info: '2' });
+      } else {
+        expect(phone?.confidence).toBe(70);
+        expect(ev.confidence).toBe(80);
+      }
+    });
+  }
+
+  for (const model of ['europol', 'zeroneurone'] as const) {
+    it(`reads the grades of elements and links back in the ${model} model`, async () => {
+      await target(model);
+      const dossier = { ...DOSSIER, evaluationModel: model } as Dossier;
+      const grading = { confidence: 60, evaluation: { scale: 'europol', source: 'C', info: '1' } } as const;
+      await importANX(buildANXExport(dossier, [
+        makeElement({ ...grading }),
+        makeElement({ id: 'e2', label: 'Vortex' }),
+      ], [makeLink({ ...grading })]), 'd-target' as never);
+      const els = await db.elements.where({ dossierId: 'd-target' }).toArray();
+      const [link] = await db.links.where({ dossierId: 'd-target' }).toArray();
+      const graded = els.find((e) => e.label !== 'Vortex')!;
+      const plain = els.find((e) => e.label === 'Vortex')!;
+      expect(plain.evaluation ?? null).toBeNull();
+      expect(plain.confidence).toBeNull();
+      for (const item of [graded, link]) {
+        if (model === 'europol') {
+          expect(item.evaluation).toEqual(grading.evaluation);
+          expect(item.confidence).toBeNull();
+          expect(item.properties.some((p) => p.key === 'i2_info_reliability')).toBe(false);
+        } else {
+          // A 1-5 grade: 60 is grade 3, back as 60
+          expect(item.confidence).toBe(60);
+          expect(item.evaluation ?? null).toBeNull();
+        }
+      }
+    });
+  }
+
+  /** An export whose chart declares its own grade labels, as an i2 chart may */
+  const withGradeLabels = (xml: string, one: string[], two: string[]) => {
+    const strings = (labels: string[]) => labels.map((text) => `<String Text="${text}"/>`).join('');
+    return xml.replace(/(<Chart\b[^>]*>)/, `$1<GradeOne><StringCollection>${strings(one)}</StringCollection></GradeOne><GradeTwo><StringCollection>${strings(two)}</StringCollection></GradeTwo>`);
+  };
+  const europolChart = () => buildANXExport({ ...DOSSIER, evaluationModel: 'europol' } as Dossier, [
+    makeElement({ evaluation: { scale: 'europol', source: 'B', info: '2' } }),
+  ], []);
+
+  it('reads the grades by the labels a chart declares', async () => {
+    await target('europol');
+    // Index 0 is "not graded" in i2; index 2 is labelled B, index 2 of grade two is 2
+    await importANX(withGradeLabels(europolChart(), ['-', 'A - Aucun doute', 'B - Le plus souvent fiable'], ['-', '1', '2']), 'd-target' as never);
+    const [el] = await db.elements.where({ dossierId: 'd-target' }).toArray();
+    expect(el.evaluation).toEqual({ scale: 'europol', source: 'B', info: '2' });
+  });
+
+  it('falls back on the confidence when the chart grades on another grid', async () => {
+    await target('europol');
+    // Admiralty labels: D, E, F have no Europol code, positions would change meaning
+    const admiralty = ['A - Completely reliable', 'B', 'C', 'D', 'E', 'F'];
+    await importANX(withGradeLabels(europolChart(), admiralty, ['1', '2', '3', '4', '5', '6']), 'd-target' as never);
+    const [el] = await db.elements.where({ dossierId: 'd-target' }).toArray();
+    expect(el.evaluation ?? null).toBeNull();
+    expect(el.confidence).toBe(40);
+    expect(el.properties).toContainEqual({ key: 'i2_info_reliability', value: 2, type: 'number' });
+  });
+
+  it('keeps a companion attribute as a plain property when it grades nothing', async () => {
+    await target('europol');
+    const source = [makeElement({ properties: [{ key: 'Autre (cotation)', value: 'B2', type: 'text' }] as never })];
+    await importANX(buildANXExport(DOSSIER, source, []), 'd-target' as never);
+    const [el] = await db.elements.where({ dossierId: 'd-target' }).toArray();
+    expect(el.properties.map((p) => p.key)).toContain('Autre (cotation)');
+  });
+});

@@ -15,7 +15,7 @@ import { tagSetRepository, customIconRepository } from '../db/repositories';
 import { sanitizeSvgIcon } from '../utils/svgIcon';
 import { normalizeGeo } from '../utils/geo';
 import { remapDismissedSuggestions } from './linkSuggestions';
-import { getEvaluationModel, isEvaluationModel, sanitizeEvaluation } from '../utils/evaluation';
+import { getEvaluationModel, isEvaluationModel, sanitizeEvaluation, sanitizeGrading } from '../utils/evaluation';
 import { isDossierOptions } from '../utils/dossierOptions';
 import { isLegend, mergeLegend } from '../utils/legend';
 import type { ExportData, ExportedAssetMeta } from './exportService';
@@ -47,11 +47,18 @@ import { shiftedRoute } from '../utils/routeFollow';
  */
 function importedProperties<T extends Property[] | undefined>(properties: T, exact: boolean): T {
   if (!Array.isArray(properties)) return properties;
-  return properties.map((p) => {
+  return properties.map((raw) => {
+    const p = withImportedGrading(raw);
     if ((p.type !== 'date' && p.type !== 'datetime') || typeof p.value !== 'string') return p;
     const value = exact ? parseDateValue(p.value) : parsePropertyDate(p.value);
     return value ? { ...p, value } : p;
   }) as T;
+}
+
+/** A property or an event of an archive, its optional grading kept only when valid */
+function withImportedGrading<T extends { confidence?: unknown; evaluation?: unknown }>(item: T): T {
+  const { confidence: _confidence, evaluation: _evaluation, ...rest } = item;
+  return { ...rest, ...sanitizeGrading(item) } as T;
 }
 
 export class ImportValidationError extends Error {
@@ -1005,7 +1012,10 @@ export class ImportService {
         assetIds: newAssetIds,
         properties: importedProperties(importedElement.properties, exactDates),
         events: Array.isArray(importedElement.events)
-          ? importedElement.events.map((ev) => ({ ...ev, properties: importedProperties(ev.properties, exactDates) }))
+          ? importedElement.events.map((ev) => ({
+              ...withImportedGrading(ev),
+              properties: importedProperties(ev.properties, exactDates),
+            }))
           : importedElement.events,
         geo: normalizeGeo(importedElement.geo),
         evaluation: sanitizeEvaluation(importedElement.evaluation),
