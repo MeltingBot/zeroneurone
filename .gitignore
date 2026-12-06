@@ -58,6 +58,8 @@ public/plugins/manifest.json
 # Environment variables
 .env
 .env.local
+# Vite plugins of this machine alone (vite.config.ts, localPlugins)
+vite.config.local.mjs
 .plan
 plan-cours-zn.md
 

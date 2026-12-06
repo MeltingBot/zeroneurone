@@ -145,6 +145,11 @@ export async function getLinkCount(page: Page): Promise<number> {
  * Set up a clean test environment
  */
 export async function setupCleanEnvironment(page: Page) {
+  // The app alone, even on a reused dev server that serves plugins (through
+  // vite.config.local.mjs, for instance). A test that loads its own plugin
+  // routes the manifest after this.
+  await page.route('**/plugins/manifest.json', (route) => route.fulfill({ status: 404 }));
+
   // Navigate to the app
   await page.goto('/');
 

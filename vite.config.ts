@@ -3,10 +3,11 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import { VitePWA } from 'vite-plugin-pwa'
-import { readFileSync, writeFileSync, mkdirSync } from 'fs'
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
 import { execSync } from 'child_process'
 import { resolve } from 'path'
-import type { Plugin } from 'vite'
+import { pathToFileURL } from 'url'
+import type { Plugin, PluginOption } from 'vite'
 
 // Read version from package.json
 const pkg = JSON.parse(readFileSync('./package.json', 'utf-8'))
@@ -75,6 +76,19 @@ function devHttpsFix(): Plugin {
   }
 }
 
+/**
+ * Vite plugins of this machine alone, from vite.config.local.mjs (ignored by
+ * git) when it exists, e.g. to serve plugins under development. Its default
+ * export is an array of Vite plugins. ZN_LOCAL_CONFIG=0 leaves it out (the
+ * e2e tests run the app alone); never under Vitest.
+ */
+async function localPlugins(): Promise<PluginOption[]> {
+  const file = resolve(import.meta.dirname, 'vite.config.local.mjs')
+  if (process.env.ZN_LOCAL_CONFIG === '0' || process.env.VITEST || !existsSync(file)) return []
+  const mod = await import(pathToFileURL(file).href)
+  return mod.default ?? []
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   base,
@@ -85,6 +99,7 @@ export default defineConfig({
     ...(process.env.HTTPS === '1' ? [devHttpsFix(), basicSsl()] : []),
     react(),
     tailwindcss(),
+    ...(await localPlugins()),
     writeVersionFile(),
     {
       name: 'html-version',
