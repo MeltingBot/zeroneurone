@@ -28,6 +28,7 @@ import type {
 } from '../../types';
 import { DEFAULT_COLORS, FONT_SIZE_PX, ICON_COLORS, LINE_WIDTHS } from '../../types';
 import { AccordionSection, IconPicker, ColorSwatches } from '../common';
+import { NO_ICON } from '../../utils/elementIcon';
 import { TagsEditor } from './TagsEditor';
 import { PropertiesEditor } from './PropertiesEditor';
 import { EvaluationInput } from './EvaluationInput';
@@ -786,7 +787,7 @@ export function MultiSelectionDetail() {
             {/* Icon */}
             <div className="space-y-1.5">
               <label className="text-xs text-text-tertiary">{t('detail.appearance.icon')}</label>
-              <IconPicker value={sharedIcon.icon} onChange={(icon) => handleIconChange({ icon })} />
+              <IconPicker value={sharedIcon.icon} onChange={(icon) => handleIconChange({ icon: icon ?? NO_ICON })} />
               <ColorSwatches
                 value={sharedIcon.iconColor}
                 onChange={(iconColor) => handleIconChange({ iconColor })}

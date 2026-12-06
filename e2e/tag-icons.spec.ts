@@ -79,3 +79,47 @@ test('an element tagged is drawn as its tag icon, in the colour of the tag', asy
   await page.getByRole('switch', { name: 'Tag icons' }).click();
   await expect(icon).toHaveCount(0);
 });
+
+/**
+ * An element tagged before its tag had an icon never got a copy of it: it
+ * shows its tag's icon, in Appearance too, until its icon is removed there.
+ */
+test("an element tagged before its tag had an icon shows the tag's, until removed in Appearance", async ({ page }) => {
+  await exposeImporter(page);
+  await setupCleanEnvironment(page);
+  await createTestDossier(page, 'Tag icons later');
+
+  const own = await page.evaluate(async () => {
+    const { useTagSetStore } = await window.__znImport('/src/stores/tagSetStore.ts');
+    const { useDossierStore } = await window.__znImport('/src/stores/dossierStore.ts');
+    await useTagSetStore.getState().create({
+      name: 'Personne e2e', description: '', suggestedProperties: [], isBuiltIn: false,
+      defaultVisual: { color: null, shape: null, icon: null },
+    });
+    const el = await useDossierStore.getState().createElement('Prokoshev', { x: 300, y: 200 }, { tags: ['Personne e2e'] });
+    // The icon comes to the tag afterwards
+    const tagSet = useTagSetStore.getState().getByName('Personne e2e');
+    await useTagSetStore.getState().update(tagSet.id, { defaultVisual: { ...tagSet.defaultVisual, icon: 'User' } });
+    return el.visual.icon;
+  });
+  expect(own).toBeNull();
+
+  const node = page.locator('.react-flow__node').filter({ hasText: 'Prokoshev' });
+  const icon = node.getByTestId('element-icon');
+  await page.getByRole('button', { name: 'Views' }).click();
+  await page.getByRole('switch', { name: 'Tag icons' }).click();
+  await expect(icon).toHaveCount(1);
+
+  await node.click();
+  await page.getByRole('button', { name: 'Detail', exact: true }).click();
+  await page.getByRole('button', { name: 'Appearance' }).click();
+  const picker = page.getByRole('button', { name: 'User' });
+  await expect(picker).toBeVisible();
+  await picker.locator('button').click();
+  await expect(icon).toHaveCount(0);
+  const stored = await page.evaluate(async () => {
+    const { useDossierStore } = await window.__znImport('/src/stores/dossierStore.ts');
+    return useDossierStore.getState().elements.find((e: { label: string }) => e.label === 'Prokoshev')?.visual.icon;
+  });
+  expect(stored).toBe('');
+});

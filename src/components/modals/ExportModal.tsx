@@ -339,7 +339,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       iconMarkup: settings?.showTagIcons
         ? (el, size) => {
           const name = displayedIcon(el, true);
-          return name ? iconSvgMarkup(name, elementIconColor(el.visual, false), size) : null;
+          return name ? iconSvgMarkup(name, elementIconColor(el, false), size) : null;
         }
         : undefined,
     });

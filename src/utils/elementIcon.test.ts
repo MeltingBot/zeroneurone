@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import type { Element } from '../types';
 import { DEFAULT_ELEMENT_VISUAL } from '../types';
 import { useCustomIconStore } from '../stores/customIconStore';
-import { displayedIcon, elementIconColor, iconSvgMarkup } from './elementIcon';
+import { useTagSetStore } from '../stores/tagSetStore';
+import { NO_ICON, displayedIcon, elementIconColor, iconSvgMarkup } from './elementIcon';
 
 const el = (visual: Partial<Element['visual']>, extra: Partial<Element> = {}) =>
   ({ visual: { ...DEFAULT_ELEMENT_VISUAL, ...visual }, isGroup: false, isAnnotation: false, ...extra }) as Element;
@@ -37,15 +38,40 @@ describe('displayedIcon', () => {
   });
 });
 
+describe('icon of the tag', () => {
+  beforeEach(() => {
+    const tagSet = (name: string, icon: string | null, iconColor?: string) =>
+      [name, { id: name, name, description: '', defaultVisual: { color: null, shape: null, icon, iconColor }, suggestedProperties: [], isBuiltIn: false }] as const;
+    useTagSetStore.setState({ tagSets: new Map([tagSet('Lieu', null), tagSet('Personne', 'User', '#2563eb')]) as never });
+  });
+
+  it('shows the icon of the first tag that has one when the element has none of its own', () => {
+    // Tagged before its tag had an icon: no copy on the element
+    expect(displayedIcon(el({ icon: null }, { tags: ['Lieu', 'personne'] }), true)).toBe('User');
+    expect(displayedIcon(el({ icon: 'Home' }, { tags: ['Personne'] }), true)).toBe('Home');
+    expect(displayedIcon(el({ icon: null }, { tags: ['Lieu'] }), true)).toBeNull();
+    expect(displayedIcon(el({ icon: null }, { tags: ['Personne'] }), false)).toBeNull();
+  });
+
+  it('shows no icon once it was removed from the element', () => {
+    expect(displayedIcon(el({ icon: NO_ICON }, { tags: ['Personne'] }), true)).toBeNull();
+  });
+
+  it("takes the colour set with the tag's icon, the element's own first", () => {
+    expect(elementIconColor(el({ icon: null }, { tags: ['Personne'] }), false)).toBe('#2563eb');
+    expect(elementIconColor(el({ icon: null, iconColor: '#dc2626' }, { tags: ['Personne'] }), false)).toBe('#dc2626');
+  });
+});
+
 describe('elementIconColor', () => {
   it('uses the icon colour, else dark or light after the background', () => {
-    expect(elementIconColor(el({ iconColor: '#dc2626' }).visual, false)).toBe('#dc2626');
-    expect(elementIconColor(el({ color: '#ffffff' }).visual, false)).toBe('#111827');
-    expect(elementIconColor(el({ color: '#111111' }).visual, false)).toBe('#ffffff');
+    expect(elementIconColor(el({ iconColor: '#dc2626' }), false)).toBe('#dc2626');
+    expect(elementIconColor(el({ color: '#ffffff' }), false)).toBe('#111827');
+    expect(elementIconColor(el({ color: '#111111' }), false)).toBe('#ffffff');
   });
 
   it('falls back to automatic on an unsafe colour', () => {
-    expect(elementIconColor(el({ color: '#ffffff', iconColor: 'red" onload="x' }).visual, false)).toBe('#111827');
+    expect(elementIconColor(el({ color: '#ffffff', iconColor: 'red" onload="x' }), false)).toBe('#111827');
   });
 });
 
