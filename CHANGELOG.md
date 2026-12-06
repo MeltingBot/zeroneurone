@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.98.3
+
+### Icônes de tag
+
+- **Élément tagué avant que son tag ait une icône** — il n'en avait pas de
+  copie et l'option **Icônes de tag** le dessinait comme d'habitude. Il
+  affiche maintenant l'icône de son premier tag qui en a une, avec sa
+  couleur (canvas, carte, exports SVG), et **Apparence** la montre.
+- **Icône retirée** — retirer l'icône dans **Apparence** (aussi en
+  sélection multiple) la retire pour de bon : l'élément ne prend plus
+  celle de son tag.
+
 ## 2.98.2
 
 ### Export SVG
