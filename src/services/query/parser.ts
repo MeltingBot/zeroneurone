@@ -3,18 +3,25 @@
 //
 // Grammar:
 //   query     := clause (LOGIC clause)*
-//   clause    := '(' query ')' | NOT clause | within | condition
-//   within    := 'WITHIN' NUMBER ('HOPS'|'HOP') 'OF' clause
+//   clause    := '(' query ')' | NOT clause | within | path | shares | condition
+//   within    := 'WITHIN' (NUMBER | NUMBER '..' NUMBER) ('HOPS'|'HOP') ('OF'|'FROM'|'TO') clause ['VIA' clause]
+//   path      := 'PATH' ('BETWEEN' clause 'AND' clause | 'FROM' clause 'TO' clause) ['MAX' NUMBER ('HOPS'|'HOP')] ['VIA' clause]
+//   shares    := 'SHARES' 'CONTACT' ('WITH'|'FROM'|'TO') clause 'WITHIN' NUMBER ('min'|'mn'|'h'|'d')
+//                (docs/znquery-graphe-v1.md; PATH and SHARES are keywords only so followed, a property may bear their names)
 //   LOGIC     := 'AND' | 'OR'
 //   NOT       := 'NOT'
 //   condition := field OPERATOR value
 //              | field 'EXISTS'
 //              | field 'NOT EXISTS'
-//              | field 'NEAR' NUMBER ',' NUMBER NUMBER ('km'|'m')
+//              | field 'NEAR' NUMBER ',' NUMBER NUMBER ('km'|'m') [NUMBER ('min'|'h')]
+//                (the time margin: DataLake links only, near a position of their device)
+//              | field 'INSIDE' '(' NUMBER NUMBER (',' NUMBER NUMBER)* ')' [NUMBER ('min'|'h')]
+//                (a zone: its vertices, latitude then longitude; the margin as NEAR's)
 //   field     := IDENTIFIER | '"' STRING '"'
 //   value     := '"' STRING '"' | NUMBER | DATE | BOOLEAN | REGEX
 
-import type { QueryNode, QueryCondition, QueryWithin, QueryOperator, QueryValue, ParseResult, ParseError } from './types';
+import type { QueryNode, QueryCondition, QueryWithin, QueryPath, QueryShares, QueryOperator, QueryValue, ParseResult, ParseError, HopDirection } from './types';
+import { PATH_DEFAULT_HOPS, PATH_MAX_HOPS } from './types';
 
 // ── Token types ──
 
@@ -180,7 +187,9 @@ function tokenize(input: string): Token[] | ParseError {
     if (input[i] === '-' && i + 1 < input.length && /\d/.test(input[i + 1])) {
       const prev = tokens[tokens.length - 1];
       const isAfterOperator = !prev || prev.type.startsWith('OP_') || prev.type === 'LPAREN' || prev.type === 'COMMA'
-        || (prev.type === 'IDENTIFIER' && ['CONTAINS', 'STARTS', 'ENDS', 'LIKE', 'MATCHES', 'NEAR'].includes(prev.value.toUpperCase()));
+        || (prev.type === 'IDENTIFIER' && ['CONTAINS', 'STARTS', 'ENDS', 'LIKE', 'MATCHES', 'NEAR', 'INSIDE'].includes(prev.value.toUpperCase()))
+        // A number after a number and a space (a vertex « lat -lng »): ZNQuery has no subtraction
+        || (prev.type === 'NUMBER' && i > 0 && /\s/.test(input[i - 1]));
       if (isAfterOperator) {
         let num = '-';
         i++;
@@ -321,6 +330,16 @@ class Parser {
       return this.parseWithin();
     }
 
+    // PATH BETWEEN … AND … / PATH FROM … TO … — shortest paths
+    if (t.type === 'IDENTIFIER' && t.value.toUpperCase() === 'PATH' && this.nextIs(['BETWEEN', 'FROM'])) {
+      return this.parsePath();
+    }
+
+    // SHARES CONTACT WITH … WITHIN duration — a contact in common in time
+    if (t.type === 'IDENTIFIER' && t.value.toUpperCase() === 'SHARES' && this.nextIs(['CONTACT'])) {
+      return this.parseShares();
+    }
+
     // NOT clause
     if (t.type === 'IDENTIFIER' && t.value.toUpperCase() === 'NOT') {
       // Check if this is "NOT EXISTS" (part of a condition) or standalone NOT
@@ -338,39 +357,126 @@ class Parser {
     return this.parseCondition();
   }
 
-  // within := 'WITHIN' NUMBER 'HOPS' 'OF' clause
+  /** Is the token after the current one an identifier among `words` (upper case)? */
+  private nextIs(words: string[]): boolean {
+    const n = this.tokens[this.pos + 1];
+    return n !== undefined && n.type === 'IDENTIFIER' && words.includes(n.value.toUpperCase());
+  }
+
+  /** Consumes an identifier among `words` (upper case) and returns it, or null without consuming. */
+  private keyword(words: string[]): string | null {
+    const t = this.peek();
+    if (t.type !== 'IDENTIFIER' || !words.includes(t.value.toUpperCase())) return null;
+    this.advance();
+    return t.value.toUpperCase();
+  }
+
+  /** An optional `VIA clause`: the condition on the links a graph predicate follows. */
+  private parseVia(): QueryNode | undefined {
+    return this.keyword(['VIA']) === null ? undefined : this.parseClause();
+  }
+
+  // within := 'WITHIN' (n | m..n) ('HOPS'|'HOP') ('OF'|'FROM'|'TO') clause ['VIA' clause]
   private parseWithin(): QueryWithin {
     this.advance(); // consume WITHIN
 
-    // Hops count (non-negative integer)
+    // Hops count (non-negative integer), or a range m..n
     const hopsTok = this.peek();
     if (hopsTok.type !== 'NUMBER') {
       throw this.error('Expected a number of hops after WITHIN', hopsTok.position, 'number');
     }
     this.advance();
-    const hops = parseInt(hopsTok.value, 10);
-    if (isNaN(hops) || hops < 0 || !Number.isInteger(Number(hopsTok.value))) {
-      throw this.error('Hops must be a non-negative integer', hopsTok.position, 'integer >= 0');
+    const range = hopsTok.value.match(/^(\d+)\.\.(\d+)$/);
+    let minHops: number | undefined;
+    let hops: number;
+    if (range) {
+      minHops = parseInt(range[1]!, 10);
+      hops = parseInt(range[2]!, 10);
+      if (minHops > hops) throw this.error('The smallest number of hops comes first (2..3)', hopsTok.position, 'm..n with m <= n');
+    } else {
+      hops = parseInt(hopsTok.value, 10);
+      if (isNaN(hops) || hops < 0 || !/^\d+$/.test(hopsTok.value)) {
+        throw this.error('Hops must be a non-negative integer', hopsTok.position, 'integer >= 0');
+      }
     }
 
     // HOPS keyword (also accept singular HOP)
     const hopsKw = this.peek();
-    if (hopsKw.type !== 'IDENTIFIER' || (hopsKw.value.toUpperCase() !== 'HOPS' && hopsKw.value.toUpperCase() !== 'HOP')) {
+    if (this.keyword(['HOPS', 'HOP']) === null) {
       throw this.error("Expected 'HOPS' after the hop count", hopsKw.position, 'HOPS');
     }
-    this.advance();
 
-    // OF keyword
+    // OF (both ways), FROM (along the links), TO (against them)
     const ofKw = this.peek();
-    if (ofKw.type !== 'IDENTIFIER' || ofKw.value.toUpperCase() !== 'OF') {
-      throw this.error("Expected 'OF' after HOPS", ofKw.position, 'OF');
+    const way = this.keyword(['OF', 'FROM', 'TO']);
+    if (way === null) {
+      throw this.error("Expected 'OF', 'FROM' or 'TO' after HOPS", ofKw.position, 'OF');
     }
-    this.advance();
 
     // Target: a single clause (parenthesized group for complex targets)
     const target = this.parseClause();
+    const via = this.parseVia();
 
-    return { type: 'within', hops, target };
+    const node: QueryWithin = { type: 'within', hops, target };
+    if (minHops !== undefined && minHops > 0) node.minHops = minHops;
+    if (way !== 'OF') node.direction = way === 'FROM' ? 'from' : 'to';
+    if (via !== undefined) node.via = via;
+    return node;
+  }
+
+  // path := 'PATH' ('BETWEEN' clause 'AND' clause | 'FROM' clause 'TO' clause) ['MAX' n ('HOPS'|'HOP')] ['VIA' clause]
+  private parsePath(): QueryPath {
+    this.advance(); // consume PATH
+    const directed = this.keyword(['BETWEEN', 'FROM']) === 'FROM';
+    const from = this.parseClause();
+    const sep = this.peek();
+    if (this.keyword([directed ? 'TO' : 'AND']) === null) {
+      throw this.error(directed ? "Expected 'TO' after PATH FROM …" : "Expected 'AND' after PATH BETWEEN …", sep.position, directed ? 'TO' : 'AND');
+    }
+    const to = this.parseClause();
+    const node: QueryPath = { type: 'path', directed, from, to };
+    if (this.keyword(['MAX']) !== null) {
+      const n = this.peek();
+      if (n.type !== 'NUMBER' || !/^\d+$/.test(n.value) || Number(n.value) < 1 || Number(n.value) > PATH_MAX_HOPS) {
+        throw this.error(`Expected a number of hops from 1 to ${PATH_MAX_HOPS} after MAX`, n.position, 'number');
+      }
+      this.advance();
+      const kw = this.peek();
+      if (this.keyword(['HOPS', 'HOP']) === null) throw this.error("Expected 'HOPS' after MAX n", kw.position, 'HOPS');
+      if (Number(n.value) !== PATH_DEFAULT_HOPS) node.maxHops = Number(n.value);
+    }
+    const via = this.parseVia();
+    if (via !== undefined) node.via = via;
+    return node;
+  }
+
+  // shares := 'SHARES' 'CONTACT' ('WITH'|'FROM'|'TO') clause 'WITHIN' duration
+  private parseShares(): QueryShares {
+    this.advance(); // consume SHARES
+    this.advance(); // consume CONTACT
+    const wayTok = this.peek();
+    const way = this.keyword(['WITH', 'FROM', 'TO']);
+    if (way === null) throw this.error("Expected 'WITH', 'FROM' or 'TO' after SHARES CONTACT", wayTok.position, 'WITH');
+    const target = this.parseClause();
+    const kw = this.peek();
+    if (this.keyword(['WITHIN']) === null) throw this.error("Expected 'WITHIN' and a duration (1h, 30min, 2d)", kw.position, 'WITHIN');
+    const marginMs = this.parseDuration();
+    const node: QueryShares = { type: 'shares', target, marginMs };
+    if (way !== 'WITH') node.direction = (way === 'FROM' ? 'from' : 'to') as HopDirection;
+    return node;
+  }
+
+  /** A duration: a number then min (or mn), h or d; in milliseconds. */
+  private parseDuration(): number {
+    const n = this.peek();
+    const unit = this.tokens[this.pos + 1];
+    const factor = unit?.type === 'IDENTIFIER' ? ({ min: 60_000, mn: 60_000, h: 3_600_000, d: 86_400_000 } as Record<string, number>)[unit.value.toLowerCase()] : undefined;
+    if (n.type !== 'NUMBER' || !/^\d+(\.\d+)?$/.test(n.value) || factor === undefined) {
+      throw this.error('Expected a duration: a number then min, h or d (1h, 30min, 2d)', n.position, 'duration');
+    }
+    this.advance();
+    this.advance();
+    return Math.round(parseFloat(n.value) * factor);
   }
 
   // condition := field OPERATOR value | field EXISTS | field NOT EXISTS
@@ -436,6 +542,10 @@ class Parser {
       if (kw === 'NEAR') {
         this.advance(); // consume NEAR
         return this.parseNear(field);
+      }
+      if (kw === 'INSIDE') {
+        this.advance(); // consume INSIDE
+        return this.parseInside(field);
       }
       if (kw === 'EXISTS') {
         this.advance();
@@ -562,13 +672,75 @@ class Parser {
       throw this.error('Expected radius after coordinates', radiusToken.position, 'radius (e.g. 10km)');
     }
 
-    // Encode as "lat,lng,radiusKm" string value
+    const marginMin = this.parseMargin();
+
+    // Encode as "lat,lng,radiusKm[,marginMin]" string value
     return {
       type: 'condition',
       field: field.value,
       operator: 'near',
-      value: `${lat},${lng},${radiusKm}`,
+      value: marginMin === null ? `${lat},${lng},${radiusKm}` : `${lat},${lng},${radiusKm},${marginMin}`,
     };
+  }
+
+  /** `field INSIDE (lat lng, lat lng, …) [margin]`: encoded as "lat lng;lat lng;…[|marginMin]" */
+  private parseInside(field: { value: string; position: number }): QueryCondition {
+    const open = this.peek();
+    if (open.type !== 'LPAREN') throw this.error('Expected ( after INSIDE', open.position, '(');
+    this.advance();
+    const vertices: string[] = [];
+    for (;;) {
+      const latToken = this.peek();
+      if (latToken.type !== 'NUMBER') throw this.error('Expected latitude', latToken.position, 'number');
+      this.advance();
+      const lngToken = this.peek();
+      if (lngToken.type !== 'NUMBER') throw this.error('Expected longitude after latitude', lngToken.position, 'number');
+      this.advance();
+      vertices.push(`${parseFloat(latToken.value)} ${parseFloat(lngToken.value)}`);
+      const next = this.peek();
+      if (next.type === 'COMMA') {
+        this.advance();
+        continue;
+      }
+      if (next.type === 'RPAREN') {
+        this.advance();
+        break;
+      }
+      throw this.error('Expected , or ) in the zone', next.position, ', or )');
+    }
+    if (vertices.length < 3) throw this.error('A zone needs 3 vertices at least', open.position, 'lat lng, lat lng, lat lng');
+    const marginMin = this.parseMargin();
+    return {
+      type: 'condition',
+      field: field.value,
+      operator: 'inside',
+      value: marginMin === null ? vertices.join(';') : `${vertices.join(';')}|${marginMin}`,
+    };
+  }
+
+  /** An optional time margin after NEAR or INSIDE ("10min", "1h", or a number then min/h), in minutes. */
+  private parseMargin(): number | null {
+    // How far in time a DataLake link may
+    // be from a position of its device to be near (the graph's elements have no use of it)
+    let marginMin: number | null = null;
+    const m1 = this.peek();
+    const unitOf = (u: string) => (/^(min|mn)$/i.test(u) ? 1 : /^h$/i.test(u) ? 60 : null);
+    if (m1.type === 'IDENTIFIER') {
+      const match = m1.value.match(/^(\d+(?:\.\d+)?)(min|mn|h)$/i);
+      if (match) {
+        this.advance();
+        marginMin = parseFloat(match[1]) * unitOf(match[2])!;
+      }
+    } else if (m1.type === 'NUMBER') {
+      const unit = this.tokens[this.pos + 1];
+      const factor = unit && unit.type === 'IDENTIFIER' ? unitOf(unit.value) : null;
+      if (factor !== null) {
+        this.advance();
+        this.advance();
+        marginMin = parseFloat(m1.value) * factor;
+      }
+    }
+    return marginMin;
   }
 
   private parseField(): { value: string; position: number } {

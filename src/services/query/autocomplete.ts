@@ -378,9 +378,15 @@ export function getAutocompleteSuggestions(
     case 'field':
     case 'empty': {
       const partial = ctx.kind === 'field' ? ctx.partial.toLowerCase() : '';
-      // WITHIN graph predicate (starts a clause)
+      // Graph predicates (each starts a clause; docs/znquery-graphe-v1.md)
       if (!partial || 'within'.startsWith(partial)) {
-        suggestions.push({ text: 'WITHIN', type: 'keyword', description: 'n HOPS OF (…) — graph reachability' });
+        suggestions.push({ text: 'WITHIN', type: 'keyword', description: 'n HOPS OF|FROM|TO (…) [VIA (…)] — graph reachability' });
+      }
+      if (!partial || 'path'.startsWith(partial)) {
+        suggestions.push({ text: 'PATH', type: 'keyword', description: 'BETWEEN (…) AND (…) | FROM (…) TO (…) — shortest paths' });
+      }
+      if (!partial || 'shares'.startsWith(partial)) {
+        suggestions.push({ text: 'SHARES CONTACT', type: 'keyword', description: 'WITH|FROM|TO (…) WITHIN 1h — a contact in common' });
       }
       // Reserved fields
       for (const f of RESERVED_FIELDS) {
@@ -429,6 +435,7 @@ export function getAutocompleteSuggestions(
       // Add NEAR for geo-capable fields
       if (fieldLower === 'geo' || fieldLower === 'has_geo' || fieldLower === 'event.geo') {
         suggestions.push({ text: 'NEAR', type: 'operator', description: 'proximity (lat,lng radius)' });
+        suggestions.push({ text: 'INSIDE', type: 'operator', description: 'in a zone (lat lng, lat lng, …)' });
       }
       break;
     }
@@ -468,8 +475,10 @@ export function getAutocompleteSuggestions(
       const values = collectFieldValues(ctx.field, elements, links);
       for (const v of values) {
         if (!partial || v.toLowerCase().includes(partial)) {
-          const needsQuote = isNaN(Number(v)) && v !== 'true' && v !== 'false';
-          suggestions.push({ text: needsQuote ? `"${v}"` : v, type: 'value' });
+          // Unquoted only what ZNQuery reads back as the same number or boolean: « +33600000001 » (a + it
+          // does not read) or « 0612345678 » (its leading zero lost) stay texts, between quotes
+          const bare = /^-?(0|[1-9]\d*)(\.\d+)?$/.test(v) || v === 'true' || v === 'false';
+          suggestions.push({ text: bare ? v : `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`, type: 'value' });
         }
       }
       break;

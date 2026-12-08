@@ -1,7 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterAll } from 'vitest';
 import { parseQuery } from '../parser';
 import { evaluateQuery, fieldValue, queryFields } from '../evaluator';
 import type { Element, Link } from '../../../types';
+import { translateRows } from '../ndb/rows';
+import { toStoredRow } from '../../../db/rowFormat';
 
 // ── Test data factories ──
 
@@ -62,11 +64,68 @@ function makeLink(overrides: Partial<Link> = {}): Link {
   } as Link;
 }
 
+// NeuroneDB's own evaluation of a composed query (pure module of the engine, from
+// the NeuroneDB checkout next to this copy; computed path: tsc does not follow it)
+const NDB_QUERY = new URL('../../../../packages/neuronedb/src/planner/query.ts', import.meta.url).href;
+const ndb = (await import(/* @vite-ignore */ NDB_QUERY)) as {
+  compileQuery(e: unknown): unknown;
+  matches(doc: { id: string }, c: unknown): boolean;
+};
+
+/** Queries seen, by kind of translation (written out when ZN_NDB_STATS names a file). */
+const ndbStats = { exact: 0, inexact: 0 };
+
+/**
+ * Every query of this file also goes through the NeuroneDB translation
+ * (on the rows as the base stores them, by the engine's evaluation): an exact translation
+ * gives exactly the evaluator's ids, an inexact one a superset of them (what
+ * ZN's evaluator then narrows).
+ */
+function sameThroughNeuroneDB(ast: NonNullable<ReturnType<typeof parseQuery>['ast']>, elements: Element[], links: Link[], mem: { elementIds: Set<string>; linkIds: Set<string> }) {
+  const want = { elements: [...mem.elementIds].sort(), links: [...mem.linkIds].sort() };
+  // On the rows as the base stores them (no prepared copy); staged parts are covered by ndb/differential.test.ts
+  const rows = translateRows(ast);
+  const perKindOnly = (e: unknown, on: 'elements' | 'links'): unknown => {
+    if (e === null || typeof e !== 'object') return e;
+    const o = e as Record<string, unknown>;
+    if ('per' in o) return perKindOnly((o.per as Record<string, unknown>)[on], on);
+    if ('within' in o || 'ends' in o || 'inGroup' in o) throw new Error('staged');
+    if ('and' in o) return { and: (o.and as unknown[]).map((x) => perKindOnly(x, on)) };
+    if ('or' in o) return { or: (o.or as unknown[]).map((x) => perKindOnly(x, on)) };
+    if ('not' in o) return { not: perKindOnly(o.not, on) };
+    return o;
+  };
+  try {
+    const onRows = (items: (Element | Link)[], on: 'elements' | 'links') => {
+      if (rows.expr === 'all') return items.map((it) => it.id).sort();
+      const compiledRows = ndb.compileQuery(perKindOnly(rows.expr, on));
+      return items.filter((it) => ndb.matches(toStoredRow(it) as never, compiledRows)).map((it) => it.id).sort();
+    };
+    const gotRows = { elements: onRows(elements, 'elements'), links: onRows(links, 'links') };
+    ndbStats[rows.exact ? 'exact' : 'inexact']++;
+    if (rows.exact) expect(gotRows).toEqual(want);
+    else {
+      for (const id of want.elements) expect(gotRows.elements).toContain(id);
+      for (const id of want.links) expect(gotRows.links).toContain(id);
+    }
+  } catch (err) {
+    if (!(err instanceof Error && err.message === 'staged')) throw err;
+  }
+}
+
+afterAll(async () => {
+  if (!process.env.ZN_NDB_STATS) return;
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(process.env.ZN_NDB_STATS, JSON.stringify(ndbStats));
+});
+
 // Helper: run a query and return results
 function query(input: string, elements: Element[], links: Link[] = []) {
   const { ast, error } = parseQuery(input);
   expect(error).toBeNull();
-  return evaluateQuery(ast!, elements, links);
+  const result = evaluateQuery(ast!, elements, links);
+  sameThroughNeuroneDB(ast!, elements, links, result);
+  return result;
 }
 
 // ── Basic field matching ──
@@ -412,6 +471,18 @@ describe('evaluator — free properties', () => {
     ];
     const r = query('siren MATCHES /^[0-9]{9}$/', els);
     expect(r.elementIds.size).toBe(1);
+  });
+
+  it('MATCHES in linear time: a backtracking pattern answers at once; back references and lookaround match nothing', () => {
+    const els = Array.from({ length: 2000 }, () => makeElement({ properties: [{ key: 'txt', value: 'a'.repeat(60) + 'z' }] }));
+    const t0 = performance.now();
+    expect(query('txt MATCHES /(a+)+$/', els).elementIds.size).toBe(0);
+    expect(performance.now() - t0).toBeLessThan(5_000);
+    expect(query('txt MATCHES /a{60}z$/', els).elementIds.size).toBe(2000);
+    const pair = [makeElement({ properties: [{ key: 'txt', value: 'aa' }] })];
+    expect(query('txt MATCHES /(a)a/', pair).elementIds.size).toBe(1);
+    expect(query('txt MATCHES /(a)\\1/', pair).elementIds.size).toBe(0);
+    expect(query('txt MATCHES /a(?=a)/', pair).elementIds.size).toBe(0);
   });
 
   it('MATCHES regex: case-sensitive, unless the i flag is set', () => {

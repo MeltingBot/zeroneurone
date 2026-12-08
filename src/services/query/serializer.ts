@@ -61,6 +61,12 @@ function serializeNode(node: QueryNode, parent: ParentContext): string {
         return `${field} IN (${items.join(', ')})`;
       }
 
+      // INSIDE: value is "lat lng;lat lng;…[|marginMin]" → "field INSIDE (lat lng, lat lng, …) [marginMin]min"
+      if (node.operator === 'inside' && typeof node.value === 'string') {
+        const [ring, margin] = node.value.split('|');
+        return `${field} INSIDE (${ring.split(';').join(', ')})${margin !== undefined ? ` ${parseFloat(margin)}min` : ''}`;
+      }
+
       // NEAR: value is "lat,lng,radiusKm" → serialize as "field NEAR lat,lng radiusKm"
       if (node.operator === 'near' && typeof node.value === 'string') {
         const parts = node.value.split(',');
@@ -70,7 +76,8 @@ function serializeNode(node: QueryNode, parent: ParentContext): string {
         const radiusStr = radiusKm < 1
           ? `${Math.round(radiusKm * 1000)}m`
           : `${radiusKm}km`;
-        return `${field} NEAR ${lat},${lng} ${radiusStr}`;
+        const margin = parts[3] !== undefined ? ` ${parseFloat(parts[3])}min` : '';
+        return `${field} NEAR ${lat},${lng} ${radiusStr}${margin}`;
       }
 
       const op = OPERATOR_SYMBOLS[node.operator];
@@ -108,14 +115,44 @@ function serializeNode(node: QueryNode, parent: ParentContext): string {
     }
 
     case 'within': {
-      // Target is parsed as a single clause; wrap compound targets in parens so
-      // the query round-trips (WITHIN 2 HOPS OF (a AND b)).
-      const needsParens = node.target.type === 'and' || node.target.type === 'or';
-      const inner = serializeNode(node.target, needsParens ? 'root' : 'not');
-      const targetStr = needsParens ? `(${inner})` : inner;
-      return `WITHIN ${node.hops} HOPS OF ${targetStr}`;
+      const hops = node.minHops ? `${node.minHops}..${node.hops}` : `${node.hops}`;
+      const way = node.direction === 'from' ? 'FROM' : node.direction === 'to' ? 'TO' : 'OF';
+      return `WITHIN ${hops} HOPS ${way} ${clauseOf(node.target)}${viaOf(node.via)}`;
+    }
+
+    case 'path': {
+      const ends = node.directed ? `FROM ${clauseOf(node.from)} TO ${clauseOf(node.to)}` : `BETWEEN ${clauseOf(node.from)} AND ${clauseOf(node.to)}`;
+      const max = node.maxHops !== undefined ? ` MAX ${node.maxHops} HOPS` : '';
+      return `PATH ${ends}${max}${viaOf(node.via)}`;
+    }
+
+    case 'shares': {
+      const way = node.direction === 'from' ? 'FROM' : node.direction === 'to' ? 'TO' : 'WITH';
+      return `SHARES CONTACT ${way} ${clauseOf(node.target)} WITHIN ${durationOf(node.marginMs)}`;
     }
   }
+}
+
+/**
+ * A sub-query read as a single clause (a graph predicate's target, its VIA):
+ * a compound one in parentheses, so that the query round-trips
+ * (WITHIN 2 HOPS OF (a AND b)).
+ */
+function clauseOf(node: QueryNode): string {
+  const needsParens = node.type === 'and' || node.type === 'or';
+  const inner = serializeNode(node, needsParens ? 'root' : 'not');
+  return needsParens ? `(${inner})` : inner;
+}
+
+function viaOf(via: QueryNode | undefined): string {
+  return via === undefined ? '' : ` VIA ${clauseOf(via)}`;
+}
+
+/** A duration in the largest whole unit: 2d, 1h, 30min. */
+function durationOf(ms: number): string {
+  if (ms > 0 && ms % 86_400_000 === 0) return `${ms / 86_400_000}d`;
+  if (ms > 0 && ms % 3_600_000 === 0) return `${ms / 3_600_000}h`;
+  return `${ms / 60_000}min`;
 }
 
 // ── Public API ──
