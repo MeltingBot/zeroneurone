@@ -1,0 +1,154 @@
+{
+  "date": "2026-11-08",
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+    "cores": 12,
+    "memoryGiB": 31,
+    "os": "linux 7.0.0-42-generic",
+    "node": "v24.22.2"
+  },
+  "browsers": {
+    "chromium": {
+      "version": "156.0.8078.4",
+      "headless": "channel chromium",
+      "runs": {
+        "16": {
+          "ok": true,
+          "available": true,
+          "cacheMiB": 16,
+          "edges": 1500000,
+          "fiches": 300000,
+          "steps": {
+            "open": {
+              "totalMiB": 4.1,
+              "workerMiB": 2.4
+            },
+            "loaded": {
+              "totalMiB": 37.3,
+              "workerMiB": 35.4
+            },
+            "reopened": {
+              "totalMiB": 14.6,
+              "workerMiB": 12.7
+            },
+            "readAll": {
+              "totalMiB": 42.7,
+              "workerMiB": 40.8,
+              "cacheAllocatedMiB": 32,
+              "residentMiB": 3.3
+            },
+            "compacted": {
+              "totalMiB": 43.2,
+              "workerMiB": 41.4
+            },
+            "closed": {
+              "totalMiB": 1.8,
+              "workerMiB": 0
+            }
+          },
+          "stats": {
+            "cacheBudgetBytes": 16777216,
+            "cacheAllocatedBytes": 33555456,
+            "residentBytes": 3471252,
+            "cachedNames": 20000,
+            "blockBytes": 65536,
+            "encrypted": false,
+            "generation": 9,
+            "collections": {
+              "liens": {
+                "edges": true,
+                "segments": 1,
+                "docs": 1500000,
+                "deltaDocs": 0,
+                "masks": 0
+              },
+              "fiches": {
+                "edges": false,
+                "segments": 1,
+                "docs": 300000,
+                "deltaDocs": 0,
+                "masks": 0
+              }
+            },
+            "deltaRows": 0,
+            "cache": {
+              "blocksRead": 2736795,
+              "hits": 119869,
+              "readMs": 592647.2849994749,
+              "decryptMs": 149825.98500098288
+            },
+            "heapBytes": null
+          }
+        },
+        "64": {
+          "ok": true,
+          "available": true,
+          "cacheMiB": 64,
+          "edges": 1500000,
+          "fiches": 300000,
+          "steps": {
+            "open": {
+              "totalMiB": 4.1,
+              "workerMiB": 2.4
+            },
+            "loaded": {
+              "totalMiB": 85.4,
+              "workerMiB": 83.4
+            },
+            "reopened": {
+              "totalMiB": 14.6,
+              "workerMiB": 12.7
+            },
+            "readAll": {
+              "totalMiB": 109.1,
+              "workerMiB": 107.2,
+              "cacheAllocatedMiB": 98.4,
+              "residentMiB": 3.3
+            },
+            "compacted": {
+              "totalMiB": 109.9,
+              "workerMiB": 107.9
+            },
+            "closed": {
+              "totalMiB": 1.9,
+              "workerMiB": 0
+            }
+          },
+          "stats": {
+            "cacheBudgetBytes": 67108864,
+            "cacheAllocatedBytes": 103221404,
+            "residentBytes": 3471252,
+            "cachedNames": 20000,
+            "blockBytes": 65536,
+            "encrypted": false,
+            "generation": 9,
+            "collections": {
+              "liens": {
+                "edges": true,
+                "segments": 1,
+                "docs": 1500000,
+                "deltaDocs": 0,
+                "masks": 0
+              },
+              "fiches": {
+                "edges": false,
+                "segments": 1,
+                "docs": 300000,
+                "deltaDocs": 0,
+                "masks": 0
+              }
+            },
+            "deltaRows": 0,
+            "cache": {
+              "blocksRead": 2505,
+              "hits": 417928,
+              "readMs": 982.900000244379,
+              "decryptMs": 152.17999958992004
+            },
+            "heapBytes": null
+          }
+        }
+      }
+    }
+  }
+}

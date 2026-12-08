@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 790" width="1200" height="790" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" role="img" aria-labelledby="titre desc">
+<title id="titre">Un dossier ZeroNeurone avec NeuroneDB : graphe d'enquête et DataLake</title>
+<desc id="desc">Le DataLake reçoit les fichiers importés et reste sur le poste ; le graphe d'enquête est le travail de l'analyste, partagé en direct ; une ligne travaillée du DataLake est copiée dans le graphe ; les vues affichent l'un ou l'autre ; NeuroneDB range les deux, chiffrés, sur le poste.</desc>
+<defs>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a39d97"/></marker>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c46a4a"/></marker>
+</defs>
+<rect x="0" y="0" width="1200" height="790" fill="#ffffff"/>
+
+<!-- Titre -->
+<text x="24" y="36" font-size="21" fill="#2b2b2b" font-weight="600">Un dossier ZeroNeurone avec NeuroneDB</text>
+<text x="24" y="60" font-size="13" fill="#6b6560">Deux ensembles de données dans le même dossier, et un même moteur qui les range sur votre poste.</text>
+
+<!-- Dossier -->
+<rect x="260" y="84" width="700" height="650" rx="6" fill="#f6f2ee" stroke="#a39d97" stroke-width="1"/>
+<text x="276" y="106" font-size="12.5" fill="#6b6560" font-weight="600">Le dossier, dans l’onglet du navigateur</text>
+
+<!-- Vues -->
+<rect x="290" y="122" width="640" height="54" rx="4" fill="#ffffff" stroke="#a39d97" stroke-width="1"/>
+<text x="306" y="146" font-size="13.5" fill="#2b2b2b" font-weight="600">Vues</text>
+<text x="306" y="165" font-size="12" fill="#2b2b2b">canevas · carte · chronologie · panneau des requêtes</text>
+<text x="914" y="156" font-size="12" fill="#c46a4a" text-anchor="end">bascule Graphe / DataLake</text>
+<line x1="435" y1="176" x2="435" y2="212" stroke="#a39d97" stroke-width="1.2" marker-end="url(#g)"/>
+<line x1="795" y1="176" x2="795" y2="212" stroke="#a39d97" stroke-width="1.2" marker-end="url(#g)"/>
+<text x="443" y="198" font-size="11" fill="#6b6560">affiche</text>
+<text x="803" y="198" font-size="11" fill="#6b6560">affiche</text>
+
+<!-- DataLake -->
+<rect x="290" y="214" width="290" height="244" rx="4" fill="#ffffff" stroke="#c46a4a" stroke-width="1.4"/>
+<text x="306" y="242" font-size="15" fill="#2b2b2b" font-weight="600">DataLake</text>
+<text x="306" y="261" font-size="12" fill="#6b6560">la masse brute importée</text>
+<text x="306" y="290" font-size="12" fill="#2b2b2b">• relevés d’appels, extractions, listes</text>
+<text x="306" y="310" font-size="12" fill="#2b2b2b">• jusqu’à des millions de lignes</text>
+<text x="306" y="330" font-size="12" fill="#2b2b2b">• lu par requêtes, jamais chargé en entier</text>
+<text x="306" y="350" font-size="12" fill="#2b2b2b">• pas de retouche (suppression possible)</text>
+<text x="306" y="370" font-size="12" fill="#2b2b2b">• reste sur votre poste</text>
+<text x="306" y="390" font-size="12" fill="#2b2b2b">• export à part, ou case dans le ZIP</text>
+<text x="306" y="424" font-size="11.5" fill="#6b6560">Vous y cherchez ; ce qui compte pour</text>
+<text x="306" y="441" font-size="11.5" fill="#6b6560">l’enquête passe dans le graphe.</text>
+
+<!-- Graphe d'enquête -->
+<rect x="650" y="214" width="280" height="244" rx="4" fill="#ffffff" stroke="#c46a4a" stroke-width="1.4"/>
+<text x="666" y="242" font-size="15" fill="#2b2b2b" font-weight="600">Graphe d’enquête</text>
+<text x="666" y="261" font-size="12" fill="#6b6560">votre travail</text>
+<text x="666" y="290" font-size="12" fill="#2b2b2b">• éléments, liens, tags, notes</text>
+<text x="666" y="310" font-size="12" fill="#2b2b2b">• modifiable, avec annulation</text>
+<text x="666" y="330" font-size="12" fill="#2b2b2b">• partagé en direct</text>
+<text x="666" y="350" font-size="12" fill="#2b2b2b">• dans le ZIP du dossier</text>
+<text x="666" y="370" font-size="12" fill="#2b2b2b">• tenu en entier en mémoire :</text>
+<text x="678" y="390" font-size="12" fill="#2b2b2b">quelques dizaines de milliers</text>
+<text x="678" y="408" font-size="12" fill="#2b2b2b">d’éléments au plus</text>
+<text x="666" y="441" font-size="11.5" fill="#6b6560">Chaque élément copié garde son origine.</text>
+
+<!-- DataLake → graphe : promotion -->
+<line x1="582" y1="318" x2="646" y2="318" stroke="#c46a4a" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="615" y="306" font-size="11" fill="#c46a4a" text-anchor="middle">copie</text>
+<text x="615" y="338" font-size="10.5" fill="#6b6560" text-anchor="middle">ligne</text>
+<text x="615" y="352" font-size="10.5" fill="#6b6560" text-anchor="middle">travaillée</text>
+
+<!-- Fichiers importés -->
+<rect x="24" y="270" width="200" height="96" rx="4" fill="#ffffff" stroke="#a39d97" stroke-width="1"/>
+<text x="40" y="296" font-size="13.5" fill="#2b2b2b" font-weight="600">Fichiers importés</text>
+<text x="40" y="317" font-size="12" fill="#2b2b2b">relevés d’appels,</text>
+<text x="40" y="335" font-size="12" fill="#2b2b2b">extractions, listes</text>
+<text x="40" y="353" font-size="12" fill="#6b6560">(CSV, Parquet…), en entier</text>
+<line x1="226" y1="318" x2="286" y2="318" stroke="#c46a4a" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="235" y="295" width="42" height="15" rx="3" fill="#ffffff"/>
+<text x="256" y="306" font-size="11" fill="#c46a4a" text-anchor="middle">import</text>
+
+<!-- Collaborateurs -->
+<rect x="992" y="270" width="184" height="96" rx="4" fill="#ffffff" stroke="#a39d97" stroke-width="1"/>
+<text x="1008" y="296" font-size="13.5" fill="#2b2b2b" font-weight="600">Collaborateurs</text>
+<text x="1008" y="317" font-size="12" fill="#2b2b2b">le graphe seulement,</text>
+<text x="1008" y="335" font-size="12" fill="#2b2b2b">par le relais chiffré</text>
+<text x="1008" y="353" font-size="12" fill="#6b6560">de bout en bout</text>
+<line x1="934" y1="318" x2="988" y2="318" stroke="#c46a4a" stroke-width="1.6" marker-start="url(#a)" marker-end="url(#a)"/>
+<rect x="936" y="295" width="52" height="15" rx="3" fill="#ffffff"/>
+<text x="962" y="306" font-size="11" fill="#c46a4a" text-anchor="middle">en direct</text>
+
+<!-- Vers NeuroneDB -->
+<line x1="435" y1="460" x2="435" y2="534" stroke="#a39d97" stroke-width="1.2" marker-end="url(#g)"/>
+<line x1="790" y1="460" x2="790" y2="534" stroke="#a39d97" stroke-width="1.2" marker-end="url(#g)"/>
+<text x="445" y="494" font-size="11" fill="#6b6560">toutes les lignes</text>
+<text x="445" y="509" font-size="11" fill="#6b6560">et leurs index</text>
+<text x="800" y="494" font-size="11" fill="#6b6560">une copie sur disque</text>
+<text x="800" y="509" font-size="11" fill="#6b6560">(la référence reste le graphe)</text>
+
+<!-- NeuroneDB -->
+<rect x="290" y="536" width="640" height="176" rx="4" fill="#ffffff" stroke="#2b2b2b" stroke-width="1.4"/>
+<text x="306" y="566" font-size="15" fill="#2b2b2b" font-weight="600">NeuroneDB</text>
+<text x="390" y="566" font-size="12.5" fill="#6b6560">le moteur, invisible : la mémoire du dossier</text>
+<text x="306" y="596" font-size="12" fill="#2b2b2b">• range, chiffre et retrouve les données du dossier, sur votre poste :</text>
+<text x="318" y="614" font-size="12" fill="#2b2b2b">rien n’est envoyé à un serveur</text>
+<text x="306" y="638" font-size="12" fill="#2b2b2b">• index des liens, des lieux, des dates et du texte : réponses en quelques</text>
+<text x="318" y="656" font-size="12" fill="#2b2b2b">millisecondes, même sur des millions de lignes</text>
+<text x="306" y="680" font-size="12" fill="#2b2b2b">• chiffrement activé : rien n’est écrit en clair sur le disque, index compris</text>
+<text x="306" y="700" font-size="12" fill="#6b6560">• un même dossier ne s’ouvre que dans un onglet à la fois</text>
+
+<!-- Légende -->
+<line x1="24" y1="762" x2="56" y2="762" stroke="#c46a4a" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="64" y="766" font-size="11.5" fill="#6b6560">vos données qui circulent</text>
+<line x1="230" y1="762" x2="262" y2="762" stroke="#a39d97" stroke-width="1.2" marker-end="url(#g)"/>
+<text x="270" y="766" font-size="11.5" fill="#6b6560">affichage et stockage</text>
+<text x="1176" y="766" font-size="11.5" fill="#6b6560" text-anchor="end">État au 2026-11-11, version de test de ZeroNeurone</text>
+</svg>

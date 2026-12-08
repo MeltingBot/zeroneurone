@@ -1,0 +1,318 @@
+{
+  "date": "2026-11-07",
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+    "cores": 12,
+    "memoryGiB": 31,
+    "os": "linux 7.0.0-42-generic",
+    "node": "v24.22.2"
+  },
+  "browser": {
+    "name": "firefox",
+    "version": "157.0"
+  },
+  "engines": {
+    "neuronedb": {
+      "engine": "neuronedb",
+      "put1": {
+        "calls": 200,
+        "p50": 1,
+        "p95": 2,
+        "max": 3,
+        "docsPerSecond": 1212
+      },
+      "put10": {
+        "calls": 100,
+        "p50": 1,
+        "p95": 2,
+        "max": 4,
+        "docsPerSecond": 9434
+      },
+      "put100": {
+        "calls": 50,
+        "p50": 2,
+        "p95": 4,
+        "max": 5,
+        "docsPerSecond": 43478
+      },
+      "put1000": {
+        "calls": 10,
+        "p50": 10,
+        "p95": 14,
+        "max": 14,
+        "docsPerSecond": 96154
+      },
+      "update": {
+        "batch": 100,
+        "p50": 2,
+        "p95": 4
+      },
+      "delete": {
+        "batch": 100,
+        "p50": 1,
+        "p95": 2
+      },
+      "reopen": {
+        "docs": 16200,
+        "ms": 193,
+        "firstGetMs": 1,
+        "found": true
+      },
+      "flushPhase": {
+        "batch": 1000,
+        "calls": 59,
+        "p50": 11,
+        "max": 441
+      },
+      "subscribe": {
+        "docs": 75200,
+        "views": 16,
+        "moves": 200,
+        "without": {
+          "p50": 1,
+          "p95": 2,
+          "max": 4
+        },
+        "subscribed": {
+          "p50": 85,
+          "p95": 122,
+          "max": 273
+        },
+        "notifications": 363
+      },
+      "storageBytes": 23633454
+    },
+    "neuronedb-key": {
+      "engine": "neuronedb-key",
+      "put1": {
+        "calls": 200,
+        "p50": 1,
+        "p95": 2,
+        "max": 4,
+        "docsPerSecond": 1212
+      },
+      "put10": {
+        "calls": 100,
+        "p50": 1,
+        "p95": 2,
+        "max": 3,
+        "docsPerSecond": 10989
+      },
+      "put100": {
+        "calls": 50,
+        "p50": 2,
+        "p95": 6,
+        "max": 7,
+        "docsPerSecond": 42017
+      },
+      "put1000": {
+        "calls": 10,
+        "p50": 11,
+        "p95": 15,
+        "max": 15,
+        "docsPerSecond": 95238
+      },
+      "update": {
+        "batch": 100,
+        "p50": 2,
+        "p95": 6
+      },
+      "delete": {
+        "batch": 100,
+        "p50": 1,
+        "p95": 2
+      },
+      "reopen": {
+        "docs": 16200,
+        "ms": 166,
+        "firstGetMs": 0,
+        "found": true
+      },
+      "flushPhase": {
+        "batch": 1000,
+        "calls": 59,
+        "p50": 11,
+        "max": 424
+      },
+      "subscribe": {
+        "docs": 75200,
+        "views": 16,
+        "moves": 200,
+        "without": {
+          "p50": 1,
+          "p95": 13,
+          "max": 32
+        },
+        "subscribed": {
+          "p50": 91,
+          "p95": 128,
+          "max": 235
+        },
+        "notifications": 363
+      },
+      "storageBytes": 23659057
+    },
+    "dexie": {
+      "engine": "dexie",
+      "put1": {
+        "calls": 200,
+        "p50": 1,
+        "p95": 1,
+        "max": 2,
+        "docsPerSecond": 1667
+      },
+      "put10": {
+        "calls": 100,
+        "p50": 1,
+        "p95": 2,
+        "max": 5,
+        "docsPerSecond": 8065
+      },
+      "put100": {
+        "calls": 50,
+        "p50": 4,
+        "p95": 7,
+        "max": 8,
+        "docsPerSecond": 22124
+      },
+      "put1000": {
+        "calls": 10,
+        "p50": 35,
+        "p95": 38,
+        "max": 38,
+        "docsPerSecond": 29586
+      },
+      "update": {
+        "batch": 100,
+        "p50": 5,
+        "p95": 29
+      },
+      "delete": {
+        "batch": 100,
+        "p50": 5,
+        "p95": 8
+      },
+      "reopen": {
+        "docs": 16200,
+        "ms": 39,
+        "firstGetMs": 0,
+        "found": true
+      },
+      "flushPhase": {
+        "batch": 1000,
+        "calls": 59,
+        "p50": 39,
+        "max": 80
+      },
+      "storageBytes": 41592680
+    },
+    "dexie-aes": {
+      "engine": "dexie-aes",
+      "put1": {
+        "calls": 200,
+        "p50": 1,
+        "p95": 1,
+        "max": 2,
+        "docsPerSecond": 1515
+      },
+      "put10": {
+        "calls": 100,
+        "p50": 1,
+        "p95": 3,
+        "max": 5,
+        "docsPerSecond": 6803
+      },
+      "put100": {
+        "calls": 50,
+        "p50": 7,
+        "p95": 9,
+        "max": 10,
+        "docsPerSecond": 14451
+      },
+      "put1000": {
+        "calls": 10,
+        "p50": 41,
+        "p95": 53,
+        "max": 53,
+        "docsPerSecond": 23810
+      },
+      "update": {
+        "batch": 100,
+        "p50": 8,
+        "p95": 27
+      },
+      "delete": {
+        "batch": 100,
+        "p50": 5,
+        "p95": 7
+      },
+      "reopen": {
+        "docs": 16200,
+        "ms": 41,
+        "firstGetMs": 3,
+        "found": true
+      },
+      "flushPhase": {
+        "batch": 1000,
+        "calls": 59,
+        "p50": 51,
+        "max": 117
+      },
+      "storageBytes": 38368024
+    },
+    "dexie-aes-strict": {
+      "engine": "dexie-aes-strict",
+      "put1": {
+        "calls": 200,
+        "p50": 2,
+        "p95": 14,
+        "max": 20,
+        "docsPerSecond": 233
+      },
+      "put10": {
+        "calls": 100,
+        "p50": 2,
+        "p95": 13,
+        "max": 16,
+        "docsPerSecond": 3690
+      },
+      "put100": {
+        "calls": 50,
+        "p50": 6,
+        "p95": 8,
+        "max": 11,
+        "docsPerSecond": 15576
+      },
+      "put1000": {
+        "calls": 10,
+        "p50": 45,
+        "p95": 65,
+        "max": 65,
+        "docsPerSecond": 21978
+      },
+      "update": {
+        "batch": 100,
+        "p50": 8,
+        "p95": 23
+      },
+      "delete": {
+        "batch": 100,
+        "p50": 5,
+        "p95": 7
+      },
+      "reopen": {
+        "docs": 16200,
+        "ms": 22,
+        "firstGetMs": 1,
+        "found": true
+      },
+      "flushPhase": {
+        "batch": 1000,
+        "calls": 59,
+        "p50": 46,
+        "max": 110
+      },
+      "storageBytes": 49558392
+    }
+  }
+}

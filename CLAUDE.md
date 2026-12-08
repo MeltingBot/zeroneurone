@@ -57,6 +57,8 @@ src/
 ├── utils/                      # Utilities
 ├── hooks/                      # Custom React hooks
 └── (doc utilisateur : voir user_doc/ a la racine du depot, site Hugo)
+packages/
+└── neuronedb/                  # NeuroneDB, storage engine (own CLAUDE.md, rule: imports nothing from src/)
 ```
 
 ## Key Domain Concepts
@@ -79,7 +81,11 @@ npm run build            # Production build
 npm run preview          # Preview production build
 
 # Type checking
-npx tsc -b               # Type check (the root tsconfig only references app/node: `tsc --noEmit` alone checks nothing)
+npx tsc -b               # Type check (the root tsconfig only references its projects: `tsc --noEmit` alone checks nothing)
+
+# NeuroneDB (packages/neuronedb, served from its sources by a Vite alias)
+npm run ndb:test         # engine unit tests (Node)
+npm run ndb:test:browser # engine built, Chromium and Firefox
 ```
 
 ## Architecture Decisions

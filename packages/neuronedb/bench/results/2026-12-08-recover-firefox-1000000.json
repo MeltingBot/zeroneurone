@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-08",
+  "machine": {
+    "cpu": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "cores": 16,
+    "memoryGiB": 29,
+    "os": "linux 7.0.0-44-generic",
+    "node": "v26.14.0"
+  },
+  "browser": {
+    "name": "firefox",
+    "version": "157.0"
+  },
+  "notes": [
+    "Base chiffrée chargée en masse, puis copie brute et récupération d'une base saine, dans le Worker de NeuroneDB."
+  ],
+  "result": {
+    "elements": 1000000,
+    "loadMs": 244450,
+    "bytes": 77890287,
+    "copyMs": 1570,
+    "copyFiles": 32,
+    "copyBytes": 77890287,
+    "recoverMs": 239540,
+    "recovered": 1000000,
+    "lost": 0,
+    "docsPerSecond": 4175,
+    "progress": {
+      "ticks": 225,
+      "firstTickMs": 211,
+      "last": {
+        "done": 1000000,
+        "total": 1000000
+      }
+    }
+  }
+}

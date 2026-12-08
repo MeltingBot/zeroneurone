@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="fr">
+  <head><meta charset="utf-8" /><title>NeuroneDB, sonde des fichiers ouverts</title></head>
+  <body>
+    <script type="module">
+      const q = new URLSearchParams(location.search);
+      const max = Number(q.get('max') ?? 20000);
+      const batch = Number(q.get('batch') ?? 1);
+      const w = new Worker('./handles-worker.js');
+      w.onmessage = (ev) => (window.__result = { ok: true, ...ev.data });
+      w.onerror = (ev) => (window.__result = { ok: false, message: ev.message });
+      w.postMessage({ max, batch });
+    </script>
+  </body>
+</html>

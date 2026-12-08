@@ -22,7 +22,15 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+
+    /* NeuroneDB (packages/neuronedb): typed by its declarations, built first by tsc -b;
+       Vite serves its sources (resolve.alias in vite.config.ts) */
+    "paths": {
+      "neuronedb": ["./packages/neuronedb/dist/types/index.d.ts"],
+      "neuronedb/parquet": ["./packages/neuronedb/dist/types/parquet/index.d.ts"]
+    }
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [{ "path": "./packages/neuronedb/tsconfig.build.json" }]
 }

@@ -1,0 +1,4 @@
+# SIMD128 : chacha20 n'a pas de backend WASM vectorisé, mais LLVM vectorise en partie le backend
+# scalaire (BIGDATA.md §9.3). Exige un moteur WASM avec SIMD (Chromium, Firefox, Safari récents).
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]

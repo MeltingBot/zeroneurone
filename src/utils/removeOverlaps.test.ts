@@ -89,5 +89,5 @@ describe('removeOverlaps', () => {
     expect(overlapping(nodes, GAP)).toBe(0);
     expect(run.passes).toBeGreaterThan(1);
     expect(run.pairs).toBeLessThan(((run.passes * n * (n - 1)) / 2) * 0.02);
-  });
+  }, 30_000); // judged on the pairs it compares, not on time: the suite's load must not fail it
 });

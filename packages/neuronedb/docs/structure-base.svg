@@ -1,0 +1,300 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1320" viewBox="0 0 1600 1320" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+  <title>Structure d'une base NeuroneDB (format 13)</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .t1 { font-size: 22px; font-weight: 600; fill: #111827; }
+      .t2 { font-size: 15px; font-weight: 600; fill: #111827; }
+      .t3 { font-size: 13px; font-weight: 600; fill: #111827; }
+      .tx { font-size: 12px; fill: #111827; }
+      .hint { font-size: 11px; fill: #6b7280; }
+      .mono { font-size: 12px; fill: #111827; font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; }
+      .monos { font-size: 11px; fill: #374151; font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; }
+      .zone { fill: #f9fafb; stroke: #d1d5db; stroke-width: 1; }
+      .box { fill: #ffffff; stroke: #d1d5db; stroke-width: 1; }
+      .boxa { fill: #eff6ff; stroke: #93c5fd; stroke-width: 1; }
+      .boxs { fill: #f3f4f6; stroke: #d1d5db; stroke-width: 1; }
+      .res { fill: #2563eb; }
+      .line { stroke: #6b7280; stroke-width: 1.2; fill: none; }
+      .lineb { stroke: #2563eb; stroke-width: 1.4; fill: none; }
+      .dash { stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 3; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1320" fill="#ffffff"/>
+
+  <!-- Titre -->
+  <text x="30" y="40" class="t1">Structure d'une base NeuroneDB</text>
+  <text x="30" y="62" class="hint">Format 13 · d'après src/storage (manifest, segment, blocks), src/delta/journal.ts, src/crypto/keys.ts et docs/DESIGN.md §5</text>
+
+  <!-- Dossier OPFS -->
+  <rect x="30" y="80" width="1540" height="62" rx="4" class="zone"/>
+  <text x="46" y="104" class="t2">OPFS : neuronedb/&lt;nom de la base&gt;/</text>
+  <text x="46" y="126" class="tx">Fichiers à plat, noms opaques (sauf manifest-0 et manifest-1). Ouverts en accès synchrone (FileSystemSyncAccessHandle) par le Worker du moteur, seul à pouvoir le faire.</text>
+  <text x="1180" y="104" class="tx">Verrou Web Locks par base : un second onglet → BUSY</text>
+  <text x="1180" y="126" class="hint">sauf mode partagé « meneur » (open({ shared: true }), décision 36)</text>
+
+  <!-- ===================== Colonne A : manifeste ===================== -->
+  <rect x="30" y="160" width="430" height="560" rx="4" class="zone"/>
+  <text x="46" y="186" class="t2">Manifeste : ce qui est publié</text>
+
+  <rect x="46" y="200" width="190" height="40" rx="3" class="box"/>
+  <text x="141" y="225" class="mono" text-anchor="middle">manifest-0</text>
+  <rect x="254" y="200" width="190" height="40" rx="3" class="box"/>
+  <text x="349" y="225" class="mono" text-anchor="middle">manifest-1</text>
+  <text x="46" y="258" class="hint">Deux emplacements écrits à tour de rôle, avec un numéro de génération.</text>
+  <text x="46" y="273" class="hint">À l'ouverture : le plus récent qui soit valide. Une écriture coupée laisse</text>
+  <text x="46" y="288" class="hint">toujours l'autre ; les fichiers qu'aucun manifeste ne cite sont purgés.</text>
+
+  <text x="46" y="314" class="t3">Contenu d'un emplacement</text>
+  <rect x="46" y="324" width="80" height="34" class="boxs"/>
+  <text x="86" y="346" class="mono" text-anchor="middle">"NDBM"</text>
+  <rect x="126" y="324" width="318" height="34" class="boxs"/>
+  <text x="136" y="346" class="mono">u32 longueur de l'en-tête</text>
+
+  <rect x="46" y="358" width="398" height="92" class="box"/>
+  <text x="56" y="378" class="t3">En-tête JSON, en clair</text>
+  <text x="56" y="398" class="monos">formatVersion · generation · encrypted</text>
+  <text x="56" y="416" class="monos">wrappedKey</text>
+  <text x="132" y="416" class="hint">clé de données enveloppée (si clé)</text>
+  <text x="56" y="438" class="hint">Seul élément de la base lisible sans clé.</text>
+
+  <rect x="46" y="450" width="398" height="200" class="boxa"/>
+  <text x="56" y="470" class="t3">Corps (Body)</text>
+  <text x="56" y="490" class="hint">Avec clé : JSON scellé AES-256-GCM (sous-clé « manifest »,</text>
+  <text x="56" y="504" class="hint">en-tête en données associées). Sans clé : JSON + SHA-256.</text>
+  <text x="56" y="530" class="monos">blockBytes</text>
+  <text x="150" y="530" class="hint">taille des blocs de clair (64 Kio)</text>
+  <text x="56" y="552" class="monos">collections</text>
+  <text x="150" y="552" class="hint">{ nom → CollectionMeta }</text>
+  <text x="56" y="574" class="monos">journal</text>
+  <text x="150" y="574" class="hint">nom du fichier du journal courant</text>
+  <text x="56" y="596" class="monos">flushedSeq</text>
+  <text x="150" y="596" class="hint">dernière séquence du delta déjà vidée</text>
+  <text x="56" y="630" class="hint">Publier = écrire l'autre emplacement avec génération + 1.</text>
+
+  <text x="46" y="684" class="hint">Migration de format seulement sur accord explicite de l'hôte ;</text>
+  <text x="46" y="699" class="hint">un format plus récent que le moteur est refusé (FORMAT).</text>
+
+  <!-- ===================== Colonne B : collections et segments ===================== -->
+  <rect x="490" y="160" width="650" height="870" rx="4" class="zone"/>
+  <text x="506" y="186" class="t2">Collection : segments immuables, en colonnes</text>
+
+  <rect x="506" y="200" width="618" height="104" rx="3" class="boxa"/>
+  <text x="518" y="220" class="t3">CollectionMeta (dans le manifeste)</text>
+  <text x="518" y="242" class="monos">edges</text>
+  <text x="600" y="242" class="hint">champs d'arête (from, to, type, dates) ou null : collection de documents simples</text>
+  <text x="518" y="262" class="monos">indexes</text>
+  <text x="600" y="262" class="hint">index déclarés : field, interval, point, ngram, mots, texte (BM25), vector</text>
+  <text x="518" y="282" class="monos">segments</text>
+  <text x="600" y="282" class="hint">SegmentMeta[], du plus ancien au plus récent</text>
+
+  <!-- pile de segments -->
+  <rect x="526" y="330" width="150" height="50" rx="3" class="box"/>
+  <text x="601" y="352" class="mono" text-anchor="middle">segment 1</text>
+  <text x="601" y="369" class="hint" text-anchor="middle">le plus ancien</text>
+  <rect x="696" y="330" width="150" height="50" rx="3" class="box"/>
+  <text x="771" y="360" class="mono" text-anchor="middle">segment 2</text>
+  <text x="866" y="360" class="tx" text-anchor="middle">…</text>
+  <rect x="886" y="330" width="150" height="50" rx="3" class="box"/>
+  <text x="961" y="352" class="mono" text-anchor="middle">segment k</text>
+  <text x="961" y="369" class="hint" text-anchor="middle">le plus récent</text>
+  <text x="526" y="400" class="hint">écrits au chargement en masse ou au vidage du delta</text>
+  <path d="M 961 380 L 961 410" class="line" marker-end="url(#arrow)"/>
+
+  <!-- segment détaillé -->
+  <rect x="506" y="412" width="618" height="572" rx="3" class="box"/>
+  <text x="518" y="432" class="t3">Un segment</text>
+  <text x="600" y="432" class="hint">SegmentMeta : id (opaque) · n nœuds · edges · docs · hasBodies · files { rôle → fichier } · indexes</text>
+
+  <!-- Documents -->
+  <rect x="518" y="446" width="294" height="118" class="boxs"/>
+  <text x="528" y="465" class="t3">Documents (ids triés)</text>
+  <text x="528" y="486" class="monos">docBytes · docOffsets</text>
+  <text x="528" y="501" class="hint">ids des documents, dans l'ordre trié</text>
+  <circle cx="532" cy="518" r="4" class="res"/>
+  <text x="542" y="522" class="monos">docFence</text>
+  <text x="608" y="522" class="hint">un id sur 64, résident</text>
+  <text x="528" y="543" class="monos">docPos</text>
+  <text x="580" y="543" class="hint">id → entrée origine dans le CSR</text>
+  <text x="528" y="557" class="hint">(+ index inverse des arêtes, format 13)</text>
+
+  <!-- Corps -->
+  <rect x="818" y="446" width="294" height="118" class="boxs"/>
+  <text x="828" y="465" class="t3">Corps</text>
+  <text x="828" y="486" class="monos">bodyBytes · bodyOffsets</text>
+  <text x="828" y="501" class="hint">JSON des documents, dans l'ordre des ids ;</text>
+  <text x="828" y="515" class="hint">sans les champs d'arête déclarés (reconstruits)</text>
+  <text x="828" y="529" class="hint">ni les vecteurs indexés (format 12).</text>
+  <text x="828" y="551" class="hint">Fichiers vides si hasBodies = faux.</text>
+
+  <!-- Graphe -->
+  <rect x="518" y="572" width="294" height="182" class="boxs"/>
+  <text x="528" y="591" class="t3">Graphe (collection d'arêtes)</text>
+  <text x="528" y="612" class="monos">dictBytes · dictOffsets</text>
+  <text x="528" y="626" class="hint">nom de chaque nœud par id dense 0..n-1</text>
+  <text x="528" y="646" class="monos">sortedBytes · sortedOffsets · sortedIds</text>
+  <text x="528" y="660" class="hint">les mêmes noms triés, et leur id dense</text>
+  <circle cx="532" cy="676" r="4" class="res"/>
+  <text x="542" y="680" class="monos">fence</text>
+  <text x="586" y="680" class="hint">un nom trié sur 64</text>
+  <circle cx="532" cy="696" r="4" class="res"/>
+  <text x="542" y="700" class="monos">offsets</text>
+  <text x="600" y="700" class="hint">+ nbr (u32) + t (ms, f64) :</text>
+  <text x="542" y="714" class="hint">CSR temporel symétrique (voisins triés par date)</text>
+  <circle cx="532" cy="730" r="4" class="res"/>
+  <text x="542" y="734" class="monos">bloom</text>
+  <text x="586" y="734" class="hint">filtre de Bloom des noms de nœuds</text>
+  <text x="528" y="748" class="hint">Vides pour une collection sans arêtes.</text>
+
+  <!-- Masques -->
+  <rect x="818" y="572" width="294" height="182" class="boxs"/>
+  <text x="828" y="591" class="t3">Masques</text>
+  <text x="828" y="612" class="monos">masks</text>
+  <text x="828" y="628" class="hint">versions cachées des segments plus anciens</text>
+  <text x="828" y="642" class="hint">(documents remplacés ou supprimés depuis) :</text>
+  <text x="828" y="660" class="monos">{ seg, id, u, v, at }</text>
+  <text x="828" y="682" class="hint">Vide pour un segment de chargement en masse.</text>
+  <text x="828" y="704" class="hint">Lecture : la version la plus récente gagne ;</text>
+  <text x="828" y="718" class="hint">masques perdus → recover réécrit par putMany</text>
+  <text x="828" y="732" class="hint">dans l'ordre des segments.</text>
+
+  <!-- Index annexes -->
+  <rect x="518" y="762" width="594" height="210" class="boxa"/>
+  <text x="528" y="782" class="t3">Index annexes du segment</text>
+  <text x="700" y="782" class="hint">ajoutés par ensure…Index sans réécrire le segment ; clé interne → fichiers</text>
+  <text x="528" y="806" class="monos">field:… / interval:…</text>
+  <text x="700" y="806" class="monos">bytes · offsets · fence</text>
+  <text x="900" y="806" class="hint">valeurs triées (repli de casse, conversion)</text>
+  <text x="528" y="830" class="monos">point:…</text>
+  <text x="700" y="830" class="monos">pts · pos · bounds</text>
+  <text x="900" y="830" class="hint">blocs de 128 points, ordre de Hilbert,</text>
+  <text x="900" y="844" class="hint">rectangle exact (carte, canevas, temps)</text>
+  <text x="528" y="868" class="monos">ngram / mots / texte</text>
+  <text x="700" y="868" class="monos">grams.{bytes,offsets,fence}</text>
+  <text x="700" y="884" class="monos">starts · postings</text>
+  <text x="900" y="868" class="hint">index inverse (tokenisation unicode61,</text>
+  <text x="900" y="882" class="hint">BM25 sur demande)</text>
+  <text x="528" y="908" class="monos">vector:…</text>
+  <text x="700" y="908" class="monos">rows</text>
+  <text x="900" y="908" class="hint">vecteurs quantifiés int8 (seule copie)</text>
+  <text x="528" y="940" class="hint">Un index abîmé ne coûte aucun document : recover l'ignore et le redéclare ;</text>
+  <text x="528" y="955" class="hint">les fichiers indispensables (ids, corps ; pour des arêtes : CSR, voisins, dates, dictionnaire) font sauter le segment.</text>
+
+  <circle cx="972" cy="1006" r="4" class="res"/>
+  <text x="982" y="1010" class="hint">résident en mémoire, en clair</text>
+
+  <!-- ===================== Colonne C : journal ===================== -->
+  <rect x="1170" y="160" width="400" height="560" rx="4" class="zone"/>
+  <text x="1186" y="186" class="t2">Delta : journal en ajout seul</text>
+  <text x="1186" y="206" class="hint">Un fichier par génération de vidage, désigné par le manifeste.</text>
+
+  <rect x="1186" y="220" width="90" height="34" class="boxs"/>
+  <text x="1231" y="242" class="mono" text-anchor="middle">"NDBJ"</text>
+  <rect x="1276" y="220" width="278" height="34" class="boxs"/>
+  <text x="1286" y="242" class="mono">u32 version du journal</text>
+  <rect x="1186" y="254" width="368" height="40" class="box"/>
+  <text x="1196" y="272" class="tx">trame d'identité : séquence = flushedSeq, lot vide</text>
+  <text x="1196" y="287" class="hint">forcée sur le disque avant que le manifeste ne la cite</text>
+  <rect x="1186" y="294" width="368" height="34" class="box"/>
+  <text x="1196" y="316" class="mono">u32 longueur ‖ corps (séquence + 1)</text>
+  <rect x="1186" y="328" width="368" height="34" class="box"/>
+  <text x="1196" y="350" class="mono">u32 longueur ‖ corps (séquence + 2)</text>
+  <rect x="1186" y="362" width="368" height="30" class="box" stroke-dasharray="4 3"/>
+  <text x="1196" y="382" class="hint">… trame de fin incomplète : coupée à l'ouverture</text>
+
+  <text x="1186" y="414" class="hint">Corps : lot scellé AES-256-GCM (sous-clé du fichier ; données associées :</text>
+  <text x="1186" y="428" class="hint">version, nom du fichier, séquence) ; sans clé : lot + CRC-32.</text>
+  <text x="1186" y="442" class="hint">Une écriture n'est annoncée qu'après le forçage sur le disque.</text>
+
+  <rect x="1186" y="456" width="368" height="96" class="boxa"/>
+  <text x="1196" y="476" class="t3">Lot (DeltaBatch) d'un putMany / deleteMany</text>
+  <text x="1196" y="498" class="monos">puts    [{ coll, id, body }]</text>
+  <text x="1196" y="516" class="monos">deletes [{ coll, id }]</text>
+  <text x="1196" y="534" class="monos">masks   [{ coll, seg, id, u, v, at }]</text>
+
+  <rect x="1186" y="566" width="368" height="56" class="box"/>
+  <text x="1196" y="586" class="t3">Miroir en mémoire</text>
+  <text x="1196" y="604" class="hint">reconstruit en rejouant le journal à l'ouverture ;</text>
+  <text x="1196" y="617" class="hint">les lectures passent par lui, pas par le fichier.</text>
+
+  <rect x="1186" y="636" width="368" height="70" class="box"/>
+  <text x="1196" y="656" class="t3">Vidage (au-delà d'un seuil)</text>
+  <text x="1196" y="674" class="hint">1. delta → nouveau segment  2. nouveau journal</text>
+  <text x="1196" y="688" class="hint">3. manifeste publié (journal, flushedSeq)</text>
+  <text x="1196" y="702" class="hint">4. ancien journal supprimé</text>
+
+  <!-- Flèches -->
+  <!-- manifeste → collections -->
+  <path d="M 444 552 C 470 552, 470 252, 504 252" class="lineb" marker-end="url(#arrowBlue)"/>
+  <text x="480" y="420" class="hint" transform="rotate(-90 480 420)">cite</text>
+  <!-- manifeste → journal -->
+  <path d="M 444 574 H 470 V 1040 H 1370 V 722" class="dash" marker-end="url(#arrow)"/>
+  <text x="1380" y="760" class="hint">cite le journal courant</text>
+  <!-- vidage → segment k -->
+  <path d="M 1186 671 H 1155 V 355 H 1038" class="line" marker-end="url(#arrow)"/>
+  <text x="1070" y="348" class="hint">vidage</text>
+
+  <!-- ===================== Bas : fichier scellé et clés ===================== -->
+  <rect x="30" y="1050" width="800" height="250" rx="4" class="zone"/>
+  <text x="46" y="1076" class="t2">Fichier scellé (fichiers des segments et des index)</text>
+
+  <rect x="46" y="1092" width="150" height="54" class="boxa"/>
+  <text x="121" y="1112" class="mono" text-anchor="middle">bloc 0</text>
+  <text x="121" y="1130" class="hint" text-anchor="middle">nonce ‖ chiffré ‖ tag</text>
+  <rect x="196" y="1092" width="120" height="54" class="boxa"/>
+  <text x="256" y="1112" class="mono" text-anchor="middle">bloc 1</text>
+  <text x="256" y="1130" class="hint" text-anchor="middle">taille variable</text>
+  <rect x="316" y="1092" width="70" height="54" class="boxs"/>
+  <text x="351" y="1124" class="tx" text-anchor="middle">…</text>
+  <rect x="386" y="1092" width="120" height="54" class="boxa"/>
+  <text x="446" y="1112" class="mono" text-anchor="middle">bloc n-1</text>
+  <rect x="506" y="1092" width="170" height="54" class="box"/>
+  <text x="591" y="1112" class="mono" text-anchor="middle">table scellée</text>
+  <text x="591" y="1130" class="hint" text-anchor="middle">nombre et longueurs des blocs</text>
+  <rect x="676" y="1092" width="138" height="54" class="boxs"/>
+  <text x="745" y="1112" class="mono" text-anchor="middle">fin, en clair</text>
+  <text x="745" y="1130" class="hint" text-anchor="middle">u32 long. table ‖ marque</text>
+
+  <text x="46" y="1172" class="tx">Clair découpé en blocs de blockBytes (64 Kio), chacun compressé (deflate brut, gardé brut s'il n'y gagne rien),</text>
+  <text x="46" y="1190" class="tx">puis scellé seul en AES-256-GCM : nonce 12 octets, étiquette 16 octets. Un bloc se relit sans déchiffrer le reste.</text>
+  <text x="46" y="1214" class="hint">Données associées d'un bloc : version, id du fichier, index, longueur du clair, drapeau compressé. Bloc déplacé, échangé,</text>
+  <text x="46" y="1228" class="hint">retiré, ajouté ou tronqué → CORRUPT. Sans clé : même disposition, un CRC-32 par bloc. Manifeste et journal : sans compression.</text>
+  <text x="46" y="1252" class="hint">Visible sur le disque : tailles des fichiers, longueur de chaque bloc compressé, en-tête du manifeste.</text>
+  <text x="46" y="1278" class="hint">Lecture : cache borné de blocs déchiffrés (64 Mio par défaut, arène fixe) ; une requête annonce ses plages, les blocs sont épinglés puis évincés.</text>
+
+  <rect x="860" y="1050" width="710" height="250" rx="4" class="zone"/>
+  <text x="876" y="1076" class="t2">Hiérarchie de clés</text>
+
+  <rect x="876" y="1096" width="190" height="64" class="box"/>
+  <text x="971" y="1120" class="t3" text-anchor="middle">Clé de l'hôte</text>
+  <text x="971" y="1138" class="hint" text-anchor="middle">32 octets bruts, fournie à open()</text>
+  <text x="971" y="1152" class="hint" text-anchor="middle">jamais dérivée d'un mot de passe</text>
+
+  <path d="M 1066 1128 L 1114 1128" class="lineb" marker-end="url(#arrowBlue)"/>
+  <text x="1090" y="1088" class="hint" text-anchor="middle">enveloppe</text>
+
+  <rect x="1116" y="1096" width="200" height="64" class="boxa"/>
+  <text x="1216" y="1120" class="t3" text-anchor="middle">Clé de données</text>
+  <text x="1216" y="1138" class="hint" text-anchor="middle">aléatoire, propre à la base</text>
+  <text x="1216" y="1152" class="hint" text-anchor="middle">enveloppée : wrappedKey</text>
+
+  <path d="M 1316 1128 L 1364 1128" class="lineb" marker-end="url(#arrowBlue)"/>
+  <text x="1340" y="1088" class="hint" text-anchor="middle">HKDF</text>
+
+  <rect x="1366" y="1096" width="190" height="64" class="box"/>
+  <text x="1461" y="1120" class="t3" text-anchor="middle">Sous-clé par fichier</text>
+  <text x="1461" y="1138" class="hint" text-anchor="middle">segments, index, journal,</text>
+  <text x="1461" y="1152" class="hint" text-anchor="middle">« manifest »</text>
+
+  <text x="876" y="1190" class="tx">HKDF-SHA256 de l'id du fichier (info : neuronedb/subkey/v1/…).</text>
+  <text x="876" y="1210" class="hint">Une clé de l'hôte qui ne désenveloppe pas la clé de données, ou une base chiffrée ouverte sans clé : WRONG_KEY.</text>
+  <text x="876" y="1226" class="hint">Clés WebCrypto non extractibles ; copies brutes effacées après import.</text>
+  <text x="876" y="1250" class="hint">Changer de clé = réenvelopper la seule clé de données (possible, non exposé) ;</text>
+  <text x="876" y="1266" class="hint">l'hôte rechiffre aujourd'hui en recopiant la base.</text>
+</svg>

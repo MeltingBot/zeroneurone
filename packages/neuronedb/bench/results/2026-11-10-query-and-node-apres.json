@@ -1,0 +1,48 @@
+{
+ "date": "2026-11-10",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.2"
+ },
+ "versions": {
+  "neuronedb": "0.0.0"
+ },
+ "params": {
+  "docs": 1000000,
+  "runs": 5,
+  "page": 100000
+ },
+ "notes": [
+  "Base chiffrée sur disque, rouverte pour chaque cas : coldMs est la première exécution, warmMedianMs la médiane des suivantes."
+ ],
+ "cases": {
+  "commune seule (20)": {
+   "count": 20,
+   "coldMs": 3,
+   "warmMedianMs": 0
+  },
+  "opérateur et statut et commune (250 000, 900 000, 20 → 5)": {
+   "count": 5,
+   "coldMs": 6,
+   "warmMedianMs": 0
+  },
+  "commune et opérateur (20, 250 000 → 5)": {
+   "count": 5,
+   "coldMs": 9,
+   "warmMedianMs": 0
+  },
+  "opérateur et bande (250 000, 143 000 → 36 000)": {
+   "count": 35714,
+   "coldMs": 278,
+   "warmMedianMs": 222
+  },
+  "opérateur et statut (250 000, 900 000 → 250 000, sur 3 pages)": {
+   "count": 250000,
+   "coldMs": 797,
+   "warmMedianMs": 783
+  }
+ }
+}

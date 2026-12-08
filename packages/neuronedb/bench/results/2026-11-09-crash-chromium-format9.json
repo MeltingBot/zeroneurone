@@ -1,0 +1,150 @@
+{
+  "date": "2026-11-09",
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+    "cores": 12,
+    "memoryGiB": 31,
+    "os": "linux 7.0.0-42-generic",
+    "node": "v24.22.2"
+  },
+  "browser": {
+    "name": "chromium",
+    "version": "156.0.8078.4"
+  },
+  "cle": [
+    {
+      "acked": 21,
+      "how": "onglet",
+      "ms": 1524,
+      "pass": true,
+      "prefix": 22,
+      "ahead": 1,
+      "docs": 22580,
+      "segments": 4,
+      "openMs": 145
+    },
+    {
+      "acked": 39,
+      "how": "onglet",
+      "ms": 939,
+      "pass": true,
+      "prefix": 39,
+      "ahead": 0,
+      "docs": 24420,
+      "segments": 4,
+      "openMs": 138
+    },
+    {
+      "acked": 52,
+      "how": "onglet",
+      "ms": 931,
+      "pass": true,
+      "prefix": 54,
+      "ahead": 2,
+      "docs": 25920,
+      "segments": 2,
+      "openMs": 107
+    },
+    {
+      "acked": 61,
+      "how": "onglet",
+      "ms": 403,
+      "pass": true,
+      "prefix": 62,
+      "ahead": 1,
+      "docs": 27000,
+      "segments": 3,
+      "openMs": 133
+    },
+    {
+      "acked": 79,
+      "how": "sigkill",
+      "ms": 1405,
+      "pass": true,
+      "prefix": 79,
+      "ahead": 0,
+      "docs": 28841,
+      "segments": 3,
+      "openMs": 142
+    },
+    {
+      "acked": 102,
+      "how": "onglet",
+      "ms": 1169,
+      "pass": true,
+      "prefix": 103,
+      "ahead": 1,
+      "docs": 31362,
+      "segments": 4,
+      "openMs": 149
+    }
+  ],
+  "clair": [
+    {
+      "acked": 21,
+      "how": "onglet",
+      "ms": 1444,
+      "pass": true,
+      "prefix": 22,
+      "ahead": 1,
+      "docs": 22580,
+      "segments": 4,
+      "openMs": 135
+    },
+    {
+      "acked": 47,
+      "how": "onglet",
+      "ms": 1974,
+      "pass": true,
+      "prefix": 48,
+      "ahead": 1,
+      "docs": 25240,
+      "segments": 2,
+      "openMs": 114
+    },
+    {
+      "acked": 69,
+      "how": "sigkill",
+      "ms": 2344,
+      "pass": true,
+      "prefix": 70,
+      "ahead": 1,
+      "docs": 27820,
+      "segments": 2,
+      "openMs": 476
+    },
+    {
+      "acked": 87,
+      "how": "sigkill",
+      "ms": 4561,
+      "pass": true,
+      "prefix": 88,
+      "ahead": 1,
+      "docs": 29661,
+      "segments": 1,
+      "openMs": 384
+    },
+    {
+      "acked": 103,
+      "how": "sigkill",
+      "ms": 2158,
+      "pass": true,
+      "prefix": 104,
+      "ahead": 1,
+      "docs": 31562,
+      "segments": 4,
+      "openMs": 541
+    },
+    {
+      "acked": 111,
+      "how": "sigkill",
+      "ms": 1164,
+      "pass": true,
+      "prefix": 112,
+      "ahead": 1,
+      "docs": 32382,
+      "segments": 4,
+      "openMs": 684
+    }
+  ]
+}

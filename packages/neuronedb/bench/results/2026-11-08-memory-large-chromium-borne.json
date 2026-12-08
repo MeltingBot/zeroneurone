@@ -1,0 +1,154 @@
+{
+  "date": "2026-11-08",
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+    "cores": 12,
+    "memoryGiB": 31,
+    "os": "linux 7.0.0-42-generic",
+    "node": "v24.22.2"
+  },
+  "browsers": {
+    "chromium": {
+      "version": "156.0.8078.4",
+      "headless": "channel chromium",
+      "runs": {
+        "16": {
+          "ok": true,
+          "available": true,
+          "cacheMiB": 16,
+          "edges": 1500000,
+          "fiches": 300000,
+          "steps": {
+            "open": {
+              "totalMiB": 4.1,
+              "workerMiB": 2.4
+            },
+            "loaded": {
+              "totalMiB": 26.8,
+              "workerMiB": 24.8
+            },
+            "reopened": {
+              "totalMiB": 13.9,
+              "workerMiB": 12.1
+            },
+            "readAll": {
+              "totalMiB": 27.7,
+              "workerMiB": 25.8,
+              "cacheAllocatedMiB": 17,
+              "residentMiB": 3.3
+            },
+            "compacted": {
+              "totalMiB": 28.3,
+              "workerMiB": 26.5
+            },
+            "closed": {
+              "totalMiB": 1.8,
+              "workerMiB": 0
+            }
+          },
+          "stats": {
+            "cacheBudgetBytes": 16777216,
+            "cacheAllocatedBytes": 17825856,
+            "residentBytes": 3471252,
+            "cachedNames": 20000,
+            "blockBytes": 65536,
+            "encrypted": false,
+            "generation": 9,
+            "collections": {
+              "liens": {
+                "edges": true,
+                "segments": 1,
+                "docs": 1500000,
+                "deltaDocs": 0,
+                "masks": 0
+              },
+              "fiches": {
+                "edges": false,
+                "segments": 1,
+                "docs": 300000,
+                "deltaDocs": 0,
+                "masks": 0
+              }
+            },
+            "deltaRows": 0,
+            "cache": {
+              "blocksRead": 2736795,
+              "hits": 119869,
+              "readMs": 361274.1599959731,
+              "decryptMs": 119730.62499955297
+            },
+            "heapBytes": null
+          }
+        },
+        "64": {
+          "ok": true,
+          "available": true,
+          "cacheMiB": 64,
+          "edges": 1500000,
+          "fiches": 300000,
+          "steps": {
+            "open": {
+              "totalMiB": 4.1,
+              "workerMiB": 2.4
+            },
+            "loaded": {
+              "totalMiB": 74.9,
+              "workerMiB": 72.9
+            },
+            "reopened": {
+              "totalMiB": 13.9,
+              "workerMiB": 12.1
+            },
+            "readAll": {
+              "totalMiB": 75.6,
+              "workerMiB": 73.8,
+              "cacheAllocatedMiB": 65,
+              "residentMiB": 3.3
+            },
+            "compacted": {
+              "totalMiB": 76.3,
+              "workerMiB": 74.4
+            },
+            "closed": {
+              "totalMiB": 1.9,
+              "workerMiB": 0
+            }
+          },
+          "stats": {
+            "cacheBudgetBytes": 67108864,
+            "cacheAllocatedBytes": 68157504,
+            "residentBytes": 3471252,
+            "cachedNames": 20000,
+            "blockBytes": 65536,
+            "encrypted": false,
+            "generation": 9,
+            "collections": {
+              "liens": {
+                "edges": true,
+                "segments": 1,
+                "docs": 1500000,
+                "deltaDocs": 0,
+                "masks": 0
+              },
+              "fiches": {
+                "edges": false,
+                "segments": 1,
+                "docs": 300000,
+                "deltaDocs": 0,
+                "masks": 0
+              }
+            },
+            "deltaRows": 0,
+            "cache": {
+              "blocksRead": 2505,
+              "hits": 417928,
+              "readMs": 881.7999993264675,
+              "decryptMs": 140.6400004029274
+            },
+            "heapBytes": null
+          }
+        }
+      }
+    }
+  }
+}

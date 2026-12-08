@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-08",
+  "machine": {
+    "cpu": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "cores": 16,
+    "memoryGiB": 29,
+    "os": "linux 7.0.0-44-generic",
+    "node": "v26.14.0"
+  },
+  "browser": {
+    "name": "chromium",
+    "version": "156.0.8078.4"
+  },
+  "notes": [
+    "Base chiffrée chargée en masse, puis copie brute, et récupération d'une copie par cas, dans le Worker de NeuroneDB.",
+    "Un octet inversé à la position 40 du fichier visé de chaque segment (son premier bloc), comme bench/recover.ts."
+  ],
+  "result": {
+    "elements": 1000000,
+    "loadMs": 96823,
+    "bytes": 79053172,
+    "copyMs": 301,
+    "copyFiles": 32,
+    "copyBytes": 79053172,
+    "cases": {
+      "base saine": {
+        "damage": "none",
+        "damagedSegments": 0,
+        "recoverMs": 107116,
+        "recovered": 1000000,
+        "lost": 0,
+        "renamed": 0,
+        "docsPerSecond": 9336,
+        "progress": {
+          "ticks": 160,
+          "firstTickMs": 84,
+          "last": {
+            "done": 1000000,
+            "total": 1000000
+          }
+        }
+      },
+      "premier bloc des corps de chaque segment": {
+        "damage": "bodyBytes",
+        "damagedSegments": 1,
+        "recoverMs": 105708,
+        "recovered": 999824,
+        "lost": 176,
+        "renamed": 0,
+        "docsPerSecond": 9458,
+        "progress": {
+          "ticks": 160,
+          "firstTickMs": 84,
+          "last": {
+            "done": 1000000,
+            "total": 1000000
+          }
+        }
+      },
+      "premier bloc des ids de chaque segment, renameLostIds": {
+        "damage": "docBytes",
+        "renameLostIds": true,
+        "damagedSegments": 1,
+        "recoverMs": 103147,
+        "recovered": 1000000,
+        "lost": 0,
+        "renamed": 3606,
+        "docsPerSecond": 9695,
+        "progress": {
+          "ticks": 158,
+          "firstTickMs": 77,
+          "last": {
+            "done": 1000000,
+            "total": 1000000
+          }
+        }
+      }
+    }
+  }
+}

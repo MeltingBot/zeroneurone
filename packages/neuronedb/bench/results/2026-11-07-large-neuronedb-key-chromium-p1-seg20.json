@@ -1,0 +1,1344 @@
+{
+  "date": "2026-11-07",
+  "browser": {
+    "name": "chromium",
+    "version": "156.0.8078.4"
+  },
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+    "cores": 12,
+    "memoryGiB": 31,
+    "os": "linux 7.0.0-42-generic",
+    "node": "v24.22.2"
+  },
+  "cacheMiB": null,
+  "blockKiB": null,
+  "engine": {
+    "name": "neuronedb-key",
+    "version": "0.0.0-p1-tranche1",
+    "notes": {
+      "model": "NeuroneDB (src/), segment d'arêtes, AES-256-GCM, cache borné dans une arène fixe",
+      "encrypted": true,
+      "stats": {
+        "cacheBudgetBytes": 67108864,
+        "cacheAllocatedBytes": 69338040,
+        "residentBytes": 7317918,
+        "cachedNames": 0,
+        "blockBytes": 65536,
+        "encrypted": true,
+        "generation": 13,
+        "collections": {
+          "calls": {
+            "segments": 12,
+            "edges": 5000452,
+            "deltaDocs": 0,
+            "masks": 51552
+          }
+        },
+        "deltaRows": 0,
+        "cache": {
+          "blocksRead": 130,
+          "hits": 0,
+          "readMs": 2,
+          "decryptMs": 8.600000023841858
+        },
+        "heapBytes": null
+      },
+      "commit": {
+        "nodes": 199999,
+        "edges": 5000452
+      },
+      "commitMs": 1143,
+      "deltaProbeMs": 7,
+      "extraSegments": {
+        "segments": 20,
+        "perSegment": 5000,
+        "ms": 5174
+      },
+      "openMs": 262
+    }
+  },
+  "suite": "graph",
+  "dataset": {
+    "size": "large",
+    "seed": "neuronedb-p0",
+    "counts": {
+      "identifiers": 200000,
+      "cells": 9000,
+      "calls": 5000452,
+      "positions": 2002730,
+      "messages": 1000476
+    }
+  },
+  "runsPerQuery": 20,
+  "reused": false,
+  "initMs": 0,
+  "import": [
+    {
+      "kind": "calls",
+      "rows": 5000452,
+      "ms": 10638.70000000298,
+      "rowsPerSecond": 470025
+    }
+  ],
+  "afterImportMs": 6624.70000000298,
+  "storageBytes": 207715123,
+  "opfs": [
+    {
+      "path": "/neuronedb/bench/manifest-1",
+      "bytes": 7345
+    },
+    {
+      "path": "/neuronedb/bench/manifest-0",
+      "bytes": 6759
+    },
+    {
+      "path": "/neuronedb/bench/fe29bd5ba60f1fcd",
+      "bytes": 11532
+    },
+    {
+      "path": "/neuronedb/bench/fd72e1ce77333d3f",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/fcdb83eae456ddb9",
+      "bytes": 36804
+    },
+    {
+      "path": "/neuronedb/bench/f9d78e86ab3890b5",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/f8c06cfbe294144f",
+      "bytes": 6236
+    },
+    {
+      "path": "/neuronedb/bench/f7ba3edf488145d4",
+      "bytes": 11516
+    },
+    {
+      "path": "/neuronedb/bench/f6da3a7c77f1ca4b",
+      "bytes": 36872
+    },
+    {
+      "path": "/neuronedb/bench/f32bb7ceca36679c",
+      "bytes": 119487
+    },
+    {
+      "path": "/neuronedb/bench/f18b6fa9deb27874",
+      "bytes": 20032
+    },
+    {
+      "path": "/neuronedb/bench/f1429246b7602205",
+      "bytes": 37104
+    },
+    {
+      "path": "/neuronedb/bench/eed6b187db8d86d0",
+      "bytes": 250115
+    },
+    {
+      "path": "/neuronedb/bench/eed36980eadc7a0c",
+      "bytes": 119487
+    },
+    {
+      "path": "/neuronedb/bench/eea11c244e87a151",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/edf6b30506a69bf9",
+      "bytes": 12444
+    },
+    {
+      "path": "/neuronedb/bench/ea389d3fa7082294",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/e99c615c528eb526",
+      "bytes": 329
+    },
+    {
+      "path": "/neuronedb/bench/e8dbe69f4a59ec8d",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/e65ed9238b8526c0",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/e5af324e615ea360",
+      "bytes": 36876
+    },
+    {
+      "path": "/neuronedb/bench/e566ef4234d2f6cd",
+      "bytes": 800364
+    },
+    {
+      "path": "/neuronedb/bench/e51e32664443573f",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/e381215036fffd60",
+      "bytes": 119786
+    },
+    {
+      "path": "/neuronedb/bench/e3557ec006081ebd",
+      "bytes": 2333
+    },
+    {
+      "path": "/neuronedb/bench/e0be5ce4d65b3e88",
+      "bytes": 45028
+    },
+    {
+      "path": "/neuronedb/bench/dff2cbe180e42255",
+      "bytes": 119565
+    },
+    {
+      "path": "/neuronedb/bench/df1166fe7a4e791b",
+      "bytes": 120540
+    },
+    {
+      "path": "/neuronedb/bench/delta/.opaque/ro1to7ojen",
+      "bytes": 4096
+    },
+    {
+      "path": "/neuronedb/bench/delta/.opaque/ncn8dcetg7",
+      "bytes": 4096
+    },
+    {
+      "path": "/neuronedb/bench/delta/.opaque/jelm01tmwor",
+      "bytes": 659456
+    },
+    {
+      "path": "/neuronedb/bench/delta/.opaque/htpl8cj2sr",
+      "bytes": 4096
+    },
+    {
+      "path": "/neuronedb/bench/dd8426b9e8d702ae",
+      "bytes": 11545
+    },
+    {
+      "path": "/neuronedb/bench/dd159325376b7b90",
+      "bytes": 37100
+    },
+    {
+      "path": "/neuronedb/bench/dbd3933663d3b978",
+      "bytes": 20032
+    },
+    {
+      "path": "/neuronedb/bench/db0dd2e9da8a1a7d",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/d89eecf831f72069",
+      "bytes": 2349
+    },
+    {
+      "path": "/neuronedb/bench/d6a76983b8a9fd5f",
+      "bytes": 45028
+    },
+    {
+      "path": "/neuronedb/bench/d52874f6d204a92e",
+      "bytes": 2333
+    },
+    {
+      "path": "/neuronedb/bench/d4de9e76697527bc",
+      "bytes": 11964
+    },
+    {
+      "path": "/neuronedb/bench/d49d631dfae12cfb",
+      "bytes": 20032
+    },
+    {
+      "path": "/neuronedb/bench/d41628c0ea144166",
+      "bytes": 2333
+    },
+    {
+      "path": "/neuronedb/bench/d227ecf3783e3249",
+      "bytes": 36832
+    },
+    {
+      "path": "/neuronedb/bench/d1fbe97771023032",
+      "bytes": 296945
+    },
+    {
+      "path": "/neuronedb/bench/cdbbd0c1626e275e",
+      "bytes": 40020724
+    },
+    {
+      "path": "/neuronedb/bench/cc216e1f4a31a5dc",
+      "bytes": 119656
+    },
+    {
+      "path": "/neuronedb/bench/c94abec8f37911ad",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/c88b6da5a376e05f",
+      "bytes": 36776
+    },
+    {
+      "path": "/neuronedb/bench/c84f9b8492f480cf",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/c784a61012513972",
+      "bytes": 36808
+    },
+    {
+      "path": "/neuronedb/bench/c77ca1e9451348cc",
+      "bytes": 296954
+    },
+    {
+      "path": "/neuronedb/bench/c41880806a27a576",
+      "bytes": 977
+    },
+    {
+      "path": "/neuronedb/bench/c2d6f66de5221163",
+      "bytes": 20032
+    },
+    {
+      "path": "/neuronedb/bench/c2add762caa22d9e",
+      "bytes": 36872
+    },
+    {
+      "path": "/neuronedb/bench/c24f6cd91a13bc9b",
+      "bytes": 297098
+    },
+    {
+      "path": "/neuronedb/bench/bf4b235f088b495e",
+      "bytes": 119591
+    },
+    {
+      "path": "/neuronedb/bench/bf484be32957614e",
+      "bytes": 11617
+    },
+    {
+      "path": "/neuronedb/bench/bee73a6dce36bbcf",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/bd468a4cce353fc8",
+      "bytes": 36812
+    },
+    {
+      "path": "/neuronedb/bench/bc9c32988843a223",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/bc6e9f19e800a8af",
+      "bytes": 296910
+    },
+    {
+      "path": "/neuronedb/bench/ba6f883a2597dc93",
+      "bytes": 45028
+    },
+    {
+      "path": "/neuronedb/bench/b93f0139174500ce",
+      "bytes": 13996
+    },
+    {
+      "path": "/neuronedb/bench/b8efd56f6c197276",
+      "bytes": 2349
+    },
+    {
+      "path": "/neuronedb/bench/b85025d9a39411a0",
+      "bytes": 37104
+    },
+    {
+      "path": "/neuronedb/bench/b63fb9d406292bb2",
+      "bytes": 20032
+    },
+    {
+      "path": "/neuronedb/bench/b6285e40eaf10296",
+      "bytes": 977
+    },
+    {
+      "path": "/neuronedb/bench/b6092b221fd1a9b4",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/b53dbb789fea44c2",
+      "bytes": 977
+    },
+    {
+      "path": "/neuronedb/bench/b461c76a2b5d0132",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/b2d65d6c0b4e2acd",
+      "bytes": 36832
+    },
+    {
+      "path": "/neuronedb/bench/b0f06641fa9b1117",
+      "bytes": 296938
+    },
+    {
+      "path": "/neuronedb/bench/afaca028eedc0d63",
+      "bytes": 296921
+    },
+    {
+      "path": "/neuronedb/bench/afabc68ab2b4f947",
+      "bytes": 120098
+    },
+    {
+      "path": "/neuronedb/bench/af6af46bd99e4a41",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/af56cfdf82d4ed34",
+      "bytes": 800360
+    },
+    {
+      "path": "/neuronedb/bench/ae943763450dff58",
+      "bytes": 119890
+    },
+    {
+      "path": "/neuronedb/bench/adf5d01cb50f0167",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/a872cb293033c275",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/a8296fb0d109ede8",
+      "bytes": 36780
+    },
+    {
+      "path": "/neuronedb/bench/a7bcd32a6bd57662",
+      "bytes": 11964
+    },
+    {
+      "path": "/neuronedb/bench/a6b536436141bc4e",
+      "bytes": 36904
+    },
+    {
+      "path": "/neuronedb/bench/a63ad8f0692c6eed",
+      "bytes": 36988
+    },
+    {
+      "path": "/neuronedb/bench/a5edbcd6bdb6cfba",
+      "bytes": 20032
+    },
+    {
+      "path": "/neuronedb/bench/a53e830635432f35",
+      "bytes": 45028
+    },
+    {
+      "path": "/neuronedb/bench/a358ca2929a6164f",
+      "bytes": 120163
+    },
+    {
+      "path": "/neuronedb/bench/9eb153141420e938",
+      "bytes": 2333
+    },
+    {
+      "path": "/neuronedb/bench/9e3cca76e76a9c0f",
+      "bytes": 11960
+    },
+    {
+      "path": "/neuronedb/bench/9d772bac548403de",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/9d56170599135df6",
+      "bytes": 36988
+    },
+    {
+      "path": "/neuronedb/bench/9931d78e5193e27d",
+      "bytes": 36828
+    },
+    {
+      "path": "/neuronedb/bench/96be8e6dcb66444e",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/96a3fc348055c7f2",
+      "bytes": 297038
+    },
+    {
+      "path": "/neuronedb/bench/96530941e8b45943",
+      "bytes": 11524
+    },
+    {
+      "path": "/neuronedb/bench/945be83c78b3b72b",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/90efdc4b0f54b03f",
+      "bytes": 45023304
+    },
+    {
+      "path": "/neuronedb/bench/8e764c5b26e56bfd",
+      "bytes": 36964
+    },
+    {
+      "path": "/neuronedb/bench/8e7430167c74a7cc",
+      "bytes": 36880
+    },
+    {
+      "path": "/neuronedb/bench/8cf43f79925fff6a",
+      "bytes": 20032
+    },
+    {
+      "path": "/neuronedb/bench/8ccc3a92f82c09d6",
+      "bytes": 45028
+    },
+    {
+      "path": "/neuronedb/bench/8aa69c9e9d01d463",
+      "bytes": 36900
+    },
+    {
+      "path": "/neuronedb/bench/891b6163e777ba07",
+      "bytes": 45028
+    },
+    {
+      "path": "/neuronedb/bench/86fc6a2866eb5e1e",
+      "bytes": 119890
+    },
+    {
+      "path": "/neuronedb/bench/7fa68e29f2a8a9ec",
+      "bytes": 36904
+    },
+    {
+      "path": "/neuronedb/bench/7e9602f57644e3e3",
+      "bytes": 20010380
+    },
+    {
+      "path": "/neuronedb/bench/7cfbfdfb2b43b568",
+      "bytes": 45028
+    },
+    {
+      "path": "/neuronedb/bench/7c69fed5948bf245",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/7b8fee16125a4cfd",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/7aecdb6cf48563db",
+      "bytes": 20010376
+    },
+    {
+      "path": "/neuronedb/bench/78d9ae639a68e781",
+      "bytes": 119565
+    },
+    {
+      "path": "/neuronedb/bench/773ae64b1c55b39c",
+      "bytes": 2349
+    },
+    {
+      "path": "/neuronedb/bench/772223868ed806d8",
+      "bytes": 36968
+    },
+    {
+      "path": "/neuronedb/bench/74127b0eb403c932",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/73056f79fe7e4bc4",
+      "bytes": 119591
+    },
+    {
+      "path": "/neuronedb/bench/70c260528700569d",
+      "bytes": 36984
+    },
+    {
+      "path": "/neuronedb/bench/6ffb29f25c6e4e94",
+      "bytes": 36812
+    },
+    {
+      "path": "/neuronedb/bench/6e60e1272d13956e",
+      "bytes": 20032
+    },
+    {
+      "path": "/neuronedb/bench/6e4d3808167e3043",
+      "bytes": 938017
+    },
+    {
+      "path": "/neuronedb/bench/6cd9d6116165625e",
+      "bytes": 36804
+    },
+    {
+      "path": "/neuronedb/bench/6b5a55e9ed73ac20",
+      "bytes": 119656
+    },
+    {
+      "path": "/neuronedb/bench/69c671077f2049a1",
+      "bytes": 92137
+    },
+    {
+      "path": "/neuronedb/bench/68720be45b11af09",
+      "bytes": 36968
+    },
+    {
+      "path": "/neuronedb/bench/686a44704e234443",
+      "bytes": 119812
+    },
+    {
+      "path": "/neuronedb/bench/67ab9aeb9b7a9602",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/66fee7c8431c664b",
+      "bytes": 6236
+    },
+    {
+      "path": "/neuronedb/bench/64bdb25695472ee4",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/63314300c6f5de2f",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/62468221b5775a26",
+      "bytes": 36812
+    },
+    {
+      "path": "/neuronedb/bench/6138ce80fe6cf4a1",
+      "bytes": 45028
+    },
+    {
+      "path": "/neuronedb/bench/5f19678c638c1505",
+      "bytes": 11555
+    },
+    {
+      "path": "/neuronedb/bench/5e511b1797a13729",
+      "bytes": 120163
+    },
+    {
+      "path": "/neuronedb/bench/5deff750821c6a47",
+      "bytes": 36880
+    },
+    {
+      "path": "/neuronedb/bench/5d7d9db888e49158",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/599a9c3e3c821f04",
+      "bytes": 296992
+    },
+    {
+      "path": "/neuronedb/bench/59638336cebe32c1",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/594472b5cdc7c8ee",
+      "bytes": 2349
+    },
+    {
+      "path": "/neuronedb/bench/58943bb1acc8db61",
+      "bytes": 296213
+    },
+    {
+      "path": "/neuronedb/bench/5781acbca74c9e00",
+      "bytes": 36780
+    },
+    {
+      "path": "/neuronedb/bench/564e475f1f197cf0",
+      "bytes": 977
+    },
+    {
+      "path": "/neuronedb/bench/540d282016ae403d",
+      "bytes": 11581
+    },
+    {
+      "path": "/neuronedb/bench/50fb9b4ac11aade2",
+      "bytes": 2601107
+    },
+    {
+      "path": "/neuronedb/bench/502a121a53561856",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/4f6bfdd9a6e3af51",
+      "bytes": 977
+    },
+    {
+      "path": "/neuronedb/bench/4c2d7802ba63585b",
+      "bytes": 2333
+    },
+    {
+      "path": "/neuronedb/bench/498ff8d7f75ba772",
+      "bytes": 36780
+    },
+    {
+      "path": "/neuronedb/bench/48e25361329eaa85",
+      "bytes": 45028
+    },
+    {
+      "path": "/neuronedb/bench/472b0ede0db9c0c6",
+      "bytes": 119812
+    },
+    {
+      "path": "/neuronedb/bench/46d8b83a8b0d3747",
+      "bytes": 977
+    },
+    {
+      "path": "/neuronedb/bench/40ed8056988cdaef",
+      "bytes": 11526
+    },
+    {
+      "path": "/neuronedb/bench/3ff9134312f95f74",
+      "bytes": 36880
+    },
+    {
+      "path": "/neuronedb/bench/3eb849318357900f",
+      "bytes": 36872
+    },
+    {
+      "path": "/neuronedb/bench/3e78294f17cec119",
+      "bytes": 30
+    },
+    {
+      "path": "/neuronedb/bench/3e6bc83c47a933c4",
+      "bytes": 45028
+    },
+    {
+      "path": "/neuronedb/bench/3af62cb2a76a777d",
+      "bytes": 36800
+    },
+    {
+      "path": "/neuronedb/bench/3a39da38eb3719bd",
+      "bytes": 781
+    },
+    {
+      "path": "/neuronedb/bench/39f231db82bf1b08",
+      "bytes": 2601107
+    },
+    {
+      "path": "/neuronedb/bench/3955869031efa503",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/37b8118f179bd617",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/373f9b31c51416a6",
+      "bytes": 36832
+    },
+    {
+      "path": "/neuronedb/bench/323a8af477693a3c",
+      "bytes": 11964
+    },
+    {
+      "path": "/neuronedb/bench/31c7df2a7ae1f69d",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/31c4aa60f95d98b1",
+      "bytes": 20032
+    },
+    {
+      "path": "/neuronedb/bench/313377082e5d8a26",
+      "bytes": 20032
+    },
+    {
+      "path": "/neuronedb/bench/2fc8acc6bab8f7b4",
+      "bytes": 36804
+    },
+    {
+      "path": "/neuronedb/bench/2edf984d2b932d72",
+      "bytes": 11575
+    },
+    {
+      "path": "/neuronedb/bench/2d6d307ca8a60683",
+      "bytes": 119786
+    },
+    {
+      "path": "/neuronedb/bench/2c0779c19687c451",
+      "bytes": 11547
+    },
+    {
+      "path": "/neuronedb/bench/29fb918c15370583",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/2937cf09818da5ec",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/2910eb6e23be539c",
+      "bytes": 2333
+    },
+    {
+      "path": "/neuronedb/bench/253b0e90f7204349",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/24c7ed85312940d0",
+      "bytes": 800364
+    },
+    {
+      "path": "/neuronedb/bench/244f7fc017d976c7",
+      "bytes": 977
+    },
+    {
+      "path": "/neuronedb/bench/2281ac2b3758a0d9",
+      "bytes": 12444
+    },
+    {
+      "path": "/neuronedb/bench/21697b8cee4bcb72",
+      "bytes": 36868
+    },
+    {
+      "path": "/neuronedb/bench/2090548d9c33a464",
+      "bytes": 37104
+    },
+    {
+      "path": "/neuronedb/bench/1fa9c34f3e3ba9dc",
+      "bytes": 6240
+    },
+    {
+      "path": "/neuronedb/bench/1f176f89d791cc45",
+      "bytes": 40028
+    },
+    {
+      "path": "/neuronedb/bench/1e37febf58182cfa",
+      "bytes": 120540
+    },
+    {
+      "path": "/neuronedb/bench/1dea710d565e33d5",
+      "bytes": 3761
+    },
+    {
+      "path": "/neuronedb/bench/1c54741f97390bad",
+      "bytes": 36988
+    },
+    {
+      "path": "/neuronedb/bench/1b6930ab62ce8571",
+      "bytes": 50029
+    },
+    {
+      "path": "/neuronedb/bench/188aae9f4a982dfa",
+      "bytes": 800364
+    },
+    {
+      "path": "/neuronedb/bench/102a1c96ee3eb118",
+      "bytes": 40020724
+    },
+    {
+      "path": "/neuronedb/bench/0fab1ad29a5ed96e",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/0e912948dde9ab57",
+      "bytes": 20010376
+    },
+    {
+      "path": "/neuronedb/bench/0e6eb42312733cd0",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/0df2ab3e0f4c74ab",
+      "bytes": 977
+    },
+    {
+      "path": "/neuronedb/bench/0cade405bffa142b",
+      "bytes": 36968
+    },
+    {
+      "path": "/neuronedb/bench/0c2731041a8b1b14",
+      "bytes": 38807
+    },
+    {
+      "path": "/neuronedb/bench/0a1a9094ce8f5da5",
+      "bytes": 38807
+    },
+    {
+      "path": "/neuronedb/bench/095fb90a3f156476",
+      "bytes": 977
+    },
+    {
+      "path": "/neuronedb/bench/095e59d054582187",
+      "bytes": 20028
+    },
+    {
+      "path": "/neuronedb/bench/0939bb9afe1d7d3b",
+      "bytes": 120098
+    },
+    {
+      "path": "/neuronedb/bench/08fe81be84043199",
+      "bytes": 36904
+    },
+    {
+      "path": "/neuronedb/bench/071caab1ddc6b4d8",
+      "bytes": 977
+    },
+    {
+      "path": "/neuronedb/bench/02b73b30caf150bb",
+      "bytes": 296891
+    },
+    {
+      "path": "/neuronedb/bench/01e88c61d3ce7a51",
+      "bytes": 40028
+    }
+  ],
+  "queries": [
+    {
+      "query": "Q1",
+      "label": "voisins communs (toute la période)",
+      "runs": 20,
+      "ms": [
+        0.5,
+        2.6000000089406967,
+        2.0999999940395355,
+        1.2999999970197678,
+        1.2000000029802322,
+        1.0999999940395355,
+        1.300000011920929,
+        1.5999999940395355,
+        1.0999999940395355,
+        1.7000000029802322,
+        3.2000000029802322,
+        1.7000000029802322,
+        1.0999999940395355,
+        1.2000000029802322,
+        1.2000000029802322,
+        1,
+        0.7999999970197678,
+        1,
+        0.9000000059604645,
+        2.2000000029802322
+      ],
+      "p50": 1.2000000029802322,
+      "p95": 2.6000000089406967,
+      "max": 3.2000000029802322,
+      "counts": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "hashes": [
+        "02984a47",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5"
+      ],
+      "correct": true,
+      "notes": []
+    },
+    {
+      "query": "Q2",
+      "label": "2 sauts, fenêtre de 30 jours",
+      "runs": 20,
+      "ms": [
+        0.20000000298023224,
+        0.699999988079071,
+        0.6000000089406967,
+        5.5,
+        1.4000000059604645,
+        1.5,
+        0.3999999910593033,
+        0.6000000089406967,
+        0.3999999910593033,
+        0.20000000298023224,
+        2.5,
+        0.7999999970197678,
+        0.29999999701976776,
+        0.4000000059604645,
+        0.5999999940395355,
+        0.20000000298023224,
+        0.7000000029802322,
+        0.7999999970197678,
+        0.10000000894069672,
+        0.5
+      ],
+      "p50": 0.5999999940395355,
+      "p95": 2.5,
+      "max": 5.5,
+      "counts": [
+        18,
+        2,
+        13,
+        1597,
+        18,
+        21,
+        13,
+        8,
+        11,
+        0,
+        500,
+        6,
+        0,
+        0,
+        13,
+        0,
+        16,
+        23,
+        0,
+        3
+      ],
+      "hashes": [
+        "43956689",
+        "0689fe1e",
+        "3e4881e3",
+        "befe4dd4",
+        "3f56f996",
+        "00e2e532",
+        "c5948c82",
+        "ce22678e",
+        "9a5b84d8",
+        "811c9dc5",
+        "c7198012",
+        "9227d6c9",
+        "811c9dc5",
+        "811c9dc5",
+        "cb3276b8",
+        "811c9dc5",
+        "02b3532a",
+        "f7574453",
+        "811c9dc5",
+        "a796ffc2"
+      ],
+      "correct": true,
+      "notes": []
+    },
+    {
+      "query": "Q2",
+      "label": "3 sauts, fenêtre de 30 jours",
+      "runs": 20,
+      "ms": [
+        0.3999999910593033,
+        0.10000000894069672,
+        1.3999999910593033,
+        128.40000000596046,
+        2.2000000029802322,
+        2.5,
+        1.7000000029802322,
+        2.199999988079071,
+        2.1000000089406967,
+        0.20000000298023224,
+        57.900000005960464,
+        20.30000001192093,
+        0.5,
+        0.29999999701976776,
+        1.3999999910593033,
+        0.4000000059604645,
+        3.7999999970197678,
+        4,
+        0.30000001192092896,
+        0.3999999910593033
+      ],
+      "p50": 1.3999999910593033,
+      "p95": 57.900000005960464,
+      "max": 128.40000000596046,
+      "counts": [
+        105,
+        2,
+        44,
+        12147,
+        93,
+        111,
+        93,
+        87,
+        162,
+        0,
+        5817,
+        94,
+        0,
+        0,
+        44,
+        0,
+        1701,
+        951,
+        0,
+        6
+      ],
+      "hashes": [
+        "61d3f76a",
+        "0689fe1e",
+        "b9457b17",
+        "7cbd16e5",
+        "58a583d5",
+        "d34c6474",
+        "612c0def",
+        "0e78970b",
+        "72a820b9",
+        "811c9dc5",
+        "68cc56bd",
+        "b7f69db9",
+        "811c9dc5",
+        "811c9dc5",
+        "f27b5fb0",
+        "811c9dc5",
+        "e483e609",
+        "326e8511",
+        "811c9dc5",
+        "88be6d71"
+      ],
+      "correct": true,
+      "notes": []
+    },
+    {
+      "query": "Q2",
+      "label": "2 sauts, toute la période",
+      "runs": 20,
+      "ms": [
+        12.200000002980232,
+        2.699999988079071,
+        22.599999994039536,
+        13,
+        1.5999999940395355,
+        3.2000000029802322,
+        10.799999997019768,
+        13.200000002980232,
+        1.3999999910593033,
+        9,
+        7.799999997019768,
+        3.7000000029802322,
+        2.6000000089406967,
+        6.600000008940697,
+        15.5,
+        12.600000008940697,
+        12.400000005960464,
+        13.400000005960464,
+        1.6000000089406967,
+        1.9000000059604645
+      ],
+      "p50": 7.799999997019768,
+      "p95": 15.5,
+      "max": 22.599999994039536,
+      "counts": [
+        8847,
+        350,
+        12856,
+        8831,
+        132,
+        529,
+        6657,
+        6934,
+        125,
+        935,
+        2877,
+        915,
+        601,
+        6627,
+        10109,
+        7554,
+        6713,
+        8869,
+        186,
+        557
+      ],
+      "hashes": [
+        "f67179de",
+        "a883da46",
+        "2c92a09a",
+        "4438fb64",
+        "93572b5d",
+        "aca2205b",
+        "2eb5c663",
+        "207d3743",
+        "04019e18",
+        "81ef0a32",
+        "603e7466",
+        "b3d00a52",
+        "9e166110",
+        "7ccecadf",
+        "3aac339e",
+        "9ede501e",
+        "6c9c12ff",
+        "61344a6b",
+        "025a80ec",
+        "859025a2"
+      ],
+      "correct": true,
+      "notes": []
+    },
+    {
+      "query": "Q3",
+      "label": "plus court chemin, 4 sauts au plus",
+      "runs": 5,
+      "ms": [
+        19.69999998807907,
+        42.3999999910593,
+        148.1000000089407,
+        301.70000000298023,
+        457.19999998807907
+      ],
+      "p50": 148.1000000089407,
+      "p95": 457.19999998807907,
+      "max": 457.19999998807907,
+      "counts": [
+        2,
+        3,
+        3,
+        4,
+        3
+      ],
+      "hashes": [
+        "2",
+        "3",
+        "3",
+        "4",
+        "3"
+      ],
+      "correct": true,
+      "notes": []
+    },
+    {
+      "query": "Q2",
+      "label": "2 sauts depuis un numéro de service, toute la période",
+      "runs": 20,
+      "ms": [
+        398,
+        469.59999999403954,
+        475,
+        513.7000000029802,
+        489.29999999701977,
+        448.6000000089407,
+        449.70000000298023,
+        466.80000001192093,
+        444.90000000596046,
+        450.5,
+        523.8999999910593,
+        495,
+        449,
+        495,
+        507.19999998807907,
+        462.59999999403954,
+        501.20000000298023,
+        591.9000000059605,
+        496.29999999701977,
+        464.79999999701977
+      ],
+      "p50": 469.59999999403954,
+      "p95": 523.8999999910593,
+      "max": 591.9000000059605,
+      "counts": [
+        66319,
+        68272,
+        67869,
+        67433,
+        68563,
+        67450,
+        67555,
+        68479,
+        67139,
+        66192,
+        67472,
+        67214,
+        66758,
+        69676,
+        68796,
+        67537,
+        66233,
+        70316,
+        69721,
+        67783
+      ],
+      "hashes": [
+        "279b7425",
+        "c2c6fe8a",
+        "2c939424",
+        "ec773064",
+        "ad88ce3c",
+        "430f12c9",
+        "edb0cb59",
+        "a667cb40",
+        "63da1acd",
+        "9a927376",
+        "5a9f59a5",
+        "18f505cb",
+        "586a70c2",
+        "d99a0724",
+        "3c1fa4b8",
+        "e935b443",
+        "a58d7d8d",
+        "8b46705a",
+        "054c5ade",
+        "dc52d39b"
+      ],
+      "correct": null,
+      "notes": []
+    },
+    {
+      "query": "Q3",
+      "label": "plus court chemin, 4 sauts au plus, à froid (base rouverte avant chaque cas)",
+      "runs": 5,
+      "ms": [
+        42.79999999701977,
+        81.90000000596046,
+        247.40000000596046,
+        360.79999999701977,
+        570
+      ],
+      "p50": 247.40000000596046,
+      "p95": 570,
+      "max": 570,
+      "counts": [
+        2,
+        3,
+        3,
+        4,
+        3
+      ],
+      "hashes": [
+        "2",
+        "3",
+        "3",
+        "4",
+        "3"
+      ],
+      "correct": null,
+      "notes": []
+    }
+  ],
+  "ops": [],
+  "wrongKey": "refusée",
+  "plaintext": [
+    {
+      "path": "/neuronedb/bench/manifest-1",
+      "marker": "\"formatVersion\"",
+      "offset": 9
+    },
+    {
+      "path": "/neuronedb/bench/manifest-0",
+      "marker": "\"formatVersion\"",
+      "offset": 9
+    }
+  ],
+  "cipherThroughput": [],
+  "env": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.8078.4 Safari/537.36",
+    "hardwareConcurrency": 12,
+    "deviceMemory": 32
+  }
+}

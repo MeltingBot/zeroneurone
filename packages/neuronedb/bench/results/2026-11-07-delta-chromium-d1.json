@@ -1,0 +1,4160 @@
+{
+  "date": "2026-11-07",
+  "browser": {
+    "name": "chromium",
+    "version": "156.0.8078.4"
+  },
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+    "cores": 12,
+    "memoryGiB": 31,
+    "os": "linux 7.0.0-42-generic",
+    "node": "v24.22.2"
+  },
+  "option": "D1",
+  "moduleBytes": {
+    "sqlite3mcWasm": 1052676,
+    "sqlite3mcJs": 445537,
+    "officialWasm": 868907,
+    "officialJs": 642742
+  },
+  "nokey": {
+    "measure": {
+      "mode": "measure",
+      "keyed": false,
+      "version": "",
+      "rows": [
+        {
+          "run": 0,
+          "openEmpty": {
+            "totalMs": 257.1,
+            "initMs": 211.2,
+            "openMs": 29.1
+          },
+          "write20000OneTxMs": 313.6,
+          "write20000By100": {
+            "ms": 3697.8,
+            "commitP50": 19.5,
+            "commitP95": 22.1
+          },
+          "update500OneTxMs": 12.8,
+          "update500EachTx": {
+            "ms": 983.4,
+            "commitP50": 1.9,
+            "commitP95": 2.6
+          },
+          "delete500OneTxMs": 38.7,
+          "reopen": {
+            "totalMs": 100.7,
+            "waitFreeMs": 7.1,
+            "attempts": 1,
+            "initMs": 62.4,
+            "openMs": 9.7,
+            "firstGetMs": 5.8,
+            "found": true
+          },
+          "checks": {
+            "before": {
+              "integrity": [
+                "ok"
+              ],
+              "count": 39500,
+              "hash": "4aea179e"
+            },
+            "after": {
+              "integrity": [
+                "ok"
+              ],
+              "count": 39500,
+              "hash": "4aea179e"
+            },
+            "same": true,
+            "integrity": [
+              "ok"
+            ]
+          },
+          "pragmas": {
+            "journal_mode": "delete",
+            "synchronous": 2,
+            "page_size": 8192,
+            "page_count": 1658,
+            "cache_size": -16384,
+            "cipher": "chacha20"
+          },
+          "files": [
+            {
+              "path": "/.opfs-sahpool/.opaque/py3hym4guji",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fywxymqtifg",
+              "bytes": 13586432
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/dm7geqtunov",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/9372ct2qao",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/7f7fnh5ralf",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/2x06he8v70p",
+              "bytes": 4096
+            }
+          ],
+          "bytes": 13606912,
+          "plaintext": [
+            {
+              "path": "/.opfs-sahpool/.opaque/fywxymqtifg",
+              "marker": "NDR0INSQX",
+              "offset": 16220
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fywxymqtifg",
+              "marker": "NDR0BATQX",
+              "offset": 12715
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fywxymqtifg",
+              "marker": "NDR0UPDQX",
+              "offset": 38039
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fywxymqtifg",
+              "marker": "NDR0ONEQX",
+              "offset": 209985
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fywxymqtifg",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fywxymqtifg",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "run": 1,
+          "openEmpty": {
+            "totalMs": 165.9,
+            "initMs": 79.5,
+            "openMs": 68.9
+          },
+          "write20000OneTxMs": 477.2,
+          "write20000By100": {
+            "ms": 3970.2,
+            "commitP50": 18.5,
+            "commitP95": 25.9
+          },
+          "update500OneTxMs": 15.2,
+          "update500EachTx": {
+            "ms": 1000.2,
+            "commitP50": 1.9,
+            "commitP95": 3
+          },
+          "delete500OneTxMs": 24.5,
+          "reopen": {
+            "totalMs": 95.4,
+            "waitFreeMs": 6.9,
+            "attempts": 1,
+            "initMs": 61.1,
+            "openMs": 6.8,
+            "firstGetMs": 5.3,
+            "found": true
+          },
+          "checks": {
+            "before": {
+              "integrity": [
+                "ok"
+              ],
+              "count": 39500,
+              "hash": "7a123db2"
+            },
+            "after": {
+              "integrity": [
+                "ok"
+              ],
+              "count": 39500,
+              "hash": "7a123db2"
+            },
+            "same": true,
+            "integrity": [
+              "ok"
+            ]
+          },
+          "pragmas": {
+            "journal_mode": "delete",
+            "synchronous": 2,
+            "page_size": 8192,
+            "page_count": 1658,
+            "cache_size": -16384,
+            "cipher": "chacha20"
+          },
+          "files": [
+            {
+              "path": "/.opfs-sahpool/.opaque/w187xbj4wwe",
+              "bytes": 13586432
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/sfiic4h084i",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/pra17vx7h2q",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/poypz353tep",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/cd3re1gdd4",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/40tmtlc3epy",
+              "bytes": 4096
+            }
+          ],
+          "bytes": 13606912,
+          "plaintext": [
+            {
+              "path": "/.opfs-sahpool/.opaque/w187xbj4wwe",
+              "marker": "NDR1INSQX",
+              "offset": 16220
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/w187xbj4wwe",
+              "marker": "NDR1BATQX",
+              "offset": 12715
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/w187xbj4wwe",
+              "marker": "NDR1UPDQX",
+              "offset": 38039
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/w187xbj4wwe",
+              "marker": "NDR1ONEQX",
+              "offset": 209985
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/w187xbj4wwe",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/w187xbj4wwe",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "openEmpty": {
+            "totalMs": 112.4,
+            "initMs": 64.7,
+            "openMs": 30.5
+          },
+          "write20000OneTxMs": 649.3,
+          "write20000By100": {
+            "ms": 5502.6,
+            "commitP50": 18.9,
+            "commitP95": 112.2
+          },
+          "update500OneTxMs": 8.2,
+          "update500EachTx": {
+            "ms": 909.8,
+            "commitP50": 1.8,
+            "commitP95": 2.3
+          },
+          "delete500OneTxMs": 22.6,
+          "reopen": {
+            "totalMs": 98.3,
+            "waitFreeMs": 6.1,
+            "attempts": 1,
+            "initMs": 59.4,
+            "openMs": 9,
+            "firstGetMs": 6.4,
+            "found": true
+          },
+          "checks": {
+            "before": {
+              "integrity": [
+                "ok"
+              ],
+              "count": 39500,
+              "hash": "92e2d9b6"
+            },
+            "after": {
+              "integrity": [
+                "ok"
+              ],
+              "count": 39500,
+              "hash": "92e2d9b6"
+            },
+            "same": true,
+            "integrity": [
+              "ok"
+            ]
+          },
+          "pragmas": {
+            "journal_mode": "delete",
+            "synchronous": 2,
+            "page_size": 8192,
+            "page_count": 1658,
+            "cache_size": -16384,
+            "cipher": "chacha20"
+          },
+          "files": [
+            {
+              "path": "/.opfs-sahpool/.opaque/zrxeyxarfo",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/zc19f150t7c",
+              "bytes": 13586432
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/tw5amng1g1",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/k4217vxnos",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/6kil9r0jtdh",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/2vthbr4frqr",
+              "bytes": 4096
+            }
+          ],
+          "bytes": 13606912,
+          "plaintext": [
+            {
+              "path": "/.opfs-sahpool/.opaque/zc19f150t7c",
+              "marker": "NDR2INSQX",
+              "offset": 16220
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/zc19f150t7c",
+              "marker": "NDR2BATQX",
+              "offset": 12715
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/zc19f150t7c",
+              "marker": "NDR2UPDQX",
+              "offset": 38039
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/zc19f150t7c",
+              "marker": "NDR2ONEQX",
+              "offset": 209985
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/zc19f150t7c",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/zc19f150t7c",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        }
+      ]
+    },
+    "crashTerminate": {
+      "mode": "crash-terminate",
+      "keyed": false,
+      "rows": [
+        {
+          "point": "progress:1",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 328,
+              "receivedAt": 329
+            }
+          ],
+          "expect": "before",
+          "found": "before",
+          "pass": true,
+          "asExpected": true,
+          "integrity": [
+            "ok"
+          ],
+          "count": 5000,
+          "longCount": 0,
+          "reopen": {
+            "totalMs": 2119.5,
+            "waitFreeMs": 1960.7,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/ydegqvjsq5j",
+              "bytes": 1254592
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/lgnv50q8sk",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/k6uxllxrzvh",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/jru9cr3d0jp",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/bedv2xln0dl",
+              "bytes": 1724416
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/431limphqkt",
+              "bytes": 4096
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/ydegqvjsq5j",
+              "marker": "NDT0BASEQX",
+              "offset": 8658
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ydegqvjsq5j",
+              "marker": "SQLite format 3",
+              "offset": 885596
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ydegqvjsq5j",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/bedv2xln0dl",
+              "marker": "NDT0BASEQX",
+              "offset": 12752
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/bedv2xln0dl",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/bedv2xln0dl",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/bedv2xln0dl",
+              "marker": "NDT0BASEQX",
+              "offset": 12752
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/bedv2xln0dl",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/bedv2xln0dl",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "progress:3",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 141,
+              "receivedAt": 141
+            },
+            {
+              "event": "progress",
+              "sentAt": 265,
+              "receivedAt": 265
+            },
+            {
+              "event": "progress",
+              "sentAt": 376,
+              "receivedAt": 376
+            }
+          ],
+          "expect": "before",
+          "found": "before",
+          "pass": true,
+          "asExpected": true,
+          "integrity": [
+            "ok"
+          ],
+          "count": 5000,
+          "longCount": 0,
+          "reopen": {
+            "totalMs": 2137.8,
+            "waitFreeMs": 1976.4,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/u9rhfaqemj",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/swwd8g58of",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/rupcdfdq33",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/jk4s5b4m7r",
+              "bytes": 1254592
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/izrhxsl6pnf",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/6u3uoja3p32",
+              "bytes": 1724416
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/jk4s5b4m7r",
+              "marker": "NDT1BASEQX",
+              "offset": 8658
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/jk4s5b4m7r",
+              "marker": "SQLite format 3",
+              "offset": 885596
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/jk4s5b4m7r",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/6u3uoja3p32",
+              "marker": "NDT1BASEQX",
+              "offset": 12752
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/6u3uoja3p32",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/6u3uoja3p32",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/6u3uoja3p32",
+              "marker": "NDT1BASEQX",
+              "offset": 12752
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/6u3uoja3p32",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/6u3uoja3p32",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "progress:6",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 430,
+              "receivedAt": 431
+            },
+            {
+              "event": "progress",
+              "sentAt": 715,
+              "receivedAt": 715
+            },
+            {
+              "event": "progress",
+              "sentAt": 1024,
+              "receivedAt": 1024
+            },
+            {
+              "event": "progress",
+              "sentAt": 1335,
+              "receivedAt": 1335
+            },
+            {
+              "event": "progress",
+              "sentAt": 1744,
+              "receivedAt": 1744
+            },
+            {
+              "event": "progress",
+              "sentAt": 2085,
+              "receivedAt": 2085
+            }
+          ],
+          "expect": "before",
+          "found": "before",
+          "pass": true,
+          "asExpected": true,
+          "integrity": [
+            "ok"
+          ],
+          "count": 5000,
+          "longCount": 0,
+          "reopen": {
+            "totalMs": 2019.8,
+            "waitFreeMs": 1827.2,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/w48p7q4ig6f",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/q2joqt739tp",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/lu7ytmfzrec",
+              "bytes": 1261568
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/kzjxfn1kxma",
+              "bytes": 9613312
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/dq0jggpwo27",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/37tivmudy94",
+              "bytes": 4096
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/lu7ytmfzrec",
+              "marker": "NDT2BASEQX",
+              "offset": 8658
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/lu7ytmfzrec",
+              "marker": "SQLite format 3",
+              "offset": 885596
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/lu7ytmfzrec",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/kzjxfn1kxma",
+              "marker": "NDT2BASEQX",
+              "offset": 12752
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/kzjxfn1kxma",
+              "marker": "NDT2LONGQX",
+              "offset": 38007
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/kzjxfn1kxma",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/kzjxfn1kxma",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/kzjxfn1kxma",
+              "marker": "NDT2BASEQX",
+              "offset": 12752
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/kzjxfn1kxma",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/kzjxfn1kxma",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "progress:10",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 244,
+              "receivedAt": 244
+            },
+            {
+              "event": "progress",
+              "sentAt": 374,
+              "receivedAt": 374
+            },
+            {
+              "event": "progress",
+              "sentAt": 501,
+              "receivedAt": 501
+            },
+            {
+              "event": "progress",
+              "sentAt": 613,
+              "receivedAt": 613
+            },
+            {
+              "event": "progress",
+              "sentAt": 801,
+              "receivedAt": 801
+            },
+            {
+              "event": "progress",
+              "sentAt": 961,
+              "receivedAt": 961
+            },
+            {
+              "event": "progress",
+              "sentAt": 1317,
+              "receivedAt": 1317
+            },
+            {
+              "event": "progress",
+              "sentAt": 1578,
+              "receivedAt": 1578
+            },
+            {
+              "event": "progress",
+              "sentAt": 1794,
+              "receivedAt": 1794
+            },
+            {
+              "event": "progress",
+              "sentAt": 2033,
+              "receivedAt": 2034
+            }
+          ],
+          "expect": "before",
+          "found": "before",
+          "pass": true,
+          "asExpected": true,
+          "integrity": [
+            "ok"
+          ],
+          "count": 5000,
+          "longCount": 0,
+          "reopen": {
+            "totalMs": 1966.2,
+            "waitFreeMs": 1862.1,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/r3s4hn1ngkf",
+              "bytes": 27406336
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/mfjxcuxtk6",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/l007gxz209",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/h1h656jsu6e",
+              "bytes": 1261568
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/28ejcvzmj2d",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/14exotvmx4y",
+              "bytes": 4096
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/r3s4hn1ngkf",
+              "marker": "NDT3BASEQX",
+              "offset": 12752
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/r3s4hn1ngkf",
+              "marker": "NDT3LONGQX",
+              "offset": 38007
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/r3s4hn1ngkf",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/r3s4hn1ngkf",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/h1h656jsu6e",
+              "marker": "NDT3BASEQX",
+              "offset": 8658
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/h1h656jsu6e",
+              "marker": "SQLite format 3",
+              "offset": 885596
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/h1h656jsu6e",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/r3s4hn1ngkf",
+              "marker": "NDT3BASEQX",
+              "offset": 12752
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/r3s4hn1ngkf",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/r3s4hn1ngkf",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "progress:15",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 205,
+              "receivedAt": 205
+            },
+            {
+              "event": "progress",
+              "sentAt": 327,
+              "receivedAt": 327
+            },
+            {
+              "event": "progress",
+              "sentAt": 459,
+              "receivedAt": 459
+            },
+            {
+              "event": "progress",
+              "sentAt": 579,
+              "receivedAt": 580
+            },
+            {
+              "event": "progress",
+              "sentAt": 715,
+              "receivedAt": 715
+            },
+            {
+              "event": "progress",
+              "sentAt": 823,
+              "receivedAt": 823
+            },
+            {
+              "event": "progress",
+              "sentAt": 962,
+              "receivedAt": 962
+            },
+            {
+              "event": "progress",
+              "sentAt": 1133,
+              "receivedAt": 1133
+            },
+            {
+              "event": "progress",
+              "sentAt": 1328,
+              "receivedAt": 1328
+            },
+            {
+              "event": "progress",
+              "sentAt": 1448,
+              "receivedAt": 1448
+            },
+            {
+              "event": "progress",
+              "sentAt": 1590,
+              "receivedAt": 1590
+            },
+            {
+              "event": "progress",
+              "sentAt": 1724,
+              "receivedAt": 1724
+            },
+            {
+              "event": "progress",
+              "sentAt": 1874,
+              "receivedAt": 1874
+            },
+            {
+              "event": "progress",
+              "sentAt": 1987,
+              "receivedAt": 1987
+            },
+            {
+              "event": "progress",
+              "sentAt": 2141,
+              "receivedAt": 2141
+            }
+          ],
+          "expect": "before",
+          "found": "after",
+          "pass": true,
+          "asExpected": false,
+          "integrity": [
+            "ok"
+          ],
+          "count": 205000,
+          "longCount": 203000,
+          "reopen": {
+            "totalMs": 660,
+            "waitFreeMs": 585.5,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/u8i6uhw0ecl",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/tc94bmdq9ul",
+              "bytes": 49242112
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ln2wygoci8",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/jekk7ntfmae",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/2a0b26t0ane",
+              "bytes": 1261568
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/071o1rxa7wn5",
+              "bytes": 4096
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/tc94bmdq9ul",
+              "marker": "NDT4BASEQX",
+              "offset": 12752
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/tc94bmdq9ul",
+              "marker": "NDT4LONGQX",
+              "offset": 38007
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/tc94bmdq9ul",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/tc94bmdq9ul",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/2a0b26t0ane",
+              "marker": "NDT4BASEQX",
+              "offset": 8658
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/2a0b26t0ane",
+              "marker": "SQLite format 3",
+              "offset": 885596
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/2a0b26t0ane",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/tc94bmdq9ul",
+              "marker": "NDT4BASEQX",
+              "offset": 37326
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/tc94bmdq9ul",
+              "marker": "NDT4LONGQX",
+              "offset": 12645
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/tc94bmdq9ul",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/tc94bmdq9ul",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "progress:19",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 139,
+              "receivedAt": 139
+            },
+            {
+              "event": "progress",
+              "sentAt": 257,
+              "receivedAt": 257
+            },
+            {
+              "event": "progress",
+              "sentAt": 365,
+              "receivedAt": 365
+            },
+            {
+              "event": "progress",
+              "sentAt": 466,
+              "receivedAt": 466
+            },
+            {
+              "event": "progress",
+              "sentAt": 596,
+              "receivedAt": 596
+            },
+            {
+              "event": "progress",
+              "sentAt": 714,
+              "receivedAt": 714
+            },
+            {
+              "event": "progress",
+              "sentAt": 855,
+              "receivedAt": 855
+            },
+            {
+              "event": "progress",
+              "sentAt": 986,
+              "receivedAt": 986
+            },
+            {
+              "event": "progress",
+              "sentAt": 1127,
+              "receivedAt": 1127
+            },
+            {
+              "event": "progress",
+              "sentAt": 1245,
+              "receivedAt": 1245
+            },
+            {
+              "event": "progress",
+              "sentAt": 1386,
+              "receivedAt": 1386
+            },
+            {
+              "event": "progress",
+              "sentAt": 1517,
+              "receivedAt": 1518
+            },
+            {
+              "event": "progress",
+              "sentAt": 1654,
+              "receivedAt": 1654
+            },
+            {
+              "event": "progress",
+              "sentAt": 1771,
+              "receivedAt": 1771
+            },
+            {
+              "event": "progress",
+              "sentAt": 1913,
+              "receivedAt": 1913
+            },
+            {
+              "event": "progress",
+              "sentAt": 2055,
+              "receivedAt": 2055
+            },
+            {
+              "event": "progress",
+              "sentAt": 2259,
+              "receivedAt": 2259
+            },
+            {
+              "event": "progress",
+              "sentAt": 2408,
+              "receivedAt": 2409
+            },
+            {
+              "event": "progress",
+              "sentAt": 2576,
+              "receivedAt": 2576
+            }
+          ],
+          "expect": "before",
+          "found": "after",
+          "pass": true,
+          "asExpected": false,
+          "integrity": [
+            "ok"
+          ],
+          "count": 205000,
+          "longCount": 203000,
+          "reopen": {
+            "totalMs": 161,
+            "waitFreeMs": 88.1,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/zykcnmr67st",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/rogx1fmbtjt",
+              "bytes": 1261568
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/qw3yxzphch",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ifqcdf7pmlj",
+              "bytes": 65884160
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ifm3r56zp1c",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/4g6bk4lk9pi",
+              "bytes": 4096
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/rogx1fmbtjt",
+              "marker": "NDT5BASEQX",
+              "offset": 8658
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/rogx1fmbtjt",
+              "marker": "SQLite format 3",
+              "offset": 885596
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/rogx1fmbtjt",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ifqcdf7pmlj",
+              "marker": "NDT5BASEQX",
+              "offset": 12752
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ifqcdf7pmlj",
+              "marker": "NDT5LONGQX",
+              "offset": 38007
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ifqcdf7pmlj",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ifqcdf7pmlj",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/ifqcdf7pmlj",
+              "marker": "NDT5BASEQX",
+              "offset": 37326
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ifqcdf7pmlj",
+              "marker": "NDT5LONGQX",
+              "offset": 12645
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ifqcdf7pmlj",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ifqcdf7pmlj",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "committing",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 160,
+              "receivedAt": 160
+            },
+            {
+              "event": "progress",
+              "sentAt": 272,
+              "receivedAt": 272
+            },
+            {
+              "event": "progress",
+              "sentAt": 377,
+              "receivedAt": 378
+            },
+            {
+              "event": "progress",
+              "sentAt": 475,
+              "receivedAt": 475
+            },
+            {
+              "event": "progress",
+              "sentAt": 605,
+              "receivedAt": 605
+            },
+            {
+              "event": "progress",
+              "sentAt": 735,
+              "receivedAt": 735
+            },
+            {
+              "event": "progress",
+              "sentAt": 913,
+              "receivedAt": 913
+            },
+            {
+              "event": "progress",
+              "sentAt": 1037,
+              "receivedAt": 1037
+            },
+            {
+              "event": "progress",
+              "sentAt": 1173,
+              "receivedAt": 1173
+            },
+            {
+              "event": "progress",
+              "sentAt": 1287,
+              "receivedAt": 1287
+            },
+            {
+              "event": "progress",
+              "sentAt": 1428,
+              "receivedAt": 1428
+            },
+            {
+              "event": "progress",
+              "sentAt": 1574,
+              "receivedAt": 1574
+            },
+            {
+              "event": "progress",
+              "sentAt": 1729,
+              "receivedAt": 1729
+            },
+            {
+              "event": "progress",
+              "sentAt": 1838,
+              "receivedAt": 1838
+            },
+            {
+              "event": "progress",
+              "sentAt": 2012,
+              "receivedAt": 2012
+            },
+            {
+              "event": "progress",
+              "sentAt": 2168,
+              "receivedAt": 2168
+            },
+            {
+              "event": "progress",
+              "sentAt": 2335,
+              "receivedAt": 2335
+            },
+            {
+              "event": "progress",
+              "sentAt": 2470,
+              "receivedAt": 2470
+            },
+            {
+              "event": "progress",
+              "sentAt": 2623,
+              "receivedAt": 2623
+            },
+            {
+              "event": "progress",
+              "sentAt": 2759,
+              "receivedAt": 2759
+            },
+            {
+              "event": "committing",
+              "sentAt": 2759,
+              "receivedAt": 2759
+            }
+          ],
+          "expect": "either",
+          "found": "after",
+          "pass": true,
+          "asExpected": true,
+          "integrity": [
+            "ok"
+          ],
+          "count": 205000,
+          "longCount": 203000,
+          "reopen": {
+            "totalMs": 72.6,
+            "waitFreeMs": 4.1,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/zs36nq27am",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/yen24ep9nel",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ue3lfljcmp",
+              "bytes": 1261568
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/8oell7nas0g",
+              "bytes": 69677056
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/5ziru4po8va",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/3tqnnzroa52",
+              "bytes": 4096
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/8oell7nas0g",
+              "marker": "NDT6BASEQX",
+              "offset": 37326
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/8oell7nas0g",
+              "marker": "NDT6LONGQX",
+              "offset": 12645
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/8oell7nas0g",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/8oell7nas0g",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/8oell7nas0g",
+              "marker": "NDT6BASEQX",
+              "offset": 37326
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/8oell7nas0g",
+              "marker": "NDT6LONGQX",
+              "offset": 12645
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/8oell7nas0g",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/8oell7nas0g",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "committed",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 141,
+              "receivedAt": 141
+            },
+            {
+              "event": "progress",
+              "sentAt": 254,
+              "receivedAt": 254
+            },
+            {
+              "event": "progress",
+              "sentAt": 355,
+              "receivedAt": 356
+            },
+            {
+              "event": "progress",
+              "sentAt": 451,
+              "receivedAt": 451
+            },
+            {
+              "event": "progress",
+              "sentAt": 572,
+              "receivedAt": 572
+            },
+            {
+              "event": "progress",
+              "sentAt": 689,
+              "receivedAt": 689
+            },
+            {
+              "event": "progress",
+              "sentAt": 824,
+              "receivedAt": 824
+            },
+            {
+              "event": "progress",
+              "sentAt": 964,
+              "receivedAt": 964
+            },
+            {
+              "event": "progress",
+              "sentAt": 1098,
+              "receivedAt": 1098
+            },
+            {
+              "event": "progress",
+              "sentAt": 1212,
+              "receivedAt": 1212
+            },
+            {
+              "event": "progress",
+              "sentAt": 1347,
+              "receivedAt": 1347
+            },
+            {
+              "event": "progress",
+              "sentAt": 1476,
+              "receivedAt": 1476
+            },
+            {
+              "event": "progress",
+              "sentAt": 1609,
+              "receivedAt": 1609
+            },
+            {
+              "event": "progress",
+              "sentAt": 1727,
+              "receivedAt": 1727
+            },
+            {
+              "event": "progress",
+              "sentAt": 1911,
+              "receivedAt": 1911
+            },
+            {
+              "event": "progress",
+              "sentAt": 2076,
+              "receivedAt": 2076
+            },
+            {
+              "event": "progress",
+              "sentAt": 2217,
+              "receivedAt": 2217
+            },
+            {
+              "event": "progress",
+              "sentAt": 2346,
+              "receivedAt": 2346
+            },
+            {
+              "event": "progress",
+              "sentAt": 2484,
+              "receivedAt": 2484
+            },
+            {
+              "event": "progress",
+              "sentAt": 2614,
+              "receivedAt": 2615
+            },
+            {
+              "event": "committing",
+              "sentAt": 2614,
+              "receivedAt": 2615
+            },
+            {
+              "event": "committed",
+              "sentAt": 2655,
+              "receivedAt": 2655
+            }
+          ],
+          "expect": "after",
+          "found": "after",
+          "pass": true,
+          "asExpected": true,
+          "integrity": [
+            "ok"
+          ],
+          "count": 205000,
+          "longCount": 203000,
+          "reopen": {
+            "totalMs": 70.2,
+            "waitFreeMs": 3.8,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/yf799sbh3w",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/t0puqjqi8lc",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/pxd0cu3mq1",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fcrsdf36qe4",
+              "bytes": 69677056
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/doqgzj2h3yq",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/4z1hjh3mccx",
+              "bytes": 4096
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/fcrsdf36qe4",
+              "marker": "NDT7BASEQX",
+              "offset": 37326
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fcrsdf36qe4",
+              "marker": "NDT7LONGQX",
+              "offset": 12645
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fcrsdf36qe4",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fcrsdf36qe4",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/fcrsdf36qe4",
+              "marker": "NDT7BASEQX",
+              "offset": 37326
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fcrsdf36qe4",
+              "marker": "NDT7LONGQX",
+              "offset": 12645
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fcrsdf36qe4",
+              "marker": "SQLite format 3",
+              "offset": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fcrsdf36qe4",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        }
+      ]
+    },
+    "kill": [
+      {
+        "point": "progress:2",
+        "killedAfter": "progress 20000",
+        "eventsSeen": [
+          "progress 10000",
+          "progress 20000"
+        ],
+        "msToKill": 1490,
+        "leftovers": 0,
+        "mode": "kill-check",
+        "keyed": false,
+        "expect": "before",
+        "found": "before",
+        "pass": true,
+        "asExpected": true,
+        "integrity": [
+          "ok"
+        ],
+        "count": 5000,
+        "longCount": 0,
+        "reopen": {
+          "totalMs": 112.1,
+          "waitFreeMs": 6.1,
+          "attempts": 1,
+          "errors": []
+        },
+        "filesBefore": [
+          {
+            "path": "/.opfs-sahpool/.opaque/zrze9y13eid",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/yt91c6s55do",
+            "bytes": 1254592
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/ty7liyjg2yp",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/taaqnigch",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/sbc01ar81v",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/073osnq61yoh",
+            "bytes": 1724416
+          }
+        ],
+        "hotJournal": [
+          {
+            "path": "/.opfs-sahpool/.opaque/yt91c6s55do",
+            "marker": "NDKBASEQX",
+            "offset": 8467
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/yt91c6s55do",
+            "marker": "SQLite format 3",
+            "offset": 885596
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/yt91c6s55do",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/073osnq61yoh",
+            "marker": "NDKBASEQX",
+            "offset": 12553
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/073osnq61yoh",
+            "marker": "SQLite format 3",
+            "offset": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/073osnq61yoh",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ],
+        "residue": [
+          {
+            "path": "/.opfs-sahpool/.opaque/yt91c6s55do",
+            "marker": "NDKBASEQX",
+            "offset": 8467
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/yt91c6s55do",
+            "marker": "SQLite format 3",
+            "offset": 885596
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/yt91c6s55do",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/073osnq61yoh",
+            "marker": "NDKBASEQX",
+            "offset": 12553
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/073osnq61yoh",
+            "marker": "SQLite format 3",
+            "offset": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/073osnq61yoh",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "point": "progress:12",
+        "killedAfter": "progress 120000",
+        "eventsSeen": [
+          "progress 10000",
+          "progress 20000",
+          "progress 30000",
+          "progress 40000",
+          "progress 50000",
+          "progress 60000",
+          "progress 70000",
+          "progress 80000",
+          "progress 90000",
+          "progress 100000",
+          "progress 110000",
+          "progress 120000"
+        ],
+        "msToKill": 3614,
+        "leftovers": 0,
+        "mode": "kill-check",
+        "keyed": false,
+        "expect": "before",
+        "found": "before",
+        "pass": true,
+        "asExpected": true,
+        "integrity": [
+          "ok"
+        ],
+        "count": 5000,
+        "longCount": 0,
+        "reopen": {
+          "totalMs": 176.7,
+          "waitFreeMs": 8.7,
+          "attempts": 1,
+          "errors": []
+        },
+        "filesBefore": [
+          {
+            "path": "/.opfs-sahpool/.opaque/yg7fxitwtvj",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/g873jn90ktd",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/910p11rmoid",
+            "bytes": 1261568
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/5rjavypr9i",
+            "bytes": 36319232
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/4dwtnwb67iu",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/0xu74ngwl7k",
+            "bytes": 4096
+          }
+        ],
+        "hotJournal": [
+          {
+            "path": "/.opfs-sahpool/.opaque/910p11rmoid",
+            "marker": "NDKBASEQX",
+            "offset": 8467
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/910p11rmoid",
+            "marker": "SQLite format 3",
+            "offset": 885596
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/910p11rmoid",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/5rjavypr9i",
+            "marker": "NDKBASEQX",
+            "offset": 12553
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/5rjavypr9i",
+            "marker": "NDKLONGQX",
+            "offset": 38039
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/5rjavypr9i",
+            "marker": "SQLite format 3",
+            "offset": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/5rjavypr9i",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ],
+        "residue": [
+          {
+            "path": "/.opfs-sahpool/.opaque/5rjavypr9i",
+            "marker": "NDKBASEQX",
+            "offset": 12553
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/5rjavypr9i",
+            "marker": "SQLite format 3",
+            "offset": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/5rjavypr9i",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "point": "committed",
+        "killedAfter": "committed",
+        "eventsSeen": [
+          "progress 10000",
+          "progress 20000",
+          "progress 30000",
+          "progress 40000",
+          "progress 50000",
+          "progress 60000",
+          "progress 70000",
+          "progress 80000",
+          "progress 90000",
+          "progress 100000",
+          "progress 110000",
+          "progress 120000",
+          "progress 130000",
+          "progress 140000",
+          "progress 150000",
+          "progress 160000",
+          "progress 170000",
+          "progress 180000",
+          "progress 190000",
+          "progress 200000",
+          "committing",
+          "committed"
+        ],
+        "msToKill": 7911,
+        "leftovers": 0,
+        "mode": "kill-check",
+        "keyed": false,
+        "expect": "after",
+        "found": "after",
+        "pass": true,
+        "asExpected": true,
+        "integrity": [
+          "ok"
+        ],
+        "count": 205000,
+        "longCount": 203000,
+        "reopen": {
+          "totalMs": 152.7,
+          "waitFreeMs": 8.2,
+          "attempts": 1,
+          "errors": []
+        },
+        "filesBefore": [
+          {
+            "path": "/.opfs-sahpool/.opaque/z0ow4fgkpc8",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kemwvrlrxsn",
+            "bytes": 69283840
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/8sgse8f1ifa",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/6ljphhj5an",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/2vz6kqn3yn",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/0q9wcjpv9r8p",
+            "bytes": 4096
+          }
+        ],
+        "hotJournal": [
+          {
+            "path": "/.opfs-sahpool/.opaque/kemwvrlrxsn",
+            "marker": "NDKBASEQX",
+            "offset": 37135
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kemwvrlrxsn",
+            "marker": "NDKLONGQX",
+            "offset": 12679
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kemwvrlrxsn",
+            "marker": "SQLite format 3",
+            "offset": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kemwvrlrxsn",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ],
+        "residue": [
+          {
+            "path": "/.opfs-sahpool/.opaque/kemwvrlrxsn",
+            "marker": "NDKBASEQX",
+            "offset": 37135
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kemwvrlrxsn",
+            "marker": "NDKLONGQX",
+            "offset": 12679
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kemwvrlrxsn",
+            "marker": "SQLite format 3",
+            "offset": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kemwvrlrxsn",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "point": "progress:2",
+        "killedAfter": "progress 20000",
+        "eventsSeen": [
+          "progress 10000",
+          "progress 20000"
+        ],
+        "msToKill": 1584,
+        "leftovers": 0,
+        "mode": "kill-check",
+        "keyed": false,
+        "expect": "before",
+        "found": "before",
+        "pass": true,
+        "asExpected": true,
+        "integrity": [
+          "ok"
+        ],
+        "count": 5000,
+        "longCount": 0,
+        "reopen": {
+          "totalMs": 103.2,
+          "waitFreeMs": 7.7,
+          "attempts": 1,
+          "errors": []
+        },
+        "filesBefore": [
+          {
+            "path": "/.opfs-sahpool/.opaque/vd2p6gtapc9",
+            "bytes": 1254592
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/ri9aruz6a1q",
+            "bytes": 1724416
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/npp6z1hof09",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/c7bmdx9opm",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/1ojt9mv5ol6",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/16xkp4fu7ox",
+            "bytes": 4096
+          }
+        ],
+        "hotJournal": [
+          {
+            "path": "/.opfs-sahpool/.opaque/vd2p6gtapc9",
+            "marker": "NDKBASEQX",
+            "offset": 8467
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/vd2p6gtapc9",
+            "marker": "SQLite format 3",
+            "offset": 885596
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/vd2p6gtapc9",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/ri9aruz6a1q",
+            "marker": "NDKBASEQX",
+            "offset": 12553
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/ri9aruz6a1q",
+            "marker": "SQLite format 3",
+            "offset": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/ri9aruz6a1q",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ],
+        "residue": [
+          {
+            "path": "/.opfs-sahpool/.opaque/vd2p6gtapc9",
+            "marker": "NDKBASEQX",
+            "offset": 8467
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/vd2p6gtapc9",
+            "marker": "SQLite format 3",
+            "offset": 885596
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/vd2p6gtapc9",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/ri9aruz6a1q",
+            "marker": "NDKBASEQX",
+            "offset": 12553
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/ri9aruz6a1q",
+            "marker": "SQLite format 3",
+            "offset": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/ri9aruz6a1q",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "point": "progress:12",
+        "killedAfter": "progress 120000",
+        "eventsSeen": [
+          "progress 10000",
+          "progress 20000",
+          "progress 30000",
+          "progress 40000",
+          "progress 50000",
+          "progress 60000",
+          "progress 70000",
+          "progress 80000",
+          "progress 90000",
+          "progress 100000",
+          "progress 110000",
+          "progress 120000"
+        ],
+        "msToKill": 3253,
+        "leftovers": 0,
+        "mode": "kill-check",
+        "keyed": false,
+        "expect": "before",
+        "found": "before",
+        "pass": true,
+        "asExpected": true,
+        "integrity": [
+          "ok"
+        ],
+        "count": 5000,
+        "longCount": 0,
+        "reopen": {
+          "totalMs": 121.7,
+          "waitFreeMs": 8,
+          "attempts": 1,
+          "errors": []
+        },
+        "filesBefore": [
+          {
+            "path": "/.opfs-sahpool/.opaque/wm8e5ewrypg",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/nig56ohp9q",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/i5dq3csu1v",
+            "bytes": 1261568
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/2dhemvoskqj",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/1fjpidwzdx8",
+            "bytes": 36564992
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/19tvxtwb0hi",
+            "bytes": 4096
+          }
+        ],
+        "hotJournal": [
+          {
+            "path": "/.opfs-sahpool/.opaque/i5dq3csu1v",
+            "marker": "NDKBASEQX",
+            "offset": 8467
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/i5dq3csu1v",
+            "marker": "SQLite format 3",
+            "offset": 885596
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/i5dq3csu1v",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/1fjpidwzdx8",
+            "marker": "NDKBASEQX",
+            "offset": 12553
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/1fjpidwzdx8",
+            "marker": "NDKLONGQX",
+            "offset": 38039
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/1fjpidwzdx8",
+            "marker": "SQLite format 3",
+            "offset": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/1fjpidwzdx8",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ],
+        "residue": [
+          {
+            "path": "/.opfs-sahpool/.opaque/1fjpidwzdx8",
+            "marker": "NDKBASEQX",
+            "offset": 12553
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/1fjpidwzdx8",
+            "marker": "SQLite format 3",
+            "offset": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/1fjpidwzdx8",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "point": "committed",
+        "killedAfter": "committed",
+        "eventsSeen": [
+          "progress 10000",
+          "progress 20000",
+          "progress 30000",
+          "progress 40000",
+          "progress 50000",
+          "progress 60000",
+          "progress 70000",
+          "progress 80000",
+          "progress 90000",
+          "progress 100000",
+          "progress 110000",
+          "progress 120000",
+          "progress 130000",
+          "progress 140000",
+          "progress 150000",
+          "progress 160000",
+          "progress 170000",
+          "progress 180000",
+          "progress 190000",
+          "progress 200000",
+          "committing",
+          "committed"
+        ],
+        "msToKill": 6129,
+        "leftovers": 0,
+        "mode": "kill-check",
+        "keyed": false,
+        "expect": "after",
+        "found": "after",
+        "pass": true,
+        "asExpected": true,
+        "integrity": [
+          "ok"
+        ],
+        "count": 205000,
+        "longCount": 203000,
+        "reopen": {
+          "totalMs": 126.8,
+          "waitFreeMs": 7.7,
+          "attempts": 1,
+          "errors": []
+        },
+        "filesBefore": [
+          {
+            "path": "/.opfs-sahpool/.opaque/xucrp21y85",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/oqmize3fzz",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/nyb19vkcvu",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kvxjjp8cw",
+            "bytes": 69283840
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/3hxj89irhqw",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/2pu75lkd0pf",
+            "bytes": 4096
+          }
+        ],
+        "hotJournal": [
+          {
+            "path": "/.opfs-sahpool/.opaque/kvxjjp8cw",
+            "marker": "NDKBASEQX",
+            "offset": 37135
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kvxjjp8cw",
+            "marker": "NDKLONGQX",
+            "offset": 12679
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kvxjjp8cw",
+            "marker": "SQLite format 3",
+            "offset": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kvxjjp8cw",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ],
+        "residue": [
+          {
+            "path": "/.opfs-sahpool/.opaque/kvxjjp8cw",
+            "marker": "NDKBASEQX",
+            "offset": 37135
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kvxjjp8cw",
+            "marker": "NDKLONGQX",
+            "offset": 12679
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kvxjjp8cw",
+            "marker": "SQLite format 3",
+            "offset": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kvxjjp8cw",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ]
+      }
+    ]
+  },
+  "key": {
+    "measure": {
+      "mode": "measure",
+      "keyed": true,
+      "version": "",
+      "rows": [
+        {
+          "run": 0,
+          "openEmpty": {
+            "totalMs": 217.5,
+            "initMs": 155.2,
+            "openMs": 45.2
+          },
+          "write20000OneTxMs": 526.1,
+          "write20000By100": {
+            "ms": 4938.6,
+            "commitP50": 26.9,
+            "commitP95": 31.3
+          },
+          "update500OneTxMs": 9.5,
+          "update500EachTx": {
+            "ms": 1080.6,
+            "commitP50": 2.1,
+            "commitP95": 2.9
+          },
+          "delete500OneTxMs": 53.7,
+          "reopen": {
+            "totalMs": 97.2,
+            "waitFreeMs": 6.4,
+            "attempts": 1,
+            "initMs": 63.4,
+            "openMs": 7.7,
+            "firstGetMs": 5.3,
+            "found": true
+          },
+          "checks": {
+            "before": {
+              "integrity": [
+                "ok"
+              ],
+              "count": 39500,
+              "hash": "4aea179e"
+            },
+            "after": {
+              "integrity": [
+                "ok"
+              ],
+              "count": 39500,
+              "hash": "4aea179e"
+            },
+            "same": true,
+            "integrity": [
+              "ok"
+            ]
+          },
+          "pragmas": {
+            "journal_mode": "delete",
+            "synchronous": 2,
+            "page_size": 8192,
+            "page_count": 1648,
+            "cache_size": -16384,
+            "cipher": "chacha20"
+          },
+          "files": [
+            {
+              "path": "/.opfs-sahpool/.opaque/v14pqh2rny",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/pssjujmtqo8",
+              "bytes": 13504512
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/gwx7rgbgnj",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/9u5u35bricb",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/59ev6cjf2pa",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/1f26qfyc3p1",
+              "bytes": 4096
+            }
+          ],
+          "bytes": 13524992,
+          "plaintext": [
+            {
+              "path": "/.opfs-sahpool/.opaque/pssjujmtqo8",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "run": 1,
+          "openEmpty": {
+            "totalMs": 152.5,
+            "initMs": 88.1,
+            "openMs": 48.4
+          },
+          "write20000OneTxMs": 396.4,
+          "write20000By100": {
+            "ms": 5630.9,
+            "commitP50": 27.3,
+            "commitP95": 66.5
+          },
+          "update500OneTxMs": 12.7,
+          "update500EachTx": {
+            "ms": 871,
+            "commitP50": 1.7,
+            "commitP95": 2.1
+          },
+          "delete500OneTxMs": 34.7,
+          "reopen": {
+            "totalMs": 70.6,
+            "waitFreeMs": 4.6,
+            "attempts": 1,
+            "initMs": 36.9,
+            "openMs": 10.3,
+            "firstGetMs": 4.5,
+            "found": true
+          },
+          "checks": {
+            "before": {
+              "integrity": [
+                "ok"
+              ],
+              "count": 39500,
+              "hash": "7a123db2"
+            },
+            "after": {
+              "integrity": [
+                "ok"
+              ],
+              "count": 39500,
+              "hash": "7a123db2"
+            },
+            "same": true,
+            "integrity": [
+              "ok"
+            ]
+          },
+          "pragmas": {
+            "journal_mode": "delete",
+            "synchronous": 2,
+            "page_size": 8192,
+            "page_count": 1648,
+            "cache_size": -16384,
+            "cipher": "chacha20"
+          },
+          "files": [
+            {
+              "path": "/.opfs-sahpool/.opaque/nu5m382jvan",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/gbk14l2b2k9",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fspfjf3otj9",
+              "bytes": 13504512
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/eh1ki3ok2u9",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/crmb5qjjcs8",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/64dkp8zi1sy",
+              "bytes": 4096
+            }
+          ],
+          "bytes": 13524992,
+          "plaintext": [
+            {
+              "path": "/.opfs-sahpool/.opaque/fspfjf3otj9",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "openEmpty": {
+            "totalMs": 171.5,
+            "initMs": 80.5,
+            "openMs": 74.3
+          },
+          "write20000OneTxMs": 993.7,
+          "write20000By100": {
+            "ms": 6158.5,
+            "commitP50": 30.5,
+            "commitP95": 47.9
+          },
+          "update500OneTxMs": 12.1,
+          "update500EachTx": {
+            "ms": 1049,
+            "commitP50": 2,
+            "commitP95": 2.7
+          },
+          "delete500OneTxMs": 32,
+          "reopen": {
+            "totalMs": 86.3,
+            "waitFreeMs": 6.1,
+            "attempts": 1,
+            "initMs": 47.3,
+            "openMs": 10.9,
+            "firstGetMs": 5.6,
+            "found": true
+          },
+          "checks": {
+            "before": {
+              "integrity": [
+                "ok"
+              ],
+              "count": 39500,
+              "hash": "92e2d9b6"
+            },
+            "after": {
+              "integrity": [
+                "ok"
+              ],
+              "count": 39500,
+              "hash": "92e2d9b6"
+            },
+            "same": true,
+            "integrity": [
+              "ok"
+            ]
+          },
+          "pragmas": {
+            "journal_mode": "delete",
+            "synchronous": 2,
+            "page_size": 8192,
+            "page_count": 1648,
+            "cache_size": -16384,
+            "cipher": "chacha20"
+          },
+          "files": [
+            {
+              "path": "/.opfs-sahpool/.opaque/z32r40hsw3g",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/wt0vbq0xsk",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/tnadotdrc2",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/d2z0ebwgkfo",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/8der82itjh6",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/4a848451rka",
+              "bytes": 13504512
+            }
+          ],
+          "bytes": 13524992,
+          "plaintext": [
+            {
+              "path": "/.opfs-sahpool/.opaque/4a848451rka",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        }
+      ]
+    },
+    "crashTerminate": {
+      "mode": "crash-terminate",
+      "keyed": true,
+      "rows": [
+        {
+          "point": "progress:1",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 157,
+              "receivedAt": 157
+            }
+          ],
+          "expect": "before",
+          "found": "before",
+          "pass": true,
+          "asExpected": true,
+          "integrity": [
+            "ok"
+          ],
+          "count": 5000,
+          "longCount": 0,
+          "reopen": {
+            "totalMs": 2209.6,
+            "waitFreeMs": 1956.7,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/vla7v4zdwxo",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/r24aot9zvs8",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/pb5qyim9sar",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/kn7a2c0wv5",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/deqhiwwoyl",
+              "bytes": 1262792
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/cp36tqo9syb",
+              "bytes": 1732608
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/deqhiwwoyl",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/cp36tqo9syb",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/cp36tqo9syb",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "progress:3",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 161,
+              "receivedAt": 161
+            },
+            {
+              "event": "progress",
+              "sentAt": 272,
+              "receivedAt": 272
+            },
+            {
+              "event": "progress",
+              "sentAt": 377,
+              "receivedAt": 377
+            }
+          ],
+          "expect": "before",
+          "found": "before",
+          "pass": true,
+          "asExpected": true,
+          "integrity": [
+            "ok"
+          ],
+          "count": 5000,
+          "longCount": 0,
+          "reopen": {
+            "totalMs": 2089.4,
+            "waitFreeMs": 1952.2,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/yqm4cnef8n",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/t0cdulsg9d",
+              "bytes": 1262792
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/locrprrudf",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/io4kvnso4ze",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/inqqypjcsrl",
+              "bytes": 1732608
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ba1ce11nlxc",
+              "bytes": 4096
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/t0cdulsg9d",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/inqqypjcsrl",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/inqqypjcsrl",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "progress:6",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 149,
+              "receivedAt": 149
+            },
+            {
+              "event": "progress",
+              "sentAt": 273,
+              "receivedAt": 273
+            },
+            {
+              "event": "progress",
+              "sentAt": 370,
+              "receivedAt": 370
+            },
+            {
+              "event": "progress",
+              "sentAt": 524,
+              "receivedAt": 524
+            },
+            {
+              "event": "progress",
+              "sentAt": 656,
+              "receivedAt": 656
+            },
+            {
+              "event": "progress",
+              "sentAt": 776,
+              "receivedAt": 777
+            }
+          ],
+          "expect": "before",
+          "found": "before",
+          "pass": true,
+          "asExpected": true,
+          "integrity": [
+            "ok"
+          ],
+          "count": 5000,
+          "longCount": 0,
+          "reopen": {
+            "totalMs": 295.7,
+            "waitFreeMs": 18.3,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/xvz7aeusus",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/xhc8n2bp6gc",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/hgc2rutt0hk",
+              "bytes": 1269760
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/h9gnm2darco",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/g1bfp3nj6os",
+              "bytes": 10055680
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/387tdv0n002",
+              "bytes": 4096
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/hgc2rutt0hk",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/g1bfp3nj6os",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/g1bfp3nj6os",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "progress:10",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 579,
+              "receivedAt": 579
+            },
+            {
+              "event": "progress",
+              "sentAt": 997,
+              "receivedAt": 998
+            },
+            {
+              "event": "progress",
+              "sentAt": 1308,
+              "receivedAt": 1308
+            },
+            {
+              "event": "progress",
+              "sentAt": 1672,
+              "receivedAt": 1672
+            },
+            {
+              "event": "progress",
+              "sentAt": 2335,
+              "receivedAt": 2335
+            },
+            {
+              "event": "progress",
+              "sentAt": 2941,
+              "receivedAt": 2941
+            },
+            {
+              "event": "progress",
+              "sentAt": 3437,
+              "receivedAt": 3438
+            },
+            {
+              "event": "progress",
+              "sentAt": 4092,
+              "receivedAt": 4092
+            },
+            {
+              "event": "progress",
+              "sentAt": 4891,
+              "receivedAt": 4891
+            },
+            {
+              "event": "progress",
+              "sentAt": 5346,
+              "receivedAt": 5346
+            }
+          ],
+          "expect": "before",
+          "found": "before",
+          "pass": true,
+          "asExpected": true,
+          "integrity": [
+            "ok"
+          ],
+          "count": 5000,
+          "longCount": 0,
+          "reopen": {
+            "totalMs": 451.7,
+            "waitFreeMs": 42.9,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/s6negwkj1l9",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/r7jilsg0s6",
+              "bytes": 1269760
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/fk2cifsfs7p",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/cxz1geeyhxh",
+              "bytes": 28192768
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ba9shm86cf",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/0263cw21yk7e",
+              "bytes": 4096
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/r7jilsg0s6",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/cxz1geeyhxh",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/cxz1geeyhxh",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "progress:15",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 551,
+              "receivedAt": 551
+            },
+            {
+              "event": "progress",
+              "sentAt": 1061,
+              "receivedAt": 1062
+            },
+            {
+              "event": "progress",
+              "sentAt": 1412,
+              "receivedAt": 1413
+            },
+            {
+              "event": "progress",
+              "sentAt": 1843,
+              "receivedAt": 1843
+            },
+            {
+              "event": "progress",
+              "sentAt": 2397,
+              "receivedAt": 2397
+            },
+            {
+              "event": "progress",
+              "sentAt": 2801,
+              "receivedAt": 2801
+            },
+            {
+              "event": "progress",
+              "sentAt": 3189,
+              "receivedAt": 3190
+            },
+            {
+              "event": "progress",
+              "sentAt": 3540,
+              "receivedAt": 3540
+            },
+            {
+              "event": "progress",
+              "sentAt": 3930,
+              "receivedAt": 3930
+            },
+            {
+              "event": "progress",
+              "sentAt": 4239,
+              "receivedAt": 4239
+            },
+            {
+              "event": "progress",
+              "sentAt": 4651,
+              "receivedAt": 4651
+            },
+            {
+              "event": "progress",
+              "sentAt": 4954,
+              "receivedAt": 4954
+            },
+            {
+              "event": "progress",
+              "sentAt": 5243,
+              "receivedAt": 5243
+            },
+            {
+              "event": "progress",
+              "sentAt": 5569,
+              "receivedAt": 5569
+            },
+            {
+              "event": "progress",
+              "sentAt": 5999,
+              "receivedAt": 5999
+            }
+          ],
+          "expect": "before",
+          "found": "before",
+          "pass": true,
+          "asExpected": true,
+          "integrity": [
+            "ok"
+          ],
+          "count": 5000,
+          "longCount": 0,
+          "reopen": {
+            "totalMs": 344.5,
+            "waitFreeMs": 15,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/ytdcubqyca9",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/qx2ovlrwn9e",
+              "bytes": 1269760
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ik35zr0h0y",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/d8358xmrn7q",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/56j4kt18sd3",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/4ma3h5t6fee",
+              "bytes": 49868800
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/qx2ovlrwn9e",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/4ma3h5t6fee",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/4ma3h5t6fee",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "progress:19",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 356,
+              "receivedAt": 356
+            },
+            {
+              "event": "progress",
+              "sentAt": 695,
+              "receivedAt": 695
+            },
+            {
+              "event": "progress",
+              "sentAt": 989,
+              "receivedAt": 989
+            },
+            {
+              "event": "progress",
+              "sentAt": 1317,
+              "receivedAt": 1317
+            },
+            {
+              "event": "progress",
+              "sentAt": 1656,
+              "receivedAt": 1656
+            },
+            {
+              "event": "progress",
+              "sentAt": 1985,
+              "receivedAt": 1985
+            },
+            {
+              "event": "progress",
+              "sentAt": 2311,
+              "receivedAt": 2311
+            },
+            {
+              "event": "progress",
+              "sentAt": 2653,
+              "receivedAt": 2653
+            },
+            {
+              "event": "progress",
+              "sentAt": 3018,
+              "receivedAt": 3018
+            },
+            {
+              "event": "progress",
+              "sentAt": 3289,
+              "receivedAt": 3289
+            },
+            {
+              "event": "progress",
+              "sentAt": 3550,
+              "receivedAt": 3551
+            },
+            {
+              "event": "progress",
+              "sentAt": 3836,
+              "receivedAt": 3836
+            },
+            {
+              "event": "progress",
+              "sentAt": 4120,
+              "receivedAt": 4120
+            },
+            {
+              "event": "progress",
+              "sentAt": 4405,
+              "receivedAt": 4405
+            },
+            {
+              "event": "progress",
+              "sentAt": 4769,
+              "receivedAt": 4769
+            },
+            {
+              "event": "progress",
+              "sentAt": 5139,
+              "receivedAt": 5139
+            },
+            {
+              "event": "progress",
+              "sentAt": 5501,
+              "receivedAt": 5501
+            },
+            {
+              "event": "progress",
+              "sentAt": 5865,
+              "receivedAt": 5865
+            },
+            {
+              "event": "progress",
+              "sentAt": 6150,
+              "receivedAt": 6150
+            }
+          ],
+          "expect": "before",
+          "found": "after",
+          "pass": true,
+          "asExpected": false,
+          "integrity": [
+            "ok"
+          ],
+          "count": 205000,
+          "longCount": 203000,
+          "reopen": {
+            "totalMs": 110.9,
+            "waitFreeMs": 18.2,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/pf54kaudmbl",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/klj2zu9r6qs",
+              "bytes": 1269760
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/c572f2vzbmf",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/afsntika7z",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/5ednfnivhds",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/4riahcvoxst",
+              "bytes": 66891776
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/4riahcvoxst",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/4riahcvoxst",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "committing",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 156,
+              "receivedAt": 156
+            },
+            {
+              "event": "progress",
+              "sentAt": 330,
+              "receivedAt": 330
+            },
+            {
+              "event": "progress",
+              "sentAt": 472,
+              "receivedAt": 473
+            },
+            {
+              "event": "progress",
+              "sentAt": 627,
+              "receivedAt": 627
+            },
+            {
+              "event": "progress",
+              "sentAt": 827,
+              "receivedAt": 827
+            },
+            {
+              "event": "progress",
+              "sentAt": 969,
+              "receivedAt": 969
+            },
+            {
+              "event": "progress",
+              "sentAt": 1123,
+              "receivedAt": 1123
+            },
+            {
+              "event": "progress",
+              "sentAt": 1289,
+              "receivedAt": 1289
+            },
+            {
+              "event": "progress",
+              "sentAt": 1462,
+              "receivedAt": 1462
+            },
+            {
+              "event": "progress",
+              "sentAt": 1603,
+              "receivedAt": 1603
+            },
+            {
+              "event": "progress",
+              "sentAt": 1774,
+              "receivedAt": 1774
+            },
+            {
+              "event": "progress",
+              "sentAt": 1925,
+              "receivedAt": 1925
+            },
+            {
+              "event": "progress",
+              "sentAt": 2084,
+              "receivedAt": 2084
+            },
+            {
+              "event": "progress",
+              "sentAt": 2221,
+              "receivedAt": 2221
+            },
+            {
+              "event": "progress",
+              "sentAt": 2421,
+              "receivedAt": 2422
+            },
+            {
+              "event": "progress",
+              "sentAt": 2679,
+              "receivedAt": 2679
+            },
+            {
+              "event": "progress",
+              "sentAt": 2920,
+              "receivedAt": 2920
+            },
+            {
+              "event": "progress",
+              "sentAt": 3145,
+              "receivedAt": 3145
+            },
+            {
+              "event": "progress",
+              "sentAt": 3313,
+              "receivedAt": 3313
+            },
+            {
+              "event": "progress",
+              "sentAt": 3501,
+              "receivedAt": 3501
+            },
+            {
+              "event": "committing",
+              "sentAt": 3501,
+              "receivedAt": 3501
+            }
+          ],
+          "expect": "either",
+          "found": "after",
+          "pass": true,
+          "asExpected": true,
+          "integrity": [
+            "ok"
+          ],
+          "count": 205000,
+          "longCount": 203000,
+          "reopen": {
+            "totalMs": 81.2,
+            "waitFreeMs": 4.5,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/ssf4kqp40d",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/qabfy6qdjb",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/nmr8r5rmmx7",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/mjosl4lqio",
+              "bytes": 1269760
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/jtad6uxsoxi",
+              "bytes": 69857280
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/ilpb1k5onfj",
+              "bytes": 4096
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/jtad6uxsoxi",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/jtad6uxsoxi",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        },
+        {
+          "point": "committed",
+          "timeline": [
+            {
+              "event": "progress",
+              "sentAt": 159,
+              "receivedAt": 159
+            },
+            {
+              "event": "progress",
+              "sentAt": 364,
+              "receivedAt": 364
+            },
+            {
+              "event": "progress",
+              "sentAt": 551,
+              "receivedAt": 551
+            },
+            {
+              "event": "progress",
+              "sentAt": 745,
+              "receivedAt": 745
+            },
+            {
+              "event": "progress",
+              "sentAt": 978,
+              "receivedAt": 978
+            },
+            {
+              "event": "progress",
+              "sentAt": 1180,
+              "receivedAt": 1180
+            },
+            {
+              "event": "progress",
+              "sentAt": 1403,
+              "receivedAt": 1403
+            },
+            {
+              "event": "progress",
+              "sentAt": 1658,
+              "receivedAt": 1658
+            },
+            {
+              "event": "progress",
+              "sentAt": 1841,
+              "receivedAt": 1841
+            },
+            {
+              "event": "progress",
+              "sentAt": 2099,
+              "receivedAt": 2099
+            },
+            {
+              "event": "progress",
+              "sentAt": 2361,
+              "receivedAt": 2361
+            },
+            {
+              "event": "progress",
+              "sentAt": 2576,
+              "receivedAt": 2576
+            },
+            {
+              "event": "progress",
+              "sentAt": 2797,
+              "receivedAt": 2797
+            },
+            {
+              "event": "progress",
+              "sentAt": 2963,
+              "receivedAt": 2963
+            },
+            {
+              "event": "progress",
+              "sentAt": 3199,
+              "receivedAt": 3199
+            },
+            {
+              "event": "progress",
+              "sentAt": 3367,
+              "receivedAt": 3367
+            },
+            {
+              "event": "progress",
+              "sentAt": 3690,
+              "receivedAt": 3690
+            },
+            {
+              "event": "progress",
+              "sentAt": 4020,
+              "receivedAt": 4021
+            },
+            {
+              "event": "progress",
+              "sentAt": 4360,
+              "receivedAt": 4360
+            },
+            {
+              "event": "progress",
+              "sentAt": 4663,
+              "receivedAt": 4663
+            },
+            {
+              "event": "committing",
+              "sentAt": 4663,
+              "receivedAt": 4663
+            },
+            {
+              "event": "committed",
+              "sentAt": 4779,
+              "receivedAt": 4779
+            }
+          ],
+          "expect": "after",
+          "found": "after",
+          "pass": true,
+          "asExpected": true,
+          "integrity": [
+            "ok"
+          ],
+          "count": 205000,
+          "longCount": 203000,
+          "reopen": {
+            "totalMs": 88.9,
+            "waitFreeMs": 7.9,
+            "attempts": 1,
+            "errors": []
+          },
+          "filesBefore": [
+            {
+              "path": "/.opfs-sahpool/.opaque/su6b6tzgpk",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/qgo459m959i",
+              "bytes": 70529024
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/jw0y2hopgr",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/jl6by3cp9p",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/chhcxl8gb4p",
+              "bytes": 4096
+            },
+            {
+              "path": "/.opfs-sahpool/.opaque/5e4xsk6wpj8",
+              "bytes": 4096
+            }
+          ],
+          "hotJournal": [
+            {
+              "path": "/.opfs-sahpool/.opaque/qgo459m959i",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ],
+          "residue": [
+            {
+              "path": "/.opfs-sahpool/.opaque/qgo459m959i",
+              "marker": "/delta.sqlite3",
+              "offset": 0
+            }
+          ]
+        }
+      ]
+    },
+    "wrongKey": {
+      "mode": "wrong-key",
+      "keyed": true,
+      "pass": true,
+      "wrong": {
+        "refused": true,
+        "code": 26,
+        "message": "SQLite3Error: SQLITE_NOTADB: sqlite3 result code 26: file is not a database"
+      },
+      "none": {
+        "refused": true,
+        "code": 26,
+        "message": "SQLite3Error: SQLITE_NOTADB: sqlite3 result code 26: file is not a database"
+      },
+      "base": {
+        "integrity": [
+          "ok"
+        ],
+        "count": 1000,
+        "hash": "d7265dae"
+      },
+      "after": {
+        "integrity": [
+          "ok"
+        ],
+        "count": 1000,
+        "hash": "d7265dae"
+      }
+    },
+    "kill": [
+      {
+        "point": "progress:2",
+        "killedAfter": "progress 20000",
+        "eventsSeen": [
+          "progress 10000",
+          "progress 20000"
+        ],
+        "msToKill": 1615,
+        "leftovers": 0,
+        "mode": "kill-check",
+        "keyed": true,
+        "expect": "before",
+        "found": "before",
+        "pass": true,
+        "asExpected": true,
+        "integrity": [
+          "ok"
+        ],
+        "count": 5000,
+        "longCount": 0,
+        "reopen": {
+          "totalMs": 119.2,
+          "waitFreeMs": 9,
+          "attempts": 1,
+          "errors": []
+        },
+        "filesBefore": [
+          {
+            "path": "/.opfs-sahpool/.opaque/rn4k6uvpzdm",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/kv8lplrajr",
+            "bytes": 1732608
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/glkha2teh5i",
+            "bytes": 1262792
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/gbber27s36",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/af1umb186za",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/4b0zo0esyis",
+            "bytes": 4096
+          }
+        ],
+        "hotJournal": [
+          {
+            "path": "/.opfs-sahpool/.opaque/kv8lplrajr",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/glkha2teh5i",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ],
+        "residue": [
+          {
+            "path": "/.opfs-sahpool/.opaque/kv8lplrajr",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/glkha2teh5i",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "point": "progress:12",
+        "killedAfter": "progress 120000",
+        "eventsSeen": [
+          "progress 10000",
+          "progress 20000",
+          "progress 30000",
+          "progress 40000",
+          "progress 50000",
+          "progress 60000",
+          "progress 70000",
+          "progress 80000",
+          "progress 90000",
+          "progress 100000",
+          "progress 110000",
+          "progress 120000"
+        ],
+        "msToKill": 4173,
+        "leftovers": 0,
+        "mode": "kill-check",
+        "keyed": true,
+        "expect": "before",
+        "found": "before",
+        "pass": true,
+        "asExpected": true,
+        "integrity": [
+          "ok"
+        ],
+        "count": 5000,
+        "longCount": 0,
+        "reopen": {
+          "totalMs": 115.1,
+          "waitFreeMs": 7.1,
+          "attempts": 1,
+          "errors": []
+        },
+        "filesBefore": [
+          {
+            "path": "/.opfs-sahpool/.opaque/ytn2u68f6ei",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/omc6ikn29g8",
+            "bytes": 36687872
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/dyscyia31m8",
+            "bytes": 1269760
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/bngxq2iftvg",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/7x691e0kjj",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/3ni5qgwx8pg",
+            "bytes": 4096
+          }
+        ],
+        "hotJournal": [
+          {
+            "path": "/.opfs-sahpool/.opaque/omc6ikn29g8",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/dyscyia31m8",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ],
+        "residue": [
+          {
+            "path": "/.opfs-sahpool/.opaque/omc6ikn29g8",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "point": "committed",
+        "killedAfter": "committed",
+        "eventsSeen": [
+          "progress 10000",
+          "progress 20000",
+          "progress 30000",
+          "progress 40000",
+          "progress 50000",
+          "progress 60000",
+          "progress 70000",
+          "progress 80000",
+          "progress 90000",
+          "progress 100000",
+          "progress 110000",
+          "progress 120000",
+          "progress 130000",
+          "progress 140000",
+          "progress 150000",
+          "progress 160000",
+          "progress 170000",
+          "progress 180000",
+          "progress 190000",
+          "progress 200000",
+          "committing",
+          "committed"
+        ],
+        "msToKill": 11821,
+        "leftovers": 0,
+        "mode": "kill-check",
+        "keyed": true,
+        "expect": "after",
+        "found": "after",
+        "pass": true,
+        "asExpected": true,
+        "integrity": [
+          "ok"
+        ],
+        "count": 205000,
+        "longCount": 203000,
+        "reopen": {
+          "totalMs": 107.2,
+          "waitFreeMs": 11.2,
+          "attempts": 1,
+          "errors": []
+        },
+        "filesBefore": [
+          {
+            "path": "/.opfs-sahpool/.opaque/sjcl3p3lt5p",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/lbx0gq2f6mg",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/6jof6hp6z65",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/312k0fynqy8",
+            "bytes": 69521408
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/236uhq1o753",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/1q9ii1keiwm",
+            "bytes": 4096
+          }
+        ],
+        "hotJournal": [
+          {
+            "path": "/.opfs-sahpool/.opaque/312k0fynqy8",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ],
+        "residue": [
+          {
+            "path": "/.opfs-sahpool/.opaque/312k0fynqy8",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "point": "progress:2",
+        "killedAfter": "progress 20000",
+        "eventsSeen": [
+          "progress 10000",
+          "progress 20000"
+        ],
+        "msToKill": 1504,
+        "leftovers": 0,
+        "mode": "kill-check",
+        "keyed": true,
+        "expect": "before",
+        "found": "before",
+        "pass": true,
+        "asExpected": true,
+        "integrity": [
+          "ok"
+        ],
+        "count": 5000,
+        "longCount": 0,
+        "reopen": {
+          "totalMs": 145.5,
+          "waitFreeMs": 23.4,
+          "attempts": 1,
+          "errors": []
+        },
+        "filesBefore": [
+          {
+            "path": "/.opfs-sahpool/.opaque/wwl2p4r9ixn",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/t2g0i0q7dsr",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/gsbcj2glsas",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/byce7hy3cdl",
+            "bytes": 1732608
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/bwppv3zmcmw",
+            "bytes": 1262792
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/azhqpiyaa5",
+            "bytes": 4096
+          }
+        ],
+        "hotJournal": [
+          {
+            "path": "/.opfs-sahpool/.opaque/byce7hy3cdl",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/bwppv3zmcmw",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ],
+        "residue": [
+          {
+            "path": "/.opfs-sahpool/.opaque/byce7hy3cdl",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/bwppv3zmcmw",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "point": "progress:12",
+        "killedAfter": "progress 120000",
+        "eventsSeen": [
+          "progress 10000",
+          "progress 20000",
+          "progress 30000",
+          "progress 40000",
+          "progress 50000",
+          "progress 60000",
+          "progress 70000",
+          "progress 80000",
+          "progress 90000",
+          "progress 100000",
+          "progress 110000",
+          "progress 120000"
+        ],
+        "msToKill": 2922,
+        "leftovers": 0,
+        "mode": "kill-check",
+        "keyed": true,
+        "expect": "before",
+        "found": "before",
+        "pass": true,
+        "asExpected": true,
+        "integrity": [
+          "ok"
+        ],
+        "count": 5000,
+        "longCount": 0,
+        "reopen": {
+          "totalMs": 116.5,
+          "waitFreeMs": 6.9,
+          "attempts": 1,
+          "errors": []
+        },
+        "filesBefore": [
+          {
+            "path": "/.opfs-sahpool/.opaque/zbimpjr2xfp",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/yjjcfq63yf",
+            "bytes": 36737024
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/tsdtgvmbsk",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/mbe7nmoc5i",
+            "bytes": 1269760
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/amb3biilrgt",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/9sbd54kodpf",
+            "bytes": 4096
+          }
+        ],
+        "hotJournal": [
+          {
+            "path": "/.opfs-sahpool/.opaque/yjjcfq63yf",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/mbe7nmoc5i",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ],
+        "residue": [
+          {
+            "path": "/.opfs-sahpool/.opaque/yjjcfq63yf",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "point": "committed",
+        "killedAfter": "committed",
+        "eventsSeen": [
+          "progress 10000",
+          "progress 20000",
+          "progress 30000",
+          "progress 40000",
+          "progress 50000",
+          "progress 60000",
+          "progress 70000",
+          "progress 80000",
+          "progress 90000",
+          "progress 100000",
+          "progress 110000",
+          "progress 120000",
+          "progress 130000",
+          "progress 140000",
+          "progress 150000",
+          "progress 160000",
+          "progress 170000",
+          "progress 180000",
+          "progress 190000",
+          "progress 200000",
+          "committing",
+          "committed"
+        ],
+        "msToKill": 8491,
+        "leftovers": 0,
+        "mode": "kill-check",
+        "keyed": true,
+        "expect": "after",
+        "found": "after",
+        "pass": true,
+        "asExpected": true,
+        "integrity": [
+          "ok"
+        ],
+        "count": 205000,
+        "longCount": 203000,
+        "reopen": {
+          "totalMs": 185.9,
+          "waitFreeMs": 9.7,
+          "attempts": 1,
+          "errors": []
+        },
+        "filesBefore": [
+          {
+            "path": "/.opfs-sahpool/.opaque/rxols9tt6h",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/plrcv0xiat",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/oip4basas4n",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/izlalkmhwq",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/gqw5bedkfdw",
+            "bytes": 4096
+          },
+          {
+            "path": "/.opfs-sahpool/.opaque/5bgdnb959ts",
+            "bytes": 69521408
+          }
+        ],
+        "hotJournal": [
+          {
+            "path": "/.opfs-sahpool/.opaque/5bgdnb959ts",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ],
+        "residue": [
+          {
+            "path": "/.opfs-sahpool/.opaque/5bgdnb959ts",
+            "marker": "/delta.sqlite3",
+            "offset": 0
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,6 +1,8 @@
 {
   "files": [],
   "references": [
+    { "path": "./packages/neuronedb/tsconfig.build.json" },
+    { "path": "./packages/neuronedb/tsconfig.json" },
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" }
   ]

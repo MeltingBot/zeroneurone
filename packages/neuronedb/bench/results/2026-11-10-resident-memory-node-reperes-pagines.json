@@ -1,0 +1,98 @@
+{
+ "date": "2026-11-10",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.2"
+ },
+ "versions": {
+  "neuronedb": "0.0.0"
+ },
+ "params": {
+  "cacheBudgetMiB": 64,
+  "delta": "20 000 éléments réécrits, 2 000 supprimés"
+ },
+ "notes": [
+  "retained* : tas + ArrayBuffer après ramasse-miettes, moins la même mesure avant l’ouverture (modules chargés compris dans la base de référence).",
+  "engineResidentMiB : estimation du moteur (stats().residentBytes), hors miroir du delta et caches de noms."
+ ],
+ "sizes": {
+  "1000000": {
+   "buildMs": 55779,
+   "openMs": 194,
+   "retainedOpenMiB": 27,
+   "retainedAfterReadsMiB": 87,
+   "engineResidentMiB": 17,
+   "cacheAllocatedMiB": 8,
+   "retainedOpenOutsideCacheMiB": 19,
+   "readsMs": 6936,
+   "lookupsMs": 6449,
+   "breakdownMiB": {
+    "elements.cache de noms (anneau)": 0.3,
+    "elements.index PointIndex point:canvas": 0.2,
+    "elements.index PointIndex point:geo": 0.2,
+    "elements.index PointIndex point:time": 0.2,
+    "elements.miroir du delta (JSON ×2)": 11.8,
+    "elements.masques": 2.5,
+    "links.offsets (CSR)": 1,
+    "links.bloom": 0.6,
+    "links.cache de noms (anneau)": 0.3,
+    "links.index PointIndex point:time": 0.2
+   },
+   "collections": {
+    "elements": {
+     "segments": 1,
+     "docs": 998000,
+     "deltaDocs": 19846,
+     "masks": 21846
+    },
+    "links": {
+     "segments": 1,
+     "docs": 1000000,
+     "deltaDocs": 0,
+     "masks": 0
+    }
+   }
+  },
+  "5000000": {
+   "buildMs": 369405,
+   "openMs": 421,
+   "retainedOpenMiB": 73,
+   "retainedAfterReadsMiB": 106,
+   "engineResidentMiB": 34,
+   "cacheAllocatedMiB": 36,
+   "retainedOpenOutsideCacheMiB": 37,
+   "readsMs": 12349,
+   "lookupsMs": 9847,
+   "breakdownMiB": {
+    "elements.cache de noms (anneau)": 0.3,
+    "elements.index PointIndex point:canvas": 1.2,
+    "elements.index PointIndex point:geo": 1.2,
+    "elements.index PointIndex point:time": 1.2,
+    "elements.index SortedIndex text:text": 0.2,
+    "elements.miroir du delta (JSON ×2)": 11.8,
+    "elements.masques": 2.5,
+    "links.offsets (CSR)": 4.8,
+    "links.bloom": 9.5,
+    "links.cache de noms (anneau)": 0.3,
+    "links.index PointIndex point:time": 1.2
+   },
+   "collections": {
+    "elements": {
+     "segments": 1,
+     "docs": 4998000,
+     "deltaDocs": 19846,
+     "masks": 21846
+    },
+    "links": {
+     "segments": 1,
+     "docs": 5000000,
+     "deltaDocs": 0,
+     "masks": 0
+    }
+   }
+  }
+ }
+}

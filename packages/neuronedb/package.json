@@ -1,0 +1,58 @@
+{
+  "name": "neuronedb",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Moteur NoSQL embarqué dans le navigateur, chiffré, avec index graphe, 2D, temps, texte et vecteurs",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./parquet": {
+      "types": "./dist/types/parquet/index.d.ts",
+      "import": "./dist/parquet.js"
+    }
+  },
+  "files": [
+    "dist",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "vite build --config vite.lib.config.ts && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "generate": "tsx generator/cli.ts",
+    "dev": "vite",
+    "bench": "tsx bench/run.ts",
+    "bench:summary": "tsx bench/summarize.ts",
+    "build:crypto": "cargo build --release --target wasm32-unknown-unknown --config rust/neuronedb-crypto/.cargo/config.toml --manifest-path rust/neuronedb-crypto/Cargo.toml && cp rust/neuronedb-crypto/target/wasm32-unknown-unknown/release/neuronedb_crypto.wasm rust/neuronedb-crypto/",
+    "test:crypto": "cargo test --release --manifest-path rust/neuronedb-crypto/Cargo.toml",
+    "bench:crash": "tsx bench/crash-run.ts",
+    "bench:ops": "tsx bench/ops-run.ts",
+    "bench:recover": "tsx bench/recover-run.ts",
+    "test:browser": "npm run build && tsx tests/browser/run.ts"
+  },
+  "devDependencies": {
+    "@sqlite.org/sqlite-wasm": "3.53.4-build2",
+    "@types/node": "22.20.5",
+    "dexie": "4.4.6",
+    "fflate": "0.7.4",
+    "fzstd": "0.1.1",
+    "hyparquet": "1.31.5",
+    "hyparquet-writer": "0.17.0",
+    "playwright": "1.64.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "7.3.7",
+    "vitest": "4.1.12"
+  }
+}

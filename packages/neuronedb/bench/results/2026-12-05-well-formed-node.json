@@ -1,0 +1,21 @@
+{
+  "bench": "well-formed",
+  "date": "2026-12-05T23:08:49.489Z",
+  "node": "v26.14.0",
+  "machine": {
+    "platform": "linux",
+    "release": "7.0.0-44-generic",
+    "cpu": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "cpus": 16,
+    "memGiB": 29
+  },
+  "docs": 500000,
+  "runs": 5,
+  "ms": {
+    "wellFormedJson": 17.3,
+    "wellFormedValueIds": 10.9,
+    "jsonParse": 475,
+    "putMany": 11035
+  },
+  "sink": true
+}

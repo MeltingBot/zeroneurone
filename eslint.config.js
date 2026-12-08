@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // NeuroneDB's benches and Rust module are not part of the app (packages/neuronedb/CLAUDE.md)
+  globalIgnores(['dist', 'packages/neuronedb/dist', 'packages/neuronedb/bench', 'packages/neuronedb/rust']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

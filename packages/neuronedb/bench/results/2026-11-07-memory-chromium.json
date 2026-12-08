@@ -1,0 +1,154 @@
+{
+  "date": "2026-11-07",
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+    "cores": 12,
+    "memoryGiB": 31,
+    "os": "linux 7.0.0-42-generic",
+    "node": "v24.22.2"
+  },
+  "browsers": {
+    "chromium": {
+      "version": "156.0.8078.4",
+      "headless": "channel chromium",
+      "runs": {
+        "16": {
+          "ok": true,
+          "available": true,
+          "cacheMiB": 16,
+          "edges": 100000,
+          "fiches": 30000,
+          "steps": {
+            "open": {
+              "totalMiB": 3.8,
+              "workerMiB": 2.2
+            },
+            "loaded": {
+              "totalMiB": 6.8,
+              "workerMiB": 4.9
+            },
+            "reopened": {
+              "totalMiB": 6.4,
+              "workerMiB": 4.6
+            },
+            "readAll": {
+              "totalMiB": 22.5,
+              "workerMiB": 20.7,
+              "cacheAllocatedMiB": 15.8,
+              "residentMiB": 0.4
+            },
+            "compacted": {
+              "totalMiB": 24,
+              "workerMiB": 22.2
+            },
+            "closed": {
+              "totalMiB": 1.8,
+              "workerMiB": 0
+            }
+          },
+          "stats": {
+            "cacheBudgetBytes": 16777216,
+            "cacheAllocatedBytes": 16515120,
+            "residentBytes": 405874,
+            "cachedNames": 20000,
+            "blockBytes": 65536,
+            "encrypted": false,
+            "generation": 8,
+            "collections": {
+              "liens": {
+                "edges": true,
+                "segments": 1,
+                "docs": 100000,
+                "deltaDocs": 0,
+                "masks": 0
+              },
+              "fiches": {
+                "edges": false,
+                "segments": 1,
+                "docs": 30000,
+                "deltaDocs": 0,
+                "masks": 0
+              }
+            },
+            "deltaRows": 0,
+            "cache": {
+              "blocksRead": 225,
+              "hits": 1630,
+              "readMs": 98.8549998998642,
+              "decryptMs": 15.18500004708767
+            },
+            "heapBytes": null
+          }
+        },
+        "64": {
+          "ok": true,
+          "available": true,
+          "cacheMiB": 64,
+          "edges": 100000,
+          "fiches": 30000,
+          "steps": {
+            "open": {
+              "totalMiB": 3.8,
+              "workerMiB": 2.2
+            },
+            "loaded": {
+              "totalMiB": 6.7,
+              "workerMiB": 4.9
+            },
+            "reopened": {
+              "totalMiB": 6.4,
+              "workerMiB": 4.6
+            },
+            "readAll": {
+              "totalMiB": 22.5,
+              "workerMiB": 20.7,
+              "cacheAllocatedMiB": 15.8,
+              "residentMiB": 0.4
+            },
+            "compacted": {
+              "totalMiB": 45,
+              "workerMiB": 43.2
+            },
+            "closed": {
+              "totalMiB": 1.8,
+              "workerMiB": 0
+            }
+          },
+          "stats": {
+            "cacheBudgetBytes": 67108864,
+            "cacheAllocatedBytes": 16515120,
+            "residentBytes": 405874,
+            "cachedNames": 20000,
+            "blockBytes": 65536,
+            "encrypted": false,
+            "generation": 8,
+            "collections": {
+              "liens": {
+                "edges": true,
+                "segments": 1,
+                "docs": 100000,
+                "deltaDocs": 0,
+                "masks": 0
+              },
+              "fiches": {
+                "edges": false,
+                "segments": 1,
+                "docs": 30000,
+                "deltaDocs": 0,
+                "masks": 0
+              }
+            },
+            "deltaRows": 0,
+            "cache": {
+              "blocksRead": 225,
+              "hits": 1630,
+              "readMs": 81.03999999165535,
+              "decryptMs": 18.009999990463257
+            },
+            "heapBytes": null
+          }
+        }
+      }
+    }
+  }
+}

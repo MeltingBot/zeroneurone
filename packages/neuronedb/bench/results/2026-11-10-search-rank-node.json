@@ -1,0 +1,82 @@
+{
+ "date": "2026-11-10",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.2"
+ },
+ "versions": {
+  "neuronedb": "0.0.0"
+ },
+ "params": {
+  "size": "large",
+  "messages": 1000476,
+  "runs": 5,
+  "limit": 100,
+  "rankMax": 20000
+ },
+ "notes": [
+  "Base chiffrée sur disque, rouverte pour chaque mesure : coldMs première exécution, warmMedianMs médiane des suivantes (classement refait à chaque fois : une autre recherche classée entre deux).",
+  "occurrences : documents contenant le mot (début de mot : somme sur les mots complétés, un document peut compter plusieurs fois)."
+ ],
+ "cases": {
+  "rare": {
+   "text": "1700",
+   "occurrences": 928,
+   "par ids": {
+    "coldMs": 16,
+    "warmMedianMs": 1
+   },
+   "classé": {
+    "coldMs": 102,
+    "warmMedianMs": 8,
+    "partial": false,
+    "first": "Apporte 1700 en liquide lundi"
+   }
+  },
+  "courant": {
+   "text": "moi",
+   "occurrences": 19984,
+   "par ids": {
+    "coldMs": 3,
+    "warmMedianMs": 1
+   },
+   "classé": {
+    "coldMs": 276,
+    "warmMedianMs": 225,
+    "partial": false,
+    "first": "Rembourse-moi les 1650 avant samedi"
+   }
+  },
+  "très courant": {
+   "text": "soir",
+   "occurrences": 130357,
+   "par ids": {
+    "coldMs": 3,
+    "warmMedianMs": 0
+   },
+   "classé": {
+    "coldMs": 168,
+    "warmMedianMs": 133,
+    "partial": true,
+    "first": "Rendez-vous vendredi soir, même endroit"
+   }
+  },
+  "début de mot": {
+   "text": "so",
+   "occurrences": 136103,
+   "par ids": {
+    "coldMs": 3,
+    "warmMedianMs": 1
+   },
+   "classé": {
+    "coldMs": 200,
+    "warmMedianMs": 140,
+    "partial": true,
+    "first": "Rendez-vous vendredi soir, même endroit"
+   }
+  }
+ }
+}

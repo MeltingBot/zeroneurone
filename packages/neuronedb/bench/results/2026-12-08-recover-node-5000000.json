@@ -1,0 +1,67 @@
+{
+ "date": "2026-12-08",
+ "machine": {
+  "cpu": "AMD Ryzen 7 7735HS with Radeon Graphics",
+  "cores": 16,
+  "memoryGiB": 29,
+  "os": "linux 7.0.0-44-generic",
+  "node": "v26.14.0"
+ },
+ "versions": {
+  "neuronedb": "0.0.0"
+ },
+ "elements": 5000000,
+ "buildMs": 338687,
+ "notes": [
+  "Base chiffrée (AES-GCM) sur disque, chargée en masse ; chaque cas récupère sa copie, dans un processus neuf.",
+  "peakRssMiB : pointe du processus entier pendant recover, ramasse-miettes en retard compris.",
+  "Un octet inversé à la position 40 du fichier visé de chaque segment (son premier bloc)."
+ ],
+ "cases": {
+  "base saine": {
+   "damage": "none",
+   "damagedSegments": 0,
+   "recoverMs": 368188,
+   "peakRssMiB": 1922,
+   "recovered": 5000000,
+   "lost": 0,
+   "renamed": 0,
+   "masksLost": false,
+   "docsPerSecond": 13580
+  },
+  "premier bloc des corps de chaque segment": {
+   "damage": "bodyBytes",
+   "damagedSegments": 1,
+   "recoverMs": 360259,
+   "peakRssMiB": 1900,
+   "recovered": 4999826,
+   "lost": 174,
+   "renamed": 0,
+   "masksLost": false,
+   "docsPerSecond": 13878
+  },
+  "premier bloc des ids de chaque segment, renameLostIds": {
+   "damage": "docBytes",
+   "renameLostIds": true,
+   "damagedSegments": 1,
+   "recoverMs": 364118,
+   "peakRssMiB": 1277,
+   "recovered": 5000000,
+   "lost": 0,
+   "renamed": 3416,
+   "masksLost": false,
+   "docsPerSecond": 13732
+  },
+  "masques illisibles (putMany)": {
+   "damage": "masks",
+   "damagedSegments": 1,
+   "recoverMs": 658050,
+   "peakRssMiB": 1303,
+   "recovered": 5000000,
+   "lost": 0,
+   "renamed": 0,
+   "masksLost": true,
+   "docsPerSecond": 7598
+  }
+ }
+}
