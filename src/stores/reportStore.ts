@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import * as Y from 'yjs';
 import type { Report, ReportSection, DossierId, ReportSectionId } from '../types';
-import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { reportRepository } from '../db/repositories/reportRepository';
 import { syncService } from '../services/syncService';
 import { getYMaps } from '../types/yjs';
@@ -124,7 +124,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
               createdAt: ydocReport.createdAt,
               updatedAt: ydocReport.updatedAt,
             };
-            await db.reports.add(reportToSave);
+            await storage().dossier(dossierId).reports.insert([reportToSave]);
           }
 
           set({ currentReport: ydocReport, activeSectionId: null });
@@ -198,7 +198,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
     if (!currentReport) return;
     traceReport(currentReport.dossierId, 'title');
 
-    await reportRepository.update(currentReport.id, { title });
+    await reportRepository.update(currentReport.dossierId, currentReport.id, { title });
 
     const ydoc = syncService.getYDocFor(currentReport.dossierId);
     if (ydoc) {
@@ -220,7 +220,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
     if (!currentReport) return null;
     traceReport(currentReport.dossierId, 'section-added');
 
-    const section = await reportRepository.addSection(currentReport.id, title);
+    const section = await reportRepository.addSection(currentReport.dossierId, currentReport.id, title);
 
     // Sync to Y.Doc if available
     const ydoc = syncService.getYDocFor(currentReport.dossierId);
@@ -247,7 +247,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
     if (!currentReport) return;
     traceReport(currentReport.dossierId, 'section-updated', sectionId);
 
-    await reportRepository.updateSection(currentReport.id, sectionId, changes);
+    await reportRepository.updateSection(currentReport.dossierId, currentReport.id, sectionId, changes);
 
     const ydoc = syncService.getYDocFor(currentReport.dossierId);
     if (ydoc) {
@@ -272,7 +272,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
     if (!currentReport) return;
     traceReport(currentReport.dossierId, 'section-removed', sectionId);
 
-    await reportRepository.removeSection(currentReport.id, sectionId);
+    await reportRepository.removeSection(currentReport.dossierId, currentReport.id, sectionId);
 
     const ydoc = syncService.getYDocFor(currentReport.dossierId);
     if (ydoc) {
@@ -305,7 +305,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
       .map((s, i) => ({ ...s, order: i }));
 
     // Persist to local database
-    await reportRepository.update(currentReport.id, { sections: updatedSections });
+    await reportRepository.update(currentReport.dossierId, currentReport.id, { sections: updatedSections });
 
     // Sync to Y.Doc if available
     const ydoc = syncService.getYDocFor(currentReport.dossierId);
@@ -329,7 +329,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
     if (!currentReport) return;
     traceReport(currentReport.dossierId, 'sections-reordered');
 
-    await reportRepository.reorderSections(currentReport.id, sectionIds);
+    await reportRepository.reorderSections(currentReport.dossierId, currentReport.id, sectionIds);
 
     const ydoc = syncService.getYDocFor(currentReport.dossierId);
     if (ydoc) {
@@ -398,11 +398,11 @@ export const useReportStore = create<ReportState>((set, get) => ({
         set({ currentReport: updatedReport });
 
         // Also persist to local database for export consistency
-        db.reports.update(currentReport.id, {
+        storage().dossier(currentReport.dossierId).reports.patch([{ id: currentReport.id, changes: {
           title: updatedReport.title,
           sections: updatedReport.sections,
           updatedAt: updatedReport.updatedAt,
-        }).catch((err) => {
+        } }]).catch((err) => {
           console.error('[reportStore] Error persisting Y.Doc sync to DB:', err);
         });
       }

@@ -3,6 +3,8 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { db } from '../database';
 import { dossierRepository } from './dossierRepository';
+import { setStorage } from '../storage';
+import { storageDb } from '../storageDatabase';
 
 // Every table that stores rows scoped to a dossier.
 const SCOPED_TABLES = [
@@ -86,5 +88,22 @@ describe('dossierRepository.delete', () => {
 
     expect(await db.savedQueries.where({ dossierId: 'd1' }).count()).toBe(0);
     expect(await db.comments.where({ dossierId: 'd1' }).count()).toBe(0);
+  });
+});
+
+describe('dossierRepository.getStats', () => {
+  afterEach(async () => {
+    setStorage(null);
+    await storageDb.storageBases.clear();
+  });
+
+  it('counts a dossier whose base another tab holds (BUSY) as it last closed', async () => {
+    const busy = () => Promise.reject(Object.assign(new Error('BUSY'), { code: 'BUSY' }));
+    const held = { dossier: () => ({ elements: { count: busy }, links: { count: busy } }) };
+    setStorage(held as never);
+    await storageDb.storageBases.put({ dossierId: 'held' as never, base: 'zn-held', last: { elements: 7, links: 3, lake: 12 } });
+    expect(await dossierRepository.getStats('held' as never)).toEqual({ elementCount: 7, linkCount: 3, assetCount: 0, lakeCount: 12 });
+    // Never closed: nothing known, the error stays
+    await expect(dossierRepository.getStats('other' as never)).rejects.toMatchObject({ code: 'BUSY' });
   });
 });

@@ -23,7 +23,7 @@ describe('elementRepository.updatePositions', () => {
   });
 
   it('writes every position and leaves the other fields alone', async () => {
-    await elementRepository.updatePositions(Array.from({ length: 50 }, (_, i) => ({ id: `el-${i}`, position: { x: i, y: 2 * i } })));
+    await elementRepository.updatePositions('d' as never, Array.from({ length: 50 }, (_, i) => ({ id: `el-${i}`, position: { x: i, y: 2 * i } })));
     const stored = await db.elements.get('el-7');
     expect(stored?.position).toEqual({ x: 7, y: 14 });
     expect(stored?.label).toBe('Élément 7');
@@ -31,7 +31,7 @@ describe('elementRepository.updatePositions', () => {
   });
 
   it('skips ids that are no longer stored, as update() does', async () => {
-    await expect(elementRepository.updatePositions([
+    await expect(elementRepository.updatePositions('d' as never, [
       { id: 'gone', position: { x: 1, y: 1 } },
       { id: 'el-3', position: { x: 9, y: 9 } },
     ])).resolves.toBeUndefined();
@@ -72,10 +72,32 @@ describe('elementRepository.update', () => {
   });
 
   it('merges a partial visual instead of replacing the whole object', async () => {
-    await elementRepository.update('el-1', { visual: { color: '#f00' } });
+    await elementRepository.update('d' as never, 'el-1', { visual: { color: '#f00' } });
     const stored = await db.elements.get('el-1');
     expect(stored?.visual.color).toBe('#f00');
     expect(stored?.visual.shape).toBe('rectangle');
     expect(stored?.visual.borderColor).toBe('#000');
+  });
+});
+
+describe('elementRepository.updateMany', () => {
+  beforeEach(async () => {
+    await db.elements.clear();
+    await db.elements.bulkAdd(Array.from({ length: 5 }, (_, i) => element(i)));
+  });
+
+  it('gives the same changes to every element in one write, each visual merged into its own', async () => {
+    await db.elements.update('el-2', { visual: { ...element(2).visual, shape: 'circle' } });
+    await elementRepository.updateMany('d' as never, ['el-1', 'el-2', 'gone'], { confidence: 80, visual: { color: '#f00' } });
+    const [one, two, three] = await db.elements.bulkGet(['el-1', 'el-2', 'el-3']);
+    expect([one?.confidence, two?.confidence, three?.confidence]).toEqual([80, 80, null]);
+    expect(two?.visual).toMatchObject({ color: '#f00', shape: 'circle', borderColor: '#000' });
+    expect(one?.updatedAt.getTime()).toBeGreaterThan(0);
+    expect(await db.elements.get('gone')).toBeUndefined();
+  });
+
+  it('without a visual, writes without reading', async () => {
+    await elementRepository.updateMany('d' as never, ['el-0', 'el-4'], { source: 'relu' });
+    expect((await db.elements.bulkGet(['el-0', 'el-4'])).map((e) => e?.source)).toEqual(['relu', 'relu']);
   });
 });

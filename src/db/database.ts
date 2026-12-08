@@ -25,6 +25,7 @@ import type {
 } from '../types';
 import type { JsonMappingTemplate } from '../utils/jsonMapping';
 import type { EncryptionMeta } from '../services/encryption/encryptionService';
+import { storage } from './storage';
 import { createEncryptionMiddleware, DEFAULT_ENCRYPTED_TABLES } from '../services/encryption/dexieEncryptionMiddleware';
 import { removeAllDossierLocalStorage } from '../services/dossierPurge';
 import { dossierIdOfYdocDatabase, isYdocDatabaseName } from '../services/yjs/ydocName';
@@ -278,6 +279,7 @@ class DossierDatabase extends Dexie {
     this.version(15).stores({
       customIcons: 'id, name',
     });
+
   }
 
   /**
@@ -439,13 +441,13 @@ export async function getDetailedStorageInfo(): Promise<StorageInfo> {
 
   try {
     dossierCount = await db.dossiers.count();
-    elementCount = await db.elements.count();
-    linkCount = await db.links.count();
+    ({ elements: elementCount, links: linkCount } = await storage().totals());
     assetCount = await db.assets.count();
 
     // Estimate size of each table by sampling + JSON serialization
     const tables: { name: string; table: import('dexie').Table }[] = [
       { name: 'dossiers', table: db.dossiers },
+      // Size of the Dexie tables: elements and links are measured here while Dexie holds them
       { name: 'elements', table: db.elements },
       { name: 'links', table: db.links },
       { name: 'assets', table: db.assets },
@@ -806,21 +808,14 @@ export async function cleanOrphanedOpfs(): Promise<void> {
  * Shared tables (tagSets, jsonMappings, customIcons) and _encryptionMeta are preserved.
  */
 export async function purgeAllDossiers(): Promise<void> {
+  await storage().clear();
   await db.transaction('rw',
-    [db.dossiers, db.elements, db.links, db.assets, db.views, db.reports, db.canvasTabs,
-     db.pluginData, db.savedQueries, db.comments],
+    [db.dossiers, db.assets, db.pluginData],
     async () => {
       await Promise.all([
         db.dossiers.clear(),
-        db.elements.clear(),
-        db.links.clear(),
         db.assets.clear(),
-        db.views.clear(),
-        db.reports.clear(),
-        db.canvasTabs.clear(),
         db.pluginData.clear(),
-        db.savedQueries.clear(),
-        db.comments.clear(),
       ]);
     }
   );

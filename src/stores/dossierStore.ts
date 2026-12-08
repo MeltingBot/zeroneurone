@@ -1,6 +1,7 @@
 import i18next from 'i18next';
 import { create } from 'zustand';
 import * as Y from 'yjs';
+import { inCanonicalOrder } from '../utils/canonicalOrder';
 import { canvasMoves, followedRoutes } from '../utils/routeFollow';
 import type {
   Dossier,
@@ -32,11 +33,10 @@ export interface GroupAddLayout {
   positions?: Record<string, Position>;
   size?: { width: number; height: number };
 }
-import {
-  dossierRepository,
-  elementRepository,
-  linkRepository,
-} from '../db/repositories';
+import { dossierRepository } from '../db/repositories';
+// Repositories that name the dossier of each row (the barrel keeps the plugins' signatures)
+import { elementRepository } from '../db/repositories/elementRepository';
+import { linkRepository } from '../db/repositories/linkRepository';
 import { fileService } from '../services/fileService';
 import { sameLinkContent } from '../utils/mergePreview';
 import { isAssetInHistory, isAssetReferenced } from '../utils/assetReferences';
@@ -46,6 +46,7 @@ import { assertNoPluginLock, refuseWrite, retentionExpiresAt, setOpenDossierLock
 import { flattenSourceLines } from '../utils/sourceLinks';
 import { shareRoomId } from '../services/syncService';
 import { onPersistFailure } from '../utils/persistError';
+import { storageErrorText } from '../utils/storageErrorText';
 import { getEvaluationModel, isEvaluationModel } from '../utils/evaluation';
 import { isDossierOptions } from '../utils/dossierOptions';
 import { isLegend } from '../utils/legend';
@@ -75,11 +76,13 @@ import {
 } from '../services/yjs/tabMapper';
 import { useSyncStore } from './syncStore';
 import { useTabStore } from './tabStore';
+import { useSelectionStore } from './selectionStore';
 import { toast } from './toastStore';
 import { formatBytes } from '../utils/formatBytes';
 import { useTagSetStore } from './tagSetStore';
 import { tabRepository } from '../db/repositories/tabRepository';
-import { db } from '../db/database';
+import { storage, type OpeningStep } from '../db/storage';
+import { applyPendingRows } from '../services/rowsToYDoc';
 import { emit as emitPluginEvent, setCurrentDossierIdGetter } from '../plugins/pluginEventBus';
 import {
   MAX_SHARED_ASSET_SIZE,
@@ -152,6 +155,15 @@ interface DossierState {
   loadingDetail: string;
   loadingProgress: number;
   error: string | null;
+  /** Code of the storage error that stopped the dossier's opening (CORRUPT: its base cannot be read), or null. */
+  errorCode: string | null;
+  /**
+   * Set when the analyst asks, from the open dossier, for the recovery of its damaged DataLake: settles once
+   * the dossier is closed (its base free), then the recovery starts on the "unreadable" screen. Null otherwise.
+   */
+  recoveryAfter: Promise<void> | null;
+  /** Closes the open dossier, its base freed, for the recovery of its DataLake (recoveryAfter). */
+  leaveForRecovery: () => void;
 
   // Actions - Dossiers
   loadDossiers: () => Promise<void>;
@@ -545,6 +557,18 @@ async function flattenMultilineSources(get: () => DossierState): Promise<void> {
   }
 }
 
+/** Dossiers whose copy of elements and links is rewritten whole at their next opening, whatever its counts. */
+const rewriteMirror = new Set<string>();
+
+/**
+ * At the next opening of the dossier, its elements and links are rewritten from the Y.Doc into its
+ * base, even with the same counts: a base recovered from a broken one (docs/corrupt-recuperation-v1.md
+ * §7) may hold older versions of its rows.
+ */
+export function rewriteMirrorAtNextOpening(dossierId: string): void {
+  rewriteMirror.add(dossierId);
+}
+
 /**
  * Rewrites the Dexie copy of a dossier's elements and links from the store
  * when its row counts differ (cheap check: count() reads no row). Not an
@@ -555,29 +579,40 @@ async function flattenMultilineSources(get: () => DossierState): Promise<void> {
 export async function reconcileDexieMirror(
   dossierId: string,
   get: () => { currentDossier: Dossier | null; elements: Element[]; links: Link[] },
+  force = false,
 ): Promise<boolean> {
   const [elementRows, linkRows] = await Promise.all([
-    db.elements.where({ dossierId }).count(),
-    db.links.where({ dossierId }).count(),
+    storage().dossier(dossierId as DossierId).elements.count(),
+    storage().dossier(dossierId as DossierId).links.count(),
   ]);
   const state = get();
   if (state.currentDossier?.id !== dossierId) return false;
-  if (elementRows === state.elements.length && linkRows === state.links.length) return false;
+  if (!force && elementRows === state.elements.length && linkRows === state.links.length) return false;
 
   await elementRepository.bulkUpsert(get().elements.map((el) => ({ ...el, dossierId })));
   await linkRepository.bulkUpsert(get().links.map((lk) => ({ ...lk, dossierId })));
   // Rows the Y.Doc no longer has: found by key alone, nothing decrypted
   const [elementKeys, linkKeys] = await Promise.all([
-    db.elements.where({ dossierId }).primaryKeys(),
-    db.links.where({ dossierId }).primaryKeys(),
+    storage().dossier(dossierId as DossierId).elements.ids(),
+    storage().dossier(dossierId as DossierId).links.ids(),
   ]);
   const liveElements = new Set(get().elements.map((el) => el.id));
   const liveLinks = new Set(get().links.map((lk) => lk.id));
-  const staleElements = (elementKeys as string[]).filter((k) => !liveElements.has(k));
-  const staleLinks = (linkKeys as string[]).filter((k) => !liveLinks.has(k));
-  if (staleElements.length > 0) await db.elements.bulkDelete(staleElements);
-  if (staleLinks.length > 0) await db.links.bulkDelete(staleLinks);
+  const staleElements = elementKeys.filter((k) => !liveElements.has(k));
+  const staleLinks = linkKeys.filter((k) => !liveLinks.has(k));
+  await storage().dossier(dossierId as DossierId).elements.delete(staleElements);
+  await storage().dossier(dossierId as DossierId).links.delete(staleLinks);
   return true;
+}
+
+/**
+ * Runs a write to the copy of the open dossier (StorageAdapter), which an
+ * action makes after writing its Y.Doc. No dossier open any more: nothing to
+ * write, the Y.Doc stays the reference and the copy is checked at next opening.
+ */
+function persist(get: () => { currentDossier: Dossier | null }, write: (dossierId: DossierId) => Promise<unknown>): Promise<unknown> {
+  const id = get().currentDossier?.id;
+  return id ? write(id) : Promise.resolve();
 }
 
 /** Exported for tests only. */
@@ -869,6 +904,16 @@ export function whenDeletionsSettled(): Promise<void> {
 // A Y.Doc entry that cannot be read (malformed, or sent by a newer or broken
 // peer) is skipped by the sync below. Said once per entry, not on every sync.
 const warnedSkippedEntries = new Set<string>();
+
+/** The elements (or links) selected, edited or last clicked, no longer in `present`. */
+function selectedGone(kind: 'element' | 'link', present: ReadonlyMap<string, unknown>): string[] {
+  const s = useSelectionStore.getState();
+  const held = kind === 'element'
+    ? [...s.selectedElementIds, s.editingElementId, s.lastClickedElementId]
+    : [...s.selectedLinkIds, s.editingLinkId];
+  return [...new Set(held.filter((id): id is string => id !== null && !present.has(id)))];
+}
+
 function warnSkippedEntry(kind: string, id: string, err: unknown): void {
   const key = `${kind}:${id}`;
   if (warnedSkippedEntries.has(key)) return;
@@ -963,9 +1008,9 @@ async function attachAsset(get: StoreGet, set: StoreSet, owner: AssetOwner, file
       : [...state.assets, asset],
   }));
   if (ownerAssetIds) setOwnerAssetIdsInState(set, owner, ownerAssetIds);
-  const persisted = owner.kind === 'element'
-    ? elementRepository.addAsset(owner.id, asset.id)
-    : linkRepository.addAsset(owner.id, asset.id);
+  const persisted = persist(get, (d) => (owner.kind === 'element'
+    ? elementRepository.addAsset(d, owner.id, asset.id)
+    : linkRepository.addAsset(d, owner.id, asset.id)));
   persisted.catch((err) => onPersistFailure(err, `${owner.kind}.addAsset`));
 
   // Push the asset binary to the Y.Doc as chunks so peers receive it
@@ -1024,9 +1069,9 @@ async function detachAsset(get: StoreGet, set: StoreSet, owner: AssetOwner, asse
   }
   setOwnerAssetIdsInState(set, owner, ownerAssetIds);
 
-  const persisted = owner.kind === 'element'
-    ? elementRepository.removeAsset(owner.id, assetId)
-    : linkRepository.removeAsset(owner.id, assetId);
+  const persisted = persist(get, (d) => (owner.kind === 'element'
+    ? elementRepository.removeAsset(d, owner.id, assetId)
+    : linkRepository.removeAsset(d, owner.id, assetId)));
   await persisted.catch((err) => onPersistFailure(err, `${owner.kind}.removeAsset`));
 
   const { elements, links } = get();
@@ -1060,7 +1105,7 @@ async function eraseAsset(get: StoreGet, set: StoreSet, asset: Pick<Asset, 'id'>
     assets: state.assets.filter((a) => a.id !== asset.id),
   }));
   // Its record is read again when Zustand did not hold it (still loading)
-  const stored = asset.opfsPath ? asset as Asset : await db.assets.get(asset.id).catch(() => undefined);
+  const stored = asset.opfsPath ? asset as Asset : await fileService.getAssetById(asset.id).catch(() => undefined);
   if (stored) await fileService.deleteAsset(stored).catch((err) => onPersistFailure(err, 'asset.delete'));
 
   const dossierId = get().currentDossier?.id;
@@ -1076,9 +1121,9 @@ async function setOwnerAssetIds(get: StoreGet, set: StoreSet, owner: AssetOwner,
     ownerYMap(ydoc, owner)?.set('assetIds', assetIds);
   }
 
-  const persisted = owner.kind === 'element'
-    ? elementRepository.update(owner.id, { assetIds })
-    : linkRepository.update(owner.id, { assetIds });
+  const persisted = persist(get, (d) => (owner.kind === 'element'
+    ? elementRepository.update(d, owner.id, { assetIds })
+    : linkRepository.update(d, owner.id, { assetIds })));
   await persisted.catch((err) => onPersistFailure(err, `${owner.kind}.update(assets)`));
 
   setOwnerAssetIdsInState(set, owner, assetIds);
@@ -1122,6 +1167,8 @@ export const useDossierStore = create<DossierState>((set, get) => ({
   loadingDetail: '',
   loadingProgress: 0,
   error: null,
+  errorCode: null,
+  recoveryAfter: null,
 
   // ============================================================================
   // DOSSIER LIFECYCLE
@@ -1133,7 +1180,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       const dossiers = await dossierRepository.getAll();
       set({ dossiers, isLoading: false });
     } catch (error) {
-      set({ error: (error as Error).message, isLoading: false });
+      set({ error: storageErrorText(error), isLoading: false });
     }
   },
 
@@ -1148,6 +1195,16 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     /** Another load started, or the sync service now holds another Y.Doc */
     const superseded = (doc?: Y.Doc) =>
       seq !== loadSeq || (doc !== undefined && (syncService.getYDoc() !== doc || syncService.getDossierId() !== id));
+    /** What the loading does now, on the loading screen (never for a load already replaced). */
+    const showStep = (step: string, progress: number, values?: Record<string, number>) => {
+      if (seq !== loadSeq) return;
+      set({ loadingDetail: i18next.t(`pages:dossier.loading.steps.${step}`, values), loadingProgress: progress });
+    };
+    /** The opening of the dossier's base, between 10 and 30. */
+    const showOpeningStep = (s: OpeningStep) => {
+      if (s.step === 'indexes') showStep('indexes', 18 + Math.round((s.done / Math.max(1, s.total)) * 12), { done: s.done + 1, total: s.total });
+      else showStep(s.step, { closing: 11, base: 12, upgrade: 14, adopt: 16, rows: 18 }[s.step]);
+    };
     const promise = (async () => {
     // Undo entries reference elements by id, so replaying one recorded against
     // another dossier would apply it here. Only drop the stack when the dossier
@@ -1161,7 +1218,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     // references to the old Y.Doc which is about to be replaced.
     clearAssetChunkObservers();
     useSyncStore.getState().resetMediaSync();
-    set({ isLoading: true, loadingPhase: 'opening', loadingDetail: '', loadingProgress: 10, error: null });
+    set({ isLoading: true, loadingPhase: 'opening', loadingDetail: '', loadingProgress: 10, error: null, errorCode: null, recoveryAfter: null });
     try {
       // Load dossier metadata from Dexie
       let [dossier, assets] = await Promise.all([
@@ -1172,8 +1229,12 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       if (!dossier) {
         throw new Error('Dossier not found');
       }
+      // The dossier's storage stays open while it is open; failing here (its
+      // base taken by another tab: BUSY) fails the opening, with the cause
+      showStep('base', 12);
+      await storage().pin(id, showOpeningStep);
 
-      set({ loadingPhase: 'syncing', loadingDetail: dossier.name, loadingProgress: 30 });
+      set({ loadingPhase: 'syncing', loadingDetail: '', loadingProgress: 30 });
       await new Promise(resolve => setTimeout(resolve, 0));
       // Never open or close the sync session for a load already replaced
       if (superseded()) return;
@@ -1183,6 +1244,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       const currentDossierId = syncService.getDossierId();
 
       if (!ydoc || currentDossierId !== id) {
+        showStep('ydoc', 32);
         // Auto-resume shared session if we have credentials persisted on
         // the dossier (set by JoinPage or by `Share` in syncStore). Without
         // this, opening `/dossier/{uuid}` directly falls into local-only
@@ -1234,6 +1296,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       // and never receive a safety re-sync if WebSocket isn't connected yet.
       const initialSyncState = syncService.getState();
       if (initialSyncState.mode === 'shared') {
+        showStep('server', 40);
         await syncService.waitForSync(5000);
       }
 
@@ -1335,6 +1398,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
         !isJoiner && !alreadyMigrated && elementsMap.size === 0;
 
       if (shouldMigrateElements) {
+        showStep('migrate', 45);
         const [dexieElements, dexieLinks] = await Promise.all([
           elementRepository.getByDossier(id),
           linkRepository.getByDossier(id),
@@ -1388,7 +1452,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
         !isJoiner && !commentsAlreadyMigrated && commentsYMap.size === 0;
 
       if (shouldMigrateComments) {
-        const dexieComments = await db.comments.where('dossierId').equals(id).toArray();
+        const dexieComments = await storage().dossier(id).comments.all();
         if (superseded(ydoc)) return;
         ydoc.transact(() => {
           dexieComments.forEach((comment) => {
@@ -1397,6 +1461,11 @@ export const useDossierStore = create<DossierState>((set, get) => ({
           metaMap.set('_commentsMigrated', true);
         });
       }
+
+      // Rows a plugin wrote while the dossier was closed reach its Y.Doc now,
+      // before the copy is checked against it (reconcileDexieMirror)
+      showStep('pending', 50);
+      await applyPendingRows(ydoc, id).catch((err) => console.warn('[loadDossier] Pending rows not applied:', err));
 
       // Joiner: download assets from Y.Doc before canvas renders.
       // Source path (meta broadcast + asset upload) deferred to after
@@ -1532,8 +1601,9 @@ export const useDossierStore = create<DossierState>((set, get) => ({
         }
       });
 
-      const loadedElements = Array.from(elementsById.values());
-      const loadedLinks = Array.from(linksById.values());
+      // Canonical order (creation date, id): the same on every peer
+      const loadedElements = inCanonicalOrder(Array.from(elementsById.values()));
+      const loadedLinks = inCanonicalOrder(Array.from(linksById.values()));
 
       if (superseded(ydoc)) {
         // Replaced during the yield above: drop the observers set for it
@@ -1560,7 +1630,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       // already in the Y.Doc when the observer was attached (a dossier joined
       // through a share link, a rebuilt Y.Doc) never went through it: rewrite
       // the copy once when its row counts differ from the Y.Doc.
-      void reconcileDexieMirror(id, get).catch((err) => onPersistFailure(err, 'dexie.reconcile'));
+      void reconcileDexieMirror(id, get, rewriteMirror.delete(id)).catch((err) => onPersistFailure(err, 'dexie.reconcile'));
 
       void flattenMultilineSources(get);
 
@@ -1643,7 +1713,10 @@ export const useDossierStore = create<DossierState>((set, get) => ({
         }, 200);
       }
     } catch (error) {
-      set({ error: (error as Error).message, isLoading: false, loadingPhase: '', loadingDetail: '', loadingProgress: 0 });
+      // An error of the dossier's storage said in the analyst's language (BUSY: taken by another tab,
+      // one tab per NeuroneDB base), with what to do; any other keeps its message
+      const code = (error as { code?: unknown } | null)?.code;
+      set({ error: storageErrorText(error), errorCode: typeof code === 'string' ? code : null, isLoading: false, loadingPhase: '', loadingDetail: '', loadingProgress: 0 });
     }
     })();
     inflightLoad = { id, promise };
@@ -1749,9 +1822,13 @@ export const useDossierStore = create<DossierState>((set, get) => ({
 
   deleteDossier: async (id: DossierId) => {
     assertNoPluginLock();
-    emitPluginEvent('dossier:deleted', id);
     // An open connection to the dossier's Y.js database would block its deletion
     if (syncService.getDossierId() === id) await syncService.close();
+    // Its storage first: held by another tab (BUSY), the deletion stops before anything is gone, plugins
+    // not told yet (they clean up their own data on dossier:deleted). Deleted again by
+    // dossierRepository.delete, after the dossier's record, in case a late read made it anew.
+    await storage().deleteDossier(id);
+    emitPluginEvent('dossier:deleted', id);
     await fileService.deleteDossierAssets(id);
     await removeDossierOpfs(id).catch((error) => console.warn('[purge] OPFS:', error));
     await syncService.deleteLocalData(id).catch((error) => console.warn('[purge] Y.js:', error));
@@ -1766,6 +1843,14 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     if (!receipt.ok) console.warn('[purge] dossier not fully deleted:', receipt.checks.filter((c) => c.remaining !== 0));
     emitPluginEvent('dossier:purged', id, undefined, { receipt });
     return receipt;
+  },
+
+  leaveForRecovery: () => {
+    if (!get().currentDossier) return;
+    get().unloadDossier();
+    // The base unpinned once the dossier's last writes are done (syncService.close)
+    const closed = syncService.close().catch((err) => console.warn('[ZN] Dossier not closed for its recovery', err));
+    set({ error: i18next.t('pages:dossier.recovery.lakeUnreadable'), errorCode: 'CORRUPT', recoveryAfter: closed });
   },
 
   unloadDossier: () => {
@@ -1844,15 +1929,13 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       elementsMap.set(element.id, ymap);
     });
 
-    // Also persist in Dexie for backwards compatibility (with same ID!)
+    // The dossier's storage (same id): Y.Doc stays the source of truth, a failed write is told
     await elementRepository.create(
       currentDossier.id,
       label,
       position,
       { ...options, id: element.id }
-    ).catch(() => {
-      // Ignore Dexie errors - Y.Doc is source of truth
-    });
+    ).catch((err) => onPersistFailure(err, 'element.create'));
 
     // Auto-assign to active tab (if any)
     const { activeTabId, addMembers } = useTabStore.getState();
@@ -1902,10 +1985,9 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     // Update Y.Doc for collaborative sync
     updateElementYMap(ymap, effectiveChanges, ydoc);
 
-    // Also update Dexie for backwards compatibility
-    await elementRepository.update(id, effectiveChanges).catch(() => {
-      // Ignore Dexie errors - Y.Doc is source of truth
-    });
+    // The dossier's storage: Y.Doc stays the source of truth, but a failed write is told (quota,
+    // storage gone), as for every other change, instead of leaving the copy stale unseen
+    await persist(get, (d) => elementRepository.update(d, id, effectiveChanges)).catch((err) => onPersistFailure(err, 'element.update'));
 
     const dossierId = get().currentDossier?.id;
     if (dossierId) {
@@ -1956,6 +2038,8 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       elements: state.elements.filter(el => !idsSet.has(el.id)),
       links: state.links.filter(lk => !linksToDeleteSet.has(lk.id)),
     }));
+    // Nothing deleted stays selected (an undo of an addition, among others)
+    useSelectionStore.getState().forget(ids, linksToDelete);
 
     ydoc.transact(() => {
       linksToDelete.forEach(linkId => linksMap.delete(linkId));
@@ -1963,7 +2047,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     });
 
     // Also delete from Dexie for backwards compatibility
-    await elementRepository.deleteMany(ids).catch((err) => onPersistFailure(err, 'element.deleteMany'));
+    await persist(get, (d) => elementRepository.deleteMany(d, ids)).catch((err) => onPersistFailure(err, 'element.deleteMany'));
 
     // Cascade: remove from all canvas tabs, in one pass, awaited: an undo
     // right after must not be overtaken by removals still running.
@@ -1996,7 +2080,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     updateElementYMap(ymap, { position }, ydoc);
 
     // Also update Dexie
-    await elementRepository.updatePosition(id, position).catch((err) => onPersistFailure(err, 'element.updatePosition'));
+    await persist(get, (d) => elementRepository.updatePosition(d, id, position)).catch((err) => onPersistFailure(err, 'element.updatePosition'));
   },
 
   updateElementPositions: async (updates: { id: ElementId; position: Position }[]) => {
@@ -2033,8 +2117,6 @@ export const useDossierStore = create<DossierState>((set, get) => ({
           // Position stored as separate fields for better CRDT conflict resolution
           ymap.set('positionX', position.x);
           ymap.set('positionY', position.y);
-          // Also update legacy nested object for backwards compatibility
-          ymap.set('position', { x: position.x, y: position.y });
           // Update timestamp - _meta is also stored as plain object
           const currentMeta = ymap.get('_meta') || {};
           ymap.set('_meta', { ...currentMeta, updatedAt: new Date().toISOString() });
@@ -2045,9 +2127,9 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     });
 
     // Also update Dexie
-    await elementRepository.updatePositions(updates).catch((err) => onPersistFailure(err, 'element.updatePositions'));
+    await persist(get, (d) => elementRepository.updatePositions(d, updates)).catch((err) => onPersistFailure(err, 'element.updatePositions'));
     for (const { id, changes } of followed) {
-      await linkRepository.update(id, changes).catch((err) => onPersistFailure(err, 'link.update'));
+      await persist(get, (d) => linkRepository.update(d, id, changes)).catch((err) => onPersistFailure(err, 'link.update'));
     }
   },
 
@@ -2127,7 +2209,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     updateLinkYMap(ymap, changes, ydoc);
 
     // Also update Dexie
-    await linkRepository.update(id, changes).catch((err) => onPersistFailure(err, 'link.update'));
+    await persist(get, (d) => linkRepository.update(d, id, changes)).catch((err) => onPersistFailure(err, 'link.update'));
 
     const dossierId = get().currentDossier?.id;
     if (dossierId) emitPluginEvent('link:updated', dossierId, id);
@@ -2140,6 +2222,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     set((state) => ({
       links: state.links.filter(lk => lk.id !== id),
     }));
+    useSelectionStore.getState().forget([], [id]);
 
     const { links: linksMap } = getYMaps(ydoc);
     ydoc.transact(() => {
@@ -2147,7 +2230,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     });
 
     // Also delete from Dexie
-    await linkRepository.delete(id).catch((err) => onPersistFailure(err, 'link.delete'));
+    await persist(get, (d) => linkRepository.delete(d, id)).catch((err) => onPersistFailure(err, 'link.delete'));
 
     const dossierId = get().currentDossier?.id;
     if (dossierId) emitPluginEvent('link:deleted', dossierId, id);
@@ -2161,6 +2244,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     set((state) => ({
       links: state.links.filter(lk => !idsSet.has(lk.id)),
     }));
+    useSelectionStore.getState().forget([], ids);
 
     const { links: linksMap } = getYMaps(ydoc);
     ydoc.transact(() => {
@@ -2168,7 +2252,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     });
 
     // Also delete from Dexie
-    await linkRepository.deleteMany(ids).catch((err) => onPersistFailure(err, 'link.deleteMany'));
+    await persist(get, (d) => linkRepository.deleteMany(d, ids)).catch((err) => onPersistFailure(err, 'link.deleteMany'));
 
     const dossierId = get().currentDossier?.id;
     if (dossierId) ids.forEach(id => emitPluginEvent('link:deleted', dossierId, id));
@@ -2192,10 +2276,8 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       });
     });
 
-    // Also update Dexie for backwards compatibility
-    await Promise.all(
-      ids.map(id => elementRepository.update(id, changes).catch((err) => onPersistFailure(err, 'element.updateMany')))
-    );
+    // The dossier's storage in one write for all of them
+    await persist(get, (d) => elementRepository.updateMany(d, ids, changes)).catch((err) => onPersistFailure(err, 'element.updateMany'));
     const invId = get().currentDossier?.id;
     if (invId) {
       const fields = Object.keys(changes);
@@ -2217,10 +2299,8 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       });
     });
 
-    // Also update Dexie
-    await Promise.all(
-      ids.map(id => linkRepository.update(id, changes).catch((err) => onPersistFailure(err, 'link.updateMany')))
-    );
+    // The dossier's storage in one write for all of them
+    await persist(get, (d) => linkRepository.updateMany(d, ids, changes)).catch((err) => onPersistFailure(err, 'link.updateMany'));
     const invId = get().currentDossier?.id;
     if (invId) {
       const fields = Object.keys(changes);
@@ -2322,7 +2402,6 @@ export const useDossierStore = create<DossierState>((set, get) => ({
                 ymap.set('parentGroupId', group.id);
                 ymap.set('positionX', relX);
                 ymap.set('positionY', relY);
-                ymap.set('position', { x: relX, y: relY });
               }
             }
           }
@@ -2332,13 +2411,13 @@ export const useDossierStore = create<DossierState>((set, get) => ({
         for (const childId of childIds) {
           const child = elements.find(el => el.id === childId);
           if (child) {
-            elementRepository.update(childId, {
+            persist(get, (d) => elementRepository.update(d, childId, {
               parentGroupId: group.id,
               position: {
                 x: child.position.x - position.x,
                 y: child.position.y - position.y,
               },
-            }).catch((err) => onPersistFailure(err, 'element.update(group)'));
+            })).catch((err) => onPersistFailure(err, 'element.update(group)'));
           }
         }
       }
@@ -2395,10 +2474,10 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       }
     });
 
-    elementRepository.update(groupId, { visual, childIds })
+    persist(get, (d) => elementRepository.update(d, groupId, { visual, childIds }))
       .catch((err) => onPersistFailure(err, 'element.update(addToGroup)'));
     for (const [id, changes] of childChanges) {
-      elementRepository.update(id, changes).catch((err) => onPersistFailure(err, 'element.update(addToGroup)'));
+      persist(get, (d) => elementRepository.update(d, id, changes)).catch((err) => onPersistFailure(err, 'element.update(addToGroup)'));
     }
     const dossierId = get().currentDossier?.id;
     if (dossierId) {
@@ -2503,7 +2582,6 @@ export const useDossierStore = create<DossierState>((set, get) => ({
           ymap.set('parentGroupId', null);
           ymap.set('positionX', absPos.x);
           ymap.set('positionY', absPos.y);
-          ymap.set('position', { x: absPos.x, y: absPos.y });
         }
       }
       elementsMap.delete(groupId);
@@ -2511,12 +2589,12 @@ export const useDossierStore = create<DossierState>((set, get) => ({
 
     // Persist to Dexie in background
     for (const [childId, absPos] of childAbsPositions) {
-      elementRepository.update(childId, {
+      persist(get, (d) => elementRepository.update(d, childId, {
         parentGroupId: null,
         position: absPos,
-      }).catch((err) => onPersistFailure(err, 'element.update(ungroup)'));
+      })).catch((err) => onPersistFailure(err, 'element.update(ungroup)'));
     }
-    elementRepository.delete(groupId).catch((err) => onPersistFailure(err, 'element.delete(group)'));
+    persist(get, (d) => elementRepository.delete(d, groupId)).catch((err) => onPersistFailure(err, 'element.delete(group)'));
     const invId = get().currentDossier?.id;
     if (invId) emitPluginEvent('element:deleted', invId, groupId, { group: true, dissolved: true });
   },
@@ -2776,9 +2854,9 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     });
 
     // Dexie cleanup
-    await elementRepository.delete(sourceId).catch((err) => onPersistFailure(err, 'element.delete(merge)'));
+    await persist(get, (d) => elementRepository.delete(d, sourceId)).catch((err) => onPersistFailure(err, 'element.delete(merge)'));
     for (const linkId of linksToDelete) {
-      await linkRepository.delete(linkId).catch((err) => onPersistFailure(err, 'link.delete(merge)'));
+      await persist(get, (d) => linkRepository.delete(d, linkId)).catch((err) => onPersistFailure(err, 'link.delete(merge)'));
     }
 
     // Tabs: the kept element takes the source's place in its tabs (else it
@@ -3297,6 +3375,8 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     // instead of 10k, and Canvas memos stay valid.
     let elements = stateElements;
     let elementsDidChange = false;
+    let goneElementIds: string[] = [];
+    let goneLinkIds: string[] = [];
 
     if (elIdsChanged.size > 0) {
       const stateMap = new Map(stateElements.map((e) => [e.id, e]));
@@ -3337,8 +3417,10 @@ export const useDossierStore = create<DossierState>((set, get) => ({
         changed = true;
       }
       if (changed) {
-        elements = Array.from(stateMap.values());
+        // New ids land at the end of the map: put them back in canonical order
+        elements = inCanonicalOrder(Array.from(stateMap.values()));
         elementsDidChange = true;
+        goneElementIds = selectedGone('element', stateMap);
       }
     }
 
@@ -3377,10 +3459,13 @@ export const useDossierStore = create<DossierState>((set, get) => ({
         changed = true;
       }
       if (changed) {
-        links = Array.from(stateMap.values());
+        links = inCanonicalOrder(Array.from(stateMap.values()));
         linksDidChange = true;
+        goneLinkIds = selectedGone('link', stateMap);
       }
     }
+    // Deleted by a collaborator (or a rebuild): nothing gone stays selected
+    if (goneElementIds.length > 0 || goneLinkIds.length > 0) useSelectionStore.getState().forget(goneElementIds, goneLinkIds);
 
     // --- COMMENTS: only process when observer detected changes ---
     let comments = stateComments;
@@ -3494,7 +3579,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       if (structuralElChange) {
         const deletedIds = Array.from(elIdsChanged).filter((id) => !elementsMap.has(id));
         if (deletedIds.length > 0) {
-          dbPromises.push(elementRepository.deleteMany(deletedIds));
+          dbPromises.push(elementRepository.deleteMany(dossierId as DossierId, deletedIds));
         }
       }
     }
@@ -3506,7 +3591,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       if (structuralLkChange) {
         const deletedIds = Array.from(lkIdsChanged).filter((id) => !linksMap.has(id));
         if (deletedIds.length > 0) {
-          dbPromises.push(linkRepository.deleteMany(deletedIds));
+          dbPromises.push(linkRepository.deleteMany(dossierId as DossierId, deletedIds));
         }
       }
     }

@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import type { DataLakeLayout } from '../services/dataLakePlanes';
+import { lakeKey, sameTarget, type DataLakeTarget } from '../utils/dataLakeTarget';
 import * as Y from 'yjs';
 import type {
   CanvasTab,
@@ -19,6 +21,21 @@ interface TabState {
   /** Tabs shown together with the open one (Ctrl+click): the view covers
    *  their members too. New elements still go to the open tab. */
   extraTabIds: TabId[];
+  /**
+   * The DataLake is open: the views show the dossier's imported mass (read
+   * from its base), the elements already carried to the working graph
+   * highlighted, instead of the working graph. Local to this session (the
+   * mass is not shared with collaborators): never a tab of the Y.Doc. Opened
+   * from the tab bar when the dossier has a mass; any tab, or "All", closes it.
+   */
+  dataLake: DataLakeTarget | null;
+  /** Where the shown DataLake's canvas view stood when left (this session) */
+  dataLakeViewport: { x: number; y: number; zoom: number } | null;
+  /** The shown DataLake's canvas: the mass on its import grid, or drawn where its coordinates place it */
+  dataLakeLayout: DataLakeLayout;
+  /** The view and layout of each DataLake left this session, by target (lakeKey with no dossier: '' or `ref:<id>`) */
+  dataLakeKept: Record<string, { viewport: { x: number; y: number; zoom: number } | null; layout: DataLakeLayout }>;
+  setDataLakeLayout: (layout: DataLakeLayout) => void;
 
   // Derived sets (recomputed on tab/link changes)
   /** Element IDs that are members of the open tab, or of any combined tab */
@@ -37,6 +54,11 @@ interface TabState {
 
   // Actions - Navigation
   setActiveTab: (tabId: TabId | null) => void;
+  /**
+   * Shows a DataLake, the dossier's or a referential's (from the open tab, "All" or another DataLake,
+   * whose view is kept), or closes it back to "All" (null)
+   */
+  setDataLake: (target: DataLakeTarget | null) => void;
   /** Show a tab together with the open one, or stop showing it */
   toggleCombinedTab: (tabId: TabId) => void;
 
@@ -169,11 +191,33 @@ function viewSets(tabs: CanvasTab[], activeTabId: TabId | null, extraTabIds: Tab
   return { memberSet, excludedSet };
 }
 
-export const useTabStore = create<TabState>((set, get) => ({
+/**
+ * Writes a loaded tab, in its dossier (every tab row carries it). A tab no
+ * longer loaded is not written, as a write to an absent id did nothing before.
+ */
+function onTab(get: () => { tabs: CanvasTab[] }, tabId: TabId, write: (dossierId: DossierId) => Promise<void>): Promise<void> {
+  const tab = get().tabs.find((t) => t.id === tabId);
+  return tab ? write(tab.dossierId) : Promise.resolve();
+}
+
+export const useTabStore = create<TabState>((set, get) => {
+  /** Shows `next` (null: no DataLake), the view and layout of the one shown kept for it, those of `next` taken back. */
+  function keepDataLake(next: DataLakeTarget | null): void {
+    const { dataLake: shown, dataLakeViewport, dataLakeLayout, dataLakeKept } = get();
+    const kept = shown ? { ...dataLakeKept, [lakeKey('', shown)]: { viewport: dataLakeViewport, layout: dataLakeLayout } } : dataLakeKept;
+    const back = next ? kept[lakeKey('', next)] : undefined;
+    set({ dataLake: next, dataLakeKept: kept, dataLakeViewport: back?.viewport ?? null, dataLakeLayout: back?.layout ?? 'grid' });
+  }
+  return {
   tabs: [],
   activeTabId: null,
   allViewport: null,
   extraTabIds: [],
+  dataLake: null,
+  dataLakeViewport: null,
+  dataLakeLayout: 'grid',
+  dataLakeKept: {},
+  setDataLakeLayout: (layout) => set({ dataLakeLayout: layout }),
   memberSet: new Set(),
   ghostIds: new Set(),
   excludedSet: new Set(),
@@ -187,6 +231,10 @@ export const useTabStore = create<TabState>((set, get) => ({
     const firstTab = tabs.length > 0 ? tabs[0] : null;
     set({
       allViewport: null,
+      dataLake: null,
+      dataLakeViewport: null,
+      dataLakeLayout: 'grid',
+      dataLakeKept: {},
       tabs,
       activeTabId: firstTab?.id ?? null,
       extraTabIds: [],
@@ -217,7 +265,7 @@ export const useTabStore = create<TabState>((set, get) => ({
 
   renameTab: async (tabId, name) => {
     assertDossierWritable();
-    await tabRepository.update(tabId, { name });
+    await onTab(get, tabId, (d) => tabRepository.update(d, tabId, { name }));
     set((s) => ({
       tabs: s.tabs.map((t) => (t.id === tabId ? { ...t, name, updatedAt: new Date() } : t)),
     }));
@@ -228,7 +276,7 @@ export const useTabStore = create<TabState>((set, get) => ({
 
   deleteTab: async (tabId) => {
     assertDossierWritable();
-    await tabRepository.delete(tabId);
+    await onTab(get, tabId, (d) => tabRepository.delete(d, tabId));
     set((s) => {
       const newTabs = s.tabs.filter((t) => t.id !== tabId);
       const extras = s.extraTabIds.filter((id) => id !== tabId);
@@ -280,7 +328,7 @@ export const useTabStore = create<TabState>((set, get) => ({
 
   reorderTab: async (tabId, newOrder) => {
     assertDossierWritable();
-    await tabRepository.update(tabId, { order: newOrder });
+    await onTab(get, tabId, (d) => tabRepository.update(d, tabId, { order: newOrder }));
     set((s) => ({
       tabs: s.tabs
         .map((t) => (t.id === tabId ? { ...t, order: newOrder, updatedAt: new Date() } : t))
@@ -292,17 +340,19 @@ export const useTabStore = create<TabState>((set, get) => ({
   // ── Navigation ────────────────────────────────────────
 
   setActiveTab: (tabId) => {
-    const { tabs, activeTabId: previous } = get();
+    const { tabs, activeTabId: previous, dataLake } = get();
     const tab = tabId === null ? null : tabs.find((t) => t.id === tabId);
     if (tabId !== null && !tab) return;
 
-    // Leaving a tab (or "All"): keep where the view stood
-    const switching = previous !== tabId && viewportBridge !== null;
+    // Leaving a tab (or "All", or the DataLake): keep where the view stood
+    const switching = (dataLake || previous !== tabId) && viewportBridge !== null;
     if (switching) {
       const here = viewportBridge!.current();
-      if (previous === null) set({ allViewport: here });
+      if (dataLake) set({ dataLakeViewport: here });
+      else if (previous === null) set({ allViewport: here });
       else void get().saveTabViewport(previous, here);
     }
+    if (dataLake) keepDataLake(null);
 
     if (tab === null || tab === undefined) {
       // "All" (or no tabs exist)
@@ -324,6 +374,26 @@ export const useTabStore = create<TabState>((set, get) => ({
       if (isSavedViewport(saved)) viewportBridge!.restore(saved!);
       else viewportBridge!.fit(tab ? tab.memberElementIds : []);
     }
+  },
+
+  setDataLake: (target) => {
+    if (!target) {
+      if (get().dataLake) get().setActiveTab(null);
+      return;
+    }
+    const { activeTabId: previous, dataLake: shown } = get();
+    if (sameTarget(shown, target)) return;
+    if (viewportBridge !== null) {
+      const here = viewportBridge.current();
+      if (shown) set({ dataLakeViewport: here });
+      else if (previous === null) set({ allViewport: here });
+      else void get().saveTabViewport(previous, here);
+    }
+    // The DataLake left keeps its view and layout; the one shown takes back its own
+    keepDataLake(target);
+    set({ activeTabId: null, extraTabIds: [], memberSet: new Set(), ghostIds: new Set(), excludedSet: new Set() });
+    const saved = get().dataLakeViewport;
+    if (viewportBridge !== null && viewportBridge.canvasShown() && isSavedViewport(saved ?? undefined)) viewportBridge.restore(saved!);
   },
 
   toggleCombinedTab: (tabId) => {
@@ -371,10 +441,10 @@ export const useTabStore = create<TabState>((set, get) => ({
     const updatedExcluded = tab.excludedElementIds.filter((id) => !addedSet.has(id));
     const excludedChanged = updatedExcluded.length !== tab.excludedElementIds.length;
 
-    await tabRepository.update(tabId, {
+    await onTab(get, tabId, (d) => tabRepository.update(d, tabId, {
       memberElementIds: updatedMembers,
       ...(excludedChanged ? { excludedElementIds: updatedExcluded } : {}),
-    });
+    }));
 
     set((s) => {
       const newTabs = s.tabs.map((t) =>
@@ -405,7 +475,7 @@ export const useTabStore = create<TabState>((set, get) => ({
     if (removeSet.size === 0) return;
 
     const updatedMembers = tab.memberElementIds.filter((id) => !removeSet.has(id));
-    await tabRepository.update(tabId, { memberElementIds: updatedMembers });
+    await onTab(get, tabId, (d) => tabRepository.update(d, tabId, { memberElementIds: updatedMembers }));
 
     set((s) => {
       const newTabs = s.tabs.map((t) =>
@@ -433,7 +503,7 @@ export const useTabStore = create<TabState>((set, get) => ({
     if (newExclusions.length === 0) return;
 
     const updatedExcluded = [...tab.excludedElementIds, ...newExclusions];
-    await tabRepository.update(tabId, { excludedElementIds: updatedExcluded });
+    await onTab(get, tabId, (d) => tabRepository.update(d, tabId, { excludedElementIds: updatedExcluded }));
 
     set((s) => {
       const newTabs = s.tabs.map((t) =>
@@ -461,7 +531,7 @@ export const useTabStore = create<TabState>((set, get) => ({
         t.id === tabId ? { ...t, viewport, updatedAt: new Date() } : t,
       ),
     }));
-    await tabRepository.update(tabId, { viewport });
+    await onTab(get, tabId, (d) => tabRepository.update(d, tabId, { viewport }));
   },
 
   // ── Cascade ───────────────────────────────────────────
@@ -557,6 +627,10 @@ export const useTabStore = create<TabState>((set, get) => ({
   resetDossierState: () => {
     set({
       allViewport: null,
+      dataLake: null,
+      dataLakeViewport: null,
+      dataLakeLayout: 'grid',
+      dataLakeKept: {},
       tabs: [],
       activeTabId: null,
       extraTabIds: [],
@@ -565,4 +639,5 @@ export const useTabStore = create<TabState>((set, get) => ({
       excludedSet: new Set(),
     });
   },
-}));
+};
+});

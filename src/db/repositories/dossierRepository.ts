@@ -1,4 +1,6 @@
 import { db } from '../database';
+import { storage } from '../storage';
+import { storageDb } from '../storageDatabase';
 import { generateUUID } from '../../utils';
 import type { Dossier, DossierId, PropertyDefinition } from '../../types';
 
@@ -212,26 +214,24 @@ export const dossierRepository = {
     });
   },
 
-  // Every table holding rows scoped to a dossier must be listed here, otherwise
-  // deleting the dossier leaves rows behind that nothing will ever collect.
+  // Every table holding rows scoped to a dossier must be cleared here, otherwise
+  // deleting the dossier leaves rows behind that nothing will ever collect. The
+  // dossier's own tables (StorageAdapter, DOSSIER_TABLES) go first: interrupted
+  // in between, the dossier stays listed, empty, and can be deleted again.
   async delete(id: DossierId): Promise<void> {
+    // The dossier record first: from then on no base is made for it (a late
+    // read would otherwise make a new, empty one once its base is deleted)
     await db.transaction(
       'rw',
-      [db.dossiers, db.elements, db.links, db.assets, db.views, db.reports, db.canvasTabs,
-       db.pluginData, db.savedQueries, db.comments],
+      [db.dossiers, db.assets, db.pluginData],
       async () => {
-        await db.elements.where({ dossierId: id }).delete();
-        await db.links.where({ dossierId: id }).delete();
         await db.assets.where({ dossierId: id }).delete();
-        await db.views.where({ dossierId: id }).delete();
-        await db.reports.where({ dossierId: id }).delete();
-        await db.canvasTabs.where({ dossierId: id }).delete();
         await db.pluginData.where({ dossierId: id }).delete();
-        await db.savedQueries.where({ dossierId: id }).delete();
-        await db.comments.where({ dossierId: id }).delete();
         await db.dossiers.delete(id);
       }
     );
+    await storage().deleteDossier(id);
+    await storageDb.pendingRows.where({ dossierId: id }).delete();
   },
 
   async updateViewport(
@@ -336,12 +336,24 @@ export const dossierRepository = {
     elementCount: number;
     linkCount: number;
     assetCount: number;
+    /** Elements of its DataLake, counted when its base last closed (0: none, or not known yet) */
+    lakeCount: number;
   }> {
-    const [elementCount, linkCount, assetCount] = await Promise.all([
-      db.elements.where({ dossierId: id }).count(),
-      db.links.where({ dossierId: id }).count(),
-      db.assets.where({ dossierId: id }).count(),
-    ]);
-    return { elementCount, linkCount, assetCount };
+    // With one NeuroneDB base per dossier, a closed dossier answers from the
+    // counts kept at its closing: the home page opens no base
+    const assetCount = await db.assets.where({ dossierId: id }).count();
+    try {
+      const [elementCount, linkCount] = await Promise.all([
+        storage().dossier(id).elements.count(),
+        storage().dossier(id).links.count(),
+      ]);
+      const lakeCount = (await storageDb.storageBases.get(id))?.lake ?? 0;
+      return { elementCount, linkCount, assetCount, lakeCount };
+    } catch (err) {
+      // Open in another tab (its base held there): its counts when it last closed
+      const last = (err as { code?: unknown } | null)?.code === 'BUSY' ? (await storageDb.storageBases.get(id))?.last : undefined;
+      if (!last) throw err;
+      return { elementCount: last.elements, linkCount: last.links, assetCount, lakeCount: last.lake ?? 0 };
+    }
   },
 };

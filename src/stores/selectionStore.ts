@@ -35,6 +35,8 @@ interface SelectionState {
   selectBoth: (elementIds: ElementId[], linkIds: LinkId[], addToSelection?: boolean) => void;
 
   clearSelection: () => void;
+  /** Elements and links deleted: taken out of the selection, and out of editing */
+  forget: (elementIds: Iterable<ElementId>, linkIds: Iterable<LinkId>) => void;
 
   // Editing
   startEditingElement: (id: ElementId) => void;
@@ -176,6 +178,24 @@ export const useSelectionStore = create<SelectionState>((set, get) => ({
       selectedElementIds: new Set(),
       selectedLinkIds: new Set(),
       lastClickedElementId: null,
+    });
+  },
+
+  forget: (elementIds, linkIds) => {
+    const els = new Set(elementIds);
+    const lks = new Set(linkIds);
+    const s = get();
+    const hitEl = [...s.selectedElementIds].some((id) => els.has(id));
+    const hitLk = [...s.selectedLinkIds].some((id) => lks.has(id));
+    const hitEdit = (s.editingElementId !== null && els.has(s.editingElementId)) || (s.editingLinkId !== null && lks.has(s.editingLinkId));
+    const hitLast = s.lastClickedElementId !== null && els.has(s.lastClickedElementId);
+    if (!hitEl && !hitLk && !hitEdit && !hitLast) return;
+    set({
+      ...(hitEl ? { selectedElementIds: new Set([...s.selectedElementIds].filter((id) => !els.has(id))) } : {}),
+      ...(hitLk ? { selectedLinkIds: new Set([...s.selectedLinkIds].filter((id) => !lks.has(id))) } : {}),
+      ...(s.editingElementId !== null && els.has(s.editingElementId) ? { editingElementId: null } : {}),
+      ...(s.editingLinkId !== null && lks.has(s.editingLinkId) ? { editingLinkId: null } : {}),
+      ...(hitLast ? { lastClickedElementId: null } : {}),
     });
   },
 

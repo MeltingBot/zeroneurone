@@ -10,7 +10,7 @@ import type {
   MapCamera,
 } from '../types';
 import { DEFAULT_FILTERS } from '../types';
-import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { generateUUID } from '../utils';
 import { onPersistFailure } from '../utils/persistError';
 import { setTabViewportBridge, useTabStore } from './tabStore';
@@ -345,8 +345,9 @@ export const useViewStore = create<ViewState>((set, get) => ({
 
   // Saved views
   loadViews: async (dossierId) => {
-    const views = await db.views.where({ dossierId }).toArray();
-    set({ savedViews: views });
+    const views = await storage().dossier(dossierId).views.all();
+    // Dates come back as strings from some engines (NeuroneDB, encrypted Dexie)
+    set({ savedViews: views.map((v) => ({ ...v, createdAt: new Date(v.createdAt), updatedAt: new Date(v.updatedAt) })) });
   },
 
   saveView: async (dossierId, name, options) => {
@@ -389,7 +390,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
       }));
     }
 
-    await db.views.add(view);
+    await storage().dossier(view.dossierId).views.insert([view]);
     set((s) => ({ savedViews: [...s.savedViews, view] }));
     return view;
   },
@@ -439,7 +440,8 @@ export const useViewStore = create<ViewState>((set, get) => ({
 
   deleteView: async (viewId) => {
     assertDossierWritable();
-    await db.views.delete(viewId);
+    const view = get().savedViews.find((v) => v.id === viewId);
+    if (view) await storage().dossier(view.dossierId).views.delete([viewId]);
     set((state) => ({
       savedViews: state.savedViews.filter((v) => v.id !== viewId),
     }));
@@ -447,7 +449,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
 
   restoreView: (view: View) => {
     assertDossierWritable();
-    db.views.put(view).catch((err) => onPersistFailure(err, 'view.restore'));
+    storage().dossier(view.dossierId).views.put([view]).catch((err) => onPersistFailure(err, 'view.restore'));
     set((state) => ({
       savedViews: [...state.savedViews, view].sort(
         (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()

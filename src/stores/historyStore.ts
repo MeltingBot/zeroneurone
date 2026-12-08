@@ -29,7 +29,9 @@ interface HistoryAction {
         'create-elements' | 'delete-elements' | 'move-elements' |
         'extract-to-element' | 'dissolve-group' | 'remove-from-group' |
         'create-group' | 'delete-tab' | 'delete-view' | 'delete-section' | 'clear-filters' |
-        'add-asset' | 'merge-elements' | 'update-bulk' | 'dismiss-suggestions' | 'tab-membership';
+        'add-asset' | 'merge-elements' | 'update-bulk' | 'dismiss-suggestions' | 'tab-membership' |
+        // A correction of the DataLake (dataLakeEditHistory.ts): undone and redone by its own steps
+        'datalake-edit';
   // Data for undoing the action
   undo: {
     elements?: Element[];
@@ -225,6 +227,10 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
         }
         break;
       }
+
+      case 'datalake-edit':
+        await (action.undo.snapshot as { run: () => Promise<void> }).run();
+        break;
 
       case 'update-bulk':
         // Restore each item's previous values of the fields the bulk edit touched
@@ -503,6 +509,10 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
         }
         break;
       }
+
+      case 'datalake-edit':
+        await (action.redo.snapshot as { run: () => Promise<void> }).run();
+        break;
 
       case 'update-bulk':
         for (const call of action.redo.bulkCalls || []) {

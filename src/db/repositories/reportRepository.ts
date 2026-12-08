@@ -1,12 +1,20 @@
 import * as Y from 'yjs';
 import { EncryptedIndexeddbPersistence } from '../../services/encryption/encryptedIndexeddbPersistence';
-import { db } from '../database';
+import { storage } from '../storage';
 import { generateUUID } from '../../utils';
-import { rehydrateTimestamps } from './repositoryHelpers';
 import type { Report, ReportSection, DossierId, UUID, ReportSectionId } from '../../types';
 import { getYMaps } from '../../types/yjs';
 import { yMapToReport } from '../../services/yjs/reportMapper';
 import { ydocDatabaseName } from '../../services/yjs/ydocName';
+
+// Helper to rehydrate dates from IndexedDB
+function rehydrateReport(report: Report): Report {
+  return {
+    ...report,
+    createdAt: new Date(report.createdAt),
+    updatedAt: new Date(report.updatedAt),
+  };
+}
 
 function createDefaultSection(title: string, order: number): ReportSection {
   return {
@@ -19,10 +27,21 @@ function createDefaultSection(title: string, order: number): ReportSection {
   };
 }
 
+const store = (dossierId: DossierId) => storage().dossier(dossierId).reports;
+
+/** Writes the fields of a report, its update date with them. */
+const patch = (dossierId: DossierId, id: UUID, changes: Partial<Report>) =>
+  store(dossierId).patch([{ id, changes: { ...changes, updatedAt: new Date() } }]);
+
 export const reportRepository = {
   async getByDossier(dossierId: DossierId): Promise<Report | null> {
-    const reports = await db.reports.where({ dossierId }).toArray();
-    return reports.length > 0 ? rehydrateTimestamps(reports[0]) : null;
+    const reports = await store(dossierId).all();
+    return reports.length > 0 ? rehydrateReport(reports[0]) : null;
+  },
+
+  async getById(dossierId: DossierId, id: UUID): Promise<Report | null> {
+    const report = await store(dossierId).get(id);
+    return report ? rehydrateReport(report) : null;
   },
 
   async create(dossierId: DossierId, title: string): Promise<Report> {
@@ -34,66 +53,59 @@ export const reportRepository = {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    await db.reports.add(report);
+    await store(dossierId).insert([report]);
     return report;
   },
 
-  async update(id: UUID, changes: Partial<Omit<Report, 'id' | 'dossierId' | 'createdAt'>>): Promise<void> {
-    await db.reports.update(id, {
-      ...changes,
-      updatedAt: new Date(),
-    });
+  async update(dossierId: DossierId, id: UUID, changes: Partial<Omit<Report, 'id' | 'dossierId' | 'createdAt'>>): Promise<void> {
+    await patch(dossierId, id, changes);
   },
 
-  async addSection(reportId: UUID, title: string): Promise<ReportSection> {
-    const report = await db.reports.get(reportId);
+  async delete(dossierId: DossierId, id: UUID): Promise<void> {
+    await store(dossierId).delete([id]);
+  },
+
+  async addSection(dossierId: DossierId, reportId: UUID, title: string): Promise<ReportSection> {
+    const report = await store(dossierId).get(reportId);
     if (!report) throw new Error('Report not found');
 
     const section = createDefaultSection(title, report.sections.length);
     const updatedSections = [...report.sections, section];
 
-    await db.reports.update(reportId, {
-      sections: updatedSections,
-      updatedAt: new Date(),
-    });
+    await patch(dossierId, reportId, { sections: updatedSections });
 
     return section;
   },
 
   async updateSection(
+    dossierId: DossierId,
     reportId: UUID,
     sectionId: ReportSectionId,
     changes: Partial<Omit<ReportSection, 'id'>>
   ): Promise<void> {
-    const report = await db.reports.get(reportId);
+    const report = await store(dossierId).get(reportId);
     if (!report) return;
 
     const updatedSections = report.sections.map((s) =>
       s.id === sectionId ? { ...s, ...changes } : s
     );
 
-    await db.reports.update(reportId, {
-      sections: updatedSections,
-      updatedAt: new Date(),
-    });
+    await patch(dossierId, reportId, { sections: updatedSections });
   },
 
-  async removeSection(reportId: UUID, sectionId: ReportSectionId): Promise<void> {
-    const report = await db.reports.get(reportId);
+  async removeSection(dossierId: DossierId, reportId: UUID, sectionId: ReportSectionId): Promise<void> {
+    const report = await store(dossierId).get(reportId);
     if (!report) return;
 
     const updatedSections = report.sections
       .filter((s) => s.id !== sectionId)
       .map((s, i) => ({ ...s, order: i }));
 
-    await db.reports.update(reportId, {
-      sections: updatedSections,
-      updatedAt: new Date(),
-    });
+    await patch(dossierId, reportId, { sections: updatedSections });
   },
 
-  async reorderSections(reportId: UUID, sectionIds: ReportSectionId[]): Promise<void> {
-    const report = await db.reports.get(reportId);
+  async reorderSections(dossierId: DossierId, reportId: UUID, sectionIds: ReportSectionId[]): Promise<void> {
+    const report = await store(dossierId).get(reportId);
     if (!report) return;
 
     const sectionMap = new Map(report.sections.map((s) => [s.id, s]));
@@ -104,10 +116,7 @@ export const reportRepository = {
       })
       .filter((s): s is ReportSection => s !== null);
 
-    await db.reports.update(reportId, {
-      sections: updatedSections,
-      updatedAt: new Date(),
-    });
+    await patch(dossierId, reportId, { sections: updatedSections });
   },
 
   /**
@@ -147,8 +156,8 @@ export const reportRepository = {
 
       if (foundReport && foundReport.sections.length > 0) {
         // Persist to Dexie for future use
-        await db.reports.add(foundReport);
-        return rehydrateTimestamps(foundReport);
+        await store(dossierId).insert([foundReport]);
+        return rehydrateReport(foundReport);
       }
 
       return null;

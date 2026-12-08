@@ -1,12 +1,12 @@
 import { db } from '../database';
+import { byDossier, storage } from '../storage';
 import { generateUUID } from '../../utils';
 import type { Link, LinkId, LinkVisual, ElementId, DossierId } from '../../types';
 import { DEFAULT_LINK_VISUAL } from '../../types';
-import { deleteDossierRowsNotIn, rehydrateDateRange, touchDossier } from './repositoryHelpers';
 
 // Helper to rehydrate dates from IndexedDB (they come back as strings)
 // Also migrates old curveOffset format (number) to new format ({ x, y })
-function rehydrateLink(link: Link): Link {
+export function rehydrateLink(link: Link): Link {
   // Migrate old curveOffset format (number) to new 2D format ({ x, y })
   let curveOffset = link.curveOffset;
   if (typeof curveOffset === 'number') {
@@ -20,7 +20,11 @@ function rehydrateLink(link: Link): Link {
     ...link,
     tags: link.tags || [], // Ensure tags array exists for old links
     date: link.date ? new Date(link.date) : null,
-    dateRange: rehydrateDateRange(link.dateRange),
+    dateRange: link.dateRange ? {
+      ...link.dateRange, // keeps precision / approximate
+      start: link.dateRange.start ? new Date(link.dateRange.start) : null,
+      end: link.dateRange.end ? new Date(link.dateRange.end) : null,
+    } : null,
     curveOffset,
     assetIds: Array.isArray(link.assetIds) ? link.assetIds : [],
     createdAt: new Date(link.createdAt),
@@ -58,6 +62,8 @@ function createDefaultLink(
   };
 }
 
+const store = (dossierId: DossierId) => storage().dossier(dossierId).links;
+
 export const linkRepository = {
   async create(
     dossierId: DossierId,
@@ -73,129 +79,128 @@ export const linkRepository = {
     const link = createDefaultLink(dossierId, fromId, toId);
     Object.assign(link, options);
 
-    await db.links.add(link);
-    await touchDossier(dossierId);
+    await store(dossierId).insert([link]);
+    await db.dossiers.update(dossierId, { updatedAt: new Date() });
 
     return link;
   },
 
-  async getById(id: LinkId): Promise<Link | undefined> {
-    const link = await db.links.get(id);
+  async getById(dossierId: DossierId, id: LinkId): Promise<Link | undefined> {
+    const link = await store(dossierId).get(id);
     return link ? rehydrateLink(link) : undefined;
   },
 
   async getByDossier(dossierId: DossierId): Promise<Link[]> {
-    const links = await db.links.where({ dossierId }).toArray();
+    const links = await store(dossierId).all();
     return links.map(rehydrateLink);
   },
 
-  async getByElement(elementId: ElementId): Promise<Link[]> {
-    const links = await db.links
-      .where('fromId')
-      .equals(elementId)
-      .or('toId')
-      .equals(elementId)
-      .toArray();
+  async getByElement(dossierId: DossierId, elementId: ElementId): Promise<Link[]> {
+    const links = await store(dossierId).touching([elementId]);
     return links.map(rehydrateLink);
   },
 
-  async getLinksBetween(fromId: ElementId, toId: ElementId): Promise<Link[]> {
-    const links = await db.links
-      .where('fromId')
-      .equals(fromId)
-      .and((link) => link.toId === toId)
-      .toArray();
-
-    const reverseLinks = await db.links
-      .where('fromId')
-      .equals(toId)
-      .and((link) => link.toId === fromId)
-      .toArray();
-
-    return [...links, ...reverseLinks].map(rehydrateLink);
+  async getLinksBetween(dossierId: DossierId, fromId: ElementId, toId: ElementId): Promise<Link[]> {
+    const links = (await store(dossierId).touching([fromId])).filter(
+      (link) => (link.fromId === fromId && link.toId === toId) || (link.fromId === toId && link.toId === fromId),
+    );
+    // Forward links first, then reverse ones
+    links.sort((a, b) => Number(a.fromId !== fromId) - Number(b.fromId !== fromId));
+    return links.map(rehydrateLink);
   },
 
   async update(
+    dossierId: DossierId,
     id: LinkId,
     changes: Omit<Partial<Link>, 'id' | 'dossierId' | 'createdAt' | 'visual'> & { visual?: Partial<LinkVisual> }
   ): Promise<void> {
-    const link = await db.links.get(id);
+    const link = await store(dossierId).get(id);
     if (!link) return;
 
-    // Callers send only the visual fields they change: merge, since Dexie
+    // Callers send only the visual fields they change: merge, since the store
     // replaces a nested object as a whole
     const { visual, ...rest } = changes;
-    await db.links.update(id, {
-      ...rest,
-      ...(visual ? { visual: { ...link.visual, ...visual } } : {}),
+    await store(dossierId).patch([{
+      id,
+      changes: {
+        ...rest,
+        ...(visual ? { visual: { ...link.visual, ...visual } } : {}),
+        updatedAt: new Date(),
+      },
+    }]);
+
+    await db.dossiers.update(dossierId, {
       updatedAt: new Date(),
     });
-
-    await touchDossier(link.dossierId);
   },
 
-  async addAsset(id: LinkId, assetId: string): Promise<void> {
-    const link = await db.links.get(id);
+  /** The same changes on many links, in one write (as elementRepository.updateMany); ids no longer stored are skipped. */
+  async updateMany(
+    dossierId: DossierId,
+    ids: LinkId[],
+    changes: Omit<Partial<Link>, 'id' | 'dossierId' | 'createdAt' | 'visual'> & { visual?: Partial<LinkVisual> }
+  ): Promise<void> {
+    if (ids.length === 0) return;
+    const { visual, ...rest } = changes;
+    const updatedAt = new Date();
+    if (visual) {
+      const current = await store(dossierId).getMany(ids);
+      await store(dossierId).patch(current.flatMap((l) => (l ? [{ id: l.id, changes: { ...rest, visual: { ...l.visual, ...visual }, updatedAt } }] : [])));
+    } else {
+      await store(dossierId).patch(ids.map((id) => ({ id, changes: { ...rest, updatedAt } })));
+    }
+    await db.dossiers.update(dossierId, { updatedAt });
+  },
+
+  /** A file attached to the link (ZN 2.96: files on links), as on an element */
+  async addAsset(dossierId: DossierId, id: LinkId, assetId: string): Promise<void> {
+    const link = await store(dossierId).get(id);
     if (!link) return;
     const current = link.assetIds ?? [];
     if (current.includes(assetId)) return;
-    await db.links.update(id, { assetIds: [...current, assetId], updatedAt: new Date() });
+    await store(dossierId).patch([{ id, changes: { assetIds: [...current, assetId], updatedAt: new Date() } }]);
   },
 
-  async removeAsset(id: LinkId, assetId: string): Promise<void> {
-    const link = await db.links.get(id);
+  async removeAsset(dossierId: DossierId, id: LinkId, assetId: string): Promise<void> {
+    const link = await store(dossierId).get(id);
     if (!link) return;
-    await db.links.update(id, {
-      assetIds: (link.assetIds ?? []).filter((a) => a !== assetId),
+    await store(dossierId).patch([{ id, changes: { assetIds: (link.assetIds ?? []).filter((a) => a !== assetId), updatedAt: new Date() } }]);
+  },
+
+  async delete(dossierId: DossierId, id: LinkId): Promise<void> {
+    await store(dossierId).delete([id]);
+    await db.dossiers.update(dossierId, {
       updatedAt: new Date(),
     });
   },
 
-  async delete(id: LinkId): Promise<void> {
-    const link = await db.links.get(id);
-    if (!link) return;
-
-    await db.links.delete(id);
-    await touchDossier(link.dossierId);
-  },
-
-  async deleteMany(ids: LinkId[]): Promise<void> {
+  async deleteMany(dossierId: DossierId, ids: LinkId[]): Promise<void> {
     if (ids.length === 0) return;
-
-    // Read and delete in one transaction (see elementRepository.deleteMany)
-    await db.transaction('rw', [db.links, db.dossiers], async () => {
-      const first = await db.links.where('id').anyOf(ids).first();
-      if (!first) return;
-      const dossierId = first.dossierId;
-
-      await db.links.where('id').anyOf(ids).delete();
-      await touchDossier(dossierId);
+    await store(dossierId).delete(ids);
+    await db.dossiers.update(dossierId, {
+      updatedAt: new Date(),
     });
   },
 
-  async deleteByElement(elementId: ElementId): Promise<void> {
-    await db.links
-      .where('fromId')
-      .equals(elementId)
-      .or('toId')
-      .equals(elementId)
-      .delete();
+  async deleteByElement(dossierId: DossierId, elementId: ElementId): Promise<void> {
+    await storage().dossier(dossierId).write({ links: { deleteTouching: [elementId] } });
   },
 
   /**
    * Bulk upsert links (insert or update)
-   * Used for syncing from Y.Doc to IndexedDB
+   * Used for syncing from Y.Doc to the store
    */
   async bulkUpsert(links: Link[]): Promise<void> {
-    if (links.length === 0) return;
-    await db.links.bulkPut(links);
+    for (const [dossierId, rows] of byDossier(links)) await store(dossierId).put(rows);
   },
 
   /**
    * Delete links not in the given list of IDs
-   * Used for syncing deletions from Y.Doc to IndexedDB
+   * Used for syncing deletions from Y.Doc to the store
    */
   async deleteNotIn(dossierId: DossierId, keepIds: LinkId[]): Promise<void> {
-    await deleteDossierRowsNotIn(db.links, dossierId, keepIds);
+    const keepSet = new Set<string>(keepIds);
+    const toDelete = (await store(dossierId).ids()).filter((id) => !keepSet.has(id));
+    await store(dossierId).delete(toDelete);
   },
 };
