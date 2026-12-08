@@ -27,8 +27,15 @@ export interface RemoveOverlapsOptions {
   coincident?: 'positive' | 'centered' | 'none';
 }
 
-export function removeOverlaps(nodes: OverlapNode[], { gap, passes, coincident = 'positive' }: RemoveOverlapsOptions): void {
-  if (nodes.length < 2) return;
+/** What a run did: the passes made, and the pairs of nodes compared in all (the cost the grid bounds). */
+export interface RemoveOverlapsRun {
+  passes: number;
+  pairs: number;
+}
+
+export function removeOverlaps(nodes: OverlapNode[], { gap, passes, coincident = 'positive' }: RemoveOverlapsOptions): RemoveOverlapsRun {
+  const run: RemoveOverlapsRun = { passes: 0, pairs: 0 };
+  if (nodes.length < 2) return run;
   let maxW = 0, maxH = 0;
   for (const n of nodes) {
     if (n.w > maxW) maxW = n.w;
@@ -40,6 +47,7 @@ export function removeOverlaps(nodes: OverlapNode[], { gap, passes, coincident =
 
   for (let pass = 0; pass < passes; pass++) {
     let hasOverlap = false;
+    run.passes++;
 
     cells.clear();
     const cx = new Int32Array(nodes.length);
@@ -59,6 +67,7 @@ export function removeOverlaps(nodes: OverlapNode[], { gap, passes, coincident =
           if (!bucket) continue;
           for (const j of bucket) {
             if (j <= i) continue;
+            run.pairs++;
             const a = nodes[i];
             const b = nodes[j];
             const overlapX = (a.w / 2 + b.w / 2 + gap) - Math.abs(a.x - b.x);
@@ -85,4 +94,5 @@ export function removeOverlaps(nodes: OverlapNode[], { gap, passes, coincident =
     }
     if (!hasOverlap) break;
   }
+  return run;
 }

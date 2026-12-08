@@ -73,8 +73,8 @@ export function elementToYMap(element: Element): Y.Map<unknown> {
   // Each coordinate is a separate field so Y.js can merge them independently
   map.set('positionX', element.position.x);
   map.set('positionY', element.position.y);
-  // Keep legacy field for backwards compatibility during migration
-  map.set('position', { x: element.position.x, y: element.position.y });
+  // The legacy `position` object is no longer written (read only, as a fallback,
+  // for elements from before positionX/positionY): each write left a tombstone
 
   // DateRange as plain object or null
   map.set('dateRange', dateRangeToYjs(element.dateRange));
@@ -362,7 +362,6 @@ export function updateElementYMap(
           Number.isFinite(px) && Number.isFinite(py)) {
         ymap.set('positionX', px);
         ymap.set('positionY', py);
-        ymap.set('position', { x: px, y: py });
       }
     }
 

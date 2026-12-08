@@ -33,24 +33,25 @@ export function ViewToolbar({
   const canRedoNow = useHistoryStore((s) => s.future.length > 0);
 
   return (
-    <div className="relative min-h-10 flex items-center flex-wrap px-3 py-1 border-b border-border-default bg-bg-primary shrink-0 gap-x-2 gap-y-1">
+    <div className="relative min-h-10 flex items-center flex-nowrap px-3 py-1 border-b border-border-default bg-bg-primary shrink-0 gap-x-2 gap-y-1">
       <ActivityBar />
-      {/* Left side (stays on the first line when the right side wraps) */}
-      <div className="flex items-center flex-wrap gap-x-2 gap-y-1 min-w-0 self-start min-h-8">
+      {/* Left side: takes the room the right side leaves. What it may show without widening itself
+          (the canvas selection's count) never moves the right side, nor the view under the toolbar */}
+      <div className="flex items-center flex-wrap gap-x-2 gap-y-1 grow shrink-0 max-w-full self-start min-h-8">
         {leftContent}
       </div>
 
       {/* Center */}
       {centerContent && (
-        <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
+        <div className="flex items-center flex-wrap gap-x-2 gap-y-1 shrink-0">
           {centerContent}
         </div>
       )}
 
-      {/* Right side - view-specific + common controls. Takes the rest of the
-          first line and wraps its own buttons, rather than dropping as a whole
-          block onto a second line when the window is narrow */}
-      <div className="flex items-center flex-wrap gap-x-1 gap-y-1 justify-end ml-auto flex-1 min-w-0 self-start min-h-8">
+      {/* Right side - view-specific + common controls. Takes its full width on the
+          first line; wraps its own buttons, rather than dropping as a whole block
+          onto a second line, only when the window is too narrow for them */}
+      <div className="flex items-center flex-wrap gap-x-1 gap-y-1 justify-end ml-auto flex-[0_1_auto] min-w-0 self-start min-h-8">
         {rightContent}
 
         {/* Separator if there's right content */}

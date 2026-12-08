@@ -68,18 +68,22 @@ test('the overview layer draws the whole graph and keeps selection working', asy
   // Every link drawn, not the 800 React Flow would get
   await expect.poll(async () => Number(await overview.getAttribute('data-links-drawn'))).toBe(expectedLinks);
 
-  // Click on the first element (a rectangle whose top-left corner is the flow origin)
-  const p0 = await toScreen(page, 20, 20);
+  // Click on the first element (a rectangle whose top-left corner is the flow origin). Each point read
+  // again before it is used: the toolbar wraps onto two lines while elements are selected (their count
+  // shown), which moves the canvas down
+  let p0 = await toScreen(page, 20, 20);
   await page.mouse.click(p0.x, p0.y);
   await expect.poll(() => selectedLabels(page)).toEqual(['Jean Dupont 0']);
 
   // A click on empty canvas clears it
-  const empty = await toScreen(page, -600, -600);
+  let empty = await toScreen(page, -600, -600);
   await page.mouse.click(empty.x, empty.y);
   await expect.poll(() => selectedLabels(page)).toEqual([]);
 
-  // Shift+box from empty canvas over the first two elements (x 0 and 180)
-  const end = await toScreen(page, 200, 100);
+  // Shift+box from empty canvas over the first two elements (x 0 and 180): ended within the second (at
+  // this zoom 20 flow units are under a pixel, and Firefox moves the pointer by whole pixels)
+  empty = await toScreen(page, -600, -600);
+  const end = await toScreen(page, 260, 100);
   await page.keyboard.down('Shift');
   await page.mouse.move(empty.x, empty.y);
   await page.mouse.down();
@@ -90,6 +94,7 @@ test('the overview layer draws the whole graph and keeps selection working', asy
   await expect.poll(() => selectedLabels(page)).toEqual(['Jean Dupont 0', 'Marie Martin 1']);
 
   // Right-click on an element of the selection: the element menu, for the selection
+  p0 = await toScreen(page, 20, 20);
   await page.mouse.click(p0.x, p0.y, { button: 'right' });
   const menu = page.locator('[role="menu"]').first();
   await expect(menu).toBeVisible();
@@ -97,6 +102,7 @@ test('the overview layer draws the whole graph and keeps selection working', asy
   await page.keyboard.press('Escape');
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
   // Right-click on empty canvas: the canvas menu, selection untouched
+  empty = await toScreen(page, -600, -600);
   await page.mouse.click(empty.x, empty.y, { button: 'right' });
   await expect(menu).toBeVisible();
   await expect(menu).not.toContainText('Jean Dupont 0, Marie Martin 1');
@@ -112,6 +118,7 @@ test('the overview layer draws the whole graph and keeps selection working', asy
   });
   const before = await positions();
   const zoom = await page.evaluate(async () => (await import('/src/stores/viewStore.ts')).useViewStore.getState().viewport.zoom);
+  p0 = await toScreen(page, 20, 20);
   await page.mouse.move(p0.x, p0.y);
   await page.mouse.down();
   await page.mouse.move(p0.x + 10, p0.y, { steps: 3 });

@@ -80,13 +80,14 @@ describe('removeOverlaps', () => {
     expect(nodes[1].y - nodes[0].y).toBeGreaterThanOrEqual(40);
   });
 
-  it('handles 5,000 nodes far faster than the all-pairs version', () => {
-    // ~0.6 s alone, slower when the whole suite runs in parallel; the
-    // all-pairs version took ~8 s here, so this still catches a regression
-    const nodes = cloud(5000, 14000);
-    const t = performance.now();
-    removeOverlaps(nodes, { gap: GAP, passes: 200 });
-    expect(performance.now() - t).toBeLessThan(5000);
+  it('handles 5,000 nodes comparing far fewer pairs than the all-pairs version', () => {
+    // Counted, not timed: a time bound failed when the whole suite ran in parallel. The all-pairs
+    // version compares every pair at each pass (n(n-1)/2, ~12.5 M here); the grid, about O(n).
+    const n = 5000;
+    const nodes = cloud(n, 14000);
+    const run = removeOverlaps(nodes, { gap: GAP, passes: 200 });
     expect(overlapping(nodes, GAP)).toBe(0);
+    expect(run.passes).toBeGreaterThan(1);
+    expect(run.pairs).toBeLessThan(((run.passes * n * (n - 1)) / 2) * 0.02);
   });
 });

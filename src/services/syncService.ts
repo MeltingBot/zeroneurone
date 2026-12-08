@@ -20,6 +20,13 @@ import { rememberedTransport, rememberTransport } from './relayTransport';
 import { generateWriteAccess, isReadOnly, lockSeed, setRelayClockOffset, signedRoomId, type WriteAccess } from './writeAccess';
 import { generateEncryptionKey, isValidKeyString, deriveRoomId, deriveAccessToken } from './cryptoService';
 import { appUrl } from '../utils/basePath';
+import { trimDecodedContent } from './yjs/trimDecoded';
+import { relayCursors } from './relay/relayCursor';
+import { handleRelayControl, postCheckpoint } from './relay/relayCheckpoint';
+import { installChunkedSync, type ChunkedSync } from './yjs/chunkedSync';
+import { sliceSupported } from './yjs/sliceState';
+import { waitForInitialSync } from './yjs/waitForSync';
+import type { RelayControl } from './relay/relayFrames';
 import { toBase64Url } from '../utils/base64url';
 import { ydocDatabaseName, deleteIdbDatabase, filesDatabaseName } from './yjs/ydocName';
 import { filesRoomId, openFilesSync, type FilesSync } from './filesSync';
@@ -41,6 +48,18 @@ const MAX_TRANSPORT_SWITCHES = 2;
 
 // Storage key for the relay server URL (historical name, kept for saved settings)
 const STORAGE_KEY = 'zeroneurone-signaling-server';
+
+/**
+ * Resume cursor and checkpoints with the relay's log (relay/relayFrames.ts).
+ * Off: the relay is the production one (ZN 2.95), which has no log and
+ * ignores `since`. With the cursor on, a phone joining an async room counts
+ * a computer that left as online (e2e mobile-companion, "presence replayed
+ * from the relay buffer"); off, it does not, as in production. The log relay
+ * (relay/roomlog.js) is kept on the feat/neuronedb branch.
+ */
+const RELAY_LOG_CURSOR = false;
+
+const OLDER_PEER_BLOCKED ='Rien n\'a été reçu des collaborateurs connectés. L\'un d\'eux utilise peut-être une version ancienne de ZeroNeurone, qui ne peut pas envoyer un dossier de cette taille : il doit mettre à jour son application.';
 
 type StateListener = (state: SyncState) => void;
 
@@ -82,6 +101,8 @@ class SyncService {
   /** DEK for at-rest encryption of the y-indexeddb databases. Null = unencrypted mode. */
   private atRestDek: Uint8Array | null = null;
   private websocketProvider: WebsocketProvider | null = null;
+  /** Answers sync requests in bounded chunks (see yjs/chunkedSync) */
+  private chunkedSync: ChunkedSync | null = null;
   private dossierId: string | null = null;
   private encryptionKey: string | null = null;
   /** The open session asked the relay to buffer messages (async mode) */
@@ -95,8 +116,12 @@ class SyncService {
 
   // Guards to suppress event handlers during teardown / page unload
   private isClosing = false;
+  /** The close under way: a second close (the Home page's, while the dossier page's still compacts) waits for it */
+  private closingRun: Promise<void> | null = null;
   /** The share key could not be imported: reconnecting would fail the same way */
   private keyFailed = false;
+  /** Clears `relayNotKeeping` once the relay stops warning */
+  private notKeptTimer: ReturnType<typeof setTimeout> | null = null;
 
   private state: SyncState = { ...DEFAULT_SYNC_STATE };
   private stateListeners: Set<StateListener> = new Set();
@@ -233,30 +258,23 @@ class SyncService {
 
   /**
    * Wait for the WebSocket provider to complete initial Y.js sync.
-   * Resolves immediately if already synced, not connected, or no provider.
-   * Rejects after timeout to avoid blocking forever.
+   * Resolves at once without a provider. While sync data keeps arriving
+   * (chunks of a big dossier, messages kept by the relay), it keeps waiting
+   * past the timeout, so that a joiner does not open an empty dossier.
+   * Never rejects.
    */
-  waitForSync(timeoutMs: number = 5000): Promise<void> {
-    return new Promise((resolve) => {
-      if (!this.websocketProvider) {
-        resolve();
-        return;
-      }
-      if (this.websocketProvider.synced) {
-        resolve();
-        return;
-      }
-      let resolved = false;
-      const done = () => {
-        if (resolved) return;
-        resolved = true;
-        resolve();
-      };
-      this.websocketProvider.on('sync', (synced: boolean) => {
-        if (synced) done();
-      });
-      setTimeout(done, timeoutMs);
-    });
+  async waitForSync(timeoutMs: number = 5000): Promise<void> {
+    const provider = this.websocketProvider;
+    if (!provider) return;
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const self = this;
+    const result = await waitForInitialSync({
+      get synced() { return provider.synced; },
+      get lastDataAt() { return self.chunkedSync?.lastDataAt ?? 0; },
+      get peerCount() { return self.state.peerCount; },
+      get gone() { return self.websocketProvider !== provider || self.isClosing; },
+    }, { timeoutMs });
+    if (result === 'blocked' && !this.state.error) this.setState({ error: OLDER_PEER_BLOCKED });
   }
 
   // ============================================================================
@@ -457,6 +475,7 @@ class SyncService {
 
     // Wait for local data to be loaded
     await this.indexeddbProvider.whenSynced;
+    trimDecodedContent(this.ydoc);
 
     this.setState({
       mode: 'local',
@@ -515,6 +534,7 @@ class SyncService {
 
     // Wait for local data to be loaded first
     await this.indexeddbProvider.whenSynced;
+    trimDecodedContent(this.ydoc);
 
     // Derive access token if we have encryption key and roomId
     const effectiveRoomId = roomId || dossierId;
@@ -573,8 +593,7 @@ class SyncService {
     // If already shared, disconnect first to reconnect with new key
     if (this.websocketProvider) {
       this.websocketProvider.disconnect();
-      this.websocketProvider.destroy();
-      this.websocketProvider = null;
+      this.destroyProvider();
     }
 
     // Connect using hashed roomId (not UUID) with optional async buffering
@@ -599,21 +618,29 @@ class SyncService {
       // but a full state update can be applied by any client, even with empty Y.Doc
       if (this.ydoc && this.websocketProvider.ws?.readyState === WebSocket.OPEN) {
         try {
-          const fullState = Y.encodeStateAsUpdate(this.ydoc);
+          const ws = this.websocketProvider.ws;
+          // With a relay that keeps the room's log, a checkpoint replaces
+          // everything it covers; otherwise a plain full-state update
+          const posted = ws instanceof EncryptedWebSocket && postCheckpoint(ws, this.ydoc) === 'posted';
+          if (!posted && this.chunkedSync && sliceSupported()) {
+            // Bounded chunks: one message could exceed what the relay accepts
+            await this.chunkedSync.sendFullState();
+          } else if (!posted) {
+            const fullState = Y.encodeStateAsUpdate(this.ydoc);
 
-          // Encode as y-websocket sync update message
-          // Format: [messageSync(0), messageYjsUpdate(2), update data]
-          const encoder = encoding.createEncoder();
-          encoding.writeVarUint(encoder, messageSync);
-          encoding.writeVarUint(encoder, messageYjsUpdate);
-          encoding.writeVarUint8Array(encoder, fullState);
+            // Encode as y-websocket sync update message
+            // Format: [messageSync(0), messageYjsUpdate(2), update data]
+            const encoder = encoding.createEncoder();
+            encoding.writeVarUint(encoder, messageSync);
+            encoding.writeVarUint(encoder, messageYjsUpdate);
+            encoding.writeVarUint8Array(encoder, fullState);
 
-          this.websocketProvider.ws.send(encoding.toUint8Array(encoder));
+            ws.send(encoding.toUint8Array(encoder));
+          }
 
           // Wait for the encrypted send queue to drain before disconnecting.
           // Without this, large messages (base64 assets) could be lost if
           // encryption hasn't completed before the WebSocket is closed.
-          const ws = this.websocketProvider.ws;
           if (ws instanceof EncryptedWebSocket) {
             await ws.flush();
           }
@@ -632,8 +659,7 @@ class SyncService {
 
       // Disconnect first to prevent auto-reconnect, then destroy
       this.websocketProvider.disconnect();
-      this.websocketProvider.destroy();
-      this.websocketProvider = null;
+      this.destroyProvider();
     }
 
     // The dossier is local again: its files are in OPFS, the files document goes
@@ -675,7 +701,9 @@ class SyncService {
 
   private requestMissingUpdates(): void {
     const ws = this.websocketProvider?.ws;
-    if (!this.ydoc || !ws || ws.readyState !== WebSocket.OPEN) return;
+    // Not before y-websocket knows the socket is open: in an async room, that
+    // waits for the relay's backlog (our state vector would be out of date)
+    if (!this.ydoc || !ws || ws.readyState !== WebSocket.OPEN || !this.websocketProvider?.wsconnected) return;
     const encoder = encoding.createEncoder();
     encoding.writeVarUint(encoder, messageSync);
     encoding.writeVarUint(encoder, messageYjsSyncStep1);
@@ -704,10 +732,17 @@ class SyncService {
     // Destroy existing provider if any
     if (this.websocketProvider) {
       this.websocketProvider.disconnect();
-      this.websocketProvider.destroy();
-      this.websocketProvider = null;
+      this.destroyProvider();
     }
 
+    // Async room with encryption: keep the relay's resume cursor for this
+    // room. An empty document never resumes: its data was deleted (or never
+    // received), it must get everything the relay kept. Off while the relay
+    // has no log (RELAY_LOG_CURSOR).
+    const relay = RELAY_LOG_CURSOR && options?.async && encryptionKey
+      ? { roomId, cursors: relayCursors, onControl: (control: RelayControl, ws: EncryptedWebSocket) => this.onRelayControl(control, ws) }
+      : undefined;
+    if (relay && this.ydoc.store.clients.size === 0) relayCursors.clear(roomId);
     this.asyncMode = !!options?.async;
 
     // Create encrypted WebSocket class if encryption key is provided
@@ -723,7 +758,7 @@ class SyncService {
         syncing: false,
         error: 'Clé de chiffrement invalide : vérifier le lien de partage',
       });
-    }, this.writeAccess, this.transport);
+    }, this.writeAccess, this.transport, relay);
 
     // Build query params for async mode and token
     const urlParams: string[] = [];
@@ -758,6 +793,9 @@ class SyncService {
         resyncInterval: -1,
       }
     );
+    // Big answers to a peer's sync request leave in bounded chunks with
+    // acknowledgements, instead of one message the relay would refuse or drop
+    this.chunkedSync = installChunkedSync(this.websocketProvider);
 
     // Custom message types (assetRequests.ts) on every new connection
     for (const [type, handle] of this.messageHandlers) {
@@ -948,6 +986,29 @@ class SyncService {
     });
   }
 
+  /** Control message from the relay of an async room */
+  private onRelayControl(control: RelayControl, ws: EncryptedWebSocket): void {
+    if (this.isClosing || ws !== this.websocketProvider?.ws) return;
+    handleRelayControl(control, ws, this.ydoc, {
+      onNotKept: () => {
+        this.setState({ relayNotKeeping: true });
+        // The relay repeats the warning while it refuses (every 30 s at most)
+        if (this.notKeptTimer) clearTimeout(this.notKeptTimer);
+        this.notKeptTimer = setTimeout(() => {
+          this.notKeptTimer = null;
+          this.setState({ relayNotKeeping: false });
+        }, 90_000);
+      },
+    });
+  }
+
+  private destroyProvider(): void {
+    this.chunkedSync?.destroy();
+    this.chunkedSync = null;
+    this.websocketProvider?.destroy();
+    this.websocketProvider = null;
+  }
+
   /**
    * A connection not open yet may still switch transport: its errors wait,
    * and so does JoinPage. Bounded: MAX_TRANSPORT_SWITCHES.
@@ -1009,7 +1070,12 @@ class SyncService {
   /**
    * Close the current dossier and clean up resources
    */
-  async close(): Promise<void> {
+  close(): Promise<void> {
+    this.closingRun ??= this.closeNow().finally(() => { this.closingRun = null; });
+    return this.closingRun;
+  }
+
+  private async closeNow(): Promise<void> {
     // Suppress event handlers during teardown
     this.isClosing = true;
     this.clearFallbackTimer();
@@ -1018,8 +1084,7 @@ class SyncService {
     // Disconnect and destroy WebSocket provider
     if (this.websocketProvider) {
       this.websocketProvider.disconnect();
-      this.websocketProvider.destroy();
-      this.websocketProvider = null;
+      this.destroyProvider();
     }
 
     // Compact Y.js data (replace all updates with single snapshot) then
@@ -1044,6 +1109,11 @@ class SyncService {
 
       this.dossierId = null;
       this.encryptionKey = null;
+      if (this.notKeptTimer) {
+        clearTimeout(this.notKeptTimer);
+        this.notKeptTimer = null;
+      }
+      relayCursors.flush();
       this.writeAccess = null;
 
       this.setState({ ...DEFAULT_SYNC_STATE });

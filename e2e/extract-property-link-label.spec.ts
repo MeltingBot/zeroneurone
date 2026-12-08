@@ -48,7 +48,8 @@ test('an extracted property labels the new link with its name', async ({ page })
   await page.locator('.react-flow__node').first().click();
   await page.getByRole('button', { name: /^(Properties|Propriétés)/i }).first().click();
   const extract = page.getByTitle(/Extract to element|Extraire en élément/).first();
-  await extract.click({ force: true });
+  // Waited for until it can take the click: the section is still opening right after its header is clicked
+  await extract.click();
 
   await expect.poll(() => page.evaluate(async () => {
     const { useDossierStore } = await window.__znImport('/src/stores/dossierStore.ts');
