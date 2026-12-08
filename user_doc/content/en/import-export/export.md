@@ -311,6 +311,40 @@ Only elements with coordinates are exported.
 
 ---
 
+### DataLake (Parquet)
+
+**The DataLake as tables**, to analyse it outside ZeroNeurone (DuckDB, pandas, Polars…). Offered under **Data** when the dossier has a DataLake.
+
+| Property | Value |
+|----------|-------|
+| Extension | `.zip` (standard ZIP, plain or AES-256 encrypted) |
+| Content | `elements.parquet`, `links.parquet` |
+| Attachments | ❌ Not included |
+| Use | Analysis in SQL or Python |
+
+Columns:
+
+- **Elements**: `id`, `label`, `tag`, `lat`, `lng`, `date`, `source`, `notes`, `scope`, then **one column per property** of the DataLake (empty for rows without it)
+- **Links**: `id`, `from`, `to`, `type`, `date`, `lat`, `lng`, `source`, `notes`, `scope`, then one column per property
+- A property whose values are all numbers, booleans or dates becomes a column of that type; the others are text (an object or a list as JSON)
+- Two properties differing only by letter case (`city`, `City`): the second becomes `City (2)`, as does any property named like a fixed column
+
+Example in DuckDB, once extracted:
+
+```sql
+SELECT city, count(*) FROM 'elements.parquet' GROUP BY city;
+```
+
+During the export, the progress window follows the reading of the DataLake ("DataLake: N%"). Redaction does not apply to the DataLake: the export stays blocked while **Redact** is checked.
+
+**Encrypted with password**: a standard ZIP encrypted in AES-256, opened with 7-Zip, Keka, The Unarchiver or bsdtar (Windows File Explorer and the macOS Archive Utility cannot open it). This choice is preselected when ZeroNeurone's storage is encrypted.
+
+{{< hint warning >}}
+**Use a long, random passphrase.** The ZIP AES format fixes the password-to-key derivation at 1,000 iterations (PBKDF2-SHA1), with no setting, against 200,000 (PBKDF2-SHA256) for the `.znzip` and 600,000 for ZeroNeurone's encryption. Whoever gets the file can therefore try passwords about 200 times faster than against a `.znzip`. AES-256 itself stays strong: the weak point is the password alone.
+{{< /hint >}}
+
+---
+
 ### PNG (Image)
 
 **Visual capture** of the canvas.

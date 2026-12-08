@@ -1,5 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { setupCleanEnvironment } from './fixtures/test-utils';
+import { readStore } from './fixtures/stored-rows';
 
 // A statement of transfers: one row per transfer, the date and the time
 // apart, a phone number for each end. A row has no payee, the last one the
@@ -12,19 +13,6 @@ const TRANSFERS = [
   'Anne Petit;;10;2024-02-16;08:00:00;0603030303;;',
   'Anne Petit;Anne Petit;5;2024-02-17;10:00:00;0603030303;;',
 ].join('\n');
-
-/** Rows of a store of the app's IndexedDB */
-async function readStore<T>(page: Page, store: string): Promise<T[]> {
-  return page.evaluate((name) => new Promise<T[]>((resolve, reject) => {
-    const req = indexedDB.open('zeroneurone');
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      const all = req.result.transaction(name, 'readonly').objectStore(name).getAll();
-      all.onsuccess = () => resolve(all.result as T[]);
-      all.onerror = () => reject(all.error);
-    };
-  }), store);
-}
 
 interface StoredLink {
   fromId: string; toId: string; label: string; direction: string;
@@ -216,4 +204,20 @@ test('fields identifying an end keep homonyms apart, their links too', async ({ 
   const label = (id: string) => els.find((e) => e.id === id)!.label;
   expect(links.filter((l) => l.fromId === jean.id).map((l) => label(l.toId)).sort()).toEqual(['Lyon', 'Saint-Martin']);
   expect(links.filter((l) => l.fromId === paul.id).map((l) => l.toId)).toEqual([towns.find((e) => String(prop(e, 'code_commune')) === '02002')!.id]);
+});
+
+test('a column that follows one end of the links (a town code) is proposed on that end', async ({ page }) => {
+  await setupCleanEnvironment(page);
+  // 40 towns of 5 councillors each (simulated): the code follows the town, the function neither end
+  const rows = ['elu;commune;code_commune;fonction'];
+  for (let i = 0; i < 200; i++) rows.push(`${['MARTIN', 'BERNARD', 'DURAND', `NOM${i}`][i % 4]};Ville ${Math.floor(i / 5)};${10_000 + Math.floor(i / 5)};${i % 5 === 0 ? 'Maire' : 'Conseiller'}`);
+  await page.click('[data-testid="import-button"]');
+  await page.locator('[data-testid="import-file-input"]').setInputFiles({ name: 'elus.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n'), 'utf-8') });
+  const modal = page.locator('[data-testid="json-mapping-modal"]');
+  await expect(modal).toBeVisible({ timeout: 15000 });
+  await modal.locator('[data-testid="json-mapping-record-as"]').selectOption('link');
+  await modal.locator('[data-testid="json-mapping-link-fromField"]').selectOption('elu');
+  await modal.locator('[data-testid="json-mapping-link-toField"]').selectOption('commune');
+  await expect(modal.locator('[data-testid="json-mapping-holder-code_commune"]')).toHaveValue('to');
+  await expect(modal.locator('[data-testid="json-mapping-holder-fonction"]')).toHaveValue('link');
 });

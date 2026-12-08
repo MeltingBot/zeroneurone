@@ -478,6 +478,40 @@ registerPlugin('source:scheme', {
 - An exception in `resolve` greys the link out; an exception in `open` is logged, nothing else.
 - Available when `api.features?.sourceSchemes` is true.
 
+### `datalake:rowActions` — Actions on a DataLake row
+
+Adds a button (a menu when there are several actions) wherever ZN shows a DataLake row: the DataLake panel
+(the open element, search results, the « links » list), the DataLake timeline's list, and the menu of a
+DataLake point (canvas, map). Typical use: open, in the plugin that wrote the row, what it came from.
+
+```typescript
+if ((api.features?.datalake ?? 0) >= 2) api.registerPlugin('datalake:rowActions', {
+  id: 'myplugin:open-source',
+  label: 'Open in MyPlugin',
+  icon: 'ExternalLink',                      // Lucide icon name
+  // Synchronous and fast: called on every render of the row
+  appliesTo: (row, { rowType }) => rowType === 'link' && row.scope?.startsWith('myplugin:') === true,
+  // referentials: true,                     // offered on a reference set's rows too
+  run: async (row, { dossierId, rowType, referentialId }) => {
+    api.ui?.setSidePanelTab?.('myplugin');   // then select what `row` points to
+  },
+});
+```
+
+- `row` is the row as `api.datalake` reads it back, with its `scope` when it has one. ZN only hands it over:
+  the action writes nothing by itself.
+- `dossierId` is the open dossier.
+- On the rows of a reference set (a DataLake shared by the dossiers, chosen in the tab bar), an action is
+  offered only when it declares `referentials: true`. Without it, a plugin written before reference sets
+  shows none of its actions there: it would look the row up in the dossier's DataLake, where another row may
+  bear the same id. The context then carries `referentialId`, absent for the dossier's own DataLake.
+  `api.datalake` stays the dossier's: a plugin neither reads nor writes a reference set.
+- `appliesTo` is optional (without it, the action applies to every row). If it throws, the action is not
+  offered; if `run` fails, ZN logs a warning.
+- Permission: `datalake:read` (or `datalake:write`). Without it, the registration is ignored.
+- Available when `api.features.datalake >= 2`. Test it **before** registering: an older ZN does not know the
+  slot, and `registerPlugin` throws a `TypeError` there.
+
 ## Data Persistence
 
 ZN provides a generic `pluginData` table in Dexie for plugin storage:
@@ -646,7 +680,7 @@ Each device emits the actions done on it: a change received from a collaborator 
 | `comment:created` / `resolved` / `unresolved` / `deleted` | commentId | Comment | `targetId` |
 | `tag:renamed` | — | Tag renamed across the dossier | `from`, `to`, `elements`, `links` |
 | `report:updated` | — | Report edited (typing in one section is merged) | `action`, `sectionId` |
-| `query:executed` | — | Query run by the user, or written by the filters when the query panel is empty (2.90+); not automatic re-runs | `text` (may contain names), `elements`, `links` |
+| `query:executed` | — | Query run by the user, or written by the filters when the query panel is empty (2.90+); not automatic re-runs | `text` (may contain names), `elements`, `links`, `target` (`graph` or `datalake`: the working graph or the DataLake), `complete` (DataLake: false while a scan has not read everything; the event comes again at its end) |
 | `<pluginId>:<name>` | free | Event of a plugin | free |
 
 ### Event structure
@@ -747,22 +781,49 @@ const { fields, operators } = api.query.vocabulary();
 ```
 
 - `evaluate` gives the query panel result, on the whole dossier (the panel itself narrows to the open tab).
-- `within` (any iterable of ids) keeps those elements and the links between two of them. The query is evaluated on the whole dossier: `WITHIN n HOPS OF`, `from.*` and `to.*` also see the elements outside `within`.
+- `within` (any iterable of ids) keeps those elements and the links between two of them. The query is evaluated on the whole dossier: `WITHIN`, `PATH`, `SHARES CONTACT`, `from.*` and `to.*` also see the elements outside `within`.
 - The plugin passes text, never a tree: the internal form of queries may change.
 - `vocabulary()` lists the reserved fields and the operators. Free element properties are queried by their name as well.
 
-### Regular expressions too slow (ZN 2.97+)
+### Regular expressions (`evaluateAsync`, ZN 2.97+)
 
-A `MATCHES` condition runs in the page: an expression that backtracks without end (`/(a+)+$/` on a long text) freezes it. Test `api.features?.queryRegexGuard`.
+In ZN, a `MATCHES` condition runs in the page, and `evaluateAsync` first tries each expression off the page to refuse those that would freeze it. With NeuroneDB, `MATCHES` runs on a linear-time engine: no expression can freeze the page, none is refused for its speed. `api.features?.queryRegexGuard` is `true` and `evaluateAsync` gives the answer of `evaluate`.
 
 ```typescript
 const r = await api.query.evaluateAsync(text, { within: candidateIds });
-// r.error.message: "Regular expression too slow: /(a+)+$/"
 ```
 
-- `evaluateAsync` first tries each expression off the page, on the dossier's text, for 2 seconds at most. Too slow: the query is not evaluated, the result is an error.
-- `evaluate` (synchronous) refuses an expression already found too slow on this dossier (by the query panel or by `evaluateAsync`), but runs one never tried as is.
-- For a query written by the user or by a language model, prefer `evaluateAsync`.
+- **Back references** and **lookahead or lookbehind** are not supported: such a pattern matches nothing, like an invalid one.
+- A plugin written for ZN can keep `evaluateAsync`: it works as is.
+
+## Dossier data (`api.storage`, NeuroneDB)
+
+Each dossier has its own NeuroneDB base (in OPFS, encrypted with ZN's key when encryption is on).
+`api.storage` reads a dossier's tables and queries the engine. **Read only**: to change a dossier, go
+through ZN's actions (`api.stores`), which write the dossier's Y.Doc, the reference of the data and of its
+sharing. A write straight into the base would be overwritten.
+
+```typescript
+const d = api.storage.dossier(dossierId);
+const elements = await d.elements.all();        // dates as Date, as the repositories give them
+const el = await d.elements.get(elementId);     // undefined if not in the dossier
+const n = await d.links.count();
+// Tables: elements, links, views, reports, canvasTabs, savedQueries, comments
+// Methods: get(id), getMany(ids), all(), ids(), count()
+
+const q = api.storage.queries(dossierId);
+await q.neighbors(elementId, { depth: 2 });     // ids reached by following links
+await q.path(fromId, toId, { maxDepth: 6 });    // shortest path (both ends included) or null
+await q.search('dupont marseil');               // label or notes: every word, the last one as a word start
+```
+
+Opening the base of a closed dossier has a cost: group your reads. A second tab cannot open the base of a
+dossier already open elsewhere (`BUSY` error).
+
+`api.db` still gives the Dexie database, for the shared tables (dossiers, tag sets, icons, import
+mappings), `assets` and `pluginData`. Its tables `elements`, `links`, `views`, `reports`, `canvasTabs`,
+`savedQueries` and `comments` no longer receive anything: **deprecated**, read them through `api.storage`.
+The repositories (`api.repositories`) keep their signatures; an element is found in its dossier from its id.
 
 ## Presence (`api.collab`, ZN 2.90+)
 
@@ -1288,6 +1349,7 @@ if (isPluginDisabled('my-plugin')) return;
 | `export:hooks` | `ExportHook` | `(zip, dossierId)` | ZIP export |
 | `import:hooks` | `ImportHook` | `(zip, dossierId)` | ZIP import |
 | `source:scheme` | `SourceSchemeExtension` | `(value, { dossierId })` | Source fields (`scheme:` links) |
+| `datalake:rowActions` | `DataLakeRowAction` | `(row, { dossierId, rowType, referentialId? })` | DataLake rows: panel, timeline, point menu (`datalake:read`) |
 
 ## External Plugins (Local Loading)
 

@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1000" viewBox="0 0 1400 1000" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+  <title>ZeroNeurone : rangement et circulation des données</title>
+  <style>
+    .t  { font-size: 13px; fill: #2b2b2b; }
+    .s  { font-size: 12px; fill: #4a4a4a; }
+    .h  { font-size: 14px; font-weight: 600; fill: #2b2b2b; }
+    .a  { font-size: 11.5px; fill: #7a3f2b; font-style: italic; }
+    .k  { font-size: 12px; fill: #c46a4a; font-weight: 600; }
+    .src  { fill: #f7efe9; stroke: #c46a4a; stroke-width: 1.5; }
+    .copy { fill: #eaf0f4; stroke: #7d93a3; stroke-width: 1.2; }
+    .neu  { fill: #ffffff; stroke: #9a9a9a; stroke-width: 1.2; }
+    .ln   { fill: none; stroke: #6b6b6b; stroke-width: 1.4; marker-end: url(#fl); }
+    .lnb  { fill: none; stroke: #6b6b6b; stroke-width: 1.4; marker-end: url(#fl); marker-start: url(#fd); }
+    .dash { stroke-dasharray: 6 4; }
+  </style>
+  <defs>
+    <marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b6b6b"/></marker>
+    <marker id="fd" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#6b6b6b"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1400" height="1000" fill="#ffffff"/>
+
+  <text x="30" y="38" class="h" style="font-size:18px">ZeroNeurone : où sont rangées les données, et comment elles circulent</text>
+  <text x="30" y="58" class="s">D'après le code de la copie de développement (branche en cours). Une boîte, une flèche = un fait lu dans le code.</text>
+
+  <!-- ===================== Colonne A ===================== -->
+  <!-- Pairs -->
+  <rect x="30" y="80" width="380" height="74" rx="4" class="neu"/>
+  <text x="44" y="102" class="h">Pairs (autres postes)</text>
+  <text x="44" y="122" class="s">relais y-websocket (dossier relay/), messages chiffrés</text>
+  <text x="44" y="140" class="s">par la clé de partage du dossier (pas la DEK)</text>
+
+  <!-- Y.Doc -->
+  <rect x="30" y="200" width="380" height="320" rx="4" class="src" style="stroke-width:2.5"/>
+  <text x="44" y="224" class="h">Y.Doc, un par dossier : source de vérité</text>
+  <text x="44" y="244" class="s">cartes Y.Map (types/yjs.ts, getYMaps) :</text>
+  <text x="56" y="268" class="t">elements · links</text>
+  <text x="56" y="290" class="t">comments (seulement ici)</text>
+  <text x="56" y="312" class="t">tabs (onglets)</text>
+  <text x="56" y="334" class="t">reports (rapport)</text>
+  <text x="56" y="356" class="t">assets (métadonnées des médias)</text>
+  <text x="56" y="378" class="t">views (carte déclarée)</text>
+  <text x="56" y="400" class="t">meta (réglages partagés du dossier)</text>
+  <text x="56" y="422" class="t">pluginData (clés qu'un plugin déclare partagées)</text>
+  <text x="44" y="452" class="s">Lu directement pour un dossier fermé</text>
+  <text x="44" y="470" class="s">(export ZIP, sauvegarde : dossierSnapshot.ts).</text>
+  <text x="44" y="500" class="k">persisté chiffré (DEK) par y-indexeddb</text>
+
+  <!-- y-indexeddb -->
+  <rect x="30" y="570" width="380" height="76" rx="4" class="src"/>
+  <text x="44" y="592" class="h">y-indexeddb chiffré</text>
+  <text x="44" y="612" class="s">EncryptedIndexeddbPersistence, une base IndexedDB</text>
+  <text x="44" y="630" class="s">par dossier (préfixe + id du dossier)</text>
+
+  <!-- Plugins -->
+  <rect x="30" y="690" width="380" height="170" rx="4" class="neu"/>
+  <text x="44" y="712" class="h">Plugins (pluginAPI.ts)</text>
+  <text x="44" y="734" class="t">stores : useDossierStore, useViewStore, useReportStore…</text>
+  <text x="44" y="754" class="t">repositories : element / link / dossier → GraphStore</text>
+  <text x="44" y="774" class="t">db : la base Dexie brute</text>
+  <text x="44" y="794" class="t">pluginData : table Dexie ; clés partagées → Y.Doc</text>
+  <text x="44" y="814" class="t">fileService (médias OPFS) · services</text>
+  <text x="44" y="834" class="t">events : bus d'événements (element:created…)</text>
+
+  <!-- ===================== Colonne B ===================== -->
+  <!-- Vues -->
+  <rect x="490" y="80" width="400" height="74" rx="4" class="neu"/>
+  <text x="504" y="102" class="h">Vues (src/components/)</text>
+  <text x="504" y="122" class="s">canevas (React Flow), carte, timeline, matrice,</text>
+  <text x="504" y="140" class="s">panneaux (détail), rapport</text>
+
+  <!-- Zustand -->
+  <rect x="490" y="200" width="400" height="170" rx="4" class="copy"/>
+  <text x="504" y="224" class="h">Stores Zustand (mémoire)</text>
+  <text x="504" y="246" class="t">dossierStore : elements, links, comments, assets</text>
+  <text x="504" y="266" class="t">reportStore, tabStore (avec le Y.Doc)</text>
+  <text x="504" y="286" class="t">viewStore, queryStore, tagSetStore (tables Dexie)</text>
+  <text x="504" y="306" class="t">selection, ui, insights… (état d'écran)</text>
+  <text x="504" y="332" class="s">Les actions écrivent le Y.Doc, mettent le store à jour</text>
+  <text x="504" y="350" class="s">et recopient l'élément ou le lien dans GraphStore.</text>
+
+  <!-- Recherche / requêtes -->
+  <rect x="490" y="410" width="400" height="104" rx="4" class="copy"/>
+  <text x="504" y="432" class="h">Recherche et requêtes (mémoire)</text>
+  <text x="504" y="454" class="t">MiniSearch : index des elements, links, assets,</text>
+  <text x="504" y="472" class="t">comments du store (DossierPage.tsx)</text>
+  <text x="504" y="494" class="t">Requêtes (services/query) : elements et links du store</text>
+
+  <!-- GraphStore -->
+  <rect x="490" y="580" width="400" height="76" rx="4" class="copy"/>
+  <text x="504" y="602" class="h">GraphStore (interface, graphStore.ts)</text>
+  <text x="504" y="622" class="s">copie (miroir) des elements et links du Y.Doc ;</text>
+  <text x="504" y="640" class="s">réconciliée par comptage à l'ouverture du dossier</text>
+
+  <!-- Lecteurs de la copie -->
+  <rect x="490" y="690" width="400" height="170" rx="4" class="neu"/>
+  <text x="504" y="712" class="h">Qui lit la copie</text>
+  <text x="504" y="734" class="t">accueil : nombre d'éléments et de liens (getStats)</text>
+  <text x="504" y="754" class="t">import : compte et écrit si le dossier est fermé</text>
+  <text x="504" y="774" class="t">sauvegarde, restauration : écrit dans la copie</text>
+  <text x="504" y="794" class="t">export ZIP : store si ouvert, Y.Doc si fermé,</text>
+  <text x="504" y="812" class="t">la copie seulement si le Y.Doc est vide</text>
+  <text x="504" y="834" class="t">plugins, par les repositories</text>
+
+  <!-- ===================== Colonne C ===================== -->
+  <rect x="970" y="80" width="400" height="576" rx="4" fill="#ffffff" stroke="#7d93a3" stroke-width="1.5"/>
+  <text x="984" y="104" class="h">Dexie : base IndexedDB « zeroneurone »</text>
+  <text x="984" y="122" class="s">version 15 (database.ts)</text>
+
+  <rect x="984" y="136" width="372" height="214" rx="3" class="copy"/>
+  <text x="996" y="156" class="h" style="font-size:13px">Copies ou doublons du Y.Doc</text>
+  <text x="996" y="178" class="t">elements, links : copie, servie par GraphStore</text>
+  <text x="996" y="198" class="t">canvasTabs : doublon des tabs (réconcilié)</text>
+  <text x="996" y="218" class="t">reports : doublon du rapport</text>
+  <text x="996" y="238" class="t">assets : métadonnées (aussi dans le Y.Doc)</text>
+  <text x="996" y="258" class="t">comments : zone d'import, migrée vers le Y.Doc</text>
+  <text x="996" y="278" class="t">dossiers : liste et fiche du dossier ; meta</text>
+  <text x="996" y="296" class="t">du Y.Doc recopiée ici (dossierRepository.update)</text>
+  <text x="996" y="322" class="s">Le Y.Doc gagne : reconstruits depuis lui.</text>
+
+  <rect x="984" y="362" width="372" height="196" rx="3" class="src"/>
+  <text x="996" y="382" class="h" style="font-size:13px">Seule source (absentes du Y.Doc)</text>
+  <text x="996" y="404" class="t">views : vues enregistrées (viewStore)</text>
+  <text x="996" y="424" class="t">savedQueries : requêtes enregistrées</text>
+  <text x="996" y="444" class="t">tagSets, customIcons, jsonMappings :</text>
+  <text x="996" y="462" class="t">partagées entre dossiers</text>
+  <text x="996" y="482" class="t">pluginData : par poste (sauf clés partagées)</text>
+  <text x="996" y="502" class="t">_encryptionMeta : DEK enveloppée, réglages</text>
+  <text x="996" y="530" class="s">views : une carte existe dans le Y.Doc, mais</text>
+  <text x="996" y="546" class="s">viewStore lit et écrit db.views.</text>
+
+  <text x="984" y="580" class="k">middleware de chiffrement (DEK) sur :</text>
+  <text x="984" y="598" class="s">dossiers, elements, links, assets, views, reports,</text>
+  <text x="984" y="616" class="s">canvasTabs, pluginData, comments.</text>
+  <text x="984" y="634" class="s">En clair : tagSets, savedQueries, customIcons, jsonMappings.</text>
+
+  <!-- NeuroneDB -->
+  <rect x="970" y="690" width="400" height="76" rx="4" class="copy dash" style="stroke-dasharray:6 4"/>
+  <text x="984" y="712" class="h">NeuroneDB (OPFS, Worker) — réglage de dev</text>
+  <text x="984" y="732" class="s">bases zeroneurone-graph / -2 ; zn:graphStore = neuronedb</text>
+  <text x="984" y="750" class="k">open({ key: DEK }) si le chiffrement est actif</text>
+
+  <!-- OPFS -->
+  <rect x="970" y="790" width="400" height="70" rx="4" class="src"/>
+  <text x="984" y="812" class="h">OPFS : fichiers des médias</text>
+  <text x="984" y="832" class="s">écrits par fileService ; métadonnées dans assets</text>
+  <text x="984" y="850" class="k">chiffrés par la DEK (opfsEncryption)</text>
+
+  <!-- ===================== Flèches ===================== -->
+  <!-- Pairs <-> Y.Doc -->
+  <path d="M220,154 V198" class="lnb"/>
+  <text x="230" y="182" class="a">synchronise</text>
+
+  <!-- Y.Doc <-> y-indexeddb -->
+  <path d="M220,520 V568" class="lnb"/>
+  <text x="230" y="549" class="a">écrit ; relit à l'ouverture</text>
+
+  <!-- Y.Doc -> Zustand (observateurs) -->
+  <path d="M410,250 H488" class="ln"/>
+  <text x="414" y="243" class="a">recopie</text>
+  <text x="414" y="268" class="a" style="font-size:10.5px">observateurs</text>
+  <!-- Zustand -> Y.Doc (actions) -->
+  <path d="M490,320 H412" class="ln"/>
+  <text x="420" y="313" class="a">écrit</text>
+
+  <!-- Vues lisent les stores -->
+  <path d="M690,200 V156" class="ln"/>
+  <text x="700" y="184" class="a">lit</text>
+
+  <!-- Zustand -> Recherche -->
+  <path d="M690,370 V408" class="ln"/>
+  <text x="700" y="394" class="a">lit</text>
+
+  <!-- Zustand -> GraphStore (recopie), contourne la recherche par la droite -->
+  <path d="M890,340 H930 V600 H892" class="ln"/>
+  <text x="0" y="0" class="a" text-anchor="middle" transform="translate(933,470) rotate(90)">recopie</text>
+
+  <!-- GraphStore -> Dexie elements/links -->
+  <path d="M890,630 H950 V178 H982" class="ln"/>
+  <text x="0" y="0" class="a" text-anchor="middle" transform="translate(953,250) rotate(90)">écrit</text>
+  <!-- GraphStore -> NeuroneDB (pointillé) -->
+  <path d="M890,648 H940 V728 H968" class="ln dash"/>
+  <text x="900" y="745" class="a">écrit (dev)</text>
+
+  <!-- Lecteurs <- GraphStore -->
+  <path d="M690,656 V688" class="lnb"/>
+  <text x="700" y="677" class="a">lit / écrit</text>
+
+  <!-- Stores <-> tables Dexie sources (views, savedQueries, tagSets) -->
+  <path d="M890,286 H915 V420 H982" class="lnb"/>
+  <text x="0" y="0" class="a" style="font-size:10.5px" text-anchor="middle" transform="translate(918,385) rotate(90)">lit/écrit</text>
+
+  <!-- Y.Doc <-> doublons Dexie (tabs, rapport, meta, assets) -->
+  <path d="M410,505 H450 V545 H905 V320 H982" class="lnb"/>
+  <text x="520" y="560" class="a">synchronise : onglets, rapport, meta, assets (repositories)</text>
+
+  <!-- Plugins -> stores, repositories, db -->
+  <path d="M410,720 H460 V362 H488" class="ln"/>
+  <text x="0" y="0" class="a" text-anchor="middle" transform="translate(463,640) rotate(90)">stores</text>
+  <path d="M410,834 H488" class="ln"/>
+  <text x="418" y="850" class="a">repositories</text>
+  <path d="M220,860 V884 H960 V540 H982" class="ln"/>
+  <text x="560" y="878" class="a">api.db, pluginData : lit / écrit</text>
+
+  <!-- OPFS <-> table assets -->
+  <path d="M1370,825 H1388 V238 H1358" class="ln"/>
+  <text x="0" y="0" class="a" text-anchor="middle" transform="translate(1375,530) rotate(90)">métadonnées</text>
+
+  <!-- ===================== Bandeau chiffrement ===================== -->
+  <rect x="30" y="900" width="1340" height="44" rx="4" fill="#f7efe9" stroke="#c46a4a" stroke-width="1.5"/>
+  <text x="44" y="920" class="k">Chiffrement au repos : une DEK (32 octets, encryptionStore), appliquée à</text>
+  <text x="44" y="937" class="t">Dexie (middleware, 9 tables) · y-indexeddb (EncryptedIndexeddbPersistence) · OPFS (encryptOpfsBuffer) · NeuroneDB (clé passée à open). Le relais utilise la clé de partage du dossier.</text>
+
+  <!-- ===================== Légende ===================== -->
+  <rect x="30" y="960" width="18" height="12" class="src"/>
+  <text x="54" y="971" class="s">source de vérité / seule source</text>
+  <rect x="250" y="960" width="18" height="12" class="copy"/>
+  <text x="274" y="971" class="s">copie, doublon ou mémoire</text>
+  <rect x="450" y="960" width="18" height="12" class="neu"/>
+  <text x="474" y="971" class="s">acteur ou service</text>
+  <path d="M610,966 H650" class="ln"/>
+  <text x="656" y="971" class="s">sens du flux (écrit, lit, recopie)</text>
+  <path d="M860,966 H900" class="lnb"/>
+  <text x="906" y="971" class="s">dans les deux sens (synchronise)</text>
+  <path d="M1110,966 H1150" class="ln dash"/>
+  <text x="1156" y="971" class="s">réglage de développement</text>
+</svg>

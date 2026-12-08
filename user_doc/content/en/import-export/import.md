@@ -40,6 +40,10 @@ When the archive has tabs, merging lets you choose which ones to import (all tic
 - Only the links between imported elements and the attachments of these elements are brought in.
 - **Report** (ticked by default, shown when the archive has one): adds its sections; untick it for a partial import, its references to elements left out would lead nowhere.
 
+#### Copies from a shared DataLake
+
+A dossier's ZIP contains its copies of rows from a [shared DataLake]({{< relref "../features/referentials" >}}) and the names of these shared DataLakes, not the shared DataLakes themselves. When one of them is missing in this browser, a warning names it: the copies are kept; import the shared DataLake's archive from the **Shared DataLakes** window of the home page.
+
 
 ### Expected Content
 

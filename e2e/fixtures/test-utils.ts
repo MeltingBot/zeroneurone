@@ -172,3 +172,16 @@ export async function waitForToast(page: Page, textMatch?: string | RegExp) {
     await expect(toast).toContainText(textMatch);
   }
 }
+
+/**
+ * Waits until no tab holds a NeuroneDB base of the dossier (its Web Lock released): closing, the base
+ * writes its last manifest, which would overwrite damage done before it ends.
+ */
+export async function waitForDossierBaseClosed(page: Page, dossierId: string) {
+  await expect
+    .poll(
+      () => page.evaluate(async (id) => ((await navigator.locks.query()).held ?? []).some((l) => l.name?.startsWith(`neuronedb:zn-${id}`)), dossierId),
+      { timeout: 30_000 },
+    )
+    .toBe(false);
+}

@@ -124,6 +124,7 @@ ZeroNeurone decrypts all data, then reloads the page. The application returns to
 | Attached files (images, PDFs…) | Yes |
 | Reports and views | Yes |
 | Extension data | Yes |
+| DataLake (rows imported in bulk and their indexes) | Yes |
 | Configuration (tag types) | No |
 
 ---
@@ -135,6 +136,8 @@ ZIP export has a protection option independent of at-rest encryption. Check **Pr
 These two protections are complementary:
 - At-rest encryption protects data on this machine
 - ZIP password protects the exported file in transit or in storage
+
+The encrypted **DataLake (Parquet)** export is a standard AES-256 ZIP, readable outside ZeroNeurone: its password is turned into a key with far fewer iterations than the `.znzip` (1,000 against 200,000, fixed by the format). Choose a long, random passphrase ([details]({{< relref "../import-export/export" >}})).
 
 ---
 
@@ -153,6 +156,12 @@ Yes, if the session is locked or the browser closed. Data stored in the browser 
 Yes. Data is encrypted per machine — each installation has its own key. Exporting/importing a dossier from an encrypted machine to another produces plaintext data in the ZIP (decrypted for export).
 
 ---
+
+**What happens if I clear the site's data in the browser?**
+Everything goes together: the dossiers, their DataLake and the encrypted key that opens them. Nothing can be recovered, even with the password. Only your ZIP exports remain. Before deleting a dossier that has a DataLake, ZeroNeurone offers to export it first, as a plain or encrypted ZIP.
+
+**Is replacing the browser's data with an older copy detected?**
+No. A complete, consistent, older copy of the data opens normally with the same password: ZeroNeurone cannot tell it from the current state. Detecting it would need a counter kept outside this browser (a server, a hardware key): a counter stored in the same place would be restored with the rest. In 100% local use, this case is outside the scope of encryption, which protects data from being read or altered, not from being replaced by an earlier version.
 
 **Does auto-lock work if I switch tabs?**
 Yes. If the tab is hidden for longer than the configured delay, the session is locked as soon as you return to the tab.

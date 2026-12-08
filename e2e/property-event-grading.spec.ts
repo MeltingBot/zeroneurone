@@ -108,7 +108,9 @@ test('a confidence graded through the badge survives a reload, the synthesis and
     const now = new Date();
     await db.dossiers.add({ id, name: 'copy', description: '', createdAt: now, updatedAt: now });
     await importService.importFromZip(new File([blob], 'grading.zip'), id);
-    const [el] = await db.elements.where({ dossierId: id }).toArray();
+    // The elements of a dossier are in its NeuroneDB base, not in Dexie's elements table
+    const { storage } = await window.__znImport('/src/db/storage.ts');
+    const [el] = await storage().dossier(id).elements.all();
     return { property: el?.properties[0]?.confidence, event: el?.events[0]?.confidence };
   });
   expect(reimported).toEqual({ property: 70, event: 40 });

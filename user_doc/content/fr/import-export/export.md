@@ -311,6 +311,40 @@ Seuls les éléments avec coordonnées sont exportés.
 
 ---
 
+### DataLake (Parquet)
+
+**Le DataLake en tables**, pour l'analyser hors de ZeroNeurone (DuckDB, pandas, Polars…). Proposé dans **Données** quand le dossier a un DataLake.
+
+| Propriété | Valeur |
+|-----------|--------|
+| Extension | `.zip` (ZIP standard, simple ou chiffré AES-256) |
+| Contenu | `elements.parquet`, `links.parquet` |
+| Fichiers joints | ❌ Non inclus |
+| Usage | Analyse en SQL ou en Python |
+
+Colonnes :
+
+- **Éléments** : `id`, `label`, `tag`, `lat`, `lng`, `date`, `source`, `notes`, `scope`, puis **une colonne par propriété** du DataLake (vide pour les lignes qui ne l'ont pas)
+- **Liens** : `id`, `from`, `to`, `type`, `date`, `lat`, `lng`, `source`, `notes`, `scope`, puis une colonne par propriété
+- Une propriété dont toutes les valeurs sont des nombres, des booléens ou des dates devient une colonne de ce type ; les autres sont du texte (un objet ou une liste en JSON)
+- Deux propriétés qui ne diffèrent que par les majuscules (`ville`, `Ville`) : la seconde devient `Ville (2)`, comme toute propriété qui porte le nom d'une colonne fixe
+
+Exemple dans DuckDB, après extraction :
+
+```sql
+SELECT ville, count(*) FROM 'elements.parquet' GROUP BY ville;
+```
+
+Pendant l'export, la fenêtre de progression suit la lecture du DataLake (« DataLake : N % »). L'export caviardé ne s'applique pas au DataLake : l'export reste bloqué tant que **Caviarder** est coché.
+
+**Chiffré avec mot de passe** : un ZIP standard chiffré en AES-256, à ouvrir avec 7-Zip, Keka, The Unarchiver ou bsdtar (l'explorateur de Windows et l'utilitaire d'archive de macOS ne savent pas l'ouvrir). Ce choix est présélectionné quand le stockage de ZeroNeurone est chiffré.
+
+{{< hint warning >}}
+**Utilisez une phrase de passe longue et aléatoire.** Le format ZIP AES fixe la transformation du mot de passe en clé à 1 000 itérations (PBKDF2-SHA1), sans réglage possible, contre 200 000 (PBKDF2-SHA256) pour le `.znzip` et 600 000 pour le chiffrement de ZeroNeurone. Qui récupère le fichier peut donc essayer des mots de passe environ 200 fois plus vite que contre un `.znzip`. L'AES-256 reste solide : le point faible est le seul mot de passe.
+{{< /hint >}}
+
+---
+
 ### PNG (Image)
 
 **Capture visuelle** du canvas.

@@ -97,9 +97,55 @@ WITHIN 2 HOPS OF tag = "suspect"
 
 - The target is a parenthesized query for compound conditions: `WITHIN 1 HOPS OF (tag = "suspect" AND city = "Paris")`.
 - `n` is a non-negative integer. Singular `HOP` is accepted. `WITHIN 0 HOPS OF …` matches exactly the target set.
-- Traversal is **undirected** (link direction is ignored). A link is kept when both of its endpoints are in range.
+- With `OF`, traversal is **undirected** (link direction is ignored). A link is kept when both of its endpoints are in range.
 - Combines with other operators: `type = "element" AND WITHIN 2 HOPS OF tag = "suspect"`, or `NOT WITHIN 1 HOPS OF tag = "suspect"`.
-- Authored in **text mode** (the visual builder shows it read-only).
+- Authored in **text mode** (the visual builder shows it read-only), as are `PATH` and `SHARES CONTACT` below.
+
+#### Direction, number of hops, links followed
+
+```
+WITHIN 2 HOPS FROM tag = "suspect"
+WITHIN 2 HOPS TO tag = "suspect"
+WITHIN 2..3 HOPS OF tag = "suspect"
+WITHIN 2 HOPS OF tag = "suspect" VIA (label = "call")
+WITHIN 1 HOPS FROM label = "A" VIA (date >= 2024-03-01 AND date < 2024-04-01)
+```
+
+- `FROM` follows the links' direction from the target (target → … → element); `TO` goes against it (element → … → target). A link in both directions, or without direction, is walked both ways.
+- `2..3`: the elements whose **shortest** path to the target has 2 or 3 links. A direct neighbor is not "2 hops away", even through a detour.
+- `VIA`: only the links matching the condition are followed (label, tags, date, properties). A compound condition goes in parentheses. A link is kept only if it matches it.
+
+### Shortest path: `PATH`
+
+```
+PATH BETWEEN label = "A" AND label = "B"
+PATH FROM label = "A" TO label = "B"
+PATH BETWEEN tag = "suspect" AND tag = "bank" MAX 6 HOPS
+PATH FROM label = "A" TO label = "B" VIA (date >= 2024-03-01)
+```
+
+- Finds the elements and links of **every shortest path** between each element of the first condition and each element of the second: when two intermediates link A to B with as many links, both are found.
+- `BETWEEN … AND` ignores the links' direction; `FROM … TO` follows it.
+- `MAX`: longest length, 4 links by default, 20 at most. A pair without a short enough path finds nothing.
+- 1,000 pairs of start and end at most; beyond, nothing is found and a message says so.
+- `VIA` as for `WITHIN`.
+
+### Contact in common in time: `SHARES CONTACT`
+
+```
+SHARES CONTACT WITH label = "+33600000001" WITHIN 1h
+SHARES CONTACT FROM label = "+33600000001" WITHIN 1h
+SHARES CONTACT TO tag = "suspect" WITHIN 30min
+tag = "Person" AND SHARES CONTACT WITH tag = "suspect" WITHIN 2d
+```
+
+- Finds the elements with a contact in common with an element of the condition, within the given gap: for instance, those who called the same number as A within the hour.
+- `FROM`: both links leave them towards the contact (they called it); `TO`: both come from the contact; `WITH`: whatever the direction.
+- Gap in `min`, `h` or `d`. A link's date is its date, otherwise the start of its period; an undated link does not count.
+- It needs **one dated link per call**. Call records imported with the called number as a *pivot* give one undated link per pair of numbers: `SHARES CONTACT` finds nothing there, and a `VIA` on dates follows none of them. Import them with **Each row creates** = *a link* (From, To, Start date).
+- Under each element found, the DataLake list and the results table say why: the contact in common, the two dates and their gap (`via +33600000021: +33600000001 03/12 18:00, +33600000023 03/12 18:20, gap 20 min`), the three closest matches at most.
+- The links of the matches are found too. Neither the contact in common nor the starting element are; the canvas filter, which highlights both ends of the links found, shows them nonetheless.
+- 1,000 starting elements at most on the DataLake.
 
 ---
 
@@ -237,6 +283,7 @@ country IN ("FR", "DE", "ES")
 | Operator | Syntax | Description |
 |----------|--------|-------------|
 | `NEAR` | `geo NEAR lat,lng radius` | Proximity (Haversine distance) |
+| `INSIDE` | `geo INSIDE (lat lng, lat lng, …)` | In a zone (3 vertices at least) |
 
 The radius is expressed in **km** or **m**:
 
@@ -244,7 +291,39 @@ The radius is expressed in **km** or **m**:
 geo NEAR 43.3,5.4 200km
 geo NEAR 48.85,2.35 500m
 event.geo NEAR 43.3,5.4 50km
+geo INSIDE (48.85 2.35, 48.86 2.35, 48.86 2.36)
 ```
+
+## Queries on the DataLake
+
+When the query aims at the DataLake (the panel's **DataLake** button), it reads its elements, or its links
+with `type = "link"`. A link query holds a period (`date`) or a place (`NEAR`, `INSIDE`).
+
+- `label` reads the link's label or its type (`label = "message"`).
+- A link is near a place by its own position when it has one; otherwise by a GPS position of its device in the
+  place, within the time **margin** written after the radius or the zone (10 min by default):
+
+```
+type = "link" AND label = "message" AND from.label = "Phone A" AND geo NEAR 48.8566,2.3522 500m 10min AND date >= 2024-03-12 AND date < 2024-03-13
+type = "link" AND geo INSIDE (48.85 2.35, 48.86 2.35, 48.86 2.36) 30min
+```
+
+The **Guided** mode (What, Who, Where, When) builds these queries without writing them; the query it makes is
+shown and copied.
+
+**Group the elements found** (the bar chart button, next to the pencil, once the query is done): choose a field (`tag`, `label`, `source` or a property); the list gives its values among the elements found, the most frequent first (50 at most), with how many elements carry each one and the number of different values. It is a `GROUP BY … COUNT`: counted through the field's index, without reading the elements; the index is built the first time, as for a query. Values are grouped as the query compares them: case aside ("Lyon" and "LYON"), and a number with its text (30007 and "30007"); a group's number is therefore what a click on its value finds. An element carrying a list counts for each of its values. A click on a value adds `AND field = "value"` to the query. Past 200,000 different values (an identifier), nothing is grouped. For sums or averages, export the DataLake as Parquet and use DuckDB.
+
+The graph predicates (`WITHIN`, `PATH`, `SHARES CONTACT`) follow the DataLake's links, from caller to callee. On the DataLake:
+
+- `VIA` accepts link dates only (`date >= …`, `date < …`, joined by `AND`); any other condition is refused;
+- `PATH` and `SHARES CONTACT` find elements only, not links;
+- `PATH` accepts 1,000 pairs of start and end at most, `SHARES CONTACT` 1,000 starting elements.
+
+{{< callout type="info" >}}
+The margin, `INSIDE` and the search through the GPS track belong to the DataLake: a ZN that does not know them
+refuses the query.
+On the graph, a link query by place finds little, as its links have no position.
+{{< /callout >}}
 
 ---
 
@@ -292,7 +371,7 @@ Tags, `in_group`, `country` and properties that appear several times (after a me
 | `LIKE` | Ignored | Ignored, with typo tolerance |
 | `MATCHES` | **Respected**, ignored with `/i` | Count |
 
-`MATCHES` uses JavaScript regular expressions. One flag only: `i`, right after the closing slash, ignores case (`/delmas/i` finds `Delmas` and `DELMAS`). To put a slash in the pattern, escape it with a backslash: `/a\/b/`. An invalid expression matches nothing and shows no error. Before the query is applied, each expression is tried apart on the dossier's text: if it takes more than 2 seconds (for instance `/(a+)+$/` on a long text), the query is not applied and the panel says so, rather than freezing the application.
+`MATCHES` uses JavaScript regular expressions. One flag only: `i`, right after the closing slash, ignores case (`/delmas/i` finds `Delmas` and `DELMAS`). To put a slash in the pattern, escape it with a backslash: `/a\/b/`. An invalid expression matches nothing and shows no error. Its time stays proportional to the length of the text: no pattern can freeze the page. **Back references** (`(a)\1`, `\k<name>`) and **lookahead or lookbehind** (`(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`) are not supported: such a pattern matches nothing, like an invalid one, without a message. The same rule applies to the graph and to the DataLake.
 
 ### Dates
 
@@ -336,7 +415,6 @@ ZNQuery selects, it does not compute:
 
 - **no sorting or counting**: "elements that have more than five links" is a job for [Insights]({{< relref "graph-analysis" >}});
 - **no comparison between two fields**: `date.end > date.start` does not exist, a value is always a constant;
-- **a single kind of graph walk**: `WITHIN` follows links without any condition on their nature. To restrict to links with a given label, use a [tab]({{< relref "canvas-tabs" >}}) or filters.
 
 ---
 

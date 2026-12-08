@@ -40,6 +40,10 @@ Quand l'archive a des onglets, la fusion propose de choisir lesquels importer (t
 - Seuls les liens entre éléments importés et les pièces jointes de ces éléments sont repris.
 - **Rapport** (coché par défaut, affiché si l'archive en a un) : ajoute ses sections ; décochez-le pour un import partiel, ses références vers des éléments non importés ne mèneraient nulle part.
 
+#### Copies d'un DataLake partagé
+
+Le ZIP d'un dossier contient ses copies de lignes d'un [DataLake partagé]({{< relref "../features/referentials" >}}) et le nom de ces DataLakes partagés, pas les DataLakes partagés eux-mêmes. Si l'un d'eux manque dans ce navigateur, un avertissement le nomme : les copies sont gardées, importez l'archive du DataLake partagé depuis la fenêtre **DataLakes partagés** de l'accueil.
+
 
 ### Contenu attendu
 

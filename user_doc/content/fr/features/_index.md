@@ -28,3 +28,4 @@ Explorez les fonctionnalités principales de ZeroNeurone.
 - [Collaboration]({{< relref "collaboration" >}}) — Travail en temps réel
 - [Chiffrement at-rest]({{< relref "encryption" >}}) — Protéger vos données par mot de passe
 - [Clôture et rétention]({{< relref "retention" >}}) — Clôture en lecture seule, durée de vie et politique d'expiration des dossiers
+- [DataLakes partagés]({{< relref "referentials" >}}) — DataLake commun aux dossiers, copies et réalignement

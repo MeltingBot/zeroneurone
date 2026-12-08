@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupCleanEnvironment } from './fixtures/test-utils';
+import { readStore } from './fixtures/stored-rows';
 
 // The same person, from two cases: a tag and a city differ, the phone is the same
 const CSV = [
@@ -7,19 +8,6 @@ const CSV = [
   'element,Jean Martin,Personne;Suspect,Paris,0601010101',
   'element,J. Martin,Personne,Lyon,0601010101',
 ].join('\n');
-
-/** Rows of a store of the app's IndexedDB */
-async function readStore<T>(page: Page, store: string): Promise<T[]> {
-  return page.evaluate((name) => new Promise<T[]>((resolve, reject) => {
-    const req = indexedDB.open('zeroneurone');
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      const all = req.result.transaction(name, 'readonly').objectStore(name).getAll();
-      all.onsuccess = () => resolve(all.result as T[]);
-      all.onerror = () => reject(all.error);
-    };
-  }), store);
-}
 
 type Stored = { label: string; tags: string[]; properties: { key: string; value: unknown }[] };
 const summary = async (page: Page) => (await readStore<Stored>(page, 'elements'))

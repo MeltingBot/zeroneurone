@@ -44,13 +44,14 @@ async function newPeer(browser: Browser): Promise<Page> {
 async function storeVsDexie(page: Page) {
   return page.evaluate(async () => {
     const d = (await import('/src/stores/dossierStore.ts')).useDossierStore.getState();
-    const { db } = await import('/src/db/database.ts');
+    const { storage } = await import('/src/db/storage.ts');
     const dossierId = d.currentDossier!.id;
     const el = (e: { id: string; label: string; notes: string; visual: { color: string; shape: string }; position: { x: number; y: number }; tags: string[] }) =>
       `${e.id}|${e.label}|${e.notes}|${e.visual?.color}|${e.visual?.shape}|${Math.round(e.position.x)},${Math.round(e.position.y)}|${[...(e.tags ?? [])].join(',')}`;
     const lk = (l: { id: string; label: string; visual: { color: string } }) => `${l.id}|${l.label}|${l.visual?.color}`;
-    const dexieEls = await db.elements.where({ dossierId }).toArray();
-    const dexieLinks = await db.links.where({ dossierId }).toArray();
+    // The local copy, wherever the app keeps it (Dexie, or NeuroneDB)
+    const dexieEls = await storage().dossier(dossierId).elements.all();
+    const dexieLinks = await storage().dossier(dossierId).links.all();
     const sort = (a: string[]) => a.sort();
     const store = { elements: sort(d.elements.map(el as never)), links: sort(d.links.map(lk as never)) };
     const dexie = { elements: sort(dexieEls.map(el as never)), links: sort(dexieLinks.map(lk as never)) };

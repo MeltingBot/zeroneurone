@@ -1,5 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { setupCleanEnvironment, createTestDossier, createElementOnCanvas } from './fixtures/test-utils';
+import { readStore } from './fixtures/stored-rows';
 
 // A phone bill: one row per call. Each row becomes an event of the caller
 // and of the called number (a pivot), linked once per pair; a number that
@@ -12,19 +13,6 @@ const FADETTE = [
   '0601010101;0603030303;pas de date;5;45.76;4.83',
   '0602020202;0601010101;16/03/2020 11:00;60;48.85;2.35',
 ].join('\n');
-
-/** Rows of a store of the app's IndexedDB */
-async function readStore<T>(page: Page, store: string): Promise<T[]> {
-  return page.evaluate((name) => new Promise<T[]>((resolve, reject) => {
-    const req = indexedDB.open('zeroneurone');
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      const all = req.result.transaction(name, 'readonly').objectStore(name).getAll();
-      all.onsuccess = () => resolve(all.result as T[]);
-      all.onerror = () => reject(all.error);
-    };
-  }), store);
-}
 
 test('CSV without native columns opens the mapping; rows become events and pivots', async ({ page }) => {
   await setupCleanEnvironment(page);

@@ -124,6 +124,7 @@ ZeroNeurone déchiffre toutes les données, puis recharge la page. L'application
 | Fichiers joints (images, PDF…) | Oui |
 | Rapports et vues | Oui |
 | Données des extensions | Oui |
+| DataLake (lignes importées en masse et leurs index) | Oui |
 | Configuration (types de tags) | Non |
 
 ---
@@ -135,6 +136,8 @@ L'export ZIP dispose d'une option de protection indépendante du chiffrement at-
 Ces deux protections sont complémentaires :
 - Le chiffrement at-rest protège les données sur cette machine
 - Le mot de passe ZIP protège le fichier exporté en transit ou à l'archivage
+
+L'export **DataLake (Parquet)** chiffré est un ZIP AES-256 standard, lisible hors de ZeroNeurone : son mot de passe est transformé en clé avec bien moins d'itérations que le `.znzip` (1 000 contre 200 000, fixé par le format). Choisissez une phrase de passe longue et aléatoire ([détails]({{< relref "../import-export/export" >}})).
 
 ---
 
@@ -153,6 +156,12 @@ Oui, si la session est verrouillée ou le navigateur fermé. Les données stock�
 Oui. Les données sont chiffrées par machine — chaque installation a sa propre clé. Exporter/importer un dossier depuis une machine chiffrée vers une autre produit des données en clair dans le ZIP (déchiffrées pour l'export).
 
 ---
+
+**Que se passe-t-il si j'efface les données du site dans le navigateur ?**
+Tout part ensemble : les dossiers, leur DataLake et la clé chiffrée qui les ouvre. Rien ne se récupère, même avec le mot de passe. Seuls vos exports ZIP vous restent. Avant de supprimer un dossier qui a un DataLake, ZeroNeurone propose de l'exporter d'abord, en ZIP simple ou chiffré.
+
+**Remplacer les données du navigateur par une ancienne copie est-il détecté ?**
+Non. Une copie complète et cohérente des données, plus ancienne, s'ouvre normalement avec le même mot de passe : ZeroNeurone ne la distingue pas de l'état courant. Le détecter demanderait un compteur gardé hors de ce navigateur (un serveur, une clé matérielle) : un compteur rangé au même endroit serait restauré avec le reste. En usage 100 % local, ce cas est hors du périmètre du chiffrement, qui protège la lecture et l'altération des données, pas leur remplacement par une version antérieure.
 
 **Le verrouillage automatique fonctionne-t-il si je change d'onglet ?**
 Oui. Si l'onglet est masqué pendant plus longtemps que le délai configuré, la session est verrouillée dès que vous revenez sur l'onglet.

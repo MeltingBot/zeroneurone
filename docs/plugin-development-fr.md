@@ -646,7 +646,7 @@ Chaque poste emet les actions faites sur lui : une modification recue d'un colla
 | `comment:created` / `resolved` / `unresolved` / `deleted` | commentId | Commentaire | `targetId` |
 | `tag:renamed` | — | Tag renomme dans tout le dossier | `from`, `to`, `elements`, `links` |
 | `report:updated` | — | Rapport modifie (les saisies d'une section sont regroupees) | `action`, `sectionId` |
-| `query:executed` | — | Requete lancee par l'utilisateur, ou ecrite par les filtres quand le panneau Requete est vide (2.90+) ; pas les relances automatiques | `text` (peut contenir des noms), `elements`, `links` |
+| `query:executed` | — | Requete lancee par l'utilisateur, ou ecrite par les filtres quand le panneau Requete est vide (2.90+) ; pas les relances automatiques | `text` (peut contenir des noms), `elements`, `links`, `target` (`graph` ou `datalake` : le graphe de travail ou le DataLake), `complete` (DataLake : faux tant qu'un parcours n'a pas tout lu ; l'evenement revient a la fin) |
 | `<pluginId>:<nom>` | libre | Evenement d'un plugin | libre |
 
 ### Structure de l'evenement
@@ -747,22 +747,303 @@ const { fields, operators } = api.query.vocabulary();
 ```
 
 - `evaluate` donne le resultat du panneau Requete, sur tout le dossier (le panneau, lui, se limite a l'onglet ouvert).
-- `within` (tout iterable d'identifiants) garde ces elements et les liens entre deux d'entre eux. La requete est evaluee sur tout le dossier : `WITHIN n HOPS OF`, `from.*` et `to.*` voient aussi les elements hors de `within`.
+- `within` (tout iterable d'identifiants) garde ces elements et les liens entre deux d'entre eux. La requete est evaluee sur tout le dossier : `WITHIN`, `PATH`, `SHARES CONTACT`, `from.*` et `to.*` voient aussi les elements hors de `within`.
 - Le plugin passe du texte, jamais un arbre : la forme interne des requetes peut evoluer.
 - `vocabulary()` liste les champs reserves et les operateurs. Les proprietes libres des elements s'interrogent aussi par leur nom.
 
-### Expressions regulieres trop lentes (ZN 2.97+)
+### Expressions regulieres (`evaluateAsync`, ZN 2.97+)
 
-Une condition `MATCHES` s'execute dans la page : une expression qui part en retour arriere sans fin (`/(a+)+$/` sur un long texte) la fige. Testez `api.features?.queryRegexGuard`.
+Dans ZN, une condition `MATCHES` s'execute dans la page, et `evaluateAsync` essaie d'abord chaque expression hors de la page pour refuser celles qui la figeraient. Avec NeuroneDB, `MATCHES` passe par un moteur lineaire : aucune expression ne peut figer la page, aucune n'est refusee pour sa lenteur. `api.features?.queryRegexGuard` vaut `true` et `evaluateAsync` donne la reponse de `evaluate`.
 
 ```typescript
 const r = await api.query.evaluateAsync(text, { within: candidateIds });
-// r.error.message : "Regular expression too slow: /(a+)+$/"
 ```
 
-- `evaluateAsync` essaie d'abord chaque expression hors de la page, sur le texte du dossier, 2 secondes au plus. Trop lente : la requete n'est pas evaluee, le resultat est une erreur.
-- `evaluate` (synchrone) refuse une expression deja jugee trop lente sur ce dossier (par le panneau Requete ou par `evaluateAsync`), mais execute telle quelle une expression jamais essayee.
-- Pour une requete ecrite par l'utilisateur ou par un modele de langage, preferez `evaluateAsync`.
+- Les **references arriere** et les **assertions avant ou arriere** ne sont pas prises en charge : un tel motif ne trouve rien, comme un motif invalide.
+- Un plugin ecrit pour ZN peut garder `evaluateAsync` : il marche tel quel.
+
+## Données des dossiers (`api.storage`, NeuroneDB)
+
+Chaque dossier a sa propre base NeuroneDB (dans OPFS, chiffrée avec la clé de ZN quand le chiffrement est
+actif). `api.storage` lit les tables d'un dossier et interroge le moteur. **Lecture seule** : pour modifier
+un dossier, passez par les actions de ZN (`api.stores`), qui écrivent le Y.Doc du dossier, la référence des
+données et de leur partage. Une écriture directe dans la base serait écrasée.
+
+```typescript
+const d = api.storage.dossier(dossierId);
+const elements = await d.elements.all();        // dates en Date, comme les dépôts
+const el = await d.elements.get(elementId);     // undefined si absent du dossier
+const n = await d.links.count();
+// Tables : elements, links, views, reports, canvasTabs, savedQueries, comments
+// Méthodes : get(id), getMany(ids), all(), ids(), count()
+
+const q = api.storage.queries(dossierId);
+await q.neighbors(elementId, { depth: 2 });     // ids atteints en suivant les liens
+await q.path(fromId, toId, { maxDepth: 6 });    // plus court chemin (extrémités comprises) ou null
+await q.search('dupont marseil');               // libellé ou notes : tous les mots, le dernier en début de mot
+```
+
+Ouvrir la base d'un dossier fermé a un coût : groupez les lectures. Un second onglet ne peut pas ouvrir
+la base d'un dossier déjà ouvert ailleurs (erreur `BUSY`).
+
+`api.db` donne toujours la base Dexie, pour les tables communes (dossiers, familles de tags, icônes,
+correspondances d'import), `assets` et `pluginData`. Ses tables `elements`, `links`, `views`, `reports`,
+`canvasTabs`, `savedQueries` et `comments` ne reçoivent plus rien : **dépréciées**, lisez-les par
+`api.storage`. Les dépôts (`api.repositories`) gardent leurs signatures ; un élément y est retrouvé dans
+son dossier d'après son id.
+
+## DataLake d'un dossier (`api.datalake`, contrat 8, NeuroneDB)
+
+Le DataLake est la masse de la base NeuroneDB d'un dossier. Elle est lue par requêtes (carte, chronologie,
+recherche, canevas DataLake), jamais chargée en entier, et copiée dans le graphe à la demande (promotion).
+`api.datalake` permet à un plugin d'y écrire des lignes déjà structurées (éléments, et liens entre eux), puis
+de les relire. L'API est générique : ZN ne connaît rien des notions du plugin.
+
+Testez `api.features?.datalake` : c'est la version du contrat (`7` ; `6` avant `referentials`, `referential` et `copyOrigin` ; `5` avant `get`, `contacts` et `query` ; `4` avant les curseurs de `linksBetween` et `inPeriod` ; `3` avant `locate` ; `2` avant le `of` des
+éléments et le `geo` des liens ; `1` avant le `label` des liens). Sans
+elle, ZN n'a pas de DataLake, et le plugin garde son comportement d'avant. Le contrat 2 ajoute le `label` des
+liens, le `scope` des lignes relues et le slot `datalake:rowActions`. Il change deux comportements, pour tous les
+plugins, quelle que soit la version qu'ils attendent :
+- `promote` crée un lien du graphe par paire, sens et type, et non plus un par lien du DataLake ; son origine
+  (`originProperty`) est l'id du groupe (`<de> → <vers> · <type>`), plus l'id d'une ligne (voir « Promotion »).
+- les lignes relues portent leur `scope` : une comparaison exacte d'une ligne relue avec la ligne écrite échoue.
+Un plugin qui n'appelle pas `promote` et ne compare pas les lignes relues en entier marche tel quel. Pour un plugin `community`, `datalake:read` donne les lectures et
+`datalake:write` donne tout. Sans l'une ou l'autre, `api.datalake` est absent. Types : `DataLakeAPI` dans
+`src/types/plugin-api.d.ts`.
+
+```typescript
+const dl = api.datalake;
+if ((api.features?.datalake ?? 0) >= 1 && dl) {
+  const state = await dl.available(dossierId); // 'ready' | 'empty' | 'not-moved' | 'unsupported'
+  if (state === 'ready' || state === 'empty') {
+    const res = await dl.write(dossierId, {
+      elements: rowsOfElements(),   // itérable (asynchrone ou non) de lots : T[] par lot
+      links: rowsOfLinks(),
+      counts: { elements: 120_000, links: 2_000_000 }, // facultatif : progression
+    }, {
+      scope: 'monplugin:import-42', // origine des lignes de cette écriture
+      replaceScope: true,           // ré-analyse : retire ce que la nouvelle écriture n'a plus
+      onExisting: 'mergeProperties',
+      searchable: { links: ['properties.body'] },
+      signal: abort.signal,
+      onProgress: ({ phase, done, total }) => { /* index, elements, links, finishing, cleanup, done */ },
+    });
+    // res : { elements, links, existing, replaced, skippedLinks, duplicateIds, removed }
+  }
+}
+```
+
+### Écriture
+
+- **Ids de l'écrivain**, liens compris. Écrire la même ligne une seconde fois la remplace (upsert) : une
+  ré-analyse ne double rien. Un id répété dans une même écriture est compté (`duplicateIds`) et ignoré, le
+  premier gardé.
+- **Scope.** Toutes les lignes d'une écriture appartiennent à son `scope`, sauf les éléments `shared: true`, qui
+  n'en ont pas (une même identité écrite par plusieurs origines). Le scope est une origine générique, que le
+  plugin nomme (préfixez-le par l'id du plugin).
+- **Élément déjà présent** (`onExisting`) : `replace` (défaut), `mergeProperties` (remplacé, avec ses
+  propriétés fusionnées à plat : les nouvelles l'emportent) ou `keep`. Un élément réécrit garde sa place sur
+  le canevas, et les champs que l'analyste a corrigés à la main gardent leur correction (la valeur écrite
+  devient leur valeur d'origine). Un lien déjà présent est toujours réécrit.
+- **Canevas.** Les nouveaux éléments vont sur une grille presque carrée, quel que soit leur nombre, sous ce que montre le canevas. `canvas: 'none'` ne
+  place aucune ligne de l'écriture. Une ligne `canvas: false` n'est jamais placée (un point GPS, lu sur la carte
+  et la chronologie).
+- **Liens** : écrits après tous les éléments. Un lien dont une extrémité manque au DataLake est compté
+  (`skippedLinks`), sauf avec `missingEnds: 'create'`, qui crée l'extrémité avec son id pour libellé. `at`
+  (ms entières) date le lien sur la chronologie. Au-delà des dates de JavaScript, le lien est non daté.
+- **Libellé d'un lien** (contrat 2) : `label`, texte court choisi par l'écrivain (par exemple
+  `Canal · reçu · « On se voit à 18h ? »`). ZN le montre à la place du type : liste « Voir les liens » du
+  panneau, chronologie du DataLake, lien copié dans le graphe. Il entre dans l'index texte des liens dès
+  qu'un écrivain en déclare un. Ne l'écrivez que si `api.features.datalake >= 2`. Une ligne sans `label` se
+  lit comme au contrat 1.
+- **Position d'un appareil** (contrat 3) : `of` sur une ligne d'élément, l'id de l'élément dont elle est une
+  position (un point GPS et son appareil). **Lieu d'un lien** (contrat 3) : `geo` sur une ligne de lien, la
+  position enregistrée avec lui (jamais une estimation). Les requêtes de liens du DataLake s'en servent :
+  `type = "link" AND geo NEAR 48.85,2.35 500m 10min` trouve les liens placés dans le rayon, et ceux sans lieu
+  dont une extrémité a une position (`of`) dans le rayon à moins de la marge (10 min par défaut). Ne les
+  écrivez que si `api.features.datalake >= 3`.
+- **Montrer dans les vues du DataLake** (contrat 4, lecture) : `locate(dossierId, cible)` avec `{ element: id }`,
+  `{ link: id }` ou `{ point: { lat, lng } }`. Quand le DataLake est la vue affichée du dossier ouvert, ZN amène
+  la vue sur l'élément et l'entoure (pour un lien, sa première extrémité, le lien déplié dans le panneau DataLake
+  quand on l'ouvre), ou centre la carte sur le lieu, sans changer le panneau latéral (le vôtre reste ouvert), et
+  renvoie `true`. Sinon il renvoie `false` sans rien faire : montrez-le à votre façon.
+- **Recherche** : le libellé des éléments est toujours cherché. `searchable` ajoute des chemins
+  `properties.<nom>` à l'index texte des éléments ou à celui des liens. Les liens n'ont pas d'index texte
+  tant qu'aucun écrivain n'en a demandé ; dès qu'il y en a un, il lit aussi leur `label`. Un chemin nouveau
+  reconstruit l'index des liens du dossier à l'écriture suivante (phase `index` de la progression).
+- **Annulation** : `signal` est lu entre deux lots, et l'écriture rejette avec une `AbortError`. Dans un DataLake
+  vide, l'écriture est un chargement en masse : annulée, elle ne laisse rien. Sinon, les lots déjà écrits
+  restent.
+- **Refus** : un dossier `not-moved` (encore dans l'ancien stockage) est refusé. ZN propose le déplacement,
+  un plugin ne le force jamais. Un dossier clos est refusé aussi.
+
+### Ré-analyse et suppression
+
+```typescript
+await dl.write(dossierId, input, { scope, replaceScope: true, onExisting: 'mergeProperties' });
+await dl.remove(dossierId, { scope, pruneOrphans: true });
+```
+
+- `replaceScope` : après l'écriture, les lignes du scope que l'écriture n'a pas réécrites sont supprimées. Sans `scope`, il ne fait rien.
+- `remove` supprime les lignes du scope. Avec `pruneOrphans: true`, il supprime aussi les éléments `shared`
+  que plus aucun lien ne touche.
+- Un élément supprimé emporte les liens qui le touchent, quel que soit leur scope : un lien ne nomme jamais un
+  élément absent.
+
+### Lectures
+
+| Lecture | Ce qu'elle rend |
+|---|---|
+| `count(dossierId, { scope?, kind? })` | Éléments et liens d'un scope. `kind` filtre les éléments. |
+| `linksBetween(dossierId, a, b, { period?, limit, types?, after? })` | Les `limit` liens les plus anciens entre `a` et `b`, dans les deux sens, par date puis id, avec `truncated`. Sans période, les non datés viennent après. Les boucles sont exclues. Contrat 5 : `next` (`{ at, id }`) à repasser en `after` pour la page suivante ; aucun lien n'est sauté, même quand beaucoup partagent une milliseconde (source datée à la seconde). |
+| `histogram(dossierId, id, buckets, period?)` | Liens datés d'un élément par tranche égale, les deux sens ensemble. `null` s'il n'y en a aucun. |
+| `inPeriod(dossierId, 'elements' \| 'links', [t0, t1], { limit, after? })` | Lignes datées de la période, avec `truncated`. Contrat 5 : les plus anciennes d'abord, par date puis id, et `next` à repasser en `after` ; avant, une page tronquée était un échantillon sans ordre. Le premier appel sur un DataLake construit son index de date (une lecture de toute la masse, environ 6 s pour un million de lignes, une fois), les lectures étant servies pendant ce temps. |
+| `inArea(dossierId, bbox, { limit, period?, kind? })` | Éléments de la zone (degrés). `truncated` signifie qu'il peut y en avoir d'autres. |
+| `search(dossierId, texte, { limit?, after?, in? })` | Recherche texte, la plus pertinente d'abord, par pages (`next` à repasser en `after`). |
+| `get(dossierId, ids, { in? })` | Contrat 6 : les lignes de ces ids, éléments ou liens (`in: 'links'`), dans l'ordre de `ids` ; `null` pour un id absent. |
+| `contacts(dossierId, id, { limit, period? })` | Contrat 6 : les éléments liés à `id` (liens de la période seulement), le plus de liens d'abord puis par id, comme les liste le panneau DataLake. Pour chacun : `count`, `first`, `last` (ms), puis `out` (liens partant de `id`) et `in` (liens arrivant). `total` : leur nombre. Une boucle fait de l'élément son propre correspondant. |
+| `query(dossierId, texte, { limit?, after? })` | Contrat 6 : une requête ZNQuery sur le DataLake, comme le panneau Requête visant le DataLake (éléments ; liens avec `type = "link"` ; WITHIN, PATH, SHARES CONTACT ; INSIDE). Voir ci-dessous. |
+| `onChange(dossierId, cb)` | Lancé après chaque changement du DataLake (écriture, suppression, import ZN). Rend la fonction de désabonnement. |
+
+Les lignes reviennent comme le plugin les a écrites, avec leur `scope` (contrat 2 ; absent sur une ligne
+partagée ou importée par ZN), sans ce que ZN garde pour lui (place sur le canevas). Une lecture ne crée jamais la base d'un dossier : sans base, elle rend un résultat vide.
+
+`query` ne répond qu'avec les index que le DataLake a déjà : elle n'en construit aucun et ne lit jamais toute
+la masse. Elle ne touche ni au panneau Requête ni à `query:executed`. Sa réponse dit laquelle de ces issues
+s'applique (`status`) :
+
+| `status` | Sens |
+|---|---|
+| `done` | Une page de lignes (`rows`, `limit` lignes : 100 par défaut, 1000 au plus), `total` (toutes comptées), `next` à repasser en `after`. `kind` : `elements`, ou `links` pour une requête de liens (par date ; `partial` : sans lieu, extrémité ni période, les plus récents seulement). |
+| `invalid` | Le texte n'est pas du ZNQuery : `message` (en anglais) et `position`. |
+| `refused` | Des conditions sans sens sur le DataLake (`refused` : `field`, `reason`), un prédicat de graphe qui atteint trop d'éléments (`reached`), ou une requête de liens qui en lirait trop (`linksOver` : réduire la période ou le lieu). |
+| `needsIndex` | Des index manquent (`missing` : `kind`, `path`). L'analyste lance la requête depuis le panneau Requête, qui les construit ; ensuite `query` y répond. |
+| `scanOnly`, `noIndex` | Seul un parcours de toute la masse y répond (le bouton du panneau Requête). |
+
+```typescript
+if ((api.features?.datalake ?? 0) >= 6 && dl?.query) {
+  const r = await dl.query(dossierId, 'adm_lb_nom = "FREE MOBILE" AND sta_nm_dpt = "028"', { limit: 50 });
+  if (r.status === 'done') show(r.rows, r.total);         // r.next : page suivante
+  else if (r.status === 'needsIndex') suggestQueryPanel(); // à lancer par l'analyste
+}
+```
+
+### Référentiels (contrat 7)
+
+Un référentiel est un DataLake partagé par les dossiers. Un dossier y est rattaché dès qu'une de ses lignes est
+copiée dans son graphe. `referentials(dossierId)` rend les référentiels rattachés au dossier, par nom, avec
+leurs effectifs (`{ id, name, elements, links }`). `referential(dossierId, id)` rend leurs lectures : les mêmes
+que celles du DataLake du dossier (`count`, `linksBetween`, `histogram`, `inPeriod`, `inArea`, `search`,
+`get`, `contacts`, `query`), sans le dossier en premier argument. Chaque lecture est refusée
+(`DataLakeReferentialError`) quand le dossier n'est plus rattaché au référentiel. Lire un référentiel ne le
+rattache pas, et rien ne s'y écrit par l'API. `copyOrigin(element)` dit d'où vient une copie du graphe :
+`{ id, referential }`, `referential` à `null` pour le DataLake du dossier ; `null` si ce n'est pas une copie.
+Les ids de ligne ne sont uniques que dans une base : le même id dans le DataLake du dossier et dans un
+référentiel désigne deux lignes. `show(dossierId, { element, referential? })` montre une ligne élément dans les
+vues de son DataLake (celui du dossier, ou un référentiel rattaché) : la vue passe sur ce DataLake si un autre
+(ou le graphe) est affiché, la ligne est amenée à l'écran et cerclée, prête dans le panneau DataLake ; le
+panneau latéral reste tel quel. Dans le dossier ouvert seulement ; `false`, rien de fait, si la ligne est
+absente ou le référentiel non rattaché. À la différence de `locate`, qui n'agit que si le DataLake du dossier
+est déjà affiché.
+
+```typescript
+if ((api.features?.datalake ?? 0) >= 7 && dl?.referentials && dl.referential) {
+  for (const ref of await dl.referentials(dossierId)) {
+    const { hits } = await dl.referential(dossierId, ref.id).search('FREE MOBILE', { limit: 10 });
+  }
+}
+```
+
+### Lignes à traiter (contrat 8)
+
+`scope(dossierId, { limit })` rend les lignes sur lesquelles travailler dans le DataLake affiché du dossier
+ouvert (le sien, ou un référentiel rattaché) : `{ referential, source, ids, total }`. `source` vaut :
+- `picked` : les lignes choisies par l'analyste (Ctrl+clic, rectangle) ;
+- `shown` : celles que ses vues mettent en avant (réponse d'une requête, fenêtre temporelle) ;
+- `all` : tout le DataLake, s'il compte au plus `limit` éléments ;
+- `none` : plus que cela, rien de choisi ni de mis en avant (`ids` vide, `total` = ses éléments).
+
+`ids` en compte `limit` au plus (20 000 au plus), `total` donne leur nombre réel. `null` si aucun DataLake
+n'est affiché. `source: 'none'` sans ligne porte une raison (`reason`) : `reading` tant que ce que ses vues
+mettent en avant est en cours de lecture, `unattached` si le référentiel affiché n'est pas rattaché au
+dossier (aucune de ses lignes n'est alors donnée). `onScopeChange(dossierId,
+cb)` prévient quand la portée a pu changer (choix, requête, fenêtre, DataLake affiché, lignes écrites) ; les
+changements d'un même tour n'appellent `cb` qu'une fois. `linksAmong(dossierId, ids, { limit })` (et
+`referential(...).linksAmong(ids, { limit })`) rend les liens entre ces éléments, les deux extrémités parmi
+eux, `limit` au plus, avec `truncated` ; 5 000 éléments au plus. Les coches de la matrice et de la chronologie
+ne font pas partie de la portée.
+
+```typescript
+if ((api.features?.datalake ?? 0) >= 8 && dl?.scope) {
+  const s = await dl.scope(dossierId, { limit: 2000 });
+  if (s && s.ids.length > 0) {
+    const reads = s.referential === null ? null : dl.referential(dossierId, s.referential);
+    const rows = await (reads ? reads.get(s.ids) : dl.get(dossierId, s.ids));
+    const { links } = await (reads ? reads.linksAmong!(s.ids, { limit: 10000 }) : dl.linksAmong!(dossierId, s.ids, { limit: 10000 }));
+  }
+}
+```
+
+### Promotion vers le graphe
+
+`dl.promote(dossierId, originId, contactIds?, { at? })` copie des lignes dans le graphe du **dossier ouvert**,
+comme le panneau DataLake :
+- l'origine se place à `at`, ou au centre du canevas ;
+- les contacts se placent autour d'elle ;
+- les liens du DataLake entre lignes copiées suivent (contrat 2) : **un lien du graphe par paire, sens et
+  type**, libellé « label ou type (N) », daté de la première à la dernière date. Ses notes donnent une ligne
+  par lien du DataLake (`date · label`, 200 au plus, puis `… +N`) ; ses propriétés restent au DataLake, sauf
+  s'il est seul. Son origine (`originProperty`) est l'id du groupe (`<de> → <vers> · <type>`) : un second
+  ajout met à jour ce lien (nombre dans la propriété `DataLake N`, période, et libellé et notes tant que
+  l'analyste ne les a pas changés) au lieu d'en créer un autre, seulement si le DataLake en a plus ou moins ;
+  cette mise à jour est une seconde étape d'annulation. Au plus 10 000 liens du
+  graphe, les plus anciens d'abord. Au contrat 1, chaque lien du DataLake devenait un lien du graphe.
+
+Une ligne déjà copiée est réutilisée, et l'ensemble tient en une étape d'annulation. Un élément copié porte
+l'id de sa ligne dans la propriété `dl.originProperty` (`'DataLake'`) : `dl.originOf(element)` le rend.
+
+### Actions sur une ligne (`datalake:rowActions`, contrat 2)
+
+Depuis une ligne vue dans ZN, l'analyste peut revenir à sa source dans le plugin qui l'a écrite. Le slot
+`datalake:rowActions` ajoute un bouton (un menu s'il y a plusieurs actions) partout où ZN montre une ligne du
+DataLake :
+- dans le panneau DataLake : l'élément ouvert, les résultats de recherche (éléments et liens), la liste « Voir les liens » (aussi après un clic sur un lien du canevas DataLake) ;
+- dans la liste de la chronologie DataLake ;
+- dans le menu d'un point du DataLake (canevas, carte).
+
+```typescript
+if ((api.features?.datalake ?? 0) >= 2) api.registerPlugin('datalake:rowActions', {
+  id: 'monplugin:ouvrir-source',
+  label: 'Ouvrir dans MonPlugin',
+  icon: 'ExternalLink',                      // nom d'icône Lucide
+  // Synchrone et rapide : appelé à chaque affichage de la ligne
+  appliesTo: (row, { rowType }) => rowType === 'link' && row.scope?.startsWith('monplugin:') === true,
+  // referentials: true,                     // proposée aussi sur les lignes d'un référentiel
+  run: async (row, { dossierId, rowType, referentialId }) => {
+    api.ui?.setSidePanelTab?.('monplugin');  // puis sélectionner ce que `row` désigne
+  },
+});
+```
+
+- `row` est la ligne telle que `api.datalake` la relit (`DataLakeElementRow` ou `DataLakeLinkRow`), avec son
+  `scope` quand elle en a un. ZN ne fait que la transmettre : l'action n'écrit rien par elle-même.
+- `dossierId` est le dossier ouvert.
+- Sur les lignes d'un référentiel (un DataLake commun aux dossiers, choisi dans la barre d'onglets), une
+  action n'est proposée que si elle déclare `referentials: true`. Sans ce champ, un plugin écrit avant les
+  référentiels n'y voit aucune de ses actions : il chercherait la ligne dans le DataLake du dossier, où une
+  autre ligne peut porter le même id. Le contexte reçoit alors `referentialId`, absent pour le DataLake du
+  dossier. `api.datalake` reste celui du dossier : un plugin ne lit ni n'écrit un référentiel, et
+  `dl.originOf(element)` ne rend que les copies du DataLake du dossier.
+- `appliesTo` est facultatif (sans lui, l'action vaut pour toutes les lignes). S'il lève une exception,
+  l'action n'est pas proposée ; si `run` échoue, ZN logue un avertissement.
+- Permission : `datalake:read` (ou `datalake:write`). Sans elle, l'enregistrement est ignoré.
+- Disponible si `api.features.datalake >= 2`. Testez-le **avant** d'enregistrer : un ZN plus ancien ne
+  connaît pas le slot, et `registerPlugin` y lève une `TypeError`.
+
+Non mesuré à ce jour :
+- le coût de l'index texte des liens sur des millions de lignes ;
+- l'écriture par lots (`putMany`) dans un DataLake déjà rempli ;
+- `pruneOrphans` sur des dizaines de milliers d'éléments partagés.
 
 ## Presence (`api.collab`, ZN 2.90+)
 
@@ -1288,6 +1569,7 @@ if (isPluginDisabled('my-plugin')) return;
 | `export:hooks` | `ExportHook` | `(zip, dossierId)` | Export ZIP |
 | `import:hooks` | `ImportHook` | `(zip, dossierId)` | Import ZIP |
 | `source:scheme` | `SourceSchemeExtension` | `(value, { dossierId })` | Champs Source (liens `schema:`) |
+| `datalake:rowActions` | `DataLakeRowAction` | `(row, { dossierId, rowType, referentialId? })` | Lignes du DataLake : panneau, chronologie, menu d'un point (`datalake:read`) |
 
 ## Plugins externes (chargement local)
 
@@ -1362,6 +1644,8 @@ Depuis la v2.39.0, ZN supporte le **manifest v2** avec niveaux de confiance et p
 **Services :** `services:export`, `services:import`, `services:navigate`, `pluginServices` (services entre plugins)
 
 **Collaboration :** `collab:read` (presence dans le dossier partage, `api.collab`)
+
+**DataLake :** `datalake:read` (lectures de `api.datalake`), `datalake:write` (tout `api.datalake` : écriture, suppression, promotion)
 
 **Acces avances :** `fileService`, `encryption`, `network:fetch`, `writeLock`
 

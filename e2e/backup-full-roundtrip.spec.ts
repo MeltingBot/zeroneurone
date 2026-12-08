@@ -21,7 +21,7 @@ test('full backup restores comments, tabs, groups and queries of a worked dossie
   await page.evaluate(async () => {
     const { useDossierStore } = await import('/src/stores/dossierStore.ts');
     const { useTabStore } = await import('/src/stores/tabStore.ts');
-    const { db } = await import('/src/db/database.ts');
+    const { storage } = await import('/src/db/storage.ts');
     const d = useDossierStore.getState();
     const a = await d.createElement('A', { x: 0, y: 0 });
     const b = await d.createElement('B', { x: 300, y: 0 });
@@ -31,7 +31,7 @@ test('full backup restores comments, tabs, groups and queries of a worked dossie
     const tab = await useTabStore.getState().createTab(d.currentDossier!.id, 'Piste');
     await useTabStore.getState().addMembers(tab.id, [b.id]);
     const now = new Date();
-    await db.savedQueries.add({ id: crypto.randomUUID(), dossierId: d.currentDossier!.id, name: 'Ma requête', query: 'label = "A"', createdAt: now, updatedAt: now } as never);
+    await storage().insertByDossier({ savedQueries: [{ id: crypto.randomUUID(), dossierId: d.currentDossier!.id, name: 'Ma requête', query: 'label = "A"', createdAt: now, updatedAt: now }] as never });
   });
   // Let the Y.Doc persist, then leave the dossier: it is now closed
   await page.waitForTimeout(1500);
@@ -53,7 +53,7 @@ test('full backup restores comments, tabs, groups and queries of a worked dossie
   await expect.poll(async () => page.evaluate(async () => {
     const { useDossierStore } = await import('/src/stores/dossierStore.ts');
     const { useTabStore } = await import('/src/stores/tabStore.ts');
-    const { db } = await import('/src/db/database.ts');
+    const { storage } = await import('/src/db/storage.ts');
     const d = useDossierStore.getState();
     const group = d.elements.find((e) => e.isGroup);
     const a = d.elements.find((e) => e.label === 'A');
@@ -63,7 +63,7 @@ test('full backup restores comments, tabs, groups and queries of a worked dossie
       inGroup: !!group && a?.parentGroupId === group.id,
       comments: d.comments.map((c) => c.content),
       tabs: useTabStore.getState().tabs.map((t) => t.name),
-      queries: (await db.savedQueries.where({ dossierId: d.currentDossier!.id }).toArray()).map((q) => q.name),
+      queries: (await storage().dossier(d.currentDossier!.id).savedQueries.all()).map((q) => q.name),
     };
   }), { timeout: 15_000 }).toEqual({
     elements: ['A', 'B'],
