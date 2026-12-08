@@ -113,6 +113,26 @@ describe('elementMapper — position safety', () => {
   });
 });
 
+describe('elementMapper — legacy position field', () => {
+  it('is no longer written (created or moved), and an element that only has it still reads back', () => {
+    const doc = new Y.Doc();
+    const elements = doc.getMap<Y.Map<unknown>>('elements');
+    elements.set('el-1', elementToYMap(makeElement()));
+    const ymap = elements.get('el-1')!;
+    expect(ymap.has('position')).toBe(false);
+    doc.transact(() => updateElementYMap(ymap, { position: { x: 5, y: 6 } }, doc));
+    expect(ymap.has('position')).toBe(false);
+    expect(yMapToElement(ymap).position).toEqual({ x: 5, y: 6 });
+
+    // An element from before positionX / positionY
+    const old = new Y.Map<unknown>();
+    elements.set('el-2', old);
+    for (const [k, v] of ymap.entries()) if (k !== 'positionX' && k !== 'positionY') old.set(k, v instanceof Y.AbstractType ? v.clone() : v);
+    old.set('position', { x: 7, y: 8 });
+    expect(yMapToElement(old).position).toEqual({ x: 7, y: 8 });
+  });
+});
+
 describe('elementMapper — event properties across peers', () => {
   // Y.js encodes a Date as a plain object with no own keys ({}): date
   // properties inside events must go through the property serializer.
