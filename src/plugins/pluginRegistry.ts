@@ -30,6 +30,7 @@ const slots: PluginSlots = {
   'export:hooks': [],
   'import:hooks': [],
   'source:scheme': [],
+  'datalake:rowActions': [],
 };
 
 // ─── Plugin ID tracking ─────────────────────────────────────

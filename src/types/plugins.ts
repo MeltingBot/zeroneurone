@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import type JSZip from 'jszip';
+import type { LakeElementRow, LakeLinkRow } from '../services/dataLakeWrite';
 
 // ─── Context passed to menu extensions ──────────────────────
 
@@ -148,6 +149,46 @@ export interface SourceSchemeLocation {
   page?: number | null;
 }
 
+// ─── Actions on a DataLake row ──────────────────────────────
+
+/** A DataLake row as `api.datalake` reads it back, with the scope it was written in (absent for ZN's own rows and shared ones). */
+export type DataLakeActionRow = (LakeElementRow | LakeLinkRow) & { scope?: string };
+
+/**
+ * What an action learns besides the row: the open dossier, whether the row is an element or a link, and the
+ * referential the row is of (absent for the dossier's own DataLake). `api.datalake` reads the dossier's
+ * DataLake only: a referential's row is handed over, never read nor written by the plugin.
+ */
+export interface DataLakeRowActionContext {
+  dossierId: string;
+  rowType: 'element' | 'link';
+  /** The referential (DataLake shared by the dossiers) the row is of; absent for the dossier's own */
+  referentialId?: string;
+}
+
+/**
+ * An action a plugin offers on a DataLake row wherever ZN shows one (the
+ * DataLake panel's links and results, the DataLake's timeline, the menu of a
+ * DataLake point): e.g. open, in the plugin that wrote it, what the row came
+ * from. ZN only hands the row over; nothing is written.
+ */
+export interface DataLakeRowAction {
+  id: string;
+  /** Short label (the button's title) */
+  label: string;
+  /** Lucide icon name */
+  icon: string;
+  /** Offered only on the rows it returns true for (all of them without it); keep it fast and synchronous */
+  appliesTo?: (row: DataLakeActionRow, context: DataLakeRowActionContext) => boolean;
+  /**
+   * Offered on a referential's rows too (`context.referentialId` set) only when true: a plugin written
+   * before referentials would look the row up in the dossier's DataLake, where another row may bear its id
+   */
+  referentials?: boolean;
+  run: (row: DataLakeActionRow, context: DataLakeRowActionContext) => void | Promise<void>;
+  pluginId?: string;
+}
+
 export interface PluginSlots {
   'header:right': ComponentType[];
   'home:actions': ComponentType<HomeActionsProps>[];
@@ -164,4 +205,5 @@ export interface PluginSlots {
   'export:hooks': ExportHook[];
   'import:hooks': ImportHook[];
   'source:scheme': SourceSchemeExtension[];
+  'datalake:rowActions': DataLakeRowAction[];
 }

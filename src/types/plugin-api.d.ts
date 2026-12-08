@@ -53,6 +53,8 @@ import type {
   ReportToolbarPluginProps,
   ReportSectionPluginProps,
   HomeCardRegistration,
+  DataLakeRowAction,
+  DataLakeRowActionContext,
 } from './plugins';
 
 // ─── Re-export domain types for plugin consumers ──────────────
@@ -96,6 +98,8 @@ export type {
   ReportToolbarPluginProps,
   ReportSectionPluginProps,
   HomeCardRegistration,
+  DataLakeRowAction,
+  DataLakeRowActionContext,
 };
 
 // ─── Store types ──────────────────────────────────────────────
@@ -487,10 +491,463 @@ export interface PluginFeatures {
   filterOutcome?: boolean;
   /** query.parse / evaluate / vocabulary (2.88.2+) */
   queryEngine?: boolean;
-  /** query.evaluateAsync; evaluate refuses a regex found too slow (2.97+) */
+  /** query.evaluateAsync (2.97+); with NeuroneDB, MATCHES runs in linear time and no regex is refused */
   queryRegexGuard?: boolean;
   /** collab.getLocalUser / getRemoteUsers / isShared / getPresence / onPresenceChange (2.90+) */
   presence?: boolean;
+  /**
+   * `api.datalake`: the version of its contract (4: `locate`; 3: an element's `of`, a
+   * link's `geo`; 2: the links' `label`, `promote` grouping links, the rows
+   * read back with their `scope`; 1 before), on a ZN whose dossiers
+   * live in NeuroneDB. Absent: no DataLake, keep the former behaviour.
+   */
+  datalake?: number;
+}
+
+// ─── Dossier data (NeuroneDB): read only ──────────────────────
+
+/** Reading methods of one table of a dossier */
+export interface StorageRowsAPI<T> {
+  get(id: string): Promise<T | undefined>;
+  getMany(ids: string[]): Promise<(T | undefined)[]>;
+  all(): Promise<T[]>;
+  ids(): Promise<string[]>;
+  count(): Promise<number>;
+}
+
+/**
+ * `api.storage`: what a plugin reads of each dossier, from its NeuroneDB
+ * base. Read only: a plugin changes a dossier through `api.stores`, which
+ * write its Y.Doc (the reference, shared with collaborators).
+ */
+export interface StorageAPI {
+  dossier(dossierId: DossierId): {
+    elements: StorageRowsAPI<Element>;
+    links: StorageRowsAPI<Link>;
+    views: StorageRowsAPI<View>;
+    reports: StorageRowsAPI<Report>;
+    canvasTabs: StorageRowsAPI<CanvasTab>;
+    savedQueries: StorageRowsAPI<{ id: string; [k: string]: unknown }>;
+    comments: StorageRowsAPI<Comment>;
+  };
+  queries(dossierId: DossierId): {
+    /** Elements reached by following links, up to `depth` (1 by default), the start left out */
+    neighbors(elementId: ElementId, opts?: { depth?: number; limit?: number }): Promise<ElementId[]>;
+    /** A shortest chain of elements from one to the other (both ends included), or null */
+    path(fromId: ElementId, toId: ElementId, opts?: { maxDepth?: number }): Promise<ElementId[] | null>;
+    /** Elements whose label or notes hold every word (the last one as a word start), no ranking */
+    search(text: string, opts?: { limit?: number }): Promise<Element[]>;
+  };
+}
+
+// ─── DataLake (contract version 5, `features.datalake`) ───────
+//
+// The DataLake is the mass of a dossier's NeuroneDB base: rows read by query
+// (map, timeline, search, DataLake canvas), never loaded whole, copied into
+// the graph on demand (promotion). A plugin writes rows already structured:
+// elements, and links between them. Generic: a scope names the writer's
+// origin (one of its imports), shared rows belong to no scope.
+
+/** An element row of the DataLake. */
+export interface DataLakeElementRow {
+  /** Given by the writer: writing the same id again replaces the row (upsert). */
+  id: string;
+  label: string;
+  /** Its tag in ZN (the DataLake's tag filter, the tag of its copy in the graph). */
+  kind?: string;
+  /** Place on the map (WGS 84 degrees). */
+  geo?: { lat: number; lng: number };
+  /** Date in ms (timeline). */
+  t?: number;
+  /** Short provenance text. */
+  source?: string;
+  notes?: string;
+  properties?: Record<string, unknown>;
+  /**
+   * Shared with other writers: written outside the write's scope, so neither
+   * `replaceScope` nor `remove(scope)` drops it; `remove(…, { pruneOrphans:
+   * true })` does, once no link touches it.
+   */
+  shared?: boolean;
+  /** `false`: never placed on the canvas (read on the map and the timeline). */
+  canvas?: false;
+  /**
+   * Contract 3 (`features.datalake >= 3`): the element this one is a position
+   * of, by its id (a GPS fix of a device). The DataLake's link queries read a
+   * link as near a place when a position of one of its ends is, within the
+   * margin of time of NEAR.
+   */
+  of?: string;
+  /** Read back only (contract 2): the scope it was written in; absent on a shared row. Ignored on a write. */
+  scope?: string;
+}
+
+/** A link row of the DataLake, between two element rows. */
+export interface DataLakeLinkRow {
+  /** Given by the writer, as an element's. */
+  id: string;
+  fromId: string;
+  toId: string;
+  /** Date in ms, whole (rounded otherwise); beyond the dates of JavaScript: undated. */
+  at?: number;
+  type?: string;
+  /**
+   * Contract 2 (`features.datalake >= 2`): a short text the writer chose to
+   * name this link, shown in place of its type (the panel's list of links,
+   * the DataLake's timeline, the link copied into the graph) and always in
+   * the links' text index once one is declared (`searchable.links`). A row
+   * without it reads as in contract 1. Write it only when the version is 2
+   * or more: a ZN of contract 1 keeps the field in the row but shows the type.
+   */
+  label?: string;
+  /** Contract 3 (`features.datalake >= 3`): where it took place (WGS 84 degrees), when known; read by NEAR on the links. */
+  geo?: { lat: number; lng: number };
+  source?: string;
+  notes?: string;
+  properties?: Record<string, unknown>;
+  /** Read back only (contract 2): the scope it was written in. Ignored on a write. */
+  scope?: string;
+}
+
+/** Where a dossier's DataLake stands. */
+export type DataLakeAvailability =
+  /** The dossier has its base and rows in it. */
+  | 'ready'
+  /** Rows can be written, none is there yet (the base is made at the first write). */
+  | 'empty'
+  /** The dossier is still in the former storage: ZN proposes the move, a plugin never forces it (a write is refused). */
+  | 'not-moved'
+  /** Reserved: this ZN has no DataLake (then `api.datalake` is absent anyway). */
+  | 'unsupported';
+
+export interface DataLakeWriteProgress {
+  phase: 'index' | 'elements' | 'links' | 'finishing' | 'cleanup' | 'done';
+  done: number;
+  /** Rows announced by `counts`; 0 when unknown. */
+  total: number;
+}
+
+export interface DataLakeWriteOptions {
+  /** Rows of this write belong to this scope (except `shared` elements). */
+  scope?: string;
+  /** After the write, the scope's rows this write did not write again are removed (nothing without `scope`). */
+  replaceScope?: boolean;
+  /**
+   * An element already in the DataLake: `replace` (default) rewrites it,
+   * `mergeProperties` too with its properties merged (shallow, the new ones
+   * win), `keep` leaves it as it is. A rewritten element keeps its place on
+   * the canvas, and the fields the analyst corrected by hand keep their
+   * correction (the value written becomes their value of origin). A link
+   * already there is always rewritten.
+   */
+  onExisting?: 'keep' | 'replace' | 'mergeProperties';
+  /** `none`: no row of this write is placed on the canvas. Default `grid`: new rows on a near square grid under what the canvas shows, whatever their number. */
+  canvas?: 'grid' | 'none';
+  /** `properties.<name>` paths added to the text index of the elements and of the links. */
+  searchable?: { elements?: string[]; links?: string[] };
+  /** A link whose end the DataLake lacks: `skip` (default, counted in `skippedLinks`) or `create` (the end made, labelled by its id). */
+  missingEnds?: 'skip' | 'create';
+  /** Checked between two batches: the write rejects with an AbortError; a bulk load (into an empty DataLake) then leaves nothing. */
+  signal?: AbortSignal;
+  onProgress?: (p: DataLakeWriteProgress) => void;
+}
+
+export interface DataLakeWriteResult {
+  /** Elements written that were not there */
+  elements: number;
+  /** Links written that were not there */
+  links: number;
+  /** Elements already there (kept, replaced or merged) */
+  existing: number;
+  /** Elements and links already there, written again */
+  replaced: number;
+  /** Links not written: an end missing */
+  skippedLinks: number;
+  /** Rows repeating an id this write already wrote: the first kept */
+  duplicateIds: number;
+  /** Rows of the scope removed by `replaceScope` */
+  removed: { elements: number; links: number };
+}
+
+/** Batches of rows: an array of arrays, or an async generator yielding arrays (read lazily, never held whole). */
+export type DataLakeBatches<T> = AsyncIterable<T[]> | Iterable<T[]>;
+/** A period in ms, both ends included. */
+export type DataLakePeriod = [number, number];
+/** Where a page of `linksBetween` stopped (contract 5): the date of its last link (null: undated) and its id. */
+export interface DataLakeLinkCursor {
+  at: number | null;
+  id: string;
+}
+
+/** Links of one direction between an element and a contact (contract 6): their number, first and last date (ms; null when none is dated). */
+export interface DataLakeContactSide {
+  count: number;
+  first: number | null;
+  last: number | null;
+}
+
+/** An element linked to another (contract 6): both directions together, then `out` (from the element) and `in` (to it). */
+export interface DataLakeContact extends DataLakeContactSide {
+  id: string;
+  label: string;
+  kind?: string;
+  out: DataLakeContactSide;
+  in: DataLakeContactSide;
+}
+
+/** Why a condition of `query` has no meaning on the DataLake (contract 6). */
+export type DataLakeQueryRefusalReason = 'absent' | 'links' | 'within' | 'via';
+
+/** The answer of `query` (contract 6). */
+export type DataLakeQueryResult =
+  /** Elements found: a page of rows, every one counted; `next` back as `after` */
+  | { status: 'done'; kind: 'elements'; rows: DataLakeElementRow[]; total: number; next: string | null }
+  /** Links found (`type = "link"`), by date; `partial`: with neither place, end nor period, the latest only */
+  | { status: 'done'; kind: 'links'; rows: DataLakeLinkRow[]; total: number; partial: boolean; next: string | null }
+  /** Not a ZNQuery text (the parser's message, in English) */
+  | { status: 'invalid'; message: string; position?: number }
+  /** Conditions without meaning on the DataLake; a graph predicate reaching too many elements (`reached`); a link query reading too many links (`linksOver`) */
+  | { status: 'refused'; refused: Array<{ field: string; reason: DataLakeQueryRefusalReason }>; reached?: { what: string; reached: number; max: number; unit: 'reached' | 'pairs' | 'starts' }; linksOver?: true }
+  /** Indexes the DataLake lacks for it: built when the analyst runs it from the query panel */
+  | { status: 'needsIndex'; missing: Array<{ kind: 'field' | 'ngram' | 'words' | 'geo'; path: string }> }
+  /** Conditions only a reading of the whole DataLake answers (the query panel's scan) */
+  | { status: 'scanOnly'; fields: Array<{ field: string; reason: 'unknownKey' | 'dottedKey' | 'dateText' }> }
+  /** No index can serve it: only the query panel's scan */
+  | { status: 'noIndex' };
+
+/** A referential the dossier reads (contract 7): a DataLake shared by the dossiers, attached to it (a row copied into its graph) or shown in its DataLake view. */
+export interface DataLakeReferential {
+  id: string;
+  name: string;
+  elements: number;
+  links: number;
+}
+
+/**
+ * The reads of a referential (contract 7, `referential`): those of `api.datalake` on the dossier's own
+ * DataLake, without the dossier. Each rejects once the dossier neither is attached to it nor shows it.
+ */
+export interface DataLakeReads {
+  count(sel?: { scope?: string; kind?: string }): Promise<{ elements: number; links: number }>;
+  linksBetween(a: string, b: string, o: { period?: DataLakePeriod; limit: number; types?: string[]; after?: DataLakeLinkCursor }): Promise<{ links: DataLakeLinkRow[]; truncated: boolean; next: DataLakeLinkCursor | null }>;
+  histogram(id: string, buckets: number, period?: DataLakePeriod): Promise<{ counts: number[]; span: DataLakePeriod } | null>;
+  inPeriod(coll: 'elements' | 'links', span: DataLakePeriod, o: { limit: number; after?: string | null }): Promise<{ docs: Array<DataLakeElementRow | DataLakeLinkRow>; truncated: boolean; next: string | null }>;
+  inArea(bbox: { minLng: number; minLat: number; maxLng: number; maxLat: number }, o: { limit: number; period?: DataLakePeriod; kind?: string }): Promise<{ docs: DataLakeElementRow[]; truncated: boolean }>;
+  search(text: string, o?: { limit?: number; after?: string | null; in?: 'elements' | 'links' }): Promise<{ hits: Array<DataLakeElementRow | DataLakeLinkRow>; next: string | null }>;
+  get(ids: string[], o?: { in?: 'elements' | 'links' }): Promise<Array<DataLakeElementRow | DataLakeLinkRow | null>>;
+  contacts(id: string, o: { limit: number; period?: DataLakePeriod }): Promise<{ contacts: DataLakeContact[]; total: number }>;
+  /** Contract 9: `build`, the indexes it lacks built first (each reads the DataLake once), as the query panel builds them, instead of `needsIndex` */
+  query(text: string, o?: { limit?: number; after?: string | null; build?: boolean }): Promise<DataLakeQueryResult>;
+  /** Contract 8: the links between the elements `ids` (5 000 at most; both ends among them), `limit` at most */
+  linksAmong?(ids: string[], o: { limit: number }): Promise<{ links: DataLakeLinkRow[]; truncated: boolean }>;
+  /** Contract 11: the elements per value of a field (DataLakeAPI.groupBy) */
+  groupBy?(field: string, o?: DataLakeGroupByOptions): Promise<DataLakeGroupsResult>;
+  /** Contract 11: the links per element at one end (DataLakeAPI.linkEnds) */
+  linkEnds?(o: DataLakeLinkEndsOptions): Promise<DataLakeEndsResult>;
+}
+
+/** Contract 11: `query` (ZNQuery on elements) restricts the elements counted; `limit` 20 by default, 1000 at most */
+export interface DataLakeGroupByOptions { query?: string; order?: 'desc' | 'asc'; limit?: number }
+/** Contract 11: links of `type` only (written exactly) when given; `limit` 20 by default, 1000 at most */
+export interface DataLakeLinkEndsOptions { end: 'from' | 'to'; type?: string; order?: 'desc' | 'asc'; limit?: number }
+
+/**
+ * Contract 11: groups, the most frequent first (`order: 'asc'`: the fewest; equal counts in the order of
+ * their values). `distinct`: values counted; `total`: rows counted, all groups. `tied`: groups sharing the
+ * first group's count among those read; `tiesMore`: maybe more past them.
+ */
+export type DataLakeGroupsResult =
+  | { status: 'done'; groups: Array<{ value: string | number | boolean | null; count: number }>; distinct: number; total: number; tied: number; tiesMore: boolean }
+  /** Too many distinct values to count (an identifier) */
+  | { status: 'tooMany'; distinct: number }
+  /** A query on links: groupBy counts elements */
+  | { status: 'links' }
+  | Exclude<DataLakeQueryResult, { status: 'done' }>;
+
+/** Contract 11: the elements at that end, with their label; an element with no link at that end is in no group */
+export type DataLakeEndsResult =
+  | { status: 'done'; groups: Array<{ id: string; label: string | null; count: number }>; distinct: number; total: number; tied: number; tiesMore: boolean }
+  | { status: 'tooMany'; distinct: number };
+
+/**
+ * Contract 8: the rows to work on in the DataLake shown. `source`: `picked` (rows picked by the analyst),
+ * `shown` (those its views put forward: a query's answer, the temporal window), `all` (the whole DataLake,
+ * when it holds `limit` elements at most) or `none` (more than that, nothing picked nor put forward).
+ */
+export interface DataLakeScope {
+  /** The DataLake shown: null for the dossier's own, else the referential's id */
+  referential: string | null;
+  source: 'picked' | 'shown' | 'all' | 'none';
+  /** Element ids, `limit` at most (20 000 at most) */
+  ids: string[];
+  /** How many in the source (the DataLake's elements for `none`) */
+  total: number;
+  /** With `none` and no row: what the views put forward is still read (`reading`), or the referential shown is not read by the dossier (`unattached`, no longer given: the one shown is read) */
+  reason?: 'reading' | 'unattached';
+}
+
+/**
+ * `api.datalake` (contract version 8, `features.datalake >= 1`, the links' `label` from 2, `of` and a
+ * link's `geo` from 3, `locate` from 4, the cursors of `linksBetween` and `inPeriod` from 5, `get`,
+ * `contacts` and `query` from 6, `referentials`, `referential`, `copyOrigin` and `show` from 7, `linksAmong`, `scope` and `onScopeChange` from 8, `query`'s `build` from 9, `select` from 10, `groupBy` and `linkEnds` from 11; ZN with NeuroneDB). Community plugins need `datalake:read` (reads) or
+ * `datalake:write` (everything).
+ */
+export interface DataLakeAPI {
+  /** Contract version */
+  version: number;
+  /** Property of a graph element copied from a DataLake row: the row's id (`'DataLake'`) */
+  originProperty: string;
+  /** The DataLake row a graph element was copied from, or null */
+  originOf(element: Pick<Element, 'properties'>): string | null;
+  /** Where the dossier's DataLake stands; never moves nor creates anything. Rejects for an unknown dossier. */
+  available(dossierId: string): Promise<DataLakeAvailability>;
+  /**
+   * Writes element rows, then link rows (elements first: a link never names
+   * an element the DataLake lacks). Refused for a dossier `not-moved` or
+   * closed. The DataLake's views are told (`onChange`).
+   */
+  write(
+    dossierId: string,
+    input: { elements?: DataLakeBatches<DataLakeElementRow>; links?: DataLakeBatches<DataLakeLinkRow>; counts?: { elements?: number; links?: number } },
+    opts?: DataLakeWriteOptions,
+  ): Promise<DataLakeWriteResult>;
+  /**
+   * Removes a scope's rows, and the links of other scopes touching its
+   * elements; with `pruneOrphans`, then the `shared` elements no link
+   * touches any more.
+   */
+  remove(
+    dossierId: string,
+    sel: { scope: string; pruneOrphans?: boolean },
+    opts?: { signal?: AbortSignal; onProgress?: (p: DataLakeWriteProgress) => void },
+  ): Promise<{ elements: number; links: number }>;
+  /** Rows of a scope, and elements of a kind */
+  count(dossierId: string, sel?: { scope?: string; kind?: string }): Promise<{ elements: number; links: number }>;
+  /**
+   * The links between `a` and `b` (either direction, loops left out): the
+   * `limit` oldest, by date then id; `truncated` when there are more.
+   * Without `period`, undated links come after the dated ones. Contract 5
+   * (`features.datalake >= 5`): `next`, the cursor of the next page, given
+   * back as `after`; none is skipped however many share a millisecond.
+   */
+  linksBetween(
+    dossierId: string,
+    a: string,
+    b: string,
+    o: { period?: DataLakePeriod; limit: number; types?: string[]; after?: DataLakeLinkCursor },
+  ): Promise<{ links: DataLakeLinkRow[]; truncated: boolean; next?: DataLakeLinkCursor | null }>;
+  /** Dated links of an element per `buckets` equal slices of `period` (or of its first to last), both directions; null when none */
+  histogram(dossierId: string, id: string, buckets: number, period?: DataLakePeriod): Promise<{ counts: number[]; span: DataLakePeriod } | null>;
+  /**
+   * Elements or links dated in `span`, `limit` at most. Contract 5: the
+   * oldest first, by date then id, and `next`, the cursor of the next page,
+   * given back as `after` (before 5: an unordered sample when truncated).
+   */
+  inPeriod(
+    dossierId: string,
+    coll: 'elements' | 'links',
+    span: DataLakePeriod,
+    o: { limit: number; after?: string | null },
+  ): Promise<{ docs: Array<DataLakeElementRow | DataLakeLinkRow>; truncated: boolean; next?: string | null }>;
+  /** Elements on the map in `bbox`, `limit` at most; `truncated`: there may be more */
+  inArea(
+    dossierId: string,
+    bbox: { minLng: number; minLat: number; maxLng: number; maxLat: number },
+    o: { limit: number; period?: DataLakePeriod; kind?: string },
+  ): Promise<{ docs: DataLakeElementRow[]; truncated: boolean }>;
+  /** Text search, most relevant first, by pages (`next` back as `after`); links only on what writers made `searchable` */
+  search(dossierId: string, text: string, o?: { limit?: number; after?: string | null; in?: 'elements' | 'links' }): Promise<{ hits: Array<DataLakeElementRow | DataLakeLinkRow>; next: string | null }>;
+  /** Contract 6 (`features.datalake >= 6`, read): rows by id, elements or links (`in: 'links'`), in the order of `ids`; null for an id not there */
+  get?(dossierId: string, ids: string[], o?: { in?: 'elements' | 'links' }): Promise<Array<DataLakeElementRow | DataLakeLinkRow | null>>;
+  /**
+   * Contract 6 (read): the elements linked to `id` (links of `period` only,
+   * both directions; a loop makes it its own contact), most links first,
+   * then by id: the `limit` first, and `total`, how many there are. As the
+   * DataLake panel lists them.
+   */
+  contacts?(dossierId: string, id: string, o: { limit: number; period?: DataLakePeriod }): Promise<{ contacts: DataLakeContact[]; total: number }>;
+  /**
+   * Contract 6 (read): a ZNQuery text run on the DataLake, as the query
+   * panel aimed at it (elements; links with `type = "link"`; WITHIN, PATH,
+   * SHARES CONTACT; INSIDE), through the indexes the DataLake already has
+   * only (contract 9, `build`: those it lacks built first, as the query panel
+   * builds them), the DataLake never read in full. A page of rows
+   * (`limit`: 100 by default, 1000 at most; `next` back as `after`), every
+   * one counted (`total`), or why it is not answered. Nothing changes: not
+   * the query panel, nor `query:executed`.
+   */
+  query?(dossierId: string, text: string, o?: { limit?: number; after?: string | null; build?: boolean }): Promise<DataLakeQueryResult>;
+  /** Contract 7 (read): the referentials the dossier is attached to (a row of theirs copied into its graph) and the one its DataLake view shows, by name, with their size. Reading one never attaches it. */
+  referentials?(dossierId: string): Promise<DataLakeReferential[]>;
+  /** Contract 7 (read): the reads of a referential the dossier is attached to or shows; nothing is written into a referential through the API. */
+  referential?(dossierId: string, referentialId: string): DataLakeReads;
+  /** Contract 7: where a graph element or link was copied from, the row's id and its referential (null: the dossier's own DataLake); null when it is no copy. */
+  copyOrigin?(element: Pick<Element, 'properties'>): { id: string; referential: string | null } | null;
+  /**
+   * Contract 7 (read): shows an element row in its DataLake's views, the dossier's own or a referential it is
+   * attached to or shows: the view switched to that DataLake, the row brought into view and ringed (ready in
+   * the DataLake panel when it is opened), the side panel left as it is. Only in the open dossier; false,
+   * nothing done, when the row is not there or the referential neither attached nor shown.
+   */
+  show?(dossierId: string, target: { element: string; referential?: string | null }): Promise<boolean>;
+  /**
+   * Contract 10: on the analyst's click (never on its own), rows selected in a DataLake of this open
+   * dossier: those of `ids` and those `query` (ZNQuery) finds. Up to 500 rows: the DataLake's selection,
+   * the view switched to it (`picked`). Past that, or a query on links: the query opened in the query
+   * panel, aimed at that DataLake (`query`, `total` its rows when known).
+   */
+  select?(dossierId: string, target: { referential?: string | null; ids?: string[]; query?: string }): Promise<
+    | { status: 'picked'; count: number }
+    | { status: 'query'; total: number | null }
+    | { status: 'invalid'; message: string }
+    | { status: 'refused' }
+  >;
+  /**
+   * Contract 11 (read): the elements of the dossier's DataLake per value of `field` (tag, label, source or a
+   * property), those `query` finds or all, counted through the indexes (built first when lacking, none
+   * dropped), the rows never read.
+   */
+  groupBy?(dossierId: string, field: string, o?: DataLakeGroupByOptions): Promise<DataLakeGroupsResult>;
+  /** Contract 11 (read): the links of the dossier's DataLake per element at their end `end`, with the element's label */
+  linkEnds?(dossierId: string, o: DataLakeLinkEndsOptions): Promise<DataLakeEndsResult>;
+  /** Contract 8 (read): the links between the elements `ids` of the dossier's DataLake (5 000 at most), `limit` at most */
+  linksAmong?(dossierId: string, ids: string[], o: { limit: number }): Promise<{ links: DataLakeLinkRow[]; truncated: boolean }>;
+  /**
+   * Contract 8 (read): the rows to work on in the DataLake shown in this open dossier (its own, or a
+   * referential it is attached to): picked, else put forward, else all of a small one. null when no
+   * DataLake is shown.
+   */
+  scope?(dossierId: string, o: { limit: number }): Promise<DataLakeScope | null>;
+  /** Contract 8 (read): called when the scope may have changed (several changes of one tick: one call); returns the unsubscribe */
+  onScopeChange?(dossierId: string, cb: () => void): () => void;
+  /** Called after each change of the dossier's DataLake (write, removal, ZN import); returns the unsubscribe */
+  onChange(dossierId: string, cb: () => void): () => void;
+  /**
+   * Contract 4 (`features.datalake >= 4`, read): shows a row or a place in
+   * the DataLake's views when the DataLake is the view shown of this open
+   * dossier, without changing the side panel (yours stays open) — an
+   * element brought into view and ringed (ready in the DataLake panel when
+   * it is opened); a link, its first end so, with this link unfolded there;
+   * a place, the map (or the geographic canvas) centred on it. False,
+   * nothing done, when the DataLake is not shown or the row is not there:
+   * show it your own way.
+   */
+  locate(dossierId: string, target: { element: string } | { link: string } | { point: { lat: number; lng: number } }): Promise<boolean>;
+  /**
+   * Copies rows into the open dossier's graph, as the DataLake panel does:
+   * `originId` at `at` (the canvas centre by default), `contactIds` around
+   * it, then the DataLake links between copied rows. Contract 2: one graph
+   * link per pair, direction and type, labelled « label or type (N) », dated
+   * from the first to the last, its notes one line per DataLake link (200 at
+   * most), its origin (`originProperty`) the group's id; a second promote
+   * brings it up to date instead of adding another, when the DataLake holds
+   * more or fewer of its links (its number in the `DataLake N` property; a
+   * label or notes the analyst changed are kept; a second undo step)
+   * (contract 1: one graph link per DataLake link). 10 000 graph links at
+   * most, oldest first. Rows already copied are reused; what is created is
+   * one undo step. Write permission.
+   */
+  promote?(dossierId: string, originId: string, contactIds?: string[], opts?: { at?: Position }): Promise<{ elements: Element[]; links: Link[]; linksTotal: number }>;
 }
 
 /** The user of this browser, as collaborators see them */
@@ -555,10 +1012,9 @@ export interface QueryEngineAPI {
     options?: { within?: Iterable<string> },
   ): { elementIds: string[]; linkIds: string[] } | { error: QueryEngineError };
   /**
-   * As evaluate, the MATCHES regexes tried first off the page, within a delay
-   * (2.97+, `features.queryRegexGuard`): one too slow gives an error instead of
-   * freezing the page. evaluate refuses a regex found too slow, but runs one
-   * not tried yet as is.
+   * As evaluate (2.97+, `features.queryRegexGuard`). In ZN, the MATCHES regexes
+   * are tried first off the page and one too slow gives an error; with
+   * NeuroneDB, MATCHES runs in linear time and the answer is evaluate's.
    */
   evaluateAsync?(
     text: string,
@@ -620,6 +1076,12 @@ export interface PluginAPI {
     linkRepository: LinkRepositoryAPI;
     dossierRepository: DossierRepositoryAPI;
   };
+
+  /** Dossier data (NeuroneDB, one base per dossier): read and queries. Absent before ZN with NeuroneDB */
+  storage?: StorageAPI;
+
+  /** DataLake of a dossier (`features.datalake`); community plugins need `datalake:read` or `datalake:write` */
+  datalake?: DataLakeAPI;
 
   // Dexie database instance
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public plugin API: plugins reach their tables untyped

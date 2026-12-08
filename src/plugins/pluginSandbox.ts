@@ -22,6 +22,7 @@ import type { Permission, TrustLevel } from './pluginManifest';
 import { SLOT_PERMISSION_MAP } from './pluginManifest';
 import type { createScopedPluginAPI } from './pluginAPI';
 import type { PluginSlots } from '../types/plugins';
+import { DATALAKE_READ_MEMBERS } from './pluginDataLake';
 
 type ScopedPluginAPI = ReturnType<typeof createScopedPluginAPI>;
 
@@ -113,13 +114,18 @@ function buildReadOnlyRepositories(repos: ScopedPluginAPI['repositories']): Scop
 
 // ─── Filtered slot registration ─────────────────────────────
 
+/** Whether `permissions` give `required`: writing the DataLake gives reading it too. */
+function grants(permissions: Permission[], required: Permission): boolean {
+  return permissions.includes(required) || (required === 'datalake:read' && permissions.includes('datalake:write'));
+}
+
 function buildFilteredRegisterPlugin(
   original: ScopedPluginAPI['registerPlugin'],
   permissions: Permission[]
 ): ScopedPluginAPI['registerPlugin'] {
   return (<K extends keyof PluginSlots>(slot: K, extension: PluginSlots[K][number], pluginId?: string) => {
     const required = SLOT_PERMISSION_MAP[slot];
-    if (required && !permissions.includes(required)) {
+    if (required && !grants(permissions, required)) {
       console.error(
         `[ZN Sandbox] Plugin tried to register in slot "${slot}" ` +
         `without permission "${required}". Call ignored.`
@@ -136,7 +142,7 @@ function buildFilteredRegisterPlugins(
 ): ScopedPluginAPI['registerPlugins'] {
   return (<K extends keyof PluginSlots>(slot: K, extensions: PluginSlots[K][number][], pluginId?: string) => {
     const required = SLOT_PERMISSION_MAP[slot];
-    if (required && !permissions.includes(required)) {
+    if (required && !grants(permissions, required)) {
       console.error(
         `[ZN Sandbox] Plugin tried to register in slot "${slot}" ` +
         `without permission "${required}". Call ignored.`
@@ -153,7 +159,7 @@ function buildFilteredUnregisterPlugin(
 ): ScopedPluginAPI['unregisterPlugin'] {
   return (<K extends keyof PluginSlots>(slot: K, predicate: (ext: PluginSlots[K][number]) => boolean) => {
     const required = SLOT_PERMISSION_MAP[slot];
-    if (required && !permissions.includes(required)) {
+    if (required && !grants(permissions, required)) {
       console.error(
         `[ZN Sandbox] Plugin tried to unregister from slot "${slot}" ` +
         `without permission "${required}". Call ignored.`
@@ -254,6 +260,13 @@ export function buildSandboxedAPI(
     api.repositories = has(permissions, 'repositories:write')
       ? scopedAPI.repositories
       : buildReadOnlyRepositories(scopedAPI.repositories);
+  }
+
+  // --- DataLake: read members, or all of them with write (write includes read) ---
+  if (has(permissions, 'datalake:write')) {
+    api.datalake = scopedAPI.datalake;
+  } else if (has(permissions, 'datalake:read')) {
+    api.datalake = Object.fromEntries(DATALAKE_READ_MEMBERS.map((k) => [k, scopedAPI.datalake[k]])) as unknown as ScopedPluginAPI['datalake'];
   }
 
   // --- Plugin data (already scoped by createScopedPluginAPI) ---

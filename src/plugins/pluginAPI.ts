@@ -6,6 +6,7 @@ import { icons } from 'lucide-react';
 import { registerPlugin, registerPlugins, unregisterPlugin, isPluginDisabled } from './pluginRegistry';
 import { provideService, getService, subscribeToServices, getServicesVersion, useService, scopedPluginServices, type ServiceHandle } from './pluginServices';
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import i18n from '../i18n';
 
 // Expose React, ReactDOM, JSX runtime, and Dexie globally for pre-compiled
@@ -66,8 +67,9 @@ import { useTabStore } from '../stores/tabStore';
 import { useUIStore } from '../stores/uiStore';
 
 // ─── Repositories ──────────────────────────────────────────────
-import { elementRepository } from '../db/repositories/elementRepository';
-import { linkRepository } from '../db/repositories/linkRepository';
+import { pluginElementRepository, pluginLinkRepository } from './legacyRepositories';
+import { pluginStorage } from './pluginStorage';
+import { pluginDataLake, DATALAKE_CONTRACT } from './pluginDataLake';
 import { dossierRepository } from '../db/repositories/dossierRepository';
 
 // ─── Services & utils ──────────────────────────────────────────
@@ -162,10 +164,12 @@ export const pluginAPI = {
     filterOutcome: true,
     /** query.parse / evaluate / vocabulary: ZNQuery without touching the query panel or the canvas */
     queryEngine: true,
-    /** query.evaluateAsync: MATCHES regexes tried off the page first, a too slow one refused */
+    /** query.evaluateAsync (ZN 2.97+); MATCHES runs in linear time here: no regex refused */
     queryRegexGuard: true,
     /** collab.*: who is in the shared dossier, read-only */
     presence: true,
+    /** api.datalake: rows written into and read from a dossier's DataLake; the number is the contract version */
+    datalake: DATALAKE_CONTRACT,
   },
 
   // ─── What the views show (filters + query) ──────────────────
@@ -193,10 +197,10 @@ export const pluginAPI = {
     parse: (text: string) => parseQueryText(text),
     /** `within`: keep those elements and the links between two of them */
     evaluate(text: string, options?: { within?: Iterable<string> }) {
-      const { elements, links, currentDossier } = _useDossierStore.getState();
-      return evaluateQueryText(text, elements, links, options, currentDossier?.id ?? '');
+      const { elements, links } = _useDossierStore.getState();
+      return evaluateQueryText(text, elements, links, options);
     },
-    /** As evaluate, MATCHES regexes tried first off the page: one too slow is an error, not a frozen page */
+    /** As evaluate (MATCHES in linear time: nothing to try first) */
     evaluateAsync(text: string, options?: { within?: Iterable<string> }) {
       return evaluateQueryTextAsync(text, () => {
         const { elements, links, currentDossier } = _useDossierStore.getState();
@@ -262,14 +266,24 @@ export const pluginAPI = {
   },
 
   // ─── Database repositories ──────────────────────────────────
+  // Element and link methods as plugins know them (id without its dossier: the open one)
   repositories: {
-    elementRepository,
-    linkRepository,
+    elementRepository: pluginElementRepository,
+    linkRepository: pluginLinkRepository,
     dossierRepository,
     investigationRepository: dossierRepository, // legacy alias for plugins
   },
 
+  // ─── Dossier data (NeuroneDB, one base per dossier): read and queries ─
+  storage: pluginStorage,
+
+  // ─── DataLake (the mass of a dossier's base, read by query): rows written and read ─
+  datalake: pluginDataLake,
+
   // ─── Dexie database instance ────────────────────────────────
+  // Shared tables (dossiers, tag sets, icons…), assets and pluginData. The
+  // dossiers' own tables (elements, links, views, reports, tabs, queries,
+  // comments) are in NeuroneDB: read them through `storage` (deprecated here).
   db,
 
   // ─── File service (OPFS asset management) ───────────────────
@@ -331,12 +345,8 @@ export const pluginAPI = {
         dossierId = newDossier.id;
       } else if (options?.replace) {
         // Clear existing content but keep the dossier shell (same ID)
-        await db.elements.where({ dossierId }).delete();
-        await db.links.where({ dossierId }).delete();
+        await storage().dossier(dossierId).clear();
         await fileService.deleteDossierAssets(dossierId);
-        await db.canvasTabs.where({ dossierId }).delete();
-        await db.reports.where({ dossierId }).delete();
-        await db.views.where({ dossierId }).delete();
         await db.pluginData.where({ dossierId }).delete();
       }
       const file = new File([blob], 'import.zip', { type: 'application/zip' });
