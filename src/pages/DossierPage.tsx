@@ -2,7 +2,7 @@ import { useEffect, useState, lazy, Suspense, useCallback, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Search, Filter, LayoutGrid, Calendar, Map, Table, Download, Upload, FileText, Keyboard, BookOpen, Github, Coffee, MoreVertical, Tags, Lock } from 'lucide-react';
-import { retentionExpiresAt } from '../utils/dossierLock';
+import { useRetentionExpiredDays } from '../hooks/useRetentionExpiredDays';
 import { WriteLockBanner } from '../components/common/WriteLockBanner';
 import { Layout, IconButton, Modal, Button, LanguageSwitcher, ErrorBoundary } from '../components/common';
 import { SidePanel } from '../components/panels';
@@ -10,7 +10,7 @@ import { SearchModal, ExportModal, SynthesisModal, ShortcutsModal, MetadataImpor
 import { CollaborationInfo } from '../components/collaboration';
 
 // Lazy load with auto-reload on chunk load failure (stale cache after deploy)
-function lazyWithRetry<T extends React.ComponentType<any>>(
+function lazyWithRetry<T extends React.ComponentType<object>>(
   factory: () => Promise<{ default: T }>,
 ): React.LazyExoticComponent<T> {
   return lazy(() =>
@@ -124,8 +124,6 @@ export function DossierPage() {
   }, [evaluationModel]);
 
   const [exportOpen, setExportOpen] = useState(false);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [redactConfirmOpen, setRedactConfirmOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
   // File chosen on the home page for this dossier: once it is loaded, the
@@ -274,32 +272,30 @@ export function DossierPage() {
   }, [id, isLoading, elements, t]);
 
   // Retention expiration check
-  const retentionExpiredDays = (() => {
-    if (!currentDossier?.retentionDays) return null;
-    const expiresAt = retentionExpiresAt(currentDossier, currentDossier.retentionDays)?.getTime();
-    if (expiresAt === undefined) return null; // counts from closure, dossier still open
-    const diff = Date.now() - expiresAt;
-    return diff > 0 ? Math.ceil(diff / 86400000) : null;
-  })();
+  const retentionExpiredDays = useRetentionExpiredDays(currentDossier);
+  const dossierId = currentDossier?.id ?? null;
+  const retentionPolicy = currentDossier?.retentionPolicy || 'warn';
+  // The retention found expired (this dossier, these days); its confirmation (delete, redact) asked until
+  // dismissed, again when the days change
+  const retentionKey = dossierId !== null && retentionExpiredDays !== null ? `${dossierId}|${retentionExpiredDays}` : null;
+  const [retentionDismissed, setRetentionDismissed] = useState<string | null>(null);
+  const retentionAsked = retentionKey !== null && retentionKey !== retentionDismissed ? retentionPolicy : null;
+  const deleteConfirmOpen = retentionAsked === 'delete';
+  const redactConfirmOpen = retentionAsked === 'redact';
+  const dismissRetention = () => setRetentionDismissed(retentionKey);
 
   useEffect(() => {
-    if (!currentDossier || retentionExpiredDays === null) {
+    if (dossierId === null || retentionExpiredDays === null) {
       setReadOnly(false);
       return;
     }
-    const policy = currentDossier.retentionPolicy || 'warn';
-    if (policy === 'warn') {
+    if (retentionPolicy === 'warn') {
       showToast('warning', t('dossier.retentionExpiredBanner', { days: retentionExpiredDays }));
-    } else if (policy === 'readonly') {
+    } else {
+      // readonly, delete, redact
       setReadOnly(true);
-    } else if (policy === 'delete') {
-      setReadOnly(true);
-      setDeleteConfirmOpen(true);
-    } else if (policy === 'redact') {
-      setReadOnly(true);
-      setRedactConfirmOpen(true);
     }
-  }, [currentDossier?.id, retentionExpiredDays]);
+  }, [dossierId, retentionExpiredDays, retentionPolicy, setReadOnly, showToast, t]);
 
   // Load search index: full rebuild on dossier load, incremental updates after
   const searchInitializedRef = useRef<string | null>(null);
@@ -516,13 +512,13 @@ export function DossierPage() {
   return (
     <Layout>
       {/* Delete confirmation modal (retention policy=delete) */}
-      <Modal isOpen={deleteConfirmOpen} onClose={() => setDeleteConfirmOpen(false)} title={t('dossier.retentionDeleteAction')}>
+      <Modal isOpen={deleteConfirmOpen} onClose={dismissRetention} title={t('dossier.retentionDeleteAction')}>
         <div className="space-y-4">
           <p className="text-sm text-text-primary">
             {t('dossier.retentionDeleteConfirm')}
           </p>
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setDeleteConfirmOpen(false)}>
+            <Button variant="ghost" onClick={dismissRetention}>
               {t('actions.cancel', { ns: 'common' })}
             </Button>
             <button
@@ -542,13 +538,13 @@ export function DossierPage() {
       </Modal>
 
       {/* Redact confirmation modal (retention policy=redact) */}
-      <Modal isOpen={redactConfirmOpen} onClose={() => setRedactConfirmOpen(false)} title={t('dossier.retentionRedactAction')}>
+      <Modal isOpen={redactConfirmOpen} onClose={dismissRetention} title={t('dossier.retentionRedactAction')}>
         <div className="space-y-4">
           <p className="text-sm text-text-primary">
             {t('dossier.retentionRedactConfirm')}
           </p>
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setRedactConfirmOpen(false)}>
+            <Button variant="ghost" onClick={dismissRetention}>
               {t('actions.cancel', { ns: 'common' })}
             </Button>
             <button
@@ -579,7 +575,7 @@ export function DossierPage() {
                   creator: '',
                   retentionPolicy: 'readonly',
                 });
-                setRedactConfirmOpen(false);
+                dismissRetention();
               }}
             >
               {t('dossier.retentionRedactAction')}

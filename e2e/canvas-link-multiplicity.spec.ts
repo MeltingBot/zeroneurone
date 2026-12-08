@@ -92,8 +92,10 @@ test('links between two elements merge into one line: labels on hover, selected 
 
   // One line for all the links of a pair: Views panel, Multiple links → Single
   await page.getByRole('button', { name: 'Views' }).click();
-  await page.getByRole('button', { name: 'Single', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Single', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // Its name carries its hint (« Single — One line for all the links… »)
+  const single = page.getByRole('button', { name: /^Single — / });
+  await single.click();
+  await expect(single).toHaveAttribute('aria-pressed', 'true');
   // One line for "appelle" and "rencontre", drawn by whichever comes first
   const pair = page.locator(`path[id="${ids.appelle}"], path[id="${ids.rencontre}"]`);
   await expect(pair).toHaveCount(1);

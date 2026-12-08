@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { resolve } from 'node:path';
@@ -59,7 +59,11 @@ describe('findEventEnd', () => {
 });
 
 describe.skipIf(!existsSync(TEST))('recent chart with full French palette', () => {
-  const chart = parseANBContents(contents(TEST));
+  // Read once the suite runs: its body is collected even when skipped (file absent)
+  let chart!: ReturnType<typeof parseANBContents>;
+  beforeAll(() => {
+    chart = parseANBContents(contents(TEST));
+  });
   const byLabel = (l: string) => chart.items.find(i => i.label === l)!;
   const describeLink = (l: ANBLink) =>
     `${chart.items[l.fromIndex].label} -${l.label}-> ${chart.items[l.toIndex].label}`;
@@ -151,7 +155,11 @@ describe.skipIf(!existsSync(TEST))('recent chart with full French palette', () =
 });
 
 describe.skipIf(!existsSync(RELATIONAL))('legacy relational chart', () => {
-  const chart = parseANBContents(contents(RELATIONAL));
+  // Read once the suite runs: its body is collected even when skipped (file absent)
+  let chart!: ReturnType<typeof parseANBContents>;
+  beforeAll(() => {
+    chart = parseANBContents(contents(RELATIONAL));
+  });
 
   it('reads all items and links without structural issues', () => {
     expect(chart.issues).toEqual([]);
@@ -182,7 +190,11 @@ describe.skipIf(!existsSync(RELATIONAL))('legacy relational chart', () => {
 });
 
 describe.skipIf(!existsSync(EVENTS))('legacy event chart', () => {
-  const chart = parseANBContents(contents(EVENTS));
+  // Read once the suite runs: its body is collected even when skipped (file absent)
+  let chart!: ReturnType<typeof parseANBContents>;
+  beforeAll(() => {
+    chart = parseANBContents(contents(EVENTS));
+  });
   const count = (kind: string) => chart.items.filter(i => i.kind === kind).length;
 
   it('distinguishes item representations', () => {
@@ -230,7 +242,11 @@ function pictureSize(chart: ReturnType<typeof parseANBContents>, label: string):
 }
 
 describe.skipIf(!existsSync(ABCD))('pictures: four items, pictures added in another order (B, D, A, C)', () => {
-  const chart = parseANBContents(contents(ABCD));
+  // Read once the suite runs: its body is collected even when skipped (file absent)
+  let chart!: ReturnType<typeof parseANBContents>;
+  beforeAll(() => {
+    chart = parseANBContents(contents(ABCD));
+  });
 
   it('attaches each picture to its item: the list is sorted by key', () => {
     expect(chart.issues).toEqual([]);
@@ -242,7 +258,11 @@ describe.skipIf(!existsSync(ABCD))('pictures: four items, pictures added in anot
 });
 
 describe.skipIf(!existsSync(PICTURES))('pictures: vehicle and person', () => {
-  const chart = parseANBContents(contents(PICTURES));
+  // Read once the suite runs: its body is collected even when skipped (file absent)
+  let chart!: ReturnType<typeof parseANBContents>;
+  beforeAll(() => {
+    chart = parseANBContents(contents(PICTURES));
+  });
 
   it('reads the picture of each item and keeps reading what follows it', () => {
     expect(pictureSize(chart, 'XX-254-YG')).toEqual([800, 450]);

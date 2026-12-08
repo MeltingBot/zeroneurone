@@ -54,7 +54,7 @@ import { generateUUID, sanitizeLinkLabel, isUrl, toUrl } from '../../utils';
 import { getDimmedElementIds } from '../../utils/filterUtils';
 import { useHiddenElementIds } from '../../hooks/useHiddenElementIds';
 import { dateLocale, formatPropertyValue } from '../../utils/dates';
-import { isRenderedPartOf } from '../../utils/selectionEcho';
+import { edgeLinkIds, isRenderedPartOf, reportedLinkIds } from '../../utils/selectionEcho';
 import { collectTemporalDates, datePropertyRules, computeCanvasTemporalClassification, closestDateIndex, shiftNavigator, summarizeActiveEvents, sameEventSummary, type TemporalEventSummary } from '../../utils/temporalUtils';
 import { TemporalNavigatorBar, TemporalToggleButton } from '../common/TemporalNavigatorBar';
 import { metadataService } from '../../services/metadataService';
@@ -2663,6 +2663,10 @@ export function Canvas() {
   useEffect(() => {
     // Small delay to ensure the component is fully rendered
     const timer = setTimeout(() => {
+      // Never taken from a field being typed in meanwhile (the dossier's title opened at once, say):
+      // it would close on losing the focus
+      const active = document.activeElement as HTMLElement | null;
+      if (active?.isContentEditable || (active !== null && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName))) return;
       reactFlowWrapper.current?.focus();
     }, 100);
     return () => clearTimeout(timer);
@@ -3036,7 +3040,8 @@ export function Canvas() {
     return isRenderedPartOf(
       selNodes.map((n) => n.id), storeEls, new Set(nodesRef.current.map((n) => n.id)),
     ) && isRenderedPartOf(
-      selEdges.map((e) => e.id), storeLinks, new Set(edgesRef.current.map((e) => e.id)),
+      // A merged line: the links it stands for, not its id alone (one picked from its list stays picked)
+      reportedLinkIds(selEdges, storeLinks), storeLinks, new Set(edgesRef.current.flatMap(edgeLinkIds)),
     );
   }, []);
 
@@ -3091,8 +3096,8 @@ export function Canvas() {
         {/* Toolbar */}
         <ViewToolbar
           leftContent={
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 text-xs text-text-secondary">
+            <div className="flex items-center gap-3 min-w-0 grow">
+              <div className="flex items-center gap-2 text-xs text-text-secondary shrink-0">
                 <span className="flex items-center gap-1">
                   <Box size={12} />
                   {toolbarCounts.elements}
@@ -3103,10 +3108,12 @@ export function Canvas() {
                 </span>
               </div>
               {selectedElementIds.size + selectedLinkIds.size > 0 && (
-                <>
-                  <div className="w-px h-4 bg-border-default" />
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs text-accent font-medium">
+                // No width of its own (its gap taken inside it): it fills the room left on the toolbar's
+                // line, its count shortened then cut when short, so a selection never moves the toolbar
+                <div className="-ml-3 w-0 grow flex items-center gap-1.5 min-w-0 overflow-hidden">
+                  <div className="ml-3 w-px h-4 bg-border-default shrink-0" />
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-xs text-accent font-medium truncate">
                       {selectedElementIds.size === 1 && selectedLinkIds.size === 0
                         ? tPages('dossier.toolbar.oneElement')
                         : selectedLinkIds.size === 1 && selectedElementIds.size === 0
@@ -3115,13 +3122,13 @@ export function Canvas() {
                     </span>
                     <button
                       onClick={clearSelection}
-                      className="p-0.5 text-text-tertiary hover:text-text-primary rounded transition-colors"
+                      className="p-0.5 text-text-tertiary hover:text-text-primary rounded transition-colors shrink-0"
                       title={tPages('dossier.toolbar.deselect')}
                     >
                       <X size={12} />
                     </button>
                   </div>
-                </>
+                </div>
               )}
             </div>
           }
