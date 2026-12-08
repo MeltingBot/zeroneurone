@@ -228,6 +228,7 @@ src/
 | `export:hooks` | `ExportHook[]` | exportService.exportToZip() |
 | `import:hooks` | `ImportHook[]` | importService.importFromZip() |
 | `source:scheme` | `SourceSchemeExtension[]` | SourceField (Source links), source conversions |
+| `datalake:rowActions` | `DataLakeRowAction[]` | DataLake rows: panel (element, results, links), DataLake timeline, DataLake point menu (`datalake:read`) |
 
 ### Plugin Data Storage
 Generic `pluginData` table in Dexie (v6): `{ pluginId, dossierId, key, value }` with compound index `[pluginId+dossierId+key]`.

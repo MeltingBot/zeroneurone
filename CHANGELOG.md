@@ -3164,8 +3164,8 @@ Mesures sur un dossier de 5 100 éléments et 4 570 liens.
   ou Anthropic et modèles HuggingFace pour OneNeurone, proxy RPUC pour
   SpotNeurone, serveur GoNeurone, stockage S3 ou WebDAV pour VaultNeurone — ces
   adresses étant choisies par l'utilisateur, aucune liste fermée ne peut les
-  énumérer. Elle bloquait aussi WebAssembly, dont dépendent ForeNeurone pour
-  lire les bases SQLite et OneNeurone pour les modèles locaux, ainsi que la
+  énumérer. Elle bloquait aussi WebAssembly, dont dépendent des plugins pour
+  lire des bases SQLite et OneNeurone pour les modèles locaux, ainsi que la
   lecture des vidéos jointes.
 
   Les destinations réseau, les images et les médias sont désormais ouverts. Ce
@@ -3276,7 +3276,7 @@ non-régression, validé en rétablissant le code d'origine pour vérifier qu'il
 - **maplibre-gl 5.24 → 6.9** — corrige le contournement du sanitizer XSS de `DOM.sanitize()` (GHSA-jrc7-96c5-q579, critique). Seule adaptation : la v6 supprime l'export par défaut, les imports passent en namespace. Dépendances d'outillage également corrigées via audit (vitest/mocker, browserslist, postcss, js-yaml, nanoid, fast-uri, brace-expansion).
 
 ### Features
-- **Navigateur temporel de la carte exposé aux plugins** — l'instant sélectionné par le curseur temporel de la vue Carte (`mapTemporal { active, dateMs }`) est publié dans `useViewStore`, avec écriture dédupliquée et remise à zéro en quittant la vue ou le dossier. Les autres vues et les plugins (ex. ForeNeurone) peuvent s'y abonner pour caler leurs propres filtres de période sur la position de l'appareil au fil du balayage.
+- **Navigateur temporel de la carte exposé aux plugins** — l'instant sélectionné par le curseur temporel de la vue Carte (`mapTemporal { active, dateMs }`) est publié dans `useViewStore`, avec écriture dédupliquée et remise à zéro en quittant la vue ou le dossier. Les autres vues et les plugins peuvent s'y abonner pour caler leurs propres filtres de période sur la position de l'appareil au fil du balayage.
 
 ## 2.52.0
 

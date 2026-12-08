@@ -1,7 +1,7 @@
 {
   "name": "zeroneurone-app",
   "private": true,
-  "version": "2.98.4",
+  "version": "3.0.0-dev",
   "license": "MIT",
   "overrides": {
     "serialize-javascript": "7.1.4",
@@ -57,6 +57,7 @@
     "@dagrejs/dagre": "^2.0.4",
     "@tanstack/react-virtual": "^3.13.24",
     "@xyflow/react": "^12.12.1",
+    "@zip.js/zip.js": "2.25.0",
     "cfb": "^1.2.2",
     "dexie": "^4.2.1",
     "docx": "^9.16.1",
@@ -72,6 +73,7 @@
     "graphology-shortest-path": "^2.1.0",
     "html-to-image": "^1.11.13",
     "hyparquet": "1.31.5",
+    "hyparquet-writer": "0.17.0",
     "i18next": "^25.8.0",
     "i18next-browser-languagedetector": "^8.2.0",
     "jsqr": "1.4.0",
@@ -114,7 +116,6 @@
     "eslint-plugin-react-refresh": "^0.4.24",
     "fake-indexeddb": "^6.2.5",
     "globals": "^16.5.0",
-    "hyparquet-writer": "0.17.0",
     "jsdom": "^29.1.1",
     "redis": "^5.10.0",
     "tailwindcss": "^4.1.18",
