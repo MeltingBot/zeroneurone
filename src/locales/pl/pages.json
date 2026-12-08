@@ -8,6 +8,7 @@
     "about": "O aplikacji",
     "documentation": "Dokumentacja",
     "storage": "Przechowywanie",
+    "referentials": "Współdzielone DataLake'i",
     "encryption": "Szyfrowanie",
     "darkMode": "Tryb ciemny",
     "lightMode": "Tryb jasny",
@@ -28,6 +29,7 @@
       "modified": "Zmodyfikowano {{time}}",
       "elementCount": "{{count}} element(ów)",
       "linkCount": "{{count}} połączenie(ń)",
+      "dataLakeExact": "Elementy w DataLake: {{n}}",
       "rename": "Zmień nazwę",
       "exportZip": "Eksportuj ZIP",
       "delete": "Usuń",
@@ -113,7 +115,19 @@
       "syncing": "Synchronizacja",
       "files": "Pliki",
       "elements": "Ładowanie",
-      "elementsLinks": "{{elements}} elementów, {{links}} połączeń"
+      "elementsLinks": "{{elements}} elementów, {{links}} połączeń",
+      "steps": {
+        "closing": "Poprzednie zamknięcie",
+        "base": "Baza teczki",
+        "upgrade": "Aktualizacja formatu",
+        "adopt": "Kopia ze starego magazynu",
+        "rows": "Przepisywanie wierszy",
+        "indexes": "Indeks {{done}} / {{total}}",
+        "ydoc": "Dokument teczki",
+        "server": "Oczekiwanie na serwer",
+        "migrate": "Przenoszenie elementów",
+        "pending": "Oczekujące zapisy"
+      }
     },
     "toolbar": {
       "select": "Zaznaczanie",
@@ -195,7 +209,9 @@
       "selectLinkEnds": "Zaznacz oba końce",
       "selectAllLinks": "Zaznacz wszystkie połączenia",
       "suggestLinks": "Zaproponuj połączenia",
-      "openDetail": "Otwórz szczegóły"
+      "openDetail": "Otwórz szczegóły",
+      "importedInZone": "Dane zaimportowane w tej strefie",
+      "locateInDataLake": "Pokaż w DataLake"
     },
     "linkSegmentHandle": "Przeciągnij: przesuń · Dwuklik: podziel",
     "linkBendPoint": "Przeciągnij: przesuń · Dwuklik: usuń",
@@ -292,6 +308,26 @@
       "assetLargeToShare": "Duży plik ({{size}}): synchronizacja może być wolna."
     },
     "notFound": "Nie znaleziono teczki",
+    "recovery": {
+      "lakeUnreadable": "Danych DataLake nie można odczytać na tym urządzeniu.",
+      "start": "Spróbuj odzyskać DataLake",
+      "running": "Odzyskiwanie…",
+      "progress": "Odzyskiwanie… {{done}} / {{total}}",
+      "long": "W przypadku dużego DataLake może to potrwać kilka minut.",
+      "nothing": "Nie udało się nic odzyskać.",
+      "lake": "Odzyskane elementy DataLake: {{count}}",
+      "lakeOf": "Odzyskane elementy DataLake: {{count}} z {{known}}",
+      "lakeLinks": "Odzyskane powiązania DataLake: {{count}}",
+      "unreadable": "Nieczytelne wiersze: {{count}}",
+      "renamed": "Wiersze zachowane pod nowym identyfikatorem: {{count}}",
+      "queries": "Odzyskane zapisane zapytania: {{count}}",
+      "masksLost": "Usunięte lub zastąpione wiersze mogły powrócić.",
+      "journalLost": "Ostatnie zapisy zostały utracone.",
+      "keep": "Zachowaj",
+      "cancel": "Anuluj",
+      "empty": "Zacznij od pustej bazy",
+      "emptyLoses": "Graf zostanie odtworzony z dokumentu sprawy; DataLake, zapisane zapytania i widoki zostaną utracone."
+    },
     "header": {
       "generateReport": "Synteza",
       "export": "Eksportuj",
@@ -326,7 +362,9 @@
       "uncombine": "Nie łącz",
       "list": "Wszystkie karty",
       "scrollLeft": "Poprzednie karty",
-      "scrollRight": "Następne karty"
+      "scrollRight": "Następne karty",
+      "dataLake": "DataLake",
+      "dataLakeOfDossier": "DataLake teczki"
     },
     "retentionExpiredBanner": "Retencja wygasła {{days}} dni temu",
     "retentionDeleteConfirm": "To dochodzenie zostanie trwale usunięte. Tej czynności nie można cofnąć.",
@@ -342,6 +380,17 @@
     "closedBanner": "Zamknięta {{date}} — tylko do odczytu",
     "undecryptableUpdates": "Nieczytelne zmiany: {{count}}. Zostały zachowane; zobacz Pamięć > Konserwacja.",
     "popupBlocked": "Okno zablokowane przez przeglądarkę",
+    "dataLakeLayout": "Układ",
+    "dataLakeLayout_grid": "Siatka",
+    "dataLakeLayout_geo": "Geograficzny",
+    "dataLakeLayout_links": "Powiązania",
+    "dataLakeLayout_linksHint": "Najbardziej powiązane elementy w środku, ich sąsiedzi w pierścieniach wokół, elementy wspólne dla dwóch centrów między nimi. Obliczany na żądanie.",
+    "dataLakeLayout_islands": "Wyspy",
+    "linksLayoutComputing": "Układ: {{percent}} %",
+    "linksLayoutCancel": "Anuluj",
+    "linksLayoutStale": "Układ nieaktualny: DataLake się zmienił",
+    "linksLayoutRecompute": "Przelicz",
+    "linksLayoutFailed": "Układ nie obliczony: {{message}}",
     "readOnlyLinkBanner": "Tylko odczyt",
     "legend": {
       "title": "Legenda",
@@ -368,6 +417,7 @@
     "elementsLocatedFiltered": "{{kept}} / {{count}} element(ów) zlokalizowanych",
     "density": "Gęstość",
     "densityHint": "Gęstość zamiast znaczników",
+    "densityDataLakeHint": "Mapa cieplna pozycji DataLake zamiast punktów i komórek",
     "densityElements": "Elementy",
     "densityEvents": "Zdarzenia",
     "densityElementsHint": "Jeden punkt na wyświetlony element",
@@ -375,6 +425,7 @@
     "densityPoints": "{{count}} punkt(ów) gęstości",
     "densityLow": "Niska",
     "densityHigh": "Wysoka",
+    "densityRelative": "Względem widoku: najgęstsza komórka liczy {{formatted}} pozycji",
     "densityIntensity": "Intensywność",
     "densityIntensityHint": "Zmniejsz, gdy wszystko się nasyca, zwiększ, gdy wszystko jest blade",
     "densityPerElement": "Waż według elementu",
@@ -428,7 +479,14 @@
     "exportError": "Eksport SVG nie powiódł się",
     "zonePolygon": "Wielokąt",
     "zoneCircle": "Okrąg",
-    "zoneSquare": "Kwadrat"
+    "zoneSquare": "Kwadrat",
+    "dataLakeLocated": "{{formatted}} w DataLake · {{carried}} w grafie",
+    "selectionZoneDraw": "Zaznacz wiersze DataLake w strefie",
+    "selectionTool": "Zaznaczenie",
+    "selectionZoneCount": "W strefie: {{formatted}}",
+    "selectionZoneCounting": "Strefa: liczenie…",
+    "selectionZoneFailed": "Strefa: nie można policzyć",
+    "selectionZoneClose": "Zamknij strefę"
   },
   "timeline": {
     "noTemporalData": "Brak danych czasowych",
@@ -555,7 +613,32 @@
     "export": "Eksportuj",
     "exportCsvShort": "CSV (ta tabela)",
     "exportXlsx": "Skoroszyt XLSX",
-    "exportOds": "Skoroszyt ODS"
+    "exportOds": "Skoroszyt ODS",
+    "dataLake": {
+      "total": "Zaimportowane elementy: {{total}}",
+      "rowsRange": "wiersze {{from}}–{{to}}",
+      "resultsRange": "wyniki {{from}}–{{to}}",
+      "searchPlaceholder": "Szukaj",
+      "add": "Dodaj do grafu ({{count}})",
+      "addLimit": "Najwyżej {{max}} elementów naraz",
+      "checkAll": "Zaznacz wszystko (najwyżej {{max}})",
+      "carried": "W grafie",
+      "open": "Otwórz",
+      "kind": "Typ",
+      "geo": "Położenie",
+      "reading": "Odczyt…",
+      "empty": "Brak zaimportowanych elementów",
+      "readFailed": "Nie można odczytać: {{message}}",
+      "filtering": "Wyszukiwanie…",
+      "indexing": "Indeksowanie: {{fields}}…",
+      "scanned": "Przeczytane: {{read}} / {{total}}",
+      "stop": "Zatrzymaj",
+      "found": "Znalezione: {{found}}",
+      "kept": "pierwsze {{kept}}",
+      "stopped": "zatrzymano",
+      "searchOff": "Niedostępne z filtrami",
+      "filterOff": "Brak filtra"
+    }
   },
   "report": {
     "title": "Raport",
@@ -708,5 +791,33 @@
         "body": "Znasz już podstawy. Czy chcesz usunąć teczkę samouczka, czy zachować ją do dalszych eksperymentów?"
       }
     }
+  },
+  "dataLakeTimeline": {
+    "earlier": "Wcześniej",
+    "later": "Później",
+    "widen": "Poszerz okres",
+    "all": "Cały okres",
+    "failed": "Nie można odczytać: {{message}}",
+    "noDates": "Brak dat",
+    "elements": "Datowane elementy: {{formatted}}",
+    "links": "Datowane powiązania: {{formatted}}",
+    "list": {
+      "elements": "Elementy",
+      "links": "Powiązania"
+    },
+    "narrow": "{{formatted}}: zawęź okres (najwyżej {{limit}})",
+    "carried": "w grafie",
+    "dateWith": "Datuj według",
+    "date": "Datuj",
+    "dating": "Datowanie: {{read}} / {{total}}",
+    "selectAll": "Zaznacz wszystko",
+    "add": "Dodaj do grafu ({{count}})",
+    "addLinksHint": "Dodaje oba końce każdego zaznaczonego powiązania i ich powiązania",
+    "addLimit": "Najwyżej {{max}} na jedno dodanie"
+  },
+  "dataLakeMenu": {
+    "open": "Otwórz",
+    "add": "Dodaj do grafu",
+    "onlyTag": "Tylko tag {{tag}}"
   }
 }

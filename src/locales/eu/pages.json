@@ -8,6 +8,7 @@
     "about": "Honi buruz",
     "documentation": "Dokumentazioa",
     "storage": "Biltegiratzea",
+    "referentials": "DataLake partekatuak",
     "encryption": "Enkriptazioa",
     "darkMode": "Modu iluna",
     "lightMode": "Modu argia",
@@ -28,6 +29,7 @@
       "modified": "Aldatua {{time}}",
       "elementCount": "{{count}} elementu",
       "linkCount": "{{count}} lotura",
+      "dataLakeExact": "{{n}} elementu DataLake-an",
       "rename": "Izena aldatu",
       "exportZip": "ZIP esportatu",
       "delete": "Ezabatu",
@@ -113,7 +115,19 @@
       "syncing": "Sinkronizatzen",
       "files": "Fitxategiak",
       "elements": "Kargatzen",
-      "elementsLinks": "{{elements}} elementu, {{links}} lotura"
+      "elementsLinks": "{{elements}} elementu, {{links}} lotura",
+      "steps": {
+        "closing": "Aurreko ixtea",
+        "base": "Espedientearen datu-basea",
+        "upgrade": "Formatuaren eguneratzea",
+        "adopt": "Biltegi zaharretik kopia",
+        "rows": "Errenkadak berridaztea",
+        "indexes": "Indizea {{done}} / {{total}}",
+        "ydoc": "Espedientearen dokumentua",
+        "server": "Zerbitzariaren zain",
+        "migrate": "Elementuak berreskuratzea",
+        "pending": "Zain dauden idazketak"
+      }
     },
     "toolbar": {
       "select": "Hautapena",
@@ -195,7 +209,9 @@
       "selectLinkEnds": "Muturrak hautatu",
       "selectAllLinks": "Lotura guztiak hautatu",
       "suggestLinks": "Loturak iradoki",
-      "openDetail": "Ireki xehetasuna"
+      "openDetail": "Ireki xehetasuna",
+      "importedInZone": "Eremu honetako datu inportatuak",
+      "locateInDataLake": "DataLake-n kokatu"
     },
     "linkSegmentHandle": "Arrastatu: mugitu · Klik bikoitza: zatitu",
     "linkBendPoint": "Arrastatu: mugitu · Klik bikoitza: kendu",
@@ -290,6 +306,26 @@
       "assetLargeToShare": "Fitxategi handia ({{size}}): sinkronizazioa motela izan daiteke."
     },
     "notFound": "Espediente ez da aurkitu",
+    "recovery": {
+      "lakeUnreadable": "DataLake-ko datuak ezin dira irakurri gailu honetan.",
+      "start": "DataLakea berreskuratzen saiatu",
+      "running": "Berreskuratzen…",
+      "progress": "Berreskuratzen… {{done}} / {{total}}",
+      "long": "DataLake handi batean, minutu batzuk iraun ditzake.",
+      "nothing": "Ezin izan da ezer berreskuratu.",
+      "lake": "Berreskuratutako DataLake elementuak: {{count}}",
+      "lakeOf": "Berreskuratutako DataLake elementuak: {{count}} / {{known}}",
+      "lakeLinks": "Berreskuratutako DataLake estekak: {{count}}",
+      "unreadable": "Lerro irakurtezinak: {{count}}",
+      "renamed": "Identifikatzaile berriarekin gordetako errenkadak: {{count}}",
+      "queries": "Berreskuratutako kontsulta gordeak: {{count}}",
+      "masksLost": "Ezabatutako edo ordeztutako lerroak itzul zitezkeen.",
+      "journalLost": "Azken idazketak galdu dira.",
+      "keep": "Gorde",
+      "cancel": "Utzi",
+      "empty": "Hasi berriro datu-base huts batetik",
+      "emptyLoses": "Grafoa espedientearen dokumentutik berreskuratzen da; DataLake-a, gordetako kontsultak eta ikuspegiak galtzen dira."
+    },
     "header": {
       "generateReport": "Sintesia",
       "export": "Esportatu",
@@ -324,7 +360,9 @@
       "uncombine": "Ez konbinatu",
       "list": "Fitxa guztiak",
       "scrollLeft": "Aurreko fitxak",
-      "scrollRight": "Hurrengo fitxak"
+      "scrollRight": "Hurrengo fitxak",
+      "dataLake": "DataLake",
+      "dataLakeOfDossier": "Espedientearen DataLake"
     },
     "retentionExpiredBanner": "Atxikipena iraungita duela {{days}} egun",
     "retentionDeleteConfirm": "Espediente hau behin betiko ezabatuko da. Ekintza hau ezin da desegin.",
@@ -340,6 +378,17 @@
     "closedBanner": "{{date}}(e)an itxita — irakurtzeko soilik",
     "undecryptableUpdates": "Aldaketa irakurtezinak: {{count}}. Gorde egin dira; ikus Biltegiratzea > Mantentzea.",
     "popupBlocked": "Nabigatzaileak leihoa blokeatu du",
+    "dataLakeLayout": "Antolaketa",
+    "dataLakeLayout_grid": "Sareta",
+    "dataLakeLayout_geo": "Geografikoa",
+    "dataLakeLayout_links": "Loturak",
+    "dataLakeLayout_linksHint": "Lotura gehien dituzten elementuak erdian, auzokideak eraztunetan inguruan, bi zentrok partekatutakoak haien artean. Eskatuta kalkulatua.",
+    "dataLakeLayout_islands": "Uharteak",
+    "linksLayoutComputing": "Antolamendua: % {{percent}}",
+    "linksLayoutCancel": "Utzi",
+    "linksLayoutStale": "Antolamendua zaharkituta: DataLake aldatu da",
+    "linksLayoutRecompute": "Berriro kalkulatu",
+    "linksLayoutFailed": "Antolamendua ez da kalkulatu: {{message}}",
     "readOnlyLinkBanner": "Irakurtzeko soilik",
     "legend": {
       "title": "Legenda",
@@ -366,6 +415,7 @@
     "elementsLocatedFiltered": "{{kept}} / {{count}} elementu kokatuta",
     "density": "Dentsitatea",
     "densityHint": "Dentsitatea markatzaileen ordez",
+    "densityDataLakeHint": "DataLake-ko kokapenen bero-mapa, puntuen eta gelaxken ordez",
     "densityElements": "Elementuak",
     "densityEvents": "Gertaerak",
     "densityElementsHint": "Puntu bat erakutsitako elementu bakoitzeko",
@@ -373,6 +423,7 @@
     "densityPoints": "{{count}} dentsitate puntu",
     "densityLow": "Txikia",
     "densityHigh": "Handia",
+    "densityRelative": "Ikuspegiarekiko erlatiboa: gelaxka trinkoenak {{formatted}} kokapen ditu",
     "densityIntensity": "Intentsitatea",
     "densityIntensityHint": "Jaitsi dena saturatuta badago, igo dena zurbila bada",
     "densityPerElement": "Elementuka haztatu",
@@ -424,7 +475,14 @@
     "geoJsonSave": "Aplikatu",
     "geoJsonParseError": "JSON baliogabea",
     "geoJsonMinVertices": "Gutxienez 3 erpin",
-    "geoJsonInvalidCoord": "Koordenatu baliogabea: [lng, lat]"
+    "geoJsonInvalidCoord": "Koordenatu baliogabea: [lng, lat]",
+    "dataLakeLocated": "{{formatted}} DataLakean · {{carried}} grafoan",
+    "selectionZoneDraw": "Hautatu DataLake-ko lerroak eremu batean",
+    "selectionTool": "Hautapena",
+    "selectionZoneCount": "Eremuan: {{formatted}}",
+    "selectionZoneCounting": "Eremua: zenbatzen…",
+    "selectionZoneFailed": "Eremua: ezin da zenbatu",
+    "selectionZoneClose": "Itxi eremua"
   },
   "timeline": {
     "noTemporalData": "Ez dago denbora daturik",
@@ -551,7 +609,32 @@
     "export": "Esportatu",
     "exportCsvShort": "CSV (taula hau)",
     "exportXlsx": "XLSX liburua",
-    "exportOds": "ODS liburua"
+    "exportOds": "ODS liburua",
+    "dataLake": {
+      "total": "Inportatutako elementuak: {{total}}",
+      "rowsRange": "{{from}}–{{to}} lerroak",
+      "resultsRange": "{{from}}–{{to}} emaitzak",
+      "searchPlaceholder": "Bilatu",
+      "add": "Gehitu grafoari ({{count}})",
+      "addLimit": "Gehienez {{max}} elementu aldi berean",
+      "checkAll": "Markatu guztiak (gehienez {{max}})",
+      "carried": "Grafoan",
+      "open": "Ireki",
+      "kind": "Mota",
+      "geo": "Kokapena",
+      "reading": "Irakurtzen…",
+      "empty": "Ez dago inportatutako elementurik",
+      "readFailed": "Ezin da irakurri: {{message}}",
+      "filtering": "Bilatzen…",
+      "indexing": "Indexatzen: {{fields}}…",
+      "scanned": "Irakurriak: {{read}} / {{total}}",
+      "stop": "Gelditu",
+      "found": "Aurkituak: {{found}}",
+      "kept": "lehen {{kept}}ak",
+      "stopped": "geldituta",
+      "searchOff": "Ez dago iragazkiekin",
+      "filterOff": "Iragazkirik ez"
+    }
   },
   "report": {
     "title": "Txostena",
@@ -704,5 +787,33 @@
         "body": "Funtsezkoa ezagutzen duzu. Tutorialaren espedientea ezabatu nahi duzu, ala gorde esperimentatzen jarraitzeko?"
       }
     }
+  },
+  "dataLakeTimeline": {
+    "earlier": "Lehenago",
+    "later": "Geroago",
+    "widen": "Zabaldu aldia",
+    "all": "Aldi osoa",
+    "failed": "Ezin da irakurri: {{message}}",
+    "noDates": "Datarik ez",
+    "elements": "Datatutako elementuak: {{formatted}}",
+    "links": "Datatutako loturak: {{formatted}}",
+    "list": {
+      "elements": "Elementuak",
+      "links": "Loturak"
+    },
+    "narrow": "{{formatted}}: estutu aldia (gehienez {{limit}})",
+    "carried": "grafoan",
+    "dateWith": "Datatu honekin",
+    "date": "Datatu",
+    "dating": "Datatzen: {{read}} / {{total}}",
+    "selectAll": "Guztiak markatu",
+    "add": "Gehitu grafora ({{count}})",
+    "addLinksHint": "Markatutako lotura bakoitzaren bi muturrak eta haien loturak gehitzen ditu",
+    "addLimit": "Gehienez {{max}} gehiketa bakoitzeko"
+  },
+  "dataLakeMenu": {
+    "open": "Ireki",
+    "add": "Gehitu grafora",
+    "onlyTag": "{{tag}} etiketa bakarrik"
   }
 }

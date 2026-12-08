@@ -241,7 +241,14 @@
     "assetMissing": "Fichier joint introuvable dans l'archive : {{name}}",
     "assetTooLarge": "Fichier joint ignoré (trop volumineux, max {{max}} Mo) : {{name}}",
     "totalTooLarge": "Taille totale décompressée trop importante. Max : {{max}} Go",
-    "suspiciousRatio": "Taux de compression suspect (archive piégée possible)"
+    "suspiciousRatio": "Taux de compression suspect (archive piégée possible)",
+    "massNotMerged": "DataLake non fusionné",
+    "massSkipped": "DataLake déjà présent : {{names}}",
+    "massFailed": "DataLake non restauré : {{message}}",
+    "dataLakePresent": "Ce dossier a déjà un DataLake",
+    "referentialArchive": "Archive d'un DataLake partagé (« {{name}} ») : l'importer depuis la fenêtre DataLakes partagés de l'accueil.",
+    "referentialsMissing_one": "DataLake partagé absent de ce navigateur : {{names}}. Ses copies sont gardées ; importer son archive depuis la fenêtre DataLakes partagés.",
+    "referentialsMissing_other": "DataLakes partagés absents de ce navigateur : {{names}}. Leurs copies sont gardées ; importer leurs archives depuis la fenêtre DataLakes partagés."
   },
   "json": {
     "unrecognized": "Format JSON non reconnu. Formats pris en charge : {{formats}}"

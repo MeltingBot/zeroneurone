@@ -8,6 +8,7 @@
     "about": "Quant a",
     "documentation": "Documentació",
     "storage": "Emmagatzematge",
+    "referentials": "DataLakes compartits",
     "encryption": "Xifratge",
     "darkMode": "Mode fosc",
     "lightMode": "Mode clar",
@@ -28,6 +29,7 @@
       "modified": "Modificat {{time}}",
       "elementCount": "{{count}} element(s)",
       "linkCount": "{{count}} enllaç(os)",
+      "dataLakeExact": "{{n}} element(s) al DataLake",
       "rename": "Reanomenar",
       "exportZip": "Exportar ZIP",
       "delete": "Eliminar",
@@ -113,7 +115,19 @@
       "syncing": "Sincronitzant",
       "files": "Fitxers",
       "elements": "Carregant",
-      "elementsLinks": "{{elements}} elements, {{links}} enllaços"
+      "elementsLinks": "{{elements}} elements, {{links}} enllaços",
+      "steps": {
+        "closing": "Tancament anterior",
+        "base": "Base de l'expedient",
+        "upgrade": "Actualització del format",
+        "adopt": "Còpia des de l'emmagatzematge antic",
+        "rows": "Reescriptura de files",
+        "indexes": "Índex {{done}} / {{total}}",
+        "ydoc": "Document de l'expedient",
+        "server": "Esperant el servidor",
+        "migrate": "Recuperació d'elements",
+        "pending": "Escriptures pendents"
+      }
     },
     "toolbar": {
       "select": "Selecció",
@@ -195,7 +209,9 @@
       "selectLinkEnds": "Selecciona els extrems",
       "selectAllLinks": "Selecciona tots els enllaços",
       "suggestLinks": "Suggerir enllaços",
-      "openDetail": "Obre el detall"
+      "openDetail": "Obre el detall",
+      "importedInZone": "Dades importades en aquesta zona",
+      "locateInDataLake": "Localitzar al DataLake"
     },
     "linkSegmentHandle": "Arrossegar: moure · Doble clic: dividir",
     "linkBendPoint": "Arrossegar: moure · Doble clic: treure",
@@ -290,6 +306,26 @@
       "assetLargeToShare": "Fitxer gran ({{size}}): la sincronització pot ser lenta."
     },
     "notFound": "Investigació no trobada",
+    "recovery": {
+      "lakeUnreadable": "Les dades del DataLake no es poden llegir en aquest dispositiu.",
+      "start": "Intentar recuperar el DataLake",
+      "running": "Recuperant…",
+      "progress": "Recuperant… {{done}} / {{total}}",
+      "long": "En un DataLake gran, pot trigar uns quants minuts.",
+      "nothing": "No s'ha pogut recuperar res.",
+      "lake": "Elements del DataLake recuperats: {{count}}",
+      "lakeOf": "Elements del DataLake recuperats: {{count}} de {{known}}",
+      "lakeLinks": "Enllaços del DataLake recuperats: {{count}}",
+      "unreadable": "Files il·legibles: {{count}}",
+      "renamed": "Files conservades amb un identificador nou: {{count}}",
+      "queries": "Consultes desades recuperades: {{count}}",
+      "masksLost": "Poden haver tornat files suprimides o substituïdes.",
+      "journalLost": "Les darreres escriptures s'han perdut.",
+      "keep": "Conservar",
+      "cancel": "Cancel·lar",
+      "empty": "Tornar a començar amb una base buida",
+      "emptyLoses": "El graf torna des del document de l'expedient; el DataLake, les consultes desades i les vistes es perden."
+    },
     "header": {
       "generateReport": "Síntesi",
       "export": "Exportar",
@@ -324,7 +360,9 @@
       "uncombine": "Deixar de combinar",
       "list": "Totes les pestanyes",
       "scrollLeft": "Pestanyes anteriors",
-      "scrollRight": "Pestanyes següents"
+      "scrollRight": "Pestanyes següents",
+      "dataLake": "DataLake",
+      "dataLakeOfDossier": "DataLake de l'expedient"
     },
     "retentionExpiredBanner": "Retenció expirada des de fa {{days}} dia/es",
     "retentionDeleteConfirm": "Aquesta expedient s'eliminarà definitivament, sense possibilitat d'anul·lació.",
@@ -340,6 +378,17 @@
     "closedBanner": "Tancat el {{date}} — només lectura",
     "undecryptableUpdates": "Canvis il·legibles: {{count}}. Es conserven; vegeu Emmagatzematge > Manteniment.",
     "popupBlocked": "Finestra bloquejada pel navegador",
+    "dataLakeLayout": "Disposició",
+    "dataLakeLayout_grid": "Quadrícula",
+    "dataLakeLayout_geo": "Geogràfica",
+    "dataLakeLayout_links": "Vincles",
+    "dataLakeLayout_linksHint": "Els elements més vinculats al centre, els veïns en anells al voltant, els compartits per dos centres entre ells. Calculada a petició.",
+    "dataLakeLayout_islands": "Illots",
+    "linksLayoutComputing": "Disposició: {{percent}} %",
+    "linksLayoutCancel": "Cancel·la",
+    "linksLayoutStale": "Disposició desfasada: el DataLake ha canviat",
+    "linksLayoutRecompute": "Recalcula",
+    "linksLayoutFailed": "Disposició no calculada: {{message}}",
     "readOnlyLinkBanner": "Només lectura",
     "legend": {
       "title": "Llegenda",
@@ -366,6 +415,7 @@
     "elementsLocatedFiltered": "{{kept}} / {{count}} element(s) localitzat(s)",
     "density": "Densitat",
     "densityHint": "Densitat en lloc dels marcadors",
+    "densityDataLakeHint": "Mapa de calor de les posicions del DataLake, en lloc dels punts i les cel·les",
     "densityElements": "Elements",
     "densityEvents": "Esdeveniments",
     "densityElementsHint": "Un punt per element mostrat",
@@ -373,6 +423,7 @@
     "densityPoints": "{{count}} punt(s) de densitat",
     "densityLow": "Baixa",
     "densityHigh": "Alta",
+    "densityRelative": "Relatiu a la vista: la cel·la més densa compta {{formatted}} posicions",
     "densityIntensity": "Intensitat",
     "densityIntensityHint": "Baixeu-la si tot satura, pugeu-la si tot és pàl·lid",
     "densityPerElement": "Ponderar per element",
@@ -424,7 +475,14 @@
     "geoJsonSave": "Aplica",
     "geoJsonParseError": "JSON no vàlid",
     "geoJsonMinVertices": "Mínim 3 vèrtexs",
-    "geoJsonInvalidCoord": "Coordenada no vàlida: [lng, lat]"
+    "geoJsonInvalidCoord": "Coordenada no vàlida: [lng, lat]",
+    "dataLakeLocated": "{{formatted}} al DataLake · {{carried}} al graf",
+    "selectionZoneDraw": "Seleccionar les files del DataLake dins una zona",
+    "selectionTool": "Selecció",
+    "selectionZoneCount": "A la zona: {{formatted}}",
+    "selectionZoneCounting": "Zona: comptant…",
+    "selectionZoneFailed": "Zona: recompte impossible",
+    "selectionZoneClose": "Tanca la zona"
   },
   "timeline": {
     "noTemporalData": "Sense dades temporals",
@@ -551,7 +609,32 @@
     "export": "Exporta",
     "exportCsvShort": "CSV (aquesta taula)",
     "exportXlsx": "Llibre XLSX",
-    "exportOds": "Llibre ODS"
+    "exportOds": "Llibre ODS",
+    "dataLake": {
+      "total": "Elements importats: {{total}}",
+      "rowsRange": "files {{from}}–{{to}}",
+      "resultsRange": "resultats {{from}}–{{to}}",
+      "searchPlaceholder": "Cerca",
+      "add": "Afegeix al graf ({{count}})",
+      "addLimit": "Com a màxim {{max}} elements alhora",
+      "checkAll": "Marca-ho tot ({{max}} com a màxim)",
+      "carried": "Al graf",
+      "open": "Obre",
+      "kind": "Tipus",
+      "geo": "Posició",
+      "reading": "Lectura…",
+      "empty": "Cap element importat",
+      "readFailed": "Lectura impossible: {{message}}",
+      "filtering": "Cercant…",
+      "indexing": "Indexació: {{fields}}…",
+      "scanned": "Llegits: {{read}} / {{total}}",
+      "stop": "Aturar",
+      "found": "Trobats: {{found}}",
+      "kept": "els {{kept}} primers",
+      "stopped": "aturat",
+      "searchOff": "No disponible amb filtres",
+      "filterOff": "Sense filtre"
+    }
   },
   "report": {
     "title": "Informe",
@@ -704,5 +787,33 @@
         "body": "Ja coneixeu l'essencial. Voleu suprimir l'expedient del tutorial o conservar-lo per continuar experimentant?"
       }
     }
+  },
+  "dataLakeTimeline": {
+    "earlier": "Abans",
+    "later": "Després",
+    "widen": "Amplia el període",
+    "all": "Tot el període",
+    "failed": "Lectura impossible: {{message}}",
+    "noDates": "Cap data",
+    "elements": "Elements datats: {{formatted}}",
+    "links": "Enllaços datats: {{formatted}}",
+    "list": {
+      "elements": "Elements",
+      "links": "Enllaços"
+    },
+    "narrow": "{{formatted}}: acoteu el període ({{limit}} com a màxim)",
+    "carried": "al graf",
+    "dateWith": "Datar amb",
+    "date": "Datar",
+    "dating": "Datant: {{read}} / {{total}}",
+    "selectAll": "Marcar-ho tot",
+    "add": "Afegir al graf ({{count}})",
+    "addLinksHint": "Afegeix els dos extrems de cada enllaç marcat i els seus enllaços",
+    "addLimit": "{{max}} com a màxim per addició"
+  },
+  "dataLakeMenu": {
+    "open": "Obrir",
+    "add": "Afegir al graf",
+    "onlyTag": "Només l'etiqueta {{tag}}"
   }
 }

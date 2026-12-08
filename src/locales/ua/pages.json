@@ -8,6 +8,7 @@
     "about": "Про застосунок",
     "documentation": "Документація",
     "storage": "Сховище",
+    "referentials": "Спільні DataLake",
     "encryption": "Шифрування",
     "darkMode": "Темний режим",
     "lightMode": "Світлий режим",
@@ -28,6 +29,7 @@
       "modified": "Змінено {{time}}",
       "elementCount": "{{count}} елементів",
       "linkCount": "{{count}} зв'язків",
+      "dataLakeExact": "Елементів у DataLake: {{n}}",
       "rename": "Перейменувати",
       "exportZip": "Експортувати ZIP",
       "delete": "Видалити",
@@ -113,7 +115,19 @@
       "syncing": "Синхронізація",
       "files": "Файли",
       "elements": "Завантаження",
-      "elementsLinks": "{{elements}} елементів, {{links}} зв'язків"
+      "elementsLinks": "{{elements}} елементів, {{links}} зв'язків",
+      "steps": {
+        "closing": "Попереднє закриття",
+        "base": "База справи",
+        "upgrade": "Оновлення формату",
+        "adopt": "Копіювання зі старого сховища",
+        "rows": "Перезапис рядків",
+        "indexes": "Індекс {{done}} / {{total}}",
+        "ydoc": "Документ справи",
+        "server": "Очікування сервера",
+        "migrate": "Перенесення елементів",
+        "pending": "Записи в очікуванні"
+      }
     },
     "toolbar": {
       "select": "Вибір",
@@ -195,7 +209,9 @@
       "selectLinkEnds": "Виділити обидва кінці",
       "selectAllLinks": "Виділити всі зв'язки",
       "suggestLinks": "Запропонувати зв'язки",
-      "openDetail": "Відкрити деталі"
+      "openDetail": "Відкрити деталі",
+      "importedInZone": "Імпортовані дані в цій зоні",
+      "locateInDataLake": "Знайти в DataLake"
     },
     "linkSegmentHandle": "Перетягніть: перемістити · Подвійний клік: розділити",
     "linkBendPoint": "Перетягніть: перемістити · Подвійний клік: видалити",
@@ -292,6 +308,26 @@
       "assetLargeToShare": "Великий файл ({{size}}): синхронізація може бути повільною."
     },
     "notFound": "Справа не знайдено",
+    "recovery": {
+      "lakeUnreadable": "Дані DataLake неможливо прочитати на цьому пристрої.",
+      "start": "Спробувати відновити DataLake",
+      "running": "Відновлення…",
+      "progress": "Відновлення… {{done}} / {{total}}",
+      "long": "Для великого DataLake це може тривати кілька хвилин.",
+      "nothing": "Нічого не вдалося відновити.",
+      "lake": "Відновлені елементи DataLake: {{count}}",
+      "lakeOf": "Відновлені елементи DataLake: {{count}} з {{known}}",
+      "lakeLinks": "Відновлені зв'язки DataLake: {{count}}",
+      "unreadable": "Нечитабельні рядки: {{count}}",
+      "renamed": "Рядки, збережені з новим ідентифікатором: {{count}}",
+      "queries": "Відновлені збережені запити: {{count}}",
+      "masksLost": "Видалені або замінені рядки могли повернутися.",
+      "journalLost": "Останні записи втрачено.",
+      "keep": "Зберегти",
+      "cancel": "Скасувати",
+      "empty": "Почати заново з порожньої бази",
+      "emptyLoses": "Граф відновлюється з документа справи; DataLake, збережені запити та подання буде втрачено."
+    },
     "header": {
       "generateReport": "Синтез",
       "export": "Експортувати",
@@ -326,7 +362,9 @@
       "uncombine": "Не поєднувати",
       "list": "Усі вкладки",
       "scrollLeft": "Попередні вкладки",
-      "scrollRight": "Наступні вкладки"
+      "scrollRight": "Наступні вкладки",
+      "dataLake": "DataLake",
+      "dataLakeOfDossier": "DataLake справи"
     },
     "retentionExpiredBanner": "Зберігання закінчилось {{days}} днів тому",
     "retentionDeleteConfirm": "Це справа буде остаточно видалено. Цю дію неможливо скасувати.",
@@ -342,6 +380,17 @@
     "closedBanner": "Закрито {{date}} — лише для читання",
     "undecryptableUpdates": "Нечитабельні зміни: {{count}}. Їх збережено; див. Сховище > Обслуговування.",
     "popupBlocked": "Вікно заблоковано браузером",
+    "dataLakeLayout": "Розташування",
+    "dataLakeLayout_grid": "Сітка",
+    "dataLakeLayout_geo": "Географічне",
+    "dataLakeLayout_links": "Зв'язки",
+    "dataLakeLayout_linksHint": "Найбільш пов'язані елементи в центрі, їхні сусіди кільцями навколо, спільні для двох центрів — між ними. Обчислюється на запит.",
+    "dataLakeLayout_islands": "Острови",
+    "linksLayoutComputing": "Розташування: {{percent}} %",
+    "linksLayoutCancel": "Скасувати",
+    "linksLayoutStale": "Розташування застаріло: DataLake змінився",
+    "linksLayoutRecompute": "Перерахувати",
+    "linksLayoutFailed": "Розташування не обчислено: {{message}}",
     "readOnlyLinkBanner": "Лише читання",
     "legend": {
       "title": "Легенда",
@@ -368,6 +417,7 @@
     "elementsLocatedFiltered": "{{kept}} / {{count}} елементів локалізовано",
     "density": "Щільність",
     "densityHint": "Щільність замість маркерів",
+    "densityDataLakeHint": "Теплова карта позицій DataLake замість точок і клітинок",
     "densityElements": "Елементи",
     "densityEvents": "Події",
     "densityElementsHint": "Одна точка на показаний елемент",
@@ -375,6 +425,7 @@
     "densityPoints": "{{count}} точок щільності",
     "densityLow": "Низька",
     "densityHigh": "Висока",
+    "densityRelative": "Відносно вигляду: найщільніша клітинка має {{formatted}} позицій",
     "densityIntensity": "Інтенсивність",
     "densityIntensityHint": "Зменште, якщо все насичене, збільште, якщо все бліде",
     "densityPerElement": "Зважувати за елементом",
@@ -428,7 +479,14 @@
     "exportError": "Не вдалося експортувати SVG",
     "zonePolygon": "Многокутник",
     "zoneCircle": "Коло",
-    "zoneSquare": "Квадрат"
+    "zoneSquare": "Квадрат",
+    "dataLakeLocated": "{{formatted}} у DataLake · {{carried}} у графі",
+    "selectionZoneDraw": "Виділити рядки DataLake у зоні",
+    "selectionTool": "Виділення",
+    "selectionZoneCount": "У зоні: {{formatted}}",
+    "selectionZoneCounting": "Зона: підрахунок…",
+    "selectionZoneFailed": "Зона: неможливо підрахувати",
+    "selectionZoneClose": "Закрити зону"
   },
   "timeline": {
     "noTemporalData": "Немає часових даних",
@@ -555,7 +613,32 @@
     "export": "Експорт",
     "exportCsvShort": "CSV (ця таблиця)",
     "exportXlsx": "Книга XLSX",
-    "exportOds": "Книга ODS"
+    "exportOds": "Книга ODS",
+    "dataLake": {
+      "total": "Імпортовані елементи: {{total}}",
+      "rowsRange": "рядки {{from}}–{{to}}",
+      "resultsRange": "результати {{from}}–{{to}}",
+      "searchPlaceholder": "Пошук",
+      "add": "Додати до графа ({{count}})",
+      "addLimit": "Не більше {{max}} елементів за раз",
+      "checkAll": "Позначити всі (не більше {{max}})",
+      "carried": "У графі",
+      "open": "Відкрити",
+      "kind": "Тип",
+      "geo": "Розташування",
+      "reading": "Читання…",
+      "empty": "Немає імпортованих елементів",
+      "readFailed": "Не вдалося прочитати: {{message}}",
+      "filtering": "Пошук…",
+      "indexing": "Індексування: {{fields}}…",
+      "scanned": "Прочитано: {{read}} / {{total}}",
+      "stop": "Зупинити",
+      "found": "Знайдено: {{found}}",
+      "kept": "перші {{kept}}",
+      "stopped": "зупинено",
+      "searchOff": "Недоступно з фільтрами",
+      "filterOff": "Без фільтра"
+    }
   },
   "report": {
     "title": "Звіт",
@@ -708,5 +791,33 @@
         "body": "Ви знаєте основне. Бажаєте видалити справу посібника чи залишити її для подальших експериментів?"
       }
     }
+  },
+  "dataLakeTimeline": {
+    "earlier": "Раніше",
+    "later": "Пізніше",
+    "widen": "Розширити період",
+    "all": "Увесь період",
+    "failed": "Не вдалося прочитати: {{message}}",
+    "noDates": "Немає дат",
+    "elements": "Датовані елементи: {{formatted}}",
+    "links": "Датовані зв'язки: {{formatted}}",
+    "list": {
+      "elements": "Елементи",
+      "links": "Зв'язки"
+    },
+    "narrow": "{{formatted}}: звузьте період (не більше {{limit}})",
+    "carried": "у графі",
+    "dateWith": "Датувати за",
+    "date": "Датувати",
+    "dating": "Датування: {{read}} / {{total}}",
+    "selectAll": "Позначити все",
+    "add": "Додати до графа ({{count}})",
+    "addLinksHint": "Додає обидва кінці кожного позначеного зв'язку та їхні зв'язки",
+    "addLimit": "Не більше {{max}} за раз"
+  },
+  "dataLakeMenu": {
+    "open": "Відкрити",
+    "add": "Додати до графа",
+    "onlyTag": "Лише тег {{tag}}"
   }
 }

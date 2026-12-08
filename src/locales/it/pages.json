@@ -8,6 +8,7 @@
     "about": "Informazioni",
     "documentation": "Documentazione",
     "storage": "Archiviazione",
+    "referentials": "DataLake condivisi",
     "encryption": "Crittografia",
     "darkMode": "Modalità scura",
     "lightMode": "Modalità chiara",
@@ -28,6 +29,7 @@
       "modified": "Modificato {{time}}",
       "elementCount": "{{count}} elemento/i",
       "linkCount": "{{count}} collegamento/i",
+      "dataLakeExact": "{{n}} elemento/i nel DataLake",
       "rename": "Rinomina",
       "exportZip": "Esporta ZIP",
       "delete": "Elimina",
@@ -113,7 +115,19 @@
       "syncing": "Sincronizzazione",
       "files": "File",
       "elements": "Caricamento",
-      "elementsLinks": "{{elements}} elementi, {{links}} collegamenti"
+      "elementsLinks": "{{elements}} elementi, {{links}} collegamenti",
+      "steps": {
+        "closing": "Chiusura precedente",
+        "base": "Base del fascicolo",
+        "upgrade": "Aggiornamento formato",
+        "adopt": "Copia dal vecchio archivio",
+        "rows": "Riscrittura righe",
+        "indexes": "Indice {{done}} / {{total}}",
+        "ydoc": "Documento del fascicolo",
+        "server": "Attesa del server",
+        "migrate": "Ripresa elementi",
+        "pending": "Scritture in sospeso"
+      }
     },
     "toolbar": {
       "select": "Selezione",
@@ -195,7 +209,9 @@
       "selectLinkEnds": "Seleziona le estremità",
       "selectAllLinks": "Seleziona tutti i collegamenti",
       "suggestLinks": "Suggerisci collegamenti",
-      "openDetail": "Apri il dettaglio"
+      "openDetail": "Apri il dettaglio",
+      "importedInZone": "Dati importati in questa zona",
+      "locateInDataLake": "Individua nel DataLake"
     },
     "linkSegmentHandle": "Trascina: sposta · Doppio clic: dividi",
     "linkBendPoint": "Trascina: sposta · Doppio clic: rimuovi",
@@ -290,6 +306,26 @@
       "assetLargeToShare": "File di grandi dimensioni ({{size}}): la sincronizzazione può essere lenta."
     },
     "notFound": "Indagine non trovata",
+    "recovery": {
+      "lakeUnreadable": "I dati del DataLake non sono leggibili su questo dispositivo.",
+      "start": "Tentare di recuperare il DataLake",
+      "running": "Recupero…",
+      "progress": "Recupero… {{done}} / {{total}}",
+      "long": "Su un DataLake grande, può richiedere diversi minuti.",
+      "nothing": "Non è stato possibile recuperare nulla.",
+      "lake": "Elementi del DataLake recuperati: {{count}}",
+      "lakeOf": "Elementi del DataLake recuperati: {{count}} su {{known}}",
+      "lakeLinks": "Collegamenti del DataLake recuperati: {{count}}",
+      "unreadable": "Righe illeggibili: {{count}}",
+      "renamed": "Righe conservate con un nuovo identificativo: {{count}}",
+      "queries": "Query salvate recuperate: {{count}}",
+      "masksLost": "Righe eliminate o sostituite potrebbero essere tornate.",
+      "journalLost": "Le ultime scritture sono perse.",
+      "keep": "Conserva",
+      "cancel": "Annulla",
+      "empty": "Ripartire da una base vuota",
+      "emptyLoses": "Il grafo torna dal documento del fascicolo; il DataLake, le query salvate e le viste vanno perse."
+    },
     "header": {
       "generateReport": "Sintesi",
       "export": "Esporta",
@@ -324,7 +360,9 @@
       "uncombine": "Non combinare",
       "list": "Tutte le schede",
       "scrollLeft": "Schede precedenti",
-      "scrollRight": "Schede successive"
+      "scrollRight": "Schede successive",
+      "dataLake": "DataLake",
+      "dataLakeOfDossier": "DataLake del fascicolo"
     },
     "retentionExpiredBanner": "Conservazione scaduta da {{days}} giorno/i",
     "retentionDeleteConfirm": "Questa fascicolo verrà eliminata definitivamente, senza possibilità di annullamento.",
@@ -340,6 +378,17 @@
     "closedBanner": "Chiuso il {{date}} — sola lettura",
     "undecryptableUpdates": "Modifiche illeggibili: {{count}}. Sono conservate; vedi Archiviazione > Manutenzione.",
     "popupBlocked": "Finestra bloccata dal browser",
+    "dataLakeLayout": "Disposizione",
+    "dataLakeLayout_grid": "Griglia",
+    "dataLakeLayout_geo": "Geografica",
+    "dataLakeLayout_links": "Collegamenti",
+    "dataLakeLayout_linksHint": "Gli elementi più collegati al centro, i vicini in anelli intorno, quelli condivisi da due centri tra di essi. Calcolata su richiesta.",
+    "dataLakeLayout_islands": "Isole",
+    "linksLayoutComputing": "Disposizione: {{percent}} %",
+    "linksLayoutCancel": "Annulla",
+    "linksLayoutStale": "Disposizione non aggiornata: il DataLake è cambiato",
+    "linksLayoutRecompute": "Ricalcola",
+    "linksLayoutFailed": "Disposizione non calcolata: {{message}}",
     "readOnlyLinkBanner": "Sola lettura",
     "legend": {
       "title": "Legenda",
@@ -366,6 +415,7 @@
     "elementsLocatedFiltered": "{{kept}} / {{count}} elemento/i localizzato/i",
     "density": "Densità",
     "densityHint": "Densità al posto dei marcatori",
+    "densityDataLakeHint": "Mappa di calore delle posizioni del DataLake, al posto di punti e celle",
     "densityElements": "Elementi",
     "densityEvents": "Eventi",
     "densityElementsHint": "Un punto per elemento mostrato",
@@ -373,6 +423,7 @@
     "densityPoints": "{{count}} punto/i di densità",
     "densityLow": "Bassa",
     "densityHigh": "Alta",
+    "densityRelative": "Relativo alla vista: la cella più densa conta {{formatted}} posizioni",
     "densityIntensity": "Intensità",
     "densityIntensityHint": "Abbassarla se tutto satura, alzarla se tutto è pallido",
     "densityPerElement": "Ponderare per elemento",
@@ -424,7 +475,14 @@
     "exportError": "Esportazione SVG non riuscita",
     "zonePolygon": "Poligono",
     "zoneCircle": "Cerchio",
-    "zoneSquare": "Quadrato"
+    "zoneSquare": "Quadrato",
+    "dataLakeLocated": "{{formatted}} nel DataLake · {{carried}} nel grafo",
+    "selectionZoneDraw": "Seleziona le righe del DataLake in una zona",
+    "selectionTool": "Selezione",
+    "selectionZoneCount": "Nella zona: {{formatted}}",
+    "selectionZoneCounting": "Zona: conteggio…",
+    "selectionZoneFailed": "Zona: conteggio impossibile",
+    "selectionZoneClose": "Chiudi la zona"
   },
   "timeline": {
     "noTemporalData": "Nessun dato temporale",
@@ -551,7 +609,32 @@
     "export": "Esporta",
     "exportCsvShort": "CSV (questa tabella)",
     "exportXlsx": "Cartella XLSX",
-    "exportOds": "Cartella ODS"
+    "exportOds": "Cartella ODS",
+    "dataLake": {
+      "total": "Elementi importati: {{total}}",
+      "rowsRange": "righe {{from}}–{{to}}",
+      "resultsRange": "risultati {{from}}–{{to}}",
+      "searchPlaceholder": "Cerca",
+      "add": "Aggiungi al grafo ({{count}})",
+      "addLimit": "Al massimo {{max}} elementi alla volta",
+      "checkAll": "Seleziona tutto (al massimo {{max}})",
+      "carried": "Nel grafo",
+      "open": "Apri",
+      "kind": "Tipo",
+      "geo": "Posizione",
+      "reading": "Lettura…",
+      "empty": "Nessun elemento importato",
+      "readFailed": "Lettura impossibile: {{message}}",
+      "filtering": "Ricerca…",
+      "indexing": "Indicizzazione: {{fields}}…",
+      "scanned": "Letti: {{read}} / {{total}}",
+      "stop": "Ferma",
+      "found": "Trovati: {{found}}",
+      "kept": "i primi {{kept}}",
+      "stopped": "interrotto",
+      "searchOff": "Non disponibile con i filtri",
+      "filterOff": "Nessun filtro"
+    }
   },
   "report": {
     "title": "Report",
@@ -704,5 +787,33 @@
         "body": "Conosci l'essenziale. Vuoi eliminare il fascicolo del tutorial o conservarlo per continuare a sperimentare?"
       }
     }
+  },
+  "dataLakeTimeline": {
+    "earlier": "Prima",
+    "later": "Dopo",
+    "widen": "Allarga il periodo",
+    "all": "Tutto il periodo",
+    "failed": "Lettura impossibile: {{message}}",
+    "noDates": "Nessuna data",
+    "elements": "Elementi datati: {{formatted}}",
+    "links": "Collegamenti datati: {{formatted}}",
+    "list": {
+      "elements": "Elementi",
+      "links": "Collegamenti"
+    },
+    "narrow": "{{formatted}}: restringi il periodo (al massimo {{limit}})",
+    "carried": "nel grafo",
+    "dateWith": "Data con",
+    "date": "Data",
+    "dating": "Datazione: {{read}} / {{total}}",
+    "selectAll": "Seleziona tutto",
+    "add": "Aggiungi al grafo ({{count}})",
+    "addLinksHint": "Aggiunge entrambe le estremità di ogni collegamento selezionato e i loro collegamenti",
+    "addLimit": "Al massimo {{max}} per aggiunta"
+  },
+  "dataLakeMenu": {
+    "open": "Apri",
+    "add": "Aggiungi al grafo",
+    "onlyTag": "Solo il tag {{tag}}"
   }
 }

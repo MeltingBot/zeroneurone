@@ -241,7 +241,14 @@
     "assetMissing": "Ficheiro anexo não encontrado no arquivo: {{name}}",
     "assetTooLarge": "Ficheiro anexo ignorado (demasiado grande, máx. {{max}} MB): {{name}}",
     "totalTooLarge": "Tamanho total descomprimido demasiado grande. Máx.: {{max}} GB",
-    "suspiciousRatio": "Taxa de compressão suspeita (possível bomba ZIP)"
+    "suspiciousRatio": "Taxa de compressão suspeita (possível bomba ZIP)",
+    "massNotMerged": "DataLake não fundido",
+    "massSkipped": "DataLake já presente: {{names}}",
+    "massFailed": "DataLake não restaurado: {{message}}",
+    "dataLakePresent": "Este dossiê já tem um DataLake",
+    "referentialArchive": "Arquivo de um DataLake partilhado («{{name}}»): importe-o a partir da janela DataLakes partilhados da página inicial.",
+    "referentialsMissing_one": "DataLake partilhado ausente deste navegador: {{names}}. As suas cópias são mantidas; importe o seu arquivo a partir da janela DataLakes partilhados.",
+    "referentialsMissing_other": "DataLakes partilhados ausentes deste navegador: {{names}}. As suas cópias são mantidas; importe os seus arquivos a partir da janela DataLakes partilhados."
   },
   "json": {
     "unrecognized": "Formato JSON não reconhecido. Formatos suportados: {{formats}}"

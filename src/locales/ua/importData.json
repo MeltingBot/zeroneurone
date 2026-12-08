@@ -243,7 +243,16 @@
     "assetMissing": "Вкладений файл не знайдено в архіві: {{name}}",
     "assetTooLarge": "Вкладений файл пропущено (завеликий, макс. {{max}} МБ): {{name}}",
     "totalTooLarge": "Загальний розмір після розпакування завеликий. Макс.: {{max}} ГБ",
-    "suspiciousRatio": "Підозрілий коефіцієнт стиснення (можлива ZIP-бомба)"
+    "suspiciousRatio": "Підозрілий коефіцієнт стиснення (можлива ZIP-бомба)",
+    "massNotMerged": "DataLake не об'єднано",
+    "massSkipped": "DataLake уже наявний: {{names}}",
+    "massFailed": "DataLake не відновлено: {{message}}",
+    "dataLakePresent": "Це досьє вже має DataLake",
+    "referentialArchive": "Архів спільного DataLake («{{name}}»): імпортуйте його з вікна «Спільні DataLake» на головній сторінці.",
+    "referentialsMissing_one": "У цьому браузері немає спільного DataLake: {{names}}. Його копії збережено; імпортуйте його архів з вікна «Спільні DataLake».",
+    "referentialsMissing_few": "У цьому браузері немає спільних DataLake: {{names}}. Їхні копії збережено; імпортуйте їхні архіви з вікна «Спільні DataLake».",
+    "referentialsMissing_many": "У цьому браузері немає спільних DataLake: {{names}}. Їхні копії збережено; імпортуйте їхні архіви з вікна «Спільні DataLake».",
+    "referentialsMissing_other": "У цьому браузері немає спільних DataLake: {{names}}. Їхні копії збережено; імпортуйте їхні архіви з вікна «Спільні DataLake»."
   },
   "json": {
     "unrecognized": "Формат JSON не розпізнано. Підтримувані формати: {{formats}}"

@@ -113,7 +113,17 @@
     "importFailed": "Import failed",
     "exportFailed": "Export failed",
     "persistFailed": "Some changes could not be saved on this device.",
-    "storageFull": "Storage is full: changes can no longer be saved. Free up space or export your dossier."
+    "storageFull": "Storage is full: changes can no longer be saved. Free up space or export your dossier.",
+    "storage": {
+      "BUSY": "This dossier is open in another tab. Close it there to open it here.",
+      "WRONG_KEY": "Encryption key refused. Unlock ZeroNeurone with the right password.",
+      "CORRUPT": "The dossier's data cannot be read on this device. Restore a backup.",
+      "FORMAT": "This version does not support the dossier's format. Update ZeroNeurone.",
+      "CONFLICT": "The data changed during the operation. Try again.",
+      "CLOSED": "The dossier was closed during the operation. Open it again.",
+      "NO_BASE": "This dossier has no DataLake yet.",
+      "INTERNAL": "Internal storage error: {{message}}"
+    }
   },
   "confirm": {
     "delete": "Are you sure you want to delete?",

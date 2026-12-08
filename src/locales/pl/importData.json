@@ -243,7 +243,16 @@
     "assetMissing": "Nie znaleziono załącznika w archiwum: {{name}}",
     "assetTooLarge": "Pominięto załącznik (zbyt duży, maks. {{max}} MB): {{name}}",
     "totalTooLarge": "Łączny rozmiar po rozpakowaniu jest zbyt duży. Maks.: {{max}} GB",
-    "suspiciousRatio": "Podejrzany współczynnik kompresji (możliwa bomba ZIP)"
+    "suspiciousRatio": "Podejrzany współczynnik kompresji (możliwa bomba ZIP)",
+    "massNotMerged": "DataLake nie scalony",
+    "massSkipped": "DataLake już obecny: {{names}}",
+    "massFailed": "DataLake nie przywrócony: {{message}}",
+    "dataLakePresent": "To dossier ma już DataLake",
+    "referentialArchive": "Archiwum współdzielonego DataLake'a („{{name}}”): zaimportuj je z okna Współdzielone DataLake'i na stronie głównej.",
+    "referentialsMissing_one": "Brak współdzielonego DataLake'a w tej przeglądarce: {{names}}. Jego kopie są zachowane; zaimportuj jego archiwum z okna Współdzielone DataLake'i.",
+    "referentialsMissing_few": "Brak współdzielonych DataLake'ów w tej przeglądarce: {{names}}. Ich kopie są zachowane; zaimportuj ich archiwa z okna Współdzielone DataLake'i.",
+    "referentialsMissing_many": "Brak współdzielonych DataLake'ów w tej przeglądarce: {{names}}. Ich kopie są zachowane; zaimportuj ich archiwa z okna Współdzielone DataLake'i.",
+    "referentialsMissing_other": "Brak współdzielonych DataLake'ów w tej przeglądarce: {{names}}. Ich kopie są zachowane; zaimportuj ich archiwa z okna Współdzielone DataLake'i."
   },
   "json": {
     "unrecognized": "Nierozpoznany format JSON. Obsługiwane formaty: {{formats}}"

@@ -241,7 +241,14 @@
     "assetMissing": "Bijlage niet gevonden in het archief: {{name}}",
     "assetTooLarge": "Bijlage overgeslagen (te groot, max. {{max}} MB): {{name}}",
     "totalTooLarge": "Totale uitgepakte grootte te groot. Max.: {{max}} GB",
-    "suspiciousRatio": "Verdachte compressieverhouding (mogelijke ZIP-bom)"
+    "suspiciousRatio": "Verdachte compressieverhouding (mogelijke ZIP-bom)",
+    "massNotMerged": "DataLake niet samengevoegd",
+    "massSkipped": "DataLake al aanwezig: {{names}}",
+    "massFailed": "DataLake niet hersteld: {{message}}",
+    "dataLakePresent": "Dit dossier heeft al een DataLake",
+    "referentialArchive": "Archief van een gedeelde DataLake (“{{name}}”): importeer het vanuit het venster Gedeelde DataLakes van de startpagina.",
+    "referentialsMissing_one": "Gedeelde DataLake ontbreekt in deze browser: {{names}}. Zijn kopieën blijven bewaard; importeer zijn archief vanuit het venster Gedeelde DataLakes.",
+    "referentialsMissing_other": "Gedeelde DataLakes ontbreken in deze browser: {{names}}. Hun kopieën blijven bewaard; importeer hun archieven vanuit het venster Gedeelde DataLakes."
   },
   "json": {
     "unrecognized": "JSON-formaat niet herkend. Ondersteunde formaten: {{formats}}"

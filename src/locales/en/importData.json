@@ -241,7 +241,14 @@
     "assetMissing": "Attachment not found in the archive: {{name}}",
     "assetTooLarge": "Attachment skipped (too large, max {{max}} MB): {{name}}",
     "totalTooLarge": "Total uncompressed size too large. Max: {{max}} GB",
-    "suspiciousRatio": "Suspicious compression ratio (possible ZIP bomb)"
+    "suspiciousRatio": "Suspicious compression ratio (possible ZIP bomb)",
+    "massNotMerged": "DataLake not merged",
+    "massSkipped": "DataLake already present: {{names}}",
+    "massFailed": "DataLake not restored: {{message}}",
+    "dataLakePresent": "This dossier already has a DataLake",
+    "referentialArchive": "A shared DataLake's archive (“{{name}}”): import it from the Shared DataLakes window of the home page.",
+    "referentialsMissing_one": "Shared DataLake missing from this browser: {{names}}. Its copies are kept; import its archive from the Shared DataLakes window.",
+    "referentialsMissing_other": "Shared DataLakes missing from this browser: {{names}}. Their copies are kept; import their archives from the Shared DataLakes window."
   },
   "json": {
     "unrecognized": "Unrecognized JSON format. Supported formats: {{formats}}"

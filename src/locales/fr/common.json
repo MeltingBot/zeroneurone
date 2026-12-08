@@ -113,7 +113,17 @@
     "importFailed": "Erreur lors de l'import",
     "exportFailed": "Erreur lors de l'export",
     "persistFailed": "Certaines modifications n'ont pas pu être enregistrées sur cet appareil.",
-    "storageFull": "Le stockage est saturé : les modifications ne peuvent plus être enregistrées. Libérez de l'espace ou exportez votre enquête."
+    "storageFull": "Le stockage est saturé : les modifications ne peuvent plus être enregistrées. Libérez de l'espace ou exportez votre enquête.",
+    "storage": {
+      "BUSY": "Ce dossier est ouvert dans un autre onglet. Fermez-le là-bas pour l'ouvrir ici.",
+      "WRONG_KEY": "Clé de chiffrement refusée. Déverrouillez ZeroNeurone avec le bon mot de passe.",
+      "CORRUPT": "Données du dossier illisibles sur cet appareil. Restaurez une sauvegarde.",
+      "FORMAT": "Format du dossier non pris en charge par cette version. Mettez ZeroNeurone à jour.",
+      "CONFLICT": "Les données ont changé pendant l'opération. Réessayez.",
+      "CLOSED": "Le dossier a été fermé pendant l'opération. Rouvrez-le.",
+      "NO_BASE": "Ce dossier n'a pas encore de DataLake.",
+      "INTERNAL": "Erreur interne du stockage : {{message}}"
+    }
   },
   "confirm": {
     "delete": "Êtes-vous sûr de vouloir supprimer ?",

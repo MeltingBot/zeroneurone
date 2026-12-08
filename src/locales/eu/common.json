@@ -113,7 +113,17 @@
     "importFailed": "Errorea inportatzean",
     "exportFailed": "Errorea esportatzean",
     "persistFailed": "Aldaketa batzuk ezin izan dira gailu honetan gorde.",
-    "storageFull": "Biltegiratzea beteta dago: aldaketak ezin dira gehiago gorde. Egin lekua edo esportatu zure espedientea."
+    "storageFull": "Biltegiratzea beteta dago: aldaketak ezin dira gehiago gorde. Egin lekua edo esportatu zure espedientea.",
+    "storage": {
+      "BUSY": "Espediente hau beste fitxa batean irekita dago. Itxi han hemen irekitzeko.",
+      "WRONG_KEY": "Zifratze-gakoa baztertu da. Desblokeatu ZeroNeurone pasahitz zuzenarekin.",
+      "CORRUPT": "Espedientearen datuak ezin dira irakurri gailu honetan. Leheneratu babeskopia bat.",
+      "FORMAT": "Bertsio honek ez du espedientearen formatua onartzen. Eguneratu ZeroNeurone.",
+      "CONFLICT": "Datuak aldatu egin dira eragiketan zehar. Saiatu berriro.",
+      "CLOSED": "Espedientea itxi egin da eragiketan zehar. Ireki berriro.",
+      "NO_BASE": "Espediente honek ez du DataLake-rik oraindik.",
+      "INTERNAL": "Biltegiratzearen barne-errorea: {{message}}"
+    }
   },
   "confirm": {
     "delete": "Ziur zaude ezabatu nahi duzula?",

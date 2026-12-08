@@ -241,7 +241,14 @@
     "assetMissing": "File allegato non trovato nell'archivio: {{name}}",
     "assetTooLarge": "File allegato ignorato (troppo grande, max {{max}} MB): {{name}}",
     "totalTooLarge": "Dimensione totale decompressa eccessiva. Max: {{max}} GB",
-    "suspiciousRatio": "Rapporto di compressione sospetto (possibile ZIP bomb)"
+    "suspiciousRatio": "Rapporto di compressione sospetto (possibile ZIP bomb)",
+    "massNotMerged": "DataLake non unito",
+    "massSkipped": "DataLake già presente: {{names}}",
+    "massFailed": "DataLake non ripristinato: {{message}}",
+    "dataLakePresent": "Questo dossier ha già un DataLake",
+    "referentialArchive": "Archivio di un DataLake condiviso («{{name}}»): importarlo dalla finestra DataLake condivisi della pagina iniziale.",
+    "referentialsMissing_one": "DataLake condiviso assente da questo browser: {{names}}. Le sue copie sono mantenute; importare il suo archivio dalla finestra DataLake condivisi.",
+    "referentialsMissing_other": "DataLake condivisi assenti da questo browser: {{names}}. Le loro copie sono mantenute; importare i loro archivi dalla finestra DataLake condivisi."
   },
   "json": {
     "unrecognized": "Formato JSON non riconosciuto. Formati supportati: {{formats}}"

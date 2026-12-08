@@ -241,7 +241,14 @@
     "assetMissing": "Erantsitako fitxategia ez da artxiboan aurkitu: {{name}}",
     "assetTooLarge": "Erantsitako fitxategia baztertua (handiegia, gehienez {{max}} MB): {{name}}",
     "totalTooLarge": "Deskonprimatutako tamaina osoa handiegia da. Gehienez: {{max}} GB",
-    "suspiciousRatio": "Konpresio-tasa susmagarria (ZIP bonba izan daiteke)"
+    "suspiciousRatio": "Konpresio-tasa susmagarria (ZIP bonba izan daiteke)",
+    "massNotMerged": "DataLakea ez da batu",
+    "massSkipped": "DataLakea badago jada: {{names}}",
+    "massFailed": "DataLakea ez da leheneratu: {{message}}",
+    "dataLakePresent": "Dosier honek badu DataLake bat",
+    "referentialArchive": "DataLake partekatu baten artxiboa («{{name}}»): inportatu hasierako orriko DataLake partekatuak leihotik.",
+    "referentialsMissing_one": "DataLake partekatua falta da nabigatzaile honetan: {{names}}. Bere kopiak gordetzen dira; inportatu bere artxiboa DataLake partekatuak leihotik.",
+    "referentialsMissing_other": "DataLake partekatuak falta dira nabigatzaile honetan: {{names}}. Beren kopiak gordetzen dira; inportatu beren artxiboak DataLake partekatuak leihotik."
   },
   "json": {
     "unrecognized": "JSON formatua ez da ezagutu. Onartutako formatuak: {{formats}}"

@@ -113,7 +113,17 @@
     "importFailed": "Fehler beim Import",
     "exportFailed": "Fehler beim Export",
     "persistFailed": "Einige Änderungen konnten auf diesem Gerät nicht gespeichert werden.",
-    "storageFull": "Der Speicher ist voll: Änderungen können nicht mehr gespeichert werden. Geben Sie Speicherplatz frei oder exportieren Sie Ihren Fall."
+    "storageFull": "Der Speicher ist voll: Änderungen können nicht mehr gespeichert werden. Geben Sie Speicherplatz frei oder exportieren Sie Ihren Fall.",
+    "storage": {
+      "BUSY": "Dieses Dossier ist in einem anderen Tab geöffnet. Schließen Sie es dort, um es hier zu öffnen.",
+      "WRONG_KEY": "Verschlüsselungsschlüssel abgelehnt. Entsperren Sie ZeroNeurone mit dem richtigen Passwort.",
+      "CORRUPT": "Die Daten des Dossiers sind auf diesem Gerät nicht lesbar. Stellen Sie eine Sicherung wieder her.",
+      "FORMAT": "Diese Version unterstützt das Format des Dossiers nicht. Aktualisieren Sie ZeroNeurone.",
+      "CONFLICT": "Die Daten haben sich während des Vorgangs geändert. Versuchen Sie es erneut.",
+      "CLOSED": "Das Dossier wurde während des Vorgangs geschlossen. Öffnen Sie es erneut.",
+      "NO_BASE": "Dieses Dossier hat noch keinen DataLake.",
+      "INTERNAL": "Interner Speicherfehler: {{message}}"
+    }
   },
   "confirm": {
     "delete": "Sind Sie sicher, dass Sie löschen möchten?",

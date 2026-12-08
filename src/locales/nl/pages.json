@@ -8,6 +8,7 @@
     "about": "Over",
     "documentation": "Documentatie",
     "storage": "Opslag",
+    "referentials": "Gedeelde DataLakes",
     "encryption": "Versleuteling",
     "darkMode": "Donkere modus",
     "lightMode": "Lichte modus",
@@ -28,6 +29,7 @@
       "modified": "Gewijzigd {{time}}",
       "elementCount": "{{count}} element(en)",
       "linkCount": "{{count}} verbinding(en)",
+      "dataLakeExact": "{{n}} element(en) in het DataLake",
       "rename": "Hernoemen",
       "exportZip": "ZIP exporteren",
       "delete": "Verwijderen",
@@ -113,7 +115,19 @@
       "syncing": "Synchroniseren",
       "files": "Bestanden",
       "elements": "Laden",
-      "elementsLinks": "{{elements}} elementen, {{links}} verbindingen"
+      "elementsLinks": "{{elements}} elementen, {{links}} verbindingen",
+      "steps": {
+        "closing": "Vorige sluiting",
+        "base": "Dossierdatabase",
+        "upgrade": "Formaatupgrade",
+        "adopt": "Kopie uit oude opslag",
+        "rows": "Rijen herschrijven",
+        "indexes": "Index {{done}} / {{total}}",
+        "ydoc": "Dossierdocument",
+        "server": "Wachten op server",
+        "migrate": "Elementen overnemen",
+        "pending": "Wachtende schrijfacties"
+      }
     },
     "toolbar": {
       "select": "Selectie",
@@ -195,7 +209,9 @@
       "selectLinkEnds": "Beide uiteinden selecteren",
       "selectAllLinks": "Alle verbindingen selecteren",
       "suggestLinks": "Verbindingen voorstellen",
-      "openDetail": "Details openen"
+      "openDetail": "Details openen",
+      "importedInZone": "Geïmporteerde gegevens in deze zone",
+      "locateInDataLake": "Tonen in het DataLake"
     },
     "linkSegmentHandle": "Slepen: verplaatsen · Dubbelklik: splitsen",
     "linkBendPoint": "Slepen: verplaatsen · Dubbelklik: verwijderen",
@@ -290,6 +306,26 @@
       "assetLargeToShare": "Groot bestand ({{size}}): synchronisatie kan traag zijn."
     },
     "notFound": "Dossier niet gevonden",
+    "recovery": {
+      "lakeUnreadable": "De gegevens van het DataLake zijn op dit apparaat niet leesbaar.",
+      "start": "DataLake proberen te herstellen",
+      "running": "Herstellen…",
+      "progress": "Herstellen… {{done}} / {{total}}",
+      "long": "Bij een groot DataLake kan dit enkele minuten duren.",
+      "nothing": "Er kon niets worden hersteld.",
+      "lake": "Herstelde DataLake-elementen: {{count}}",
+      "lakeOf": "Herstelde DataLake-elementen: {{count}} van {{known}}",
+      "lakeLinks": "Herstelde DataLake-koppelingen: {{count}}",
+      "unreadable": "Onleesbare rijen: {{count}}",
+      "renamed": "Rijen behouden onder een nieuwe identificatie: {{count}}",
+      "queries": "Herstelde opgeslagen zoekopdrachten: {{count}}",
+      "masksLost": "Verwijderde of vervangen rijen kunnen zijn teruggekomen.",
+      "journalLost": "De laatste schrijfacties zijn verloren.",
+      "keep": "Behouden",
+      "cancel": "Annuleren",
+      "empty": "Opnieuw beginnen met een lege database",
+      "emptyLoses": "De graaf komt terug uit het document van het dossier; het DataLake, opgeslagen zoekopdrachten en weergaven gaan verloren."
+    },
     "header": {
       "generateReport": "Synthese",
       "export": "Exporteren",
@@ -324,7 +360,9 @@
       "uncombine": "Niet meer combineren",
       "list": "Alle tabbladen",
       "scrollLeft": "Vorige tabbladen",
-      "scrollRight": "Volgende tabbladen"
+      "scrollRight": "Volgende tabbladen",
+      "dataLake": "DataLake",
+      "dataLakeOfDossier": "DataLake van het dossier"
     },
     "retentionExpiredBanner": "Bewaring verlopen sinds {{days}} dag(en)",
     "retentionDeleteConfirm": "Dit dossier wordt definitief verwijderd. Deze actie kan niet ongedaan worden gemaakt.",
@@ -340,6 +378,17 @@
     "closedBanner": "Afgesloten op {{date}} — alleen-lezen",
     "undecryptableUpdates": "Onleesbare wijzigingen: {{count}}. Ze blijven bewaard; zie Opslag > Onderhoud.",
     "popupBlocked": "Pop-up geblokkeerd door de browser",
+    "dataLakeLayout": "Indeling",
+    "dataLakeLayout_grid": "Raster",
+    "dataLakeLayout_geo": "Geografisch",
+    "dataLakeLayout_links": "Koppelingen",
+    "dataLakeLayout_linksHint": "De meest gekoppelde elementen in het midden, hun buren in ringen eromheen, door twee centra gedeelde elementen ertussen. Op verzoek berekend.",
+    "dataLakeLayout_islands": "Eilanden",
+    "linksLayoutComputing": "Indeling: {{percent}} %",
+    "linksLayoutCancel": "Annuleren",
+    "linksLayoutStale": "Indeling verouderd: het DataLake is gewijzigd",
+    "linksLayoutRecompute": "Opnieuw berekenen",
+    "linksLayoutFailed": "Indeling niet berekend: {{message}}",
     "readOnlyLinkBanner": "Alleen lezen",
     "legend": {
       "title": "Legenda",
@@ -366,6 +415,7 @@
     "elementsLocatedFiltered": "{{kept}} / {{count}} element(en) gelokaliseerd",
     "density": "Dichtheid",
     "densityHint": "Dichtheid in plaats van markeringen",
+    "densityDataLakeHint": "Heatmap van de DataLake-posities, in plaats van punten en cellen",
     "densityElements": "Elementen",
     "densityEvents": "Gebeurtenissen",
     "densityElementsHint": "Eén punt per getoond element",
@@ -373,6 +423,7 @@
     "densityPoints": "{{count}} dichtheidspunt(en)",
     "densityLow": "Laag",
     "densityHigh": "Hoog",
+    "densityRelative": "Relatief ten opzichte van de weergave: de dichtste cel telt {{formatted}} posities",
     "densityIntensity": "Intensiteit",
     "densityIntensityHint": "Verlagen als alles verzadigt, verhogen als alles bleek is",
     "densityPerElement": "Per element wegen",
@@ -424,7 +475,14 @@
     "exportError": "SVG-export mislukt",
     "zonePolygon": "Veelhoek",
     "zoneCircle": "Cirkel",
-    "zoneSquare": "Vierkant"
+    "zoneSquare": "Vierkant",
+    "dataLakeLocated": "{{formatted}} in het DataLake · {{carried}} in de graaf",
+    "selectionZoneDraw": "DataLake-rijen in een zone selecteren",
+    "selectionTool": "Selectie",
+    "selectionZoneCount": "In de zone: {{formatted}}",
+    "selectionZoneCounting": "Zone: tellen…",
+    "selectionZoneFailed": "Zone: tellen niet mogelijk",
+    "selectionZoneClose": "Zone sluiten"
   },
   "timeline": {
     "noTemporalData": "Geen temporele gegevens",
@@ -551,7 +609,32 @@
     "export": "Exporteren",
     "exportCsvShort": "CSV (deze tabel)",
     "exportXlsx": "XLSX-werkmap",
-    "exportOds": "ODS-werkmap"
+    "exportOds": "ODS-werkmap",
+    "dataLake": {
+      "total": "Geïmporteerde elementen: {{total}}",
+      "rowsRange": "rijen {{from}}–{{to}}",
+      "resultsRange": "resultaten {{from}}–{{to}}",
+      "searchPlaceholder": "Zoeken",
+      "add": "Aan graaf toevoegen ({{count}})",
+      "addLimit": "Hoogstens {{max}} elementen tegelijk",
+      "checkAll": "Alles aanvinken (maximaal {{max}})",
+      "carried": "In de graaf",
+      "open": "Openen",
+      "kind": "Type",
+      "geo": "Positie",
+      "reading": "Lezen…",
+      "empty": "Geen geïmporteerd element",
+      "readFailed": "Lezen mislukt: {{message}}",
+      "filtering": "Zoeken…",
+      "indexing": "Indexeren: {{fields}}…",
+      "scanned": "Gelezen: {{read}} / {{total}}",
+      "stop": "Stoppen",
+      "found": "Gevonden: {{found}}",
+      "kept": "de eerste {{kept}}",
+      "stopped": "gestopt",
+      "searchOff": "Niet beschikbaar met filters",
+      "filterOff": "Geen filter"
+    }
   },
   "report": {
     "title": "Rapport",
@@ -704,5 +787,33 @@
         "body": "U kent de basis. Wilt u het tutorialdossier verwijderen, of het behouden om verder te experimenteren?"
       }
     }
+  },
+  "dataLakeTimeline": {
+    "earlier": "Eerder",
+    "later": "Later",
+    "widen": "Periode verbreden",
+    "all": "Hele periode",
+    "failed": "Lezen mislukt: {{message}}",
+    "noDates": "Geen datums",
+    "elements": "Gedateerde elementen: {{formatted}}",
+    "links": "Gedateerde koppelingen: {{formatted}}",
+    "list": {
+      "elements": "Elementen",
+      "links": "Koppelingen"
+    },
+    "narrow": "{{formatted}}: verklein de periode (maximaal {{limit}})",
+    "carried": "in de graaf",
+    "dateWith": "Dateren met",
+    "date": "Dateren",
+    "dating": "Dateren: {{read}} / {{total}}",
+    "selectAll": "Alles aanvinken",
+    "add": "Aan graaf toevoegen ({{count}})",
+    "addLinksHint": "Voegt beide uiteinden van elke aangevinkte koppeling en hun koppelingen toe",
+    "addLimit": "Hoogstens {{max}} per toevoeging"
+  },
+  "dataLakeMenu": {
+    "open": "Openen",
+    "add": "Aan graaf toevoegen",
+    "onlyTag": "Alleen tag {{tag}}"
   }
 }

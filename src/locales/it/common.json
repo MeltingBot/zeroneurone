@@ -113,7 +113,17 @@
     "importFailed": "Errore durante l'importazione",
     "exportFailed": "Errore durante l'esportazione",
     "persistFailed": "Alcune modifiche non sono state salvate su questo dispositivo.",
-    "storageFull": "Spazio di archiviazione esaurito: le modifiche non possono più essere salvate. Liberare spazio o esportare il fascicolo."
+    "storageFull": "Spazio di archiviazione esaurito: le modifiche non possono più essere salvate. Liberare spazio o esportare il fascicolo.",
+    "storage": {
+      "BUSY": "Questo fascicolo è aperto in un'altra scheda. Chiuderlo lì per aprirlo qui.",
+      "WRONG_KEY": "Chiave di cifratura rifiutata. Sbloccare ZeroNeurone con la password corretta.",
+      "CORRUPT": "I dati del fascicolo non sono leggibili su questo dispositivo. Ripristinare un backup.",
+      "FORMAT": "Questa versione non supporta il formato del fascicolo. Aggiornare ZeroNeurone.",
+      "CONFLICT": "I dati sono cambiati durante l'operazione. Riprovare.",
+      "CLOSED": "Il fascicolo è stato chiuso durante l'operazione. Riaprirlo.",
+      "NO_BASE": "Questo fascicolo non ha ancora un DataLake.",
+      "INTERNAL": "Errore interno dell'archiviazione: {{message}}"
+    }
   },
   "confirm": {
     "delete": "Sei sicuro di voler eliminare?",

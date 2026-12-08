@@ -113,7 +113,17 @@
     "importFailed": "Error en la importació",
     "exportFailed": "Error en l'exportació",
     "persistFailed": "Alguns canvis no s'han pogut desar en aquest dispositiu.",
-    "storageFull": "L'emmagatzematge és ple: els canvis ja no es poden desar. Allibereu espai o exporteu el vostre expedient."
+    "storageFull": "L'emmagatzematge és ple: els canvis ja no es poden desar. Allibereu espai o exporteu el vostre expedient.",
+    "storage": {
+      "BUSY": "Aquest expedient és obert en una altra pestanya. Tanqueu-lo allà per obrir-lo aquí.",
+      "WRONG_KEY": "Clau de xifratge rebutjada. Desbloquegeu ZeroNeurone amb la contrasenya correcta.",
+      "CORRUPT": "Les dades de l'expedient no es poden llegir en aquest dispositiu. Restaureu una còpia de seguretat.",
+      "FORMAT": "Aquesta versió no admet el format de l'expedient. Actualitzeu ZeroNeurone.",
+      "CONFLICT": "Les dades han canviat durant l'operació. Torneu-ho a provar.",
+      "CLOSED": "L'expedient s'ha tancat durant l'operació. Torneu-lo a obrir.",
+      "NO_BASE": "Aquest expedient encara no té DataLake.",
+      "INTERNAL": "Error intern de l'emmagatzematge: {{message}}"
+    }
   },
   "confirm": {
     "delete": "Esteu segur que voleu eliminar?",

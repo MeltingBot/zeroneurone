@@ -241,7 +241,14 @@
     "assetMissing": "No s'ha trobat el fitxer adjunt a l'arxiu: {{name}}",
     "assetTooLarge": "Fitxer adjunt omès (massa gran, màx. {{max}} MB): {{name}}",
     "totalTooLarge": "Mida total descomprimida massa gran. Màx.: {{max}} GB",
-    "suspiciousRatio": "Taxa de compressió sospitosa (possible bomba ZIP)"
+    "suspiciousRatio": "Taxa de compressió sospitosa (possible bomba ZIP)",
+    "massNotMerged": "DataLake no fusionat",
+    "massSkipped": "DataLake ja present: {{names}}",
+    "massFailed": "DataLake no restaurat: {{message}}",
+    "dataLakePresent": "Aquest dossier ja té un DataLake",
+    "referentialArchive": "Arxiu d'un DataLake compartit («{{name}}»): importeu-lo des de la finestra DataLakes compartits de la pàgina d'inici.",
+    "referentialsMissing_one": "DataLake compartit absent d'aquest navegador: {{names}}. Se'n conserven les còpies; importeu-ne l'arxiu des de la finestra DataLakes compartits.",
+    "referentialsMissing_other": "DataLakes compartits absents d'aquest navegador: {{names}}. Se'n conserven les còpies; importeu-ne els arxius des de la finestra DataLakes compartits."
   },
   "json": {
     "unrecognized": "Format JSON no reconegut. Formats admesos: {{formats}}"
