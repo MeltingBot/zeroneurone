@@ -1,5 +1,45 @@
 # Changelog
 
+## 2.98.4
+
+### Collaboration
+
+- **Gros dossiers partagés** — un dossier trop gros pour un seul message
+  du relais part désormais en morceaux, avec accusés de réception, au lieu
+  d'être refusé (l'envoi échouait puis reprenait en boucle).
+- **Ordre des messages** — les messages reçus sont déchiffrés dans l'ordre
+  d'arrivée : un message court ne double plus un message long.
+- **Rejoindre un dossier** — l'ouverture attend tant que des données
+  arrivent, au lieu d'afficher un dossier vide. Si rien n'arrive d'un
+  collaborateur connecté qui utilise une version ancienne, un message lui
+  demande de mettre à jour son application.
+- **Mémoire** — moins de mémoire tenue après l'ouverture d'un dossier, et
+  plus de trace inutile à chaque déplacement d'un élément (l'ancien champ
+  `position` n'est plus écrit ; il reste lu pour les anciens dossiers).
+- **Fermeture** — fermer un dossier deux fois de suite (retour du
+  navigateur) ne produit plus d'erreur.
+
+### Canvas
+
+- **Lien choisi dans la liste d'une ligne fusionnée** — le choix pouvait
+  être remplacé, un instant après, par le premier lien de la ligne. Le lien
+  choisi reste sélectionné.
+- **Barre du canevas stable à la sélection** — pour certaines largeurs de
+  canevas (vers 710 à 800 px, panneau latéral ouvert), le compte de la
+  sélection faisait passer des boutons à la ligne : la barre prenait 28 px
+  et le canevas descendait d'autant. La barre et le canevas ne bougent
+  plus.
+- **Titre du dossier en cours de saisie** — à l'ouverture d'un dossier, le
+  canevas prenait le focus même à un champ de saisie, et le titre ouvert se
+  refermait. Il ne le prend plus.
+
+### Rétention
+
+- **Politique appliquée dès qu'elle change** — sur un dossier ouvert dont
+  la rétention est échue, une nouvelle politique (avertir, lecture seule,
+  supprimer, caviarder) ne s'appliquait qu'au jour suivant ; elle
+  s'applique tout de suite.
+
 ## 2.98.3
 
 ### Icônes de tag
