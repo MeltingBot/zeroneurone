@@ -1,3 +1,4 @@
+import { byId } from '../utils/byId';
 import Graph from 'graphology';
 import betweennessCentrality from 'graphology-metrics/centrality/betweenness';
 import type { Element, Link, ElementId, LinkId, Cluster, CentralityResult, EvaluationModel } from '../types';
@@ -61,7 +62,10 @@ class InsightsService {
   /**
    * Build the graph from elements and links
    */
-  buildGraph(elements: Element[], links: Link[]): void {
+  buildGraph(givenElements: Element[], givenLinks: Link[]): void {
+    // Nodes and edges in the order of their ids: the analyses do not depend on the order given
+    const elements = byId(givenElements);
+    const links = byId(givenLinks);
     this.elements = elements;
     this.links = links;
     this.graph = new Graph({ type: 'undirected', multi: true });

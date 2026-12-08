@@ -33,19 +33,26 @@ const Canvas = lazyWithRetry(() => import('../components/canvas').then(m => ({ d
 const TimelineView = lazyWithRetry(() => import('../components/timeline').then(m => ({ default: m.TimelineView })));
 const MapView = lazyWithRetry(() => import('../components/map').then(m => ({ default: m.MapView })));
 const MatrixView = lazyWithRetry(() => import('../components/matrix').then(m => ({ default: m.MatrixView })));
-import { db } from '../db/database';
+import { storage } from '../db/storage';
+import { withExistingDossierBase } from '../db/storageSelect';
+import { IMPORTED_ELEMENTS, IMPORTED_LINKS } from '../db/importedData';
 import { DossierTitle } from '../components/common/DossierTitle';
 import { useDossierStore, useUIStore, useViewStore, useSyncStore, useSelectionStore, useInsightsStore, useTabStore, toast } from '../stores';
 import { TabBar } from '../components/canvas/TabBar';
 import { searchService } from '../services/searchService';
 import { syncService } from '../services/syncService';
 import { fileService } from '../services/fileService';
-import type { DisplayMode } from '../types';
+import type { DisplayMode, DossierId } from '../types';
 import { useEvaluationModel } from '../hooks/useEvaluationModel';
 import { usePlugins } from '../plugins/usePlugins';
 import { getPlugins } from '../plugins/pluginRegistry';
 import { useShallow } from 'zustand/react/shallow';
+import { DossierRecovery } from '../components/common/DossierRecovery';
 import { useThemeToggle } from '../components/common/useThemeToggle';
+import { reconcileCopies } from '../services/referentialCopies';
+import { findDrifts, ignoreDrifts, realign, type CopyDrift, type DriftReport } from '../services/referentialAlign';
+import { ReferentialAlignModal } from '../components/modals/ReferentialAlignModal';
+import { useToastStore } from '../stores/toastStore';
 
 const viewOptions: { mode: DisplayMode; icon: typeof LayoutGrid; labelKey: string; shortcut: string }[] = [
   { mode: 'canvas', icon: LayoutGrid, labelKey: 'canvas', shortcut: '1' },
@@ -80,9 +87,11 @@ export function DossierPage() {
     loadingDetail,
     loadingProgress,
     error,
+    errorCode,
+    recoveryAfter,
     loadDossier,
     unloadDossier,
-  } = useDossierStore(useShallow((s) => ({ currentDossier: s.currentDossier, elements: s.elements, links: s.links, assets: s.assets, comments: s.comments, isLoading: s.isLoading, loadingPhase: s.loadingPhase, loadingDetail: s.loadingDetail, loadingProgress: s.loadingProgress, error: s.error, loadDossier: s.loadDossier, unloadDossier: s.unloadDossier })));
+  } = useDossierStore(useShallow((s) => ({ currentDossier: s.currentDossier, elements: s.elements, links: s.links, assets: s.assets, comments: s.comments, isLoading: s.isLoading, loadingPhase: s.loadingPhase, loadingDetail: s.loadingDetail, loadingProgress: s.loadingProgress, error: s.error, errorCode: s.errorCode, recoveryAfter: s.recoveryAfter, loadDossier: s.loadDossier, unloadDossier: s.unloadDossier })));
 
   const { searchOpen, toggleSearch, closeSearch, resetDossierState: resetUIState, showToast, panelSide } = useUIStore(useShallow((s) => ({ searchOpen: s.searchOpen, toggleSearch: s.toggleSearch, closeSearch: s.closeSearch, resetDossierState: s.resetDossierState, showToast: s.showToast, panelSide: s.panelSide })));
   const { Icon: ThemeIcon, labelKey: themeLabelKey, toggle: toggleThemeMode } = useThemeToggle();
@@ -139,6 +148,7 @@ export function DossierPage() {
   const [jsonMappingOpen, setJsonMappingOpen] = useState(false);
   const [jsonMappingInitial, setJsonMappingInitial] = useState<string | undefined>(undefined);
   const [jsonMappingName, setJsonMappingName] = useState<string | undefined>(undefined);
+  const [jsonMappingFile, setJsonMappingFile] = useState<File | undefined>(undefined);
 
   // A dossier created on the home page for an import that is given up
   // (mapping closed, placement cancelled) is deleted while still empty
@@ -148,8 +158,14 @@ export function DossierPage() {
     if (!provisional || provisional !== id || ui.importPlacementMode) return;
     ui.setProvisionalDossierId(null);
     const inStore = useDossierStore.getState().elements.length;
-    const inDb = await db.elements.where('dossierId').equals(provisional).count();
+    const inDb = await storage().dossier(provisional).elements.count();
     if (inStore > 0 || inDb > 0) return;
+    // Data imported in bulk lives outside the working graph: not empty either
+    const inMass = await withExistingDossierBase(provisional, async (base) => {
+      const c = (await base.stats()).collections;
+      return (c[IMPORTED_ELEMENTS]?.docs ?? 0) + (c[IMPORTED_LINKS]?.docs ?? 0);
+    }).catch(() => null);
+    if (inMass !== 0 && inMass !== null) return;
     await deleteDossier(provisional).catch(() => { /* best-effort */ });
     navigate('/');
   }, [id, deleteDossier, navigate]);
@@ -225,7 +241,8 @@ export function DossierPage() {
       if (!hadViewport) {
         requestFitView();
       }
-      loadTabs(id);
+      // A base that cannot be read fails the tabs too: loadDossier says why
+      loadTabs(id).catch((err) => console.warn('[ZN] Tabs not loaded', id, err));
     }
     return () => {
       // Save viewport before unloading
@@ -270,6 +287,46 @@ export function DossierPage() {
       if (!writable) toast.warning(t('dossier.opfsUnavailable'), 8000);
     });
   }, [id, isLoading, elements, t]);
+
+  // The copies of referentials' rows in the graph and their registry entries brought in line, once per
+  // opening, after the first render (docs/datalake-commun-v1.md §3.2): nothing waits on it
+  // Then its copies checked against their referentials' rows (§7): those that differ signalled, listed on demand
+  const copiesReconciledRef = useRef<string | null>(null);
+  const [drifts, setDrifts] = useState<DriftReport | null>(null);
+  const [driftsOpen, setDriftsOpen] = useState(false);
+  const driftsToastRef = useRef<string | null>(null);
+  // The signal goes with the dossier it was given for
+  useEffect(() => () => {
+    if (driftsToastRef.current) useToastStore.getState().removeToast(driftsToastRef.current);
+    driftsToastRef.current = null;
+  }, [id]);
+  useEffect(() => {
+    if (!id || isLoading || currentDossier?.id !== id || copiesReconciledRef.current === id) return;
+    copiesReconciledRef.current = id;
+    setDrifts(null);
+    setDriftsOpen(false);
+    const still = () => useDossierStore.getState().currentDossier?.id === id;
+    reconcileCopies(id, useDossierStore.getState().elements)
+      .then(() => (still() ? findDrifts(id, useDossierStore.getState().elements) : null))
+      .then((report) => {
+        if (!report || !still() || report.drifts.length === 0) return;
+        setDrifts(report);
+        const tm = i18n.getFixedT(null, 'modals');
+        driftsToastRef.current = useToastStore.getState().addToast('info', tm('referentialAlign.toast', { count: report.drifts.length }), 0, {
+          label: tm('referentialAlign.toastAction'),
+          run: () => setDriftsOpen(true),
+        });
+      })
+      .catch((err) => console.warn('[ZN] Referential copies not checked', err));
+  }, [id, isLoading, currentDossier?.id, i18n]);
+
+  /** The copies acted on gone from the list; the list closed once empty. */
+  const settleDrifts = (done: readonly CopyDrift[]) => {
+    const gone = new Set(done);
+    const left = (drifts?.drifts ?? []).filter((d) => !gone.has(d));
+    setDrifts(drifts ? { ...drifts, drifts: left } : null);
+    if (left.length === 0) setDriftsOpen(false);
+  };
 
   // Retention expiration check
   const retentionExpiredDays = useRetentionExpiredDays(currentDossier);
@@ -435,12 +492,18 @@ export function DossierPage() {
   }
 
   if (error || !currentDossier) {
+    const reopen = () => {
+      if (!id) return;
+      void loadDossier(id);
+      loadTabs(id).catch((err) => console.warn('[ZN] Tabs not loaded', id, err));
+    };
     return (
       <Layout>
         <div className="h-full flex flex-col items-center justify-center gap-4">
           <span className="text-sm text-error">
             {error || t('dossier.notFound')}
           </span>
+          {errorCode === 'CORRUPT' && id && <DossierRecovery key={id} dossierId={id as DossierId} after={recoveryAfter} onKept={reopen} onBack={recoveryAfter ? reopen : undefined} />}
           <button
             onClick={handleGoHome}
             className="text-sm text-accent hover:underline"
@@ -819,6 +882,22 @@ export function DossierPage() {
 
       <SearchModal isOpen={searchOpen} onClose={closeSearch} />
 
+      {drifts && id ? (
+        <ReferentialAlignModal
+          isOpen={driftsOpen}
+          report={drifts}
+          onRealign={async (chosen) => {
+            await realign(id, chosen);
+            settleDrifts(chosen);
+          }}
+          onIgnore={async (chosen) => {
+            await ignoreDrifts(id, chosen);
+            settleDrifts(chosen);
+          }}
+          onClose={() => setDriftsOpen(false)}
+        />
+      ) : null}
+
       <ExportModal
         isOpen={exportOpen}
         onClose={() => setExportOpen(false)}
@@ -831,6 +910,7 @@ export function DossierPage() {
         initialFile={pendingImportFile}
         onOpenJsonMapping={(initial) => {
           setJsonMappingInitial(initial?.content);
+          setJsonMappingFile(initial?.file);
           setJsonMappingName(initial?.name);
           setJsonMappingOpen(true);
         }}
@@ -838,12 +918,15 @@ export function DossierPage() {
       <JsonMappingImportModal
         isOpen={jsonMappingOpen || mappingRequested}
         onClose={() => {
-          setJsonMappingOpen(false); setJsonMappingInitial(undefined); setJsonMappingName(undefined);
+          setJsonMappingOpen(false); setJsonMappingInitial(undefined); setJsonMappingFile(undefined); setJsonMappingName(undefined);
           useUIStore.getState().setPendingJsonMapping(null);
           discardIfProvisional();
         }}
         initialJson={jsonMappingInitial}
         initialName={jsonMappingName}
+        // Read once: the text of the file is let go (the form keeps the records read from it)
+        initialFile={jsonMappingFile}
+        onInitialTaken={() => { setJsonMappingInitial(undefined); setJsonMappingFile(undefined); }}
       />
 
       <SynthesisModal

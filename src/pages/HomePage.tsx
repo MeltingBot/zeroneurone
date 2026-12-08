@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, FolderOpen, Download, Tags, Home, Info, HardDrive, BookOpen, Search, X, ChevronDown, Lock, Archive, GraduationCap, Check } from 'lucide-react';
+import { Plus, FolderOpen, Download, Tags, Home, Info, HardDrive, BookOpen, Search, X, ChevronDown, Lock, Archive, GraduationCap, Check, Library } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Layout, Button, EmptyState, LanguageSwitcher, DropdownPortal } from '../components/common';
 import { DossierCard, LandingSection } from '../components/home';
@@ -12,13 +12,18 @@ import {
   TagSetManagerModal,
   AboutModal,
   StorageModal,
+  StorageMoveModal,
   LocalStorageDisclaimerModal,
   hasAcknowledgedLocalStorage,
   DossierTagsModal,
   EncryptionModal,
+  ReferentialsModal,
 } from '../components/modals';
 import { useEncryptionStore } from '../stores/encryptionStore';
-import { useDossierStore, useViewStore, useTutorialStore, toast } from '../stores';
+import { EncryptionUnfinishedNotice } from '../components/modals/EncryptionUnfinishedNotice';
+import { useDossierStore, useViewStore, useTutorialStore, useSyncStore, toast } from '../stores';
+import { syncService } from '../services/syncService';
+import { storageErrorText } from '../utils/storageErrorText';
 import { dossierRepository } from '../db/repositories';
 import { usePlugins } from '../plugins/usePlugins';
 import { importService } from '../services/importService';
@@ -26,6 +31,9 @@ import { buildSampleZipFile } from '../components/onboarding/sampleDossier';
 import { WriteLockBanner } from '../components/common/WriteLockBanner';
 import { useShallow } from 'zustand/react/shallow';
 import { useThemeToggle } from '../components/common/useThemeToggle';
+import { useDossierMass } from '../hooks/useDossierMass';
+import { exportDossierZip, exportReady, type DeleteExportState } from '../services/dossierZipExport';
+import { DeleteExportChoice } from '../components/home/DeleteExportChoice';
 
 type ViewMode = 'landing' | 'list';
 type SortMode = 'updated' | 'created' | 'name';
@@ -35,7 +43,7 @@ type SortMode = 'updated' | 'created' | 'name';
 const EXAMPLE_ID_KEY = 'zeroneurone:onboarding-example-id';
 
 export function HomePage() {
-  const { t } = useTranslation('pages');
+  const { t, i18n } = useTranslation('pages');
   const navigate = useNavigate();
   const {
     dossiers,
@@ -58,6 +66,7 @@ export function HomePage() {
   const [isTagSetModalOpen, setIsTagSetModalOpen] = useState(false);
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
   const [isStorageModalOpen, setIsStorageModalOpen] = useState(false);
+  const [isReferentialsModalOpen, setIsReferentialsModalOpen] = useState(false);
   const [isEncryptionModalOpen, setIsEncryptionModalOpen] = useState(false);
   const { isEnabled: isEncryptionEnabled } = useEncryptionStore(useShallow((s) => ({ isEnabled: s.isEnabled })));
   const [isDisclaimerModalOpen, setIsDisclaimerModalOpen] = useState(false);
@@ -75,6 +84,13 @@ export function HomePage() {
   const tagFilterButtonRef = useRef<HTMLButtonElement>(null);
   const closeTagFilter = useCallback(() => setIsTagFilterOpen(false), []);
   const [showArchived, setShowArchived] = useState(false);
+
+  // Back from a dossier by the browser's history, not its Home button: its connection is still open, and
+  // its storage with it, which keeps the dossier from every other tab. Closed as the Home button does; a
+  // shared session is left to its own leave warning.
+  useEffect(() => {
+    if (syncService.getDossierId() !== null && useSyncStore.getState().mode !== 'shared') void syncService.close();
+  }, []);
 
   // Load all tags used across dossiers
   useEffect(() => {
@@ -177,10 +193,25 @@ export function HomePage() {
     navigate(`/dossier/${dossier.id}`);
   };
 
+  // The DataLake of the dossier about to be deleted (null: none)
+  const deleteMass = useDossierMass(deleteTarget ?? undefined);
+  // How the export offered first is written: encrypted by default when ZN's own storage is
+  const [deleteExport, setDeleteExport] = useState<DeleteExportState>({ encrypted: false, password: '', confirm: '' });
+  const openDelete = useCallback((id: string) => {
+    setDeleteExport({ encrypted: isEncryptionEnabled, password: '', confirm: '' });
+    setDeleteTarget(id);
+  }, [isEncryptionEnabled]);
+
   const handleDelete = async () => {
     if (deleteTarget) {
-      const receipt = await deleteDossier(deleteTarget);
-      if (!receipt.ok) toast.warning(t('modals:confirmDelete.purgeIncomplete'), 8000);
+      try {
+        const receipt = await deleteDossier(deleteTarget);
+        if (!receipt.ok) toast.warning(t('modals:confirmDelete.purgeIncomplete'), 8000);
+      } catch (err) {
+        // Open in another tab (its storage held there): refused before anything was deleted
+        console.error('[HomePage] Delete:', err);
+        toast.error(storageErrorText(err), 8000);
+      }
     }
   };
 
@@ -366,6 +397,15 @@ export function HomePage() {
             <Button
               variant="ghost"
               size="sm"
+              onClick={() => setIsReferentialsModalOpen(true)}
+              title={t('home.referentials')}
+              data-testid="referentials-button"
+            >
+              <Library size={16} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => setIsStorageModalOpen(true)}
               title={t('home.storage')}
             >
@@ -396,6 +436,7 @@ export function HomePage() {
         <LandingSection
           onNewDossier={handleOpenCreateModal}
           onImport={() => setIsImportModalOpen(true)}
+          onReferentials={() => setIsReferentialsModalOpen(true)}
           onAbout={() => setIsAboutModalOpen(true)}
           onStorage={() => setIsStorageModalOpen(true)}
           onEncryption={() => setIsEncryptionModalOpen(true)}
@@ -584,7 +625,7 @@ export function HomePage() {
                     <DossierCard
                       key={dossier.id}
                       dossier={dossier}
-                      onDelete={setDeleteTarget}
+                      onDelete={openDelete}
                       onRename={setRenameTarget}
                       onToggleFavorite={handleToggleFavorite}
                       onEditTags={setTagsTarget}
@@ -613,6 +654,31 @@ export function HomePage() {
         onConfirm={handleDelete}
         title={t('modals:confirmDelete.deleteDossier')}
         message={t('modals:confirmDelete.deleteDossierMessage', { name: targetDossier?.name })}
+        // A DataLake: what would be lost, and its export first (the only way back)
+        detail={deleteMass ? (
+          <DeleteExportChoice
+            lost={t('modals:confirmDelete.deleteDossierMass', {
+              elements: deleteMass.elements.toLocaleString(i18n.language),
+              links: deleteMass.links.toLocaleString(i18n.language),
+            })}
+            value={deleteExport}
+            onChange={setDeleteExport}
+          />
+        ) : undefined}
+        secondary={deleteMass && targetDossier ? {
+          label: t('modals:confirmDelete.exportFirst'),
+          testId: 'confirm-delete-export',
+          disabled: !exportReady(deleteExport),
+          onClick: async () => {
+            try {
+              await exportDossierZip(targetDossier, deleteExport.encrypted ? deleteExport.password : undefined);
+              toast.success(t('home.card.exportSuccess'));
+            } catch (error) {
+              console.error('[HomePage] Export before delete:', error);
+              toast.error(t('home.card.exportError'));
+            }
+          },
+        } : undefined}
       />
 
       <RenameModal
@@ -646,10 +712,21 @@ export function HomePage() {
         onClose={() => setIsAboutModalOpen(false)}
       />
 
+      {/* Dossiers of an installation from before: moved to the new storage only with the user's agreement */}
+      <StorageMoveModal />
+
+      {/* Encryption stopped before every dossier was encrypted (storage full) */}
+      <EncryptionUnfinishedNotice onOpen={() => setIsEncryptionModalOpen(true)} recheck={isEncryptionModalOpen} />
+
       <StorageModal
         isOpen={isStorageModalOpen}
         onClose={() => setIsStorageModalOpen(false)}
         onDataChanged={loadDossiers}
+      />
+
+      <ReferentialsModal
+        isOpen={isReferentialsModalOpen}
+        onClose={() => setIsReferentialsModalOpen(false)}
       />
 
       <EncryptionModal

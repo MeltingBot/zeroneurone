@@ -1,0 +1,100 @@
+import { useEffect, useState } from 'react';
+import { onReferentialLeader, withLakeBase, withReferentialBase } from '../db/storageSelect';
+import { forgetIdSets } from '../services/dataLakeIdSet';
+import { lakeKey } from '../utils/dataLakeTarget';
+import { massSize } from '../services/massView';
+import { massQueryChanged } from '../services/massQuery';
+
+export type MassSize = { elements: number; links: number; geo: number };
+
+/** Mass size per dossier, read once per session (null: the dossier has none). */
+const known = new Map<string, Promise<MassSize | null>>();
+/** Views of a dossier's mass, to read it again when it changes. */
+const listeners = new Map<string, Set<() => void>>();
+
+/** Forgets what was read for a dossier (a mass just loaded or restored). */
+export function forgetDossierMass(dossierId: string): void {
+  known.delete(dossierId);
+}
+
+/** A mass just written into a dossier: what was read is forgotten, and its views read it again. */
+export function dossierMassChanged(dossierId: string): void {
+  forgetDossierMass(dossierId);
+  massQueryChanged(dossierId);
+  for (const listener of listeners.get(dossierId) ?? []) listener();
+}
+
+// A referential whose leading tab changed (docs/datalake-commun-v1.md §5.1): its id sets are gone with the
+// old leader's worker; they are made again, and its views read it again
+onReferentialLeader((id) => {
+  // Its views read it again once the old sets are forgotten (not with them)
+  void withReferentialBase(id, async (base) => forgetIdSets(base))
+    .catch(() => {})
+    .then(() => dossierMassChanged(lakeKey('', { kind: 'referential', id })));
+});
+
+/** Views of a dossier's rows, to read them again once corrected */
+const editListeners = new Map<string, Set<() => void>>();
+
+/**
+ * Rows of a dossier's mass corrected in place (dataLakeEdit.ts): its size is
+ * unchanged, so it is not read again (its views stay mounted); the query
+ * planned again, the rows' views told.
+ */
+export function dossierMassEdited(dossierId: string): void {
+  massQueryChanged(dossierId);
+  for (const listener of editListeners.get(dossierId) ?? []) listener();
+}
+
+/** Calls `listener` after each correction of the dossier's rows (dossierMassEdited); the returned function stops. */
+export function onDossierMassEdited(dossierId: string, listener: () => void): () => void {
+  let views = editListeners.get(dossierId);
+  if (!views) editListeners.set(dossierId, (views = new Set()));
+  views.add(listener);
+  return () => {
+    views.delete(listener);
+    if (views.size === 0) editListeners.delete(dossierId);
+  };
+}
+
+/** Calls `listener` after each change of the dossier's mass (dossierMassChanged); the returned function stops. */
+export function onDossierMassChanged(dossierId: string, listener: () => void): () => void {
+  let views = listeners.get(dossierId);
+  if (!views) listeners.set(dossierId, (views = new Set()));
+  views.add(listener);
+  return () => {
+    views.delete(listener);
+    if (views.size === 0) listeners.delete(dossierId);
+  };
+}
+
+/**
+ * The size of the dossier's imported mass (importedData.ts): null when it has
+ * none (or an empty one), undefined while it is being read; read once per
+ * dossier, and again after dossierMassChanged.
+ */
+export function useDossierMass(dossierId: string | undefined): MassSize | null | undefined {
+  const [found, setFound] = useState<{ dossierId: string; version: number; size: MassSize | null } | null>(null);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    if (!dossierId) return;
+    return onDossierMassChanged(dossierId, () => setVersion((v) => v + 1));
+  }, [dossierId]);
+  useEffect(() => {
+    if (!dossierId) return;
+    let cancelled = false;
+    let pending = known.get(dossierId);
+    if (pending === undefined) {
+      pending = withLakeBase(dossierId, (base) => massSize(base)).catch(() => null);
+      known.set(dossierId, pending);
+    }
+    void pending.then((size) => {
+      if (!cancelled) setFound({ dossierId, version, size });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [dossierId, version]);
+  // A size read before the last change is not known any more (an import just written: not « no mass »)
+  return found !== null && found.dossierId === dossierId && found.version === version ? found.size : undefined;
+}

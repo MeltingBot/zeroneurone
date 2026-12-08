@@ -1,7 +1,8 @@
 import { useState, useCallback, useEffect, useRef, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X, AlertCircle } from 'lucide-react';
+import { X, AlertCircle, Loader2 } from 'lucide-react';
 import { importService } from '../../services/importService';
+import { withImportProgress } from '../../services/importProgress';
 import type { ZipTabsOverview } from '../../services/zipTabSelection';
 import { exportService } from '../../services/exportService';
 import { anbBoundingBox, isANBFormat } from '../../services/importANB';
@@ -11,18 +12,26 @@ import { useSpreadsheetToCsv } from '../../hooks/useSpreadsheetToCsv';
 import { FECOptionsPanel } from './FECOptionsPanel';
 import { GeoJSONOptionsPanel } from './GeoJSONOptionsPanel';
 import { ImportDropZone, ImportMappingEntry, CsvTemplateCard } from './ImportSections';
+import { ImportProgressLine } from './ImportProgressLine';
 import { startMermaidPlacement } from '../../services/mermaidPlacement';
 import { startDotPlacement } from '../../services/dotPlacement';
-import { useDossierStore, useUIStore } from '../../stores';
+import { useDossierStore, useUIStore, useTabStore, toast } from '../../stores';
 import { DialogFrame } from '../common/DialogFrame';
-import { splitCSVRecords, isNativeCSV } from '../../utils/csv';
+import { splitCSVRecords, isNativeCSV, isNativeCSVHeader } from '../../utils/csv';
+import { isMassGeoJSON } from '../../services/geoJSONRecords';
+import { isParquetName } from '../../services/parquetTable';
+import { DOSSIER_LAKE } from '../../utils/dataLakeTarget';
+
+/** Bytes read from the start of a CSV to decide on its header line. */
+const HEADER_BYTES = 64 * 1024;
 
 interface ImportIntoCurrentModalProps {
   isOpen: boolean;
   onClose: () => void;
   /** Open the column mapping modal (closes this one first), with a CSV
    *  file the native import does not understand */
-  onOpenJsonMapping?: (initial?: { content: string; name: string }) => void;
+  /** The field mapping, opened on a text, or on a file read there (a big CSV is never read here as one text) */
+  onOpenJsonMapping?: (initial?: { content?: string; file?: File; name: string }) => void;
   /** File chosen elsewhere (home page): processed as soon as the modal opens. */
   initialFile?: File | null;
 }
@@ -117,6 +126,11 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
   const { t, i18n } = useTranslation('modals');
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The file being processed: Cancel drops its reading (nothing is written
+  // before placement), or stops the DataLake being loaded, which leaves none
+  const runRef = useRef<AbortController | null>(null);
+  const [loadingDataLake, setLoadingDataLake] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
   const {
     pendingFEC, setPendingFEC, fecOptions, setFecOptions,
     pendingGeoJSON, setPendingGeoJSON,
@@ -146,9 +160,13 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
 
     setIsProcessing(true);
     setError(null);
+    const run = new AbortController();
+    runRef.current = run;
+    const stopped = () => run.signal.aborted;
 
     // A workbook (XLSX, ODS) is imported as the CSV of the sheet chosen
     const converted = await toCsv(chosen);
+    if (stopped()) return;
     if (!('file' in converted)) {
       if ('error' in converted) setError(converted.error);
       setIsProcessing(false);
@@ -162,6 +180,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
       if (file.name.toLowerCase().endsWith('.anb')) {
         const buffer = await file.arrayBuffer();
         const boundingBox = isANBFormat(buffer) ? await anbBoundingBox(buffer) : null;
+        if (stopped()) return;
         if (!boundingBox) {
           setError(t('import.unknownFormat'));
           setIsProcessing(false);
@@ -176,6 +195,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
       // DOT (Graphviz) → built in memory, then placement mode
       if (/\.(dot|gv)$/i.test(file.name)) {
         const content = await importService.readFileAsText(file);
+        if (stopped()) return;
         const res = startDotPlacement(content, dossierId);
         if (res.ok) onClose();
         else setError(res.error);
@@ -185,6 +205,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
       // Mermaid (.mmd / .mermaid, or Markdown with a ```mermaid block) → built in memory, then placement mode
       if (/\.(mmd|mermaid|md|markdown)$/i.test(file.name)) {
         const content = await importService.readFileAsText(file);
+        if (stopped()) return;
         const res = startMermaidPlacement(content, dossierId);
         if (res.ok) onClose();
         else setError(res.error);
@@ -192,8 +213,32 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
       }
 
       if (file.name.toLowerCase().endsWith('.zip')) {
+        // A DataLake on its own: into the dossier, no placement
+        const { openDataLakeFile, isDataLakeZip } = await import('../../services/dataLakeArchive');
+        const zip = await openDataLakeFile(file).catch(() => null);
+        if (stopped()) return;
+        if (zip && isDataLakeZip(zip)) {
+          const empty = { success: false, elementsImported: 0, linksImported: 0, assetsImported: 0, reportImported: false, errors: [], warnings: [] };
+          setLoadingDataLake(true);
+          const res = await withImportProgress(() => importService.importDataLakeZip(zip, file.size, dossierId, empty, run.signal))
+            .finally(() => setLoadingDataLake(false));
+          if (stopped()) {
+            toast.info(t('import.cancelled'));
+            return;
+          }
+          if (!res.success) {
+            setError(res.errors.join(' ; '));
+            return;
+          }
+          useTabStore.getState().setDataLake(DOSSIER_LAKE);
+          toast.success(t('importIntoCurrent.dataLakeDone'));
+          onClose();
+          return;
+        }
+
         // ZIP → parse for exact bounding box, then placement mode
         const parseResult = await importService.parseZipForPlacement(file);
+        if (stopped()) return;
 
         if (parseResult.success && parseResult.boundingBox.elementCount > 0 && parseResult.tabs && parseResult.tabs.tabs.length > 0) {
           setPendingZip({ file, overview: parseResult.tabs });
@@ -228,26 +273,40 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
         }
       }
 
-      // Non-ZIP formats → read content, estimate count, enter placement mode
-      let content: string;
-      if (file.name.endsWith('.ged') || file.name.endsWith('.gw')) {
-        // GEDCOM/GeneWeb are binary-ish — read as text for count estimation
-        content = await importService.readFileAsText(file);
-      } else {
-        content = await importService.readFileAsText(file);
-      }
-
       // CSV without the native columns (label, from/to, type), JSON of no
-      // known format → field mapping
-      const unmapped = /\.(csv|tsv)$/i.test(file.name) ? !isNativeCSV(content)
-        : /\.json$/i.test(file.name) && importService.isUnknownJson(content);
+      // known format → field mapping. A CSV is decided on its header, read
+      // alone; the mapping then reads the file itself, never as one text here.
+      const isCsv = /\.(csv|tsv)$/i.test(file.name);
+      // A Parquet file: always mapped, read by the mapping itself
+      if (isParquetName(file.name) && onOpenJsonMapping) {
+        setIsProcessing(false);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        onClose();
+        onOpenJsonMapping({ file, name: file.name });
+        return;
+      }
+      let read: string | null = null;
+      const readAll = async () => (read ??= await importService.readFileAsText(file));
+      let unmapped: boolean;
+      // A GeoJSON offered in mass (counted without parsing it): the mapping reads the file itself
+      const massGeo = !isCsv && /\.(geo)?json$/i.test(file.name) && isMassGeoJSON(await readAll());
+      if (massGeo) unmapped = true;
+      else if (isCsv) {
+        const byHeader = isNativeCSVHeader(await file.slice(0, HEADER_BYTES).text());
+        unmapped = byHeader === null ? !isNativeCSV(await readAll()) : !byHeader;
+      } else unmapped = /\.json$/i.test(file.name) && importService.isUnknownJson(await readAll());
+      if (stopped()) return;
       if (unmapped && onOpenJsonMapping) {
         setIsProcessing(false);
         if (fileInputRef.current) fileInputRef.current.value = '';
         onClose();
-        onOpenJsonMapping({ content, name: file.name });
+        onOpenJsonMapping(isCsv || massGeo ? { file, name: file.name } : { content: await readAll(), name: file.name });
         return;
       }
+
+      // Non-ZIP formats → read content, estimate count, enter placement mode
+      const content = await readAll();
+      if (stopped()) return;
 
       // FEC and GeoJSON with properties: options step before placement
       if (openOptionStep(file, content)) {
@@ -292,9 +351,14 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('import.unknownError'));
+      if (!stopped()) setError(err instanceof Error ? err.message : t('import.unknownError'));
     } finally {
-      setIsProcessing(false);
+      // A cancelled run has already given the modal back (it may be running another file)
+      if (runRef.current === run) {
+        runRef.current = null;
+        setIsProcessing(false);
+        setIsCancelling(false);
+      }
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
@@ -391,13 +455,30 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
     fileInputRef.current?.click();
   }, []);
 
+  // DataLake: waits for what was loaded to be removed; otherwise the reading is dropped at once
+  const handleCancel = useCallback(() => {
+    const run = runRef.current;
+    if (!run) return;
+    run.abort();
+    if (loadingDataLake) {
+      setIsCancelling(true);
+      return;
+    }
+    runRef.current = null;
+    setIsProcessing(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    toast.info(t('import.cancelled'));
+  }, [loadingDataLake, t]);
+
   const handleClose = useCallback(() => {
+    // While importing, only Cancel stops it
+    if (isProcessing) return;
     setError(null);
     setPendingFEC(null);
     setPendingGeoJSON(null);
     setPendingZip(null);
     onClose();
-  }, [onClose, setPendingFEC, setPendingGeoJSON]);
+  }, [isProcessing, onClose, setPendingFEC, setPendingGeoJSON]);
 
   const downloadCSVTemplate = useCallback(() => {
     const template = exportService.generateCSVTemplate();
@@ -406,6 +487,8 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
   }, [i18n.language]);
 
   const titleId = useId();
+  // Import started from the drop zone (not an option step, which has its own buttons)
+  const importRunning = isProcessing && !pendingFEC && !pendingGeoJSON && !pendingZip;
 
   if (!isOpen) return null;
 
@@ -423,8 +506,9 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
           </h2>
           <button
             onClick={handleClose}
+            disabled={isProcessing}
             aria-label={t('common:actions.close')}
-            className="p-1 text-text-tertiary hover:text-text-primary rounded"
+            className="p-1 text-text-tertiary hover:text-text-primary rounded disabled:opacity-40 disabled:pointer-events-none"
           >
             <X size={16} />
           </button>
@@ -439,7 +523,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
           <input
             ref={fileInputRef}
             type="file"
-            accept=".zip,.json,.csv,.xlsx,.xlsm,.ods,.osintracker,.graphml,.gexf,.gml,.dot,.gv,.xml,.drawio,.anx,.anb,.excalidraw,.ged,.gw,.geojson,.txt,.fec,.mmd,.mermaid,.md"
+            accept=".zip,.json,.csv,.parquet,.xlsx,.xlsm,.ods,.osintracker,.graphml,.gexf,.gml,.dot,.gv,.xml,.drawio,.anx,.anb,.excalidraw,.ged,.gw,.geojson,.txt,.fec,.mmd,.mermaid,.md"
             onChange={handleFileSelect}
             className="hidden"
           />
@@ -596,7 +680,24 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
           )}
 
           {/* Same zones as the import into a new dossier: file, mapping, CSV template */}
-          {!pendingFEC && !pendingGeoJSON && !pendingZip && (
+          {/* Import running: zone replaced by status and Cancel */}
+          {importRunning && (
+            <div className="w-full flex flex-col items-center gap-2 p-6 rounded border-2 border-dashed border-border-default bg-bg-secondary" data-testid="import-running">
+              <Loader2 size={24} className="animate-spin text-text-tertiary" />
+              <div className="text-sm font-medium text-text-primary">{t('import.importing')}</div>
+              <ImportProgressLine className="text-xs text-text-secondary" />
+              <div className="text-xs text-text-tertiary">{t('import.keepOpen')}</div>
+              <button
+                onClick={handleCancel}
+                disabled={isCancelling}
+                className="mt-1 px-3 py-1.5 text-sm font-medium rounded border border-border-default text-text-primary bg-bg-primary hover:bg-bg-tertiary disabled:opacity-50"
+              >
+                {isCancelling ? t('import.cancelling') : t('common:actions.cancel')}
+              </button>
+            </div>
+          )}
+
+          {!pendingFEC && !pendingGeoJSON && !pendingZip && !importRunning && (
             <>
               <ImportDropZone onClick={triggerFileSelect} busy={isProcessing} />
               {onOpenJsonMapping && <ImportMappingEntry onClick={() => { onClose(); onOpenJsonMapping(); }} />}

@@ -1,6 +1,6 @@
 import { diagramColumns, type DiagramTable } from './jsonDiagramLayout';
 import { describe, it, expect } from 'vitest';
-import { autoFieldMappings, collectFields, detectCrossReferences, findSharedIdHub, idKey, idValuesOf, nameStem, flattenRecord } from './jsonMapping';
+import { autoFieldMappings, collectFields, detectCrossReferences, findSharedIdHub, guessIdField, idKey, idValuesOf, nameStem, flattenRecord } from './jsonMapping';
 
 const personnes = [
   { id: 1, nom: 'Dupont', societe_id: 1 },
@@ -161,5 +161,35 @@ describe('diagramColumns', () => {
   it('survives self references and cycles', () => {
     const cols = diagramColumns([tbl('a', ['a', 'b']), tbl('b', ['a'])]);
     expect(cols.flat().map((t) => t.key).sort()).toEqual(['a', 'b']);
+  });
+});
+
+describe('guessIdField: a reference as the id', () => {
+  const rows = (f: (i: number) => Record<string, unknown>) => Array.from({ length: 30 }, (_, i) => f(i));
+  const fieldsOf = (records: Record<string, unknown>[]) => collectFields(records).filter((f) => f.kind === 'scalar');
+
+  it('takes a reference set and different on every record, mapped as the id', () => {
+    const records = rows((i) => ({ reference: `PA${1000 + i}`, commune: `Ville ${i}`, titre: 'x' }));
+    expect(guessIdField(records, fieldsOf(records))).toBe('reference');
+    expect(autoFieldMappings(records, fieldsOf(records), []).mapping.reference?.target).toBe('id');
+  });
+
+  it('never takes a field unique by chance whose name says nothing', () => {
+    const records = rows((i) => ({ commune: `Ville ${i}` }));
+    expect(guessIdField(records, fieldsOf(records))).toBeUndefined();
+  });
+
+  it('not a reference repeated or missing', () => {
+    const twice = rows((i) => ({ ref: `R${i % 10}` }));
+    const missing = rows((i) => (i === 3 ? { ref: '' } : { ref: `R${i}` }));
+    expect(guessIdField(twice, fieldsOf(twice))).toBeUndefined();
+    expect(guessIdField(missing, fieldsOf(missing))).toBeUndefined();
+    expect(autoFieldMappings(twice, fieldsOf(twice), []).mapping.ref?.target).toBe('property');
+  });
+
+  it('an "id" field first, as before', () => {
+    const records = rows((i) => ({ id: i, identifiant: `X${i}` }));
+    expect(guessIdField(records, fieldsOf(records))).toBe('id');
+    expect(autoFieldMappings(records, fieldsOf(records), []).mapping.identifiant?.target).not.toBe('id');
   });
 });

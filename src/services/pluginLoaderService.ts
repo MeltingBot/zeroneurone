@@ -232,20 +232,20 @@ async function downloadPlugin(file: string): Promise<PluginDownload> {
  * - Manifest v2, trusted: all permissions.
  * - Manifest v2, community: declared permissions or DEFAULT_COMMUNITY_PERMISSIONS.
  */
-function resolvePermissions(entry: PluginEntry, isV2: boolean): {
+export function resolvePermissions(entry: PluginEntry, isV2: boolean): {
   trust: TrustLevel;
   permissions: Permission[];
 } {
   if (!isV2) {
     // v1 backward compat: community trust but all permissions granted
     // This ensures existing plugins keep working exactly as before.
-    return { trust: 'community', permissions: ALL_PERMISSIONS };
+    return { trust: 'community', permissions: [...ALL_PERMISSIONS] };
   }
 
   const trust: TrustLevel = entry.trust === 'trusted' ? 'trusted' : 'community';
 
   if (trust === 'trusted') {
-    return { trust, permissions: ALL_PERMISSIONS };
+    return { trust, permissions: [...ALL_PERMISSIONS] };
   }
 
   return {
@@ -255,7 +255,7 @@ function resolvePermissions(entry: PluginEntry, isV2: boolean): {
 }
 
 /** All possible permissions — used for trusted plugins and v1 backward compat. */
-const ALL_PERMISSIONS: Permission[] = [
+const ALL_PERMISSIONS = [
   'stores:dossier:read', 'stores:dossier:write',
   'stores:selection:read',
   'stores:view:read',
@@ -269,6 +269,7 @@ const ALL_PERMISSIONS: Permission[] = [
   'pluginData:readwrite',
   'pluginServices',
   'collab:read',
+  'datalake:read', 'datalake:write',
   'events:subscribe',
   'toast',
   'ui',
@@ -279,4 +280,8 @@ const ALL_PERMISSIONS: Permission[] = [
   'encryption',
   'network:fetch',
   'slots:ui', 'slots:contextMenu', 'slots:keyboard', 'slots:exportImport',
-];
+] as const satisfies readonly Permission[];
+// Every permission of the catalogue: one added to Permission and forgotten here fails the build
+// (a v1 plugin would silently miss the API member it opens)
+const allPermissionsListed: Exclude<Permission, (typeof ALL_PERMISSIONS)[number]> extends never ? true : never = true;
+void allPermissionsListed;

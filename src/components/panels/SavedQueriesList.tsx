@@ -44,7 +44,7 @@ export function SavedQueriesList() {
     if (!editName.trim()) return;
     // Update via repository directly (queryStore doesn't have rename)
     const { queryRepository } = await import('../../db/repositories/queryRepository');
-    await queryRepository.update(query.id, { name: editName.trim() });
+    await queryRepository.update(query.dossierId, query.id, { name: editName.trim() });
     // Refresh list
     if (currentDossier) {
       useQueryStore.getState().loadSavedQueries(currentDossier.id);

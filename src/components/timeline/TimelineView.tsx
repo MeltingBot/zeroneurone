@@ -29,6 +29,7 @@ import { DropdownMenu, DropdownItem } from '../common/DropdownMenu';
 import { useTimelineNavigation } from './useTimelineNavigation';
 import { ROW_HEIGHT, ROW_GAP, fitZoom, clipSpan } from './timelineConstants';
 import { computeAxisLabels } from './timelineAxis';
+import { DataLakeTimeline } from './DataLakeTimeline';
 import { useShallow } from 'zustand/react/shallow';
 
 // Scatter mode: a bar too short for its content shows it just after the bar
@@ -55,7 +56,13 @@ const ZOOM_PRESETS = [
   { labelKey: 'timeline.zoomPreset1min', zoom: 60000 },     // ~20 minutes visible, 1 min labels
 ] as const;
 
+/** The timeline: the working graph's, or in the DataLake the imported mass's (read from the base) */
 export function TimelineView() {
+  const dataLake = useTabStore((s) => s.dataLake);
+  return dataLake ? <DataLakeTimeline /> : <WorkTimeline />;
+}
+
+function WorkTimeline() {
   const { t, i18n } = useTranslation('pages');
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -80,7 +87,6 @@ export function TimelineView() {
   const queryMatchLinkIds = useQueryStore((s) => s.matchingLinkIds);
   const activeTabId = useTabStore((s) => s.activeTabId);
   const tabMemberSet = useTabStore((s) => s.memberSet);
-  const tabGhostIds = useTabStore((s) => s.ghostIds);
 
   // Calculate dimmed element IDs based on filters, focus, insights, and query
   const tabFilterIds = useTabFilterIds();
@@ -197,8 +203,8 @@ export function TimelineView() {
   const [filterEndDate, setFilterEndDate] = useState<Date | null>(null);
 
   const { items, timeBounds } = useMemo(
-    () => buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, tabGhostIds, queryFilterActive, queryMatchLinkIds, showCreatedAt, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t, language: i18n.language }),
-    [elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, tabGhostIds, queryFilterActive, queryMatchLinkIds, showCreatedAt, i18n.language, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t],
+    () => buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, queryFilterActive, queryMatchLinkIds, showCreatedAt, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t, language: i18n.language }),
+    [elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, queryFilterActive, queryMatchLinkIds, showCreatedAt, i18n.language, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t],
   );
 
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({});

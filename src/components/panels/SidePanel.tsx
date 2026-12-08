@@ -1,7 +1,7 @@
 import { useCallback, useRef, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { useSelectionStore, useDossierStore, useViewStore, useInsightsStore, useUIStore, useQueryStore } from '../../stores';
+import { useSelectionStore, useDossierStore, useViewStore, useInsightsStore, useUIStore, useQueryStore, useTabStore } from '../../stores';
 import { ElementDetail } from './ElementDetail';
 import { LinkDetail } from './LinkDetail';
 import { MultiSelectionDetail } from './MultiSelectionDetail';
@@ -12,10 +12,13 @@ import { InsightsPanel } from './InsightsPanel';
 import { ReportPanel } from './ReportPanel';
 import { QueryPanel } from './QueryPanel';
 import { SuggestionsPanel } from './SuggestionsPanel';
-import { Info, Filter, Eye, Network, PanelRightClose, PanelLeftClose, PanelBottomClose, PanelRight, PanelLeft, PanelBottom, ExternalLink, Check, FileText, Code2, Lightbulb, icons } from 'lucide-react';
+import { ImportedDataPanel } from './ImportedDataPanel';
+import { useDossierMass } from '../../hooks/useDossierMass';
+import { Info, Filter, Eye, Network, PanelRightClose, PanelLeftClose, PanelBottomClose, PanelRight, PanelLeft, PanelBottom, ExternalLink, Check, FileText, Code2, Lightbulb, Database, icons } from 'lucide-react';
 import { IconButton, AccordionMemory } from '../common';
 import { usePlugins } from '../../plugins/usePlugins';
 import { useDetachedWindow } from '../../hooks/useDetachedWindow';
+import { lakeKey } from '../../utils/dataLakeTarget';
 
 const MIN_WIDTH = 360;
 const MAX_WIDTH = 600;
@@ -36,7 +39,7 @@ const PANEL_POSITIONS: { side: PanelSide; icon: typeof Info; labelKey: string }[
   { side: 'detached', icon: ExternalLink, labelKey: 'tabs.panelDetach' },
 ];
 
-type TabId = 'detail' | 'insights' | 'suggestions' | 'filters' | 'query' | 'views' | 'report' | (string & {});
+type TabId = 'detail' | 'insights' | 'suggestions' | 'filters' | 'query' | 'views' | 'report' | 'imported' | (string & {});
 
 interface Tab {
   id: TabId;
@@ -45,7 +48,13 @@ interface Tab {
   badge?: boolean;
 }
 
+/** Panels of the working graph alone, left out in the DataLake (its elements are not the graph's). */
+const GRAPH_ONLY_TABS: ReadonlySet<string> = new Set(['detail', 'insights', 'suggestions', 'filters', 'views', 'report']);
+/** A panel of the working graph alone in the DataLake; the views tab stays on the map, for its display settings */
+const graphOnly = (id: string, displayMode: string) => GRAPH_ONLY_TABS.has(id) && !(id === 'views' && displayMode === 'map');
+
 export function SidePanel() {
+  const dataLake = useTabStore((st) => st.dataLake);
   const { t } = useTranslation('panels');
   const { t: tCommon } = useTranslation('common');
   const selectedElementIds = useSelectionStore((s) => s.selectedElementIds);
@@ -204,6 +213,9 @@ export function SidePanel() {
   }, [totalSelected]);
 
   const panelPlugins = usePlugins('panel:right');
+  // Imported data (call records…): a tab of its own, only in a dossier that has some; for the DataLake
+  // shown, the dossier's or a referential's
+  const mass = useDossierMass(currentDossier ? lakeKey(currentDossier.id, dataLake) : undefined);
   const filtersActive = hasActiveFilters();
   // A suggestion hovered in its own tab is not an Insights highlight
   const insightsActive = highlightedElementIds.size > 0 && highlightType !== 'suggestion';
@@ -217,9 +229,20 @@ export function SidePanel() {
     }
   }, [hasViewsTab, activeTab]);
 
+  // The imported data tab goes once the dossier is known to have no mass (not while it is read)
+  useEffect(() => {
+    // The tab only (setSidePanelTab would open the panel too)
+    if (activeTab === 'imported' && mass === null) useUIStore.setState({ sidePanelTab: 'detail' });
+  }, [activeTab, mass]);
+
+  // Entering the DataLake on a panel of the working graph alone: its own panel instead
+  useEffect(() => {
+    if (dataLake && mass && graphOnly(activeTab, displayMode)) useUIStore.setState({ sidePanelTab: 'imported' });
+  }, [dataLake, mass, activeTab, displayMode]);
+
   // Switch away from removed plugin tabs
   useEffect(() => {
-    const builtinIds = ['detail', 'insights', 'suggestions', 'filters', 'query', 'views', 'report'];
+    const builtinIds = ['detail', 'insights', 'suggestions', 'filters', 'query', 'views', 'report', 'imported'];
     if (!builtinIds.includes(activeTab) && !panelPlugins.some((p) => p.id === activeTab)) {
       setActiveTab('detail');
     }
@@ -233,6 +256,7 @@ export function SidePanel() {
     { id: 'query', label: t('tabs.query'), icon: Code2, badge: queryFilterActive },
     { id: 'views', label: t('tabs.views'), icon: Eye },
     { id: 'report', label: t('tabs.report'), icon: FileText },
+    ...(mass ? [{ id: 'imported' as TabId, label: t('tabs.imported'), icon: Database }] : []),
     ...panelPlugins.map((p) => ({
       id: p.id as TabId,
       label: p.label,
@@ -248,8 +272,8 @@ export function SidePanel() {
     .map((tab, natural) => ({ tab, rank: rankOf(tab.id, natural) }))
     .sort((a, b) => a.rank - b.rank)
     .map(({ tab }) => tab);
-  // Views only make sense on the canvas
-  const tabs = orderedTabs.filter((tab) => tab.id !== 'views' || hasViewsTab);
+  // Views only make sense on the canvas and the map; in the DataLake, the panels of the working graph alone are left out
+  const tabs = orderedTabs.filter((tab) => (tab.id !== 'views' || hasViewsTab) && !(dataLake && graphOnly(tab.id as string, displayMode)));
 
   // Drag a tab icon onto another: it takes its place. The whole order is
   // saved, hidden tabs (Views outside the canvas) included.
@@ -352,6 +376,12 @@ export function SidePanel() {
         );
       case 'report':
         return <ReportPanel />;
+      case 'imported':
+        return mass && currentDossier ? (
+          <div className="flex-1 overflow-hidden">
+            <ImportedDataPanel key={lakeKey(currentDossier.id, dataLake)} dossierId={lakeKey(currentDossier.id, dataLake)} shared={dataLake?.kind === 'referential'} total={mass} />
+          </div>
+        ) : null;
       default: {
         const plugin = panelPlugins.find((p) => p.id === activeTab);
         if (plugin) {

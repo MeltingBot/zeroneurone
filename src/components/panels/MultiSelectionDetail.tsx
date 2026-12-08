@@ -36,6 +36,7 @@ import { getModelScale, sanitizeGrading } from '../../utils/evaluation';
 import { useEvaluationModel } from '../../hooks/useEvaluationModel';
 import { SuggestedPropertiesPopup } from './SuggestedPropertiesPopup';
 import { useShallow } from 'zustand/react/shallow';
+import { ORIGIN_KEYS } from '../../hooks/useDataLakeOrigin';
 
 const ELEMENT_SHAPES: { value: ElementShape; label: string }[] = [
   { value: 'circle', label: '○' },
@@ -643,6 +644,8 @@ export function MultiSelectionDetail() {
             properties={mergedProperties}
             onChange={handleBulkPropertiesChange}
             suggestions={currentDossier?.settings?.suggestedProperties}
+            readOnlyKeys={ORIGIN_KEYS}
+            keptKeys={ORIGIN_KEYS}
           />
         </div>
       </AccordionSection>

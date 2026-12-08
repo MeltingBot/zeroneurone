@@ -6,6 +6,7 @@
  * 
  */
 
+import { byId } from '../utils/byId';
 import Graph from 'graphology';
 import betweennessCentrality from 'graphology-metrics/centrality/betweenness';
 import { findArticulationPoints } from '../services/graph/algorithms';
@@ -48,8 +49,11 @@ let currentRequestId: number | undefined;
 // GRAPH BUILDING
 // ============================================================================
 
-function buildGraph(elements: SerializedElement[], links: SerializedLink[]): Graph {
+function buildGraph(givenElements: SerializedElement[], givenLinks: SerializedLink[]): Graph {
   const graph = new Graph({ type: 'undirected', multi: true });
+  // Nodes and edges in the order of their ids: the analyses do not depend on the order given
+  const elements = byId(givenElements);
+  const links = byId(givenLinks);
 
   for (const element of elements) {
     if (element.isGroup) continue;

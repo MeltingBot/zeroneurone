@@ -48,7 +48,6 @@ export interface TimelineItemsInput {
   dimmedElementIds: Set<string>;
   activeTabId: string | null;
   tabMemberSet: Set<string>;
-  tabGhostIds: Set<string>;
   queryFilterActive: boolean;
   queryMatchLinkIds: Set<string>;
   showCreatedAt: boolean;
@@ -67,24 +66,32 @@ export interface TimelineItemsInput {
  * properties, creation dates) and the time span they cover. Pure: built from
  * the dossier and the view filters, no store.
  */
-export function buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, tabGhostIds, queryFilterActive, queryMatchLinkIds, showCreatedAt, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t, language }: TimelineItemsInput) {
+export function buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, queryFilterActive, queryMatchLinkIds, showCreatedAt, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t, language }: TimelineItemsInput) {
   const itemsList: TimelineItem[] = [];
   const now = new Date();
   let minTime = Infinity;
   let maxTime = -Infinity;
 
-  const getUnresolvedCommentCount = (targetId: string, targetType: 'element' | 'link'): number => {
-    return comments.filter(
-      c => c.targetId === targetId && c.targetType === targetType && !c.resolved
-    ).length;
-  };
+  // Counted once (not one pass over the comments per item)
+  const unresolved = new Map<string, number>();
+  for (const c of comments) {
+    if (c.resolved) continue;
+    const key = `${c.targetType}:${c.targetId}`;
+    unresolved.set(key, (unresolved.get(key) ?? 0) + 1);
+  }
+  const getUnresolvedCommentCount = (targetId: string, targetType: 'element' | 'link'): number =>
+    unresolved.get(`${targetType}:${targetId}`) ?? 0;
+  // Ends of a link by id (not one pass over the elements per link)
+  const elementById = new Map(elements.map((el) => [el.id as string, el]));
+  // In a tab, the timeline shows its members only
+  const inTab = (id: string) => activeTabId === null || tabMemberSet.has(id);
 
   // === Mode "Investigation chronology": show elements & links by createdAt ===
   if (showCreatedAt) {
     // Elements by createdAt
     elements.forEach((element) => {
       if (viewHiddenIds.has(element.id)) return;
-      if (activeTabId !== null && !tabMemberSet.has(element.id) && !tabGhostIds.has(element.id)) return;
+      if (!inTab(element.id)) return;
 
       const createdDate = new Date(element.createdAt);
       if (isNaN(createdDate.getTime())) return;
@@ -93,7 +100,7 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
       if (createdTime < minTime) minTime = createdTime;
       if (createdTime > maxTime) maxTime = createdTime;
 
-      const isElementDimmed = dimmedElementIds.has(element.id) || (activeTabId !== null && tabGhostIds.has(element.id));
+      const isElementDimmed = dimmedElementIds.has(element.id);
       const elementLabel = element.label || t('timeline.unnamed');
 
       itemsList.push({
@@ -115,15 +122,11 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
 
     // Links by createdAt
     links.forEach((link) => {
-      const fromElement = elements.find(el => el.id === link.fromId);
-      const toElement = elements.find(el => el.id === link.toId);
+      const fromElement = elementById.get(link.fromId);
+      const toElement = elementById.get(link.toId);
       if (!fromElement || !toElement) return;
       if (viewHiddenIds.has(fromElement.id) || viewHiddenIds.has(toElement.id)) return;
-      if (activeTabId !== null) {
-        const fromVisible = tabMemberSet.has(fromElement.id) || tabGhostIds.has(fromElement.id);
-        const toVisible = tabMemberSet.has(toElement.id) || tabGhostIds.has(toElement.id);
-        if (!fromVisible || !toVisible) return;
-      }
+      if (!inTab(fromElement.id) || !inTab(toElement.id)) return;
 
       const createdDate = new Date(link.createdAt);
       if (isNaN(createdDate.getTime())) return;
@@ -136,8 +139,7 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
       const toLabel = toElement.label || t('timeline.unnamed');
       const linkLabel = link.label || t('timeline.relation');
 
-      const endpointDimmed = dimmedElementIds.has(fromElement.id) || dimmedElementIds.has(toElement.id)
-        || (activeTabId !== null && (tabGhostIds.has(fromElement.id) || tabGhostIds.has(toElement.id)));
+      const endpointDimmed = dimmedElementIds.has(fromElement.id) || dimmedElementIds.has(toElement.id);
       const isLinkDimmed = endpointDimmed && !(queryFilterActive && queryMatchLinkIds.has(link.id));
 
       itemsList.push({
@@ -181,7 +183,7 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
 
   // Visible neighbours of each element, through links whose both ends are shown
   const isShown = (id: string) => !viewHiddenIds.has(id)
-    && (activeTabId === null || tabMemberSet.has(id) || tabGhostIds.has(id));
+    && (activeTabId === null || tabMemberSet.has(id));
   const elementIds = new Set(elements.map(el => el.id));
   const neighbours = new Map<string, Set<string>>();
   const addNeighbour = (a: string, b: string) => {
@@ -202,26 +204,24 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
 
   // 1. Process links with dateRange
   links.forEach((link) => {
-    if (!link.dateRange?.start) return;
+    const range = link.dateRange?.start ? link.dateRange : null;
+    if (!range && !link.date) return;
 
-    const fromElement = elements.find(el => el.id === link.fromId);
-    const toElement = elements.find(el => el.id === link.toId);
+    const fromElement = elementById.get(link.fromId);
+    const toElement = elementById.get(link.toId);
     if (!fromElement || !toElement) return;
 
     if (viewHiddenIds.has(fromElement.id) || viewHiddenIds.has(toElement.id)) return;
     // Skip if either element is not visible in active tab
-    if (activeTabId !== null) {
-      const fromVisible = tabMemberSet.has(fromElement.id) || tabGhostIds.has(fromElement.id);
-      const toVisible = tabMemberSet.has(toElement.id) || tabGhostIds.has(toElement.id);
-      if (!fromVisible || !toVisible) return;
-    }
+    if (!inTab(fromElement.id) || !inTab(toElement.id)) return;
 
-    const startDate = new Date(link.dateRange.start);
-    const enteredEnd = link.dateRange.end ? new Date(link.dateRange.end) : null;
-    // A bound covers its whole period: an end "2021" lasts until 31 Dec 2021
+    const startDate = new Date((range?.start ?? link.date)!);
+    const enteredEnd = range?.end ? new Date(range.end) : null;
+    // A bound covers its whole period: an end "2021" lasts until 31 Dec 2021.
+    // A period without an end runs until now; a date alone is an instant.
     const endDate = enteredEnd
-      ? new Date(endOfPrecision(enteredEnd, effectivePrecision(enteredEnd, link.dateRange.precision)))
-      : now;
+      ? new Date(endOfPrecision(enteredEnd, effectivePrecision(enteredEnd, range!.precision)))
+      : range ? now : startDate; // the bounds below
 
     if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) return;
 
@@ -234,10 +234,9 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
     const toLabel = toElement.label || t('timeline.unnamed');
     const linkLabel = link.label || t('timeline.relation');
 
-    // Check if link should be dimmed (either connected element is dimmed, or ghost in active tab)
+    // Check if link should be dimmed (either connected element is dimmed)
     // Exception: if the link itself matches the active query, keep it visible
-    const endpointDimmed = dimmedElementIds.has(fromElement.id) || dimmedElementIds.has(toElement.id)
-      || (activeTabId !== null && (tabGhostIds.has(fromElement.id) || tabGhostIds.has(toElement.id)));
+    const endpointDimmed = dimmedElementIds.has(fromElement.id) || dimmedElementIds.has(toElement.id);
     const isLinkDimmed = endpointDimmed && !(queryFilterActive && queryMatchLinkIds.has(link.id));
 
     itemsList.push({
@@ -245,11 +244,9 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
       label: `${fromLabel} → ${linkLabel} → ${toLabel}`,
       sublabel: undefined,
       start: startDate,
-      end: endDate,
+      end: range ? endDate : undefined, // A date alone: a point, like a creation date
       displayEnd: enteredEnd ?? undefined,
-      precision: link.dateRange.precision,
-      approximate: link.dateRange.approximate,
-      timeZone: link.dateRange.timeZone,
+      ...(range ? { precision: range.precision, approximate: range.approximate, timeZone: range.timeZone } : {}),
       color: link.visual.color || '#6b7280',
       type: 'link',
       sourceId: link.id,
@@ -272,10 +269,10 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
   elements.forEach((element) => {
     // Skip hidden elements or elements not in active tab
     if (viewHiddenIds.has(element.id)) return;
-    if (activeTabId !== null && !tabMemberSet.has(element.id) && !tabGhostIds.has(element.id)) return;
+    if (!inTab(element.id)) return;
     if (!element.events || element.events.length === 0) return;
 
-    const isElementDimmed = dimmedElementIds.has(element.id) || (activeTabId !== null && tabGhostIds.has(element.id));
+    const isElementDimmed = dimmedElementIds.has(element.id);
 
     element.events.forEach((event, index) => {
       if (!event.date) return;
@@ -354,10 +351,10 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
   elements.forEach((element) => {
     // Skip hidden elements or elements not in active tab
     if (viewHiddenIds.has(element.id)) return;
-    if (activeTabId !== null && !tabMemberSet.has(element.id) && !tabGhostIds.has(element.id)) return;
+    if (!inTab(element.id)) return;
     if (!element.properties || element.properties.length === 0) return;
 
-    const isElementDimmed = dimmedElementIds.has(element.id) || (activeTabId !== null && tabGhostIds.has(element.id));
+    const isElementDimmed = dimmedElementIds.has(element.id);
 
     // Imported text is read like everywhere else (UTC midnight = a local day)
     for (const span of propertyDateSpans(element, dateRules)) {

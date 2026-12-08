@@ -1,8 +1,9 @@
 /**
  * Numbers written as text, as imports (CSV, JSON mapping) receive them.
  * A decimal comma is accepted ("12,5"). Values that only look like numbers
- * stay text: a leading zero (phone numbers, postcodes, ids), spaces
- * ("06 39 98 33 17"), or more than 12 digits: identifiers (IMEI and IMSI
+ * stay text: a leading zero (phone numbers, postcodes, ids), a "+" before
+ * six digits or more without decimals (an international phone number,
+ * "+33612345678"), spaces ("06 39 98 33 17"), or more than 12 digits: identifiers (IMEI and IMSI
  * have 15, account numbers more), not quantities.
  */
 
@@ -13,6 +14,7 @@ export function parseNumericText(text: string): number | null {
   const s = text.trim();
   if (!NUMBER_RE.test(s)) return null;
   if (/^[-+]?0\d/.test(s)) return null;
+  if (/^\+\d{6,}$/.test(s)) return null;
   if (s.replace(/\D/g, '').length > 12) return null;
   const n = Number(s.replace(',', '.'));
   return Number.isFinite(n) ? n : null;

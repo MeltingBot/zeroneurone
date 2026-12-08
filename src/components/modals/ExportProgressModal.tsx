@@ -12,7 +12,9 @@ export function ExportProgressModal() {
   const progress = useExportProgress();
   if (!progress.active) return null;
 
-  const percent = progress.phase === 'files'
+  // The DataLake read (its documents counted): its share; the dossier's own data alone: no total
+  const dataLake = progress.phase === 'data' && progress.total > 1;
+  const percent = progress.phase === 'files' || dataLake
     ? Math.round((progress.done / Math.max(1, progress.total)) * 100)
     : progress.phase === 'compress' ? Math.round(progress.done)
       : progress.phase === 'encrypt' ? 100 : 0;
@@ -21,7 +23,8 @@ export function ExportProgressModal() {
     : progress.phase === 'compress'
       ? t('modals:export.progress.compress', { percent: Math.round(progress.done) })
       : progress.phase === 'encrypt' ? t('modals:export.progress.encrypt')
-        : progress.phase === 'data' ? t('modals:export.progress.data') : t('modals:export.progress.preparing');
+        : dataLake ? t('modals:export.progress.dataLake', { percent })
+          : progress.phase === 'data' ? t('modals:export.progress.data') : t('modals:export.progress.preparing');
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40" data-testid="export-progress-modal">
@@ -39,7 +42,14 @@ export function ExportProgressModal() {
         </div>
         <div className="px-4 py-4 space-y-2" aria-live="polite">
           <p className="text-xs text-text-secondary">{text}</p>
-          <div className="h-1 bg-bg-tertiary rounded overflow-hidden">
+          <div
+            className="h-1 bg-bg-tertiary rounded overflow-hidden"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+            data-testid="export-progress-bar"
+          >
             <div className="h-full bg-accent transition-[width]" style={{ width: `${percent}%` }} />
           </div>
         </div>

@@ -1,0 +1,27 @@
+import i18next from 'i18next';
+
+/**
+ * What the analyst reads for an error of the dossier's storage (NeuroneDB):
+ * its code said in their language, with what to do, instead of the engine's
+ * technical text. An error without a known code keeps its own message.
+ * `NO_BASE`: the dossier has no DataLake base (ZN's own case).
+ */
+const CODES = ['BUSY', 'WRONG_KEY', 'CORRUPT', 'FORMAT', 'CONFLICT', 'CLOSED', 'NO_BASE'] as const;
+
+export function storageErrorText(err: unknown): string {
+  const code = (err as { code?: unknown } | null)?.code;
+  const message = err instanceof Error ? err.message : typeof (err as { message?: unknown } | null)?.message === 'string' ? (err as { message: string }).message : String(err);
+  if (code === 'QUOTA') return i18next.t('common:errors.storageFull');
+  if (typeof code === 'string' && (CODES as readonly string[]).includes(code)) return i18next.t(`common:errors.storage.${code}`);
+  if (code === 'INTERNAL') return i18next.t('common:errors.storage.INTERNAL', { message });
+  return message;
+}
+
+/** Whether storageErrorText says this error in the analyst's language (a storage code it knows). */
+export function isStorageError(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return code === 'QUOTA' || code === 'INTERNAL' || (typeof code === 'string' && (CODES as readonly string[]).includes(code));
+}
+
+/** The error of a DataLake read when the dossier has no base. */
+export const NO_BASE = { code: 'NO_BASE' } as const;

@@ -28,6 +28,10 @@ interface PropertiesEditorProps {
   onExtractToElement?: (property: Property) => void;
   /** Shows a grading badge on each row (element and link properties only) */
   gradable?: boolean;
+  /** Properties whose value is shown, not edited, and not extracted (a copy's DataLake origin); their grading stays */
+  readOnlyKeys?: ReadonlySet<string>;
+  /** Properties that cannot be removed */
+  keptKeys?: ReadonlySet<string>;
 }
 
 const PROPERTY_TYPE_VALUES: PropertyType[] = ['text', 'number', 'date', 'datetime', 'boolean', 'choice', 'country', 'link'];
@@ -67,6 +71,8 @@ export function PropertiesEditor({
   onToggleDisplayProperty,
   onExtractToElement,
   gradable = false,
+  readOnlyKeys,
+  keptKeys,
 }: PropertiesEditorProps) {
   const { t, i18n } = useTranslation('panels');
   const [isAdding, setIsAdding] = useState(false);
@@ -485,9 +491,10 @@ export function PropertiesEditor({
                     property={prop}
                     onUpdate={(value) => handleUpdateProperty(virtualRow.index, value, prop.type)}
                     onUpdateTimeZone={(timeZone) => handleUpdateTimeZone(virtualRow.index, timeZone)}
-                    onRemove={() => handleRemoveProperty(virtualRow.index)}
+                    onRemove={keptKeys?.has(prop.key) ? undefined : () => handleRemoveProperty(virtualRow.index)}
                     onUpdateGrading={gradable ? (patch) => handleUpdateGrading(virtualRow.index, patch) : undefined}
-                    onExtract={onExtractToElement ? () => onExtractToElement(prop) : undefined}
+                    onExtract={onExtractToElement && !readOnlyKeys?.has(prop.key) ? () => onExtractToElement(prop) : undefined}
+                    readOnly={readOnlyKeys?.has(prop.key) ?? false}
                     isDisplayed={displayedProperties.includes(prop.key)}
                     onToggleDisplay={onToggleDisplayProperty ? () => onToggleDisplayProperty(prop.key) : undefined}
                     choices={choices}
@@ -513,9 +520,12 @@ interface PropertyRowProps {
   property: Property;
   onUpdate: (value: Property['value']) => void;
   onUpdateTimeZone?: (timeZone: string | undefined) => void;
-  onRemove: () => void;
+  /** Absent: the property cannot be removed */
+  onRemove?: () => void;
   onUpdateGrading?: (patch: GradingPatch) => void;
   onExtract?: () => void;
+  /** Its value shown, not edited */
+  readOnly?: boolean;
   isDisplayed?: boolean;
   onToggleDisplay?: () => void;
   choices?: string[];
@@ -524,7 +534,7 @@ interface PropertyRowProps {
   locale: string;
 }
 
-function PropertyRow({ property, onUpdate, onUpdateTimeZone, onRemove, onUpdateGrading, onExtract, isDisplayed, onToggleDisplay, choices, onUpdateChoices, t, locale }: PropertyRowProps) {
+function PropertyRow({ property, onUpdate, onUpdateTimeZone, onRemove, onUpdateGrading, onExtract, readOnly = false, isDisplayed, onToggleDisplay, choices, onUpdateChoices, t, locale }: PropertyRowProps) {
   const type = property.type || 'text';
   const [editingChoices, setEditingChoices] = useState(false);
   const [choicesInput, setChoicesInput] = useState('');
@@ -588,6 +598,10 @@ function PropertyRow({ property, onUpdate, onUpdateTimeZone, onRemove, onUpdateG
             <button onClick={handleSaveChoices} className="p-0.5 text-accent hover:text-accent/80"><Check size={12} /></button>
             <button onClick={() => setEditingChoices(false)} className="p-0.5 text-text-tertiary hover:text-text-secondary"><X size={12} /></button>
           </div>
+        ) : readOnly ? (
+          <p className="w-full px-2 py-1 text-xs text-text-primary break-all" data-testid="property-read-only">
+            {String(property.value ?? '')}
+          </p>
         ) : (
           <PropertyValueInput
             type={type}
@@ -603,7 +617,7 @@ function PropertyRow({ property, onUpdate, onUpdateTimeZone, onRemove, onUpdateG
           />
         )}
       </div>
-      {type === 'choice' && onUpdateChoices && !editingChoices && (
+      {type === 'choice' && onUpdateChoices && !editingChoices && !readOnly && (
         <button
           onClick={handleOpenChoicesEditor}
           className="p-1 text-text-tertiary hover:text-text-secondary focus:outline-none"
@@ -621,13 +635,15 @@ function PropertyRow({ property, onUpdate, onUpdateTimeZone, onRemove, onUpdateG
           <ArrowUpRight size={14} />
         </button>
       )}
-      <button
-        onClick={onRemove}
-        className="p-1 text-text-tertiary hover:text-error focus:outline-none"
-        aria-label={t('detail.properties.deleteProperty', { key: property.key })}
-      >
-        <X size={14} />
-      </button>
+      {onRemove && (
+        <button
+          onClick={onRemove}
+          className="p-1 text-text-tertiary hover:text-error focus:outline-none"
+          aria-label={t('detail.properties.deleteProperty', { key: property.key })}
+        >
+          <X size={14} />
+        </button>
+      )}
     </div>
   );
 }

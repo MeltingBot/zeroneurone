@@ -5,6 +5,8 @@ import { editQuery } from '../../stores/filterQuerySync';
 import { useDossierStore } from '../../stores/dossierStore';
 import { getAutocompleteSuggestions, type AutocompleteSuggestion } from '../../services/query';
 import { AlertCircle } from 'lucide-react';
+import { useMassSample } from '../../services/massQuery';
+import { useQueryOnMass } from '../../hooks/useQueryOnMass';
 
 export function QueryBuilderText() {
   const { t } = useTranslation('panels');
@@ -14,6 +16,8 @@ export function QueryBuilderText() {
   const setText = useCallback((text: string) => editQuery(() => useQueryStore.getState().setText(text)), []);
   const elements = useDossierStore((s) => s.elements);
   const links = useDossierStore((s) => s.links);
+  const { onMass, dossierId } = useQueryOnMass();
+  const massSample = useMassSample(onMass ? dossierId : undefined);
 
   const [suggestions, setSuggestions] = useState<AutocompleteSuggestion[]>([]);
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -27,13 +31,14 @@ export function QueryBuilderText() {
       setShowSuggestions(false);
       return;
     }
-    const elArr = [...elements.values()];
-    const lkArr = [...links.values()];
+    // On the imported mass: its keys and values, from a sample of it
+    const elArr = onMass ? massSample?.elements ?? [] : [...elements.values()];
+    const lkArr = onMass ? [] : [...links.values()];
     const s = getAutocompleteSuggestions(text, pos, elArr, lkArr);
     setSuggestions(s);
     setSelectedIdx(0);
     setShowSuggestions(s.length > 0);
-  }, [elements, links]);
+  }, [elements, links, onMass, massSample]);
 
   const handleChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const text = e.target.value;

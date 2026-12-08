@@ -2,8 +2,18 @@ import { useState, useMemo, useEffect, useCallback, useRef, useId } from 'react'
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from '../../utils/formatBytes';
 import { X, FileJson, AlertCircle, Save, FolderOpen, Check } from 'lucide-react';
-import { useDossierStore, useTagSetStore, useJsonMappingStore, toast } from '../../stores';
+import { useDossierStore, useTagSetStore, useJsonMappingStore, useTabStore, toast } from '../../stores';
 import { useUIStore } from '../../stores/uiStore';
+import { useViewStore } from '../../stores/viewStore';
+import { createReferential, dropReferential, setReferentialCounts, withExistingDossierBase, withReferentialBase } from '../../db/storageSelect';
+import type { BaseHandle } from '../../db/neuronedbPool';
+import { IMPORTED_ELEMENTS, IMPORTED_LINKS } from '../../db/importedData';
+import { dossierMassChanged } from '../../hooks/useDossierMass';
+import { featureCollectionRecords, isFeatureCollection } from '../../services/geoJSONRecords';
+import { guessEndHolders } from '../../utils/endHolders';
+import { isParquetName, openParquet, type StreamedRows } from '../../services/parquetTable';
+import { openBigCsv } from '../../services/csvFile';
+import { CANVAS_LIMIT, MASS_SUGGEST, MASS_UNSUPPORTED_TARGETS, searchableFields, timeFieldOf, viewportFor, writeMass, MassCancelled, type MassFinishDetail, type MassPhase, type MassTable } from '../../services/massImport';
 import type { Element, ElementVisual, Property, GeoData, Link } from '../../types';
 import {
   findRecordSources,
@@ -32,6 +42,8 @@ import {
   endIdentityFields,
   endIdentityKey,
   findSharedIdHub,
+  guessIdField,
+  isReferenceName,
   type FieldMapping,
   type FieldInfo,
   type RecordSource,
@@ -63,7 +75,8 @@ import { TimeZoneButton } from '../common/TimeZoneButton';
 import { JsonTablesDiagram, type DiagramTable } from './JsonTablesDiagram';
 import { DialogFrame } from '../common/DialogFrame';
 import { useSpreadsheetToCsv } from '../../hooks/useSpreadsheetToCsv';
-import { csvToRecords, detectCSVDelimiter, stripBom, CSV_DELIMITERS } from '../../utils/csv';
+import { csvBytesToRecords, csvToRecords, detectCSVBytesDelimiter, detectCSVDelimiter, stripBom, CSV_DELIMITERS } from '../../utils/csv';
+import { DOSSIER_LAKE } from '../../utils/dataLakeTarget';
 
 const LAYOUTS: LayoutType[] = ['force', 'clusters', 'hierarchy', 'circular', 'grid'];
 
@@ -74,6 +87,20 @@ interface JsonMappingImportModalProps {
   initialJson?: string;
   /** File name of the initial content: a .csv/.tsv name reads it as CSV and names its table */
   initialName?: string;
+  /** A file to read when the modal opens (a CSV is read from its bytes) */
+  initialFile?: File;
+  /**
+   * The initial content is read: the caller lets go of it. A file of hundreds of megabytes is
+   * otherwise kept twice over (its text, held by the caller, and the records read from it).
+   */
+  onInitialTaken?: () => void;
+  /**
+   * Imports into a referential instead of the open dossier: a new one named `name` (made at the import,
+   * dropped if it fails), or the one `id`. In mass only, no working graph.
+   */
+  referential?: { id?: string; name: string };
+  /** The import into the referential is done. */
+  onImported?: () => void;
 }
 
 /**
@@ -82,15 +109,40 @@ interface JsonMappingImportModalProps {
  * header and at least one row (a pasted text needs two columns at least).
  */
 function csvAsTable(raw: string, name: string | undefined, delimiter?: string): Record<string, Record<string, string>[]> | null {
+  return tableOf(csvToRecords(raw, delimiter), name);
+}
+
+/** csvAsTable from the bytes of a file, never read as one text (csvBytesToRecords). */
+function csvBytesAsTable(bytes: Uint8Array, name: string, delimiter?: string): Record<string, Record<string, string>[]> | null {
+  return tableOf(csvBytesToRecords(bytes, delimiter), name);
+}
+
+function tableOf({ headers, records }: { headers: string[]; records: Record<string, string>[] }, name: string | undefined): Record<string, Record<string, string>[]> | null {
   const isCsvName = !!name && /\.(csv|tsv)$/i.test(name);
-  const { headers, records } = csvToRecords(raw, delimiter);
   if (records.length === 0 || (!isCsvName && headers.length < 2)) return null;
   const table = name ? name.replace(/\.[^.]+$/, '') : 'csv';
   return { [table || 'csv']: records };
 }
 
+/** A GeoJSON FeatureCollection as one table named after the file (featureCollectionRecords). */
+function geoJSONAsTable(data: Parameters<typeof featureCollectionRecords>[0], name: string | undefined): Record<string, Record<string, unknown>[]> {
+  const table = name ? name.replace(/\.[^.]+$/, '') : 'features';
+  return { [table || 'features']: featureCollectionRecords(data) };
+}
+
 /** Targets a link record can put on the link or on one of its ends */
 const HOLDABLE_TARGETS: MappingTarget[] = ['property', 'number', 'date', 'country', 'link', 'notes', 'source'];
+/** The fields that follow one end of a table of links (guessEndHolders) put on it, unless the analyst placed them */
+function withEndHolders(mapping: Record<string, FieldMapping>, records: readonly Record<string, unknown>[], links: { fromField: string; toField: string }): Record<string, FieldMapping> {
+  const guess = guessEndHolders(records, Object.keys(mapping), links.fromField, links.toField);
+  const next = { ...mapping };
+  for (const [key, holder] of Object.entries(guess)) {
+    const m = next[key];
+    if (m?.enabled && m.holder === undefined && HOLDABLE_TARGETS.includes(m.target)) next[key] = { ...m, holder };
+  }
+  return next;
+}
+
 /** Where a field of a link record goes; `-id`: on that end, telling its elements apart */
 type HolderChoice = 'link' | 'from' | 'from-id' | 'to' | 'to-id';
 
@@ -151,10 +203,12 @@ function fieldsOf(raw: Record<string, unknown>[]) {
 
 /** Tables of a payload whose records are links between the records of others */
 function linkTablesOf(data: unknown, srcs: RecordSource[]): { key: string; ends: LinkEnds }[] {
+  // A single table has no other to link (and reading its ids costs a pass over every record)
+  if (srcs.filter((src) => src.kind === 'array').length < 2) return [];
   const tables = srcs.filter((src) => src.kind === 'array').map((src) => {
     const raw = rawRecordsForSource(data, src);
     const f = fieldsOf(raw);
-    return { key: sourceKey(src), name: src.path, f, ids: idValuesOf(raw, f.scalarFields.find((x) => guessTarget(x.key) === 'id')?.key) };
+    return { key: sourceKey(src), name: src.path, f, ids: idValuesOf(raw, guessIdField(raw, f.scalarFields)) };
   });
   return tables.flatMap((tb) => {
     const ends = detectLinkEnds(tb.f.records, tb.f.fields, tables.filter((o) => o.key !== tb.key));
@@ -174,7 +228,7 @@ function evalCond(raw: Record<string, unknown>, c: FilterCond): boolean {
   return c.op === 'equals' ? s === q : s.includes(q);
 }
 
-export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialName }: JsonMappingImportModalProps) {
+export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialName, initialFile, onInitialTaken, referential, onImported }: JsonMappingImportModalProps) {
   const { t, i18n } = useTranslation('modals');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -194,6 +248,10 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   const [detectedDelim, setDetectedDelim] = useState(',');
   // The content as loaded: a large file is kept out of the textarea, yet a new delimiter reads it again
   const rawRef = useRef('');
+  // A big CSV is not kept as text: its file, read again from its bytes for a new delimiter
+  const bigFileRef = useRef<File | null>(null);
+  /** A table too big to hold (its key): only a sample in `parsed`, its file read again at the import */
+  const [streamed, setStreamed] = useState<(StreamedRows & { key: string }) | null>(null);
   // Source of what the import creates: the file name, or free text
   const [importSource, setImportSource] = useState('');
   // Elements of the dossier named like a value take its events and links
@@ -212,6 +270,14 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   const [ignoreEmpty, setIgnoreEmpty] = useState(true);
   const [layout, setLayout] = useState<LayoutType>('force');
   const [creating, setCreating] = useState(false);
+  // Large imports: on the canvas (working graph) or in the dossier's imported mass, outside it
+  const [massChoice, setMassChoice] = useState<'canvas' | 'mass' | null>(null);
+  const massAbortRef = useRef<AbortController | null>(null);
+  const [massProgress, setMassProgress] = useState<{ phase: MassPhase; done: number; total: number; detail?: MassFinishDetail } | null>(null);
+  // Whether a dossier has a NeuroneDB base for the mass
+  const [massBase, setMassBase] = useState<{ dossierId: string; found: boolean; docs: number } | null>(null);
+  // Elements already in the mass rewritten from the records (kept as they are otherwise)
+  const [massReplace, setMassReplace] = useState(false);
 
   // Import filter (multi-condition) + cap (to keep large datasets manageable)
   const [filters, setFilters] = useState<FilterCond[]>([]);
@@ -231,12 +297,35 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
 
   useEffect(() => { if (isOpen) loadTemplates(); }, [isOpen, loadTemplates]);
 
+  // A dossier still served by the Dexie storage has no base: no mass import there
+  const openDossierId = useDossierStore((s) => s.currentDossier?.id);
+  // Where the mass goes: the referential imported into, else the open dossier
+  const referentialId = referential?.id;
+  const massKey = referential ? `referential:${referentialId ?? ''}` : openDossierId;
+  useEffect(() => {
+    if (!isOpen || !massKey) return;
+    let cancelled = false;
+    const docs = async (base: BaseHandle) => (await base.stats()).collections[IMPORTED_ELEMENTS]?.docs ?? 0;
+    // A new referential: its base is made at the import
+    const read = referential
+      ? (referentialId ? withReferentialBase(referentialId, docs) : Promise.resolve(0))
+      : withExistingDossierBase(openDossierId!, docs);
+    read
+      .then((n) => { if (!cancelled) setMassBase({ dossierId: massKey, found: n !== null, docs: n ?? 0 }); })
+      .catch(() => { if (!cancelled) setMassBase({ dossierId: massKey, found: false, docs: 0 }); });
+    return () => { cancelled = true; };
+  }, [isOpen, massKey, referential, referentialId, openDossierId]);
+  // Null while not known for where the mass goes
+  const massAvailable = massBase !== null && massBase.dossierId === massKey ? massBase.found : null;
+  const massHasElements = massAvailable === true && (massBase?.docs ?? 0) > 0;
+
   const reset = useCallback(() => {
     setText(''); setParsed(null); setError(null); setLoadedInfo(null); setRawHidden(false); setContentFile(undefined); setFromCsv(false); setImportSource('');
-    rawRef.current = ''; setDelimChoice('auto'); setCustomDelim(''); setAttachExisting(false); setSrcKey(''); setConfigs({}); setIncluded(new Set());
+    rawRef.current = ''; bigFileRef.current = null; setStreamed(null); setDelimChoice('auto'); setCustomDelim(''); setAttachExisting(false); setSrcKey(''); setConfigs({}); setIncluded(new Set());
     setMapping({}); setChildMappings({}); setLabelTemplate(''); setTagName(''); setMergeField(undefined); setEventMapping(undefined); setLinkMapping(undefined); setIgnoreEmpty(true); setLayout('force'); setCreating(false);
     setSavingName(null); setSuggestionDismissed(false); setSelectedTemplateId('');
     setFilters([]); setFilterMode('all'); setMaxImport(2000);
+    setMassChoice(null); setMassProgress(null); setMassReplace(false);
   }, []);
 
   const handleClose = useCallback(() => { reset(); onClose(); }, [reset, onClose]);
@@ -255,7 +344,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   // Raw records (all, cheap) + a flattened SAMPLE for the UI (detection/preview).
   // The import flattens and processes ALL raw records.
   const rawRecords = useMemo(() => rawRecordsForSource(parsed, selectedSource), [parsed, selectedSource]);
-  const recordCount = rawRecords.length;
+  const streamedHere = streamed !== null && selectedSource !== undefined && streamed.key === sourceKey(selectedSource);
+  const recordCount = streamedHere ? streamed.count : rawRecords.length;
   const records = useMemo(() => rawRecords.slice(0, SAMPLE).map((r) => flattenRecord(r)), [rawRecords]);
 
   // Import filter (multi-condition, ET/OU) + cap. Field discovery stays on the
@@ -267,9 +357,10 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       filterMode === 'all' ? active.every((c) => evalCond(raw, c)) : active.some((c) => evalCond(raw, c)),
     );
   }, [rawRecords, filters, filterMode]);
-  const matchedCount = filteredRaw.length;
+  // A table read again at the import: its filters apply then, its size is the file's (no cap: in mass)
+  const matchedCount = streamedHere ? streamed.count : filteredRaw.length;
   // The cap keeps the canvas usable: events add no element, so it does not apply to them
-  const importCount = maxImport > 0 && !eventMapping ? Math.min(matchedCount, maxImport) : matchedCount;
+  const importCount = !streamedHere && maxImport > 0 && !eventMapping ? Math.min(matchedCount, maxImport) : matchedCount;
 
   const fields = useMemo(() => collectFields(records), [records]);
   // Scalar fields map to the parent element; array-of-objects fields can become linked children.
@@ -296,30 +387,47 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   /** The config being edited, as a snapshot */
   const snapshot = (): SourceConfig => ({ fieldSig, mapping, childMappings, labelTemplate, tagName, filters, filterMode, maxImport, mergeField, events: eventMapping, links: linkMapping });
 
-  /** Id field of a table: the one its config maps to 'id', else a top-level "id" */
-  const idFieldOf = useCallback((key: string, scalar: FieldInfo[]) => {
+  // Id field of each table as the import opens it, told once over all its records (guessIdField)
+  const guessedIds = useMemo(() => new Map(sources.map((src) => {
+    const raw = rawRecordsForSource(parsed, src);
+    return [sourceKey(src), guessIdField(raw, fieldsOf(raw).scalarFields)] as const;
+  })), [sources, parsed]);
+
+  /** Id field of a table: the one its config maps to 'id', else the one guessed */
+  const idFieldOf = useCallback((key: string) => {
     const cfg = key === activeKey ? { mapping } : configs[key];
     const mapped = cfg && Object.entries(cfg.mapping).find(([, m]) => m.enabled && m.target === 'id')?.[0];
-    return mapped ?? scalar.find((f) => guessTarget(f.key) === 'id')?.key;
-  }, [activeKey, mapping, configs]);
+    return mapped ?? guessedIds.get(key);
+  }, [activeKey, mapping, configs, guessedIds]);
 
-  // Ids of every table, so a field can be recognised as pointing into another one
-  const tableIds = useMemo((): SourceIds[] => tableSources.map((src) => {
+  // Id field of each table, and whether one refers to its own table: what the ids below depend on
+  // (not the whole mapping: a box ticked must not read every record again)
+  const idFieldsSig = useMemo(() => JSON.stringify(tableSources.map((src) => {
     const key = sourceKey(src);
-    const raw = rawRecordsForSource(parsed, src);
-    const { scalarFields: scalar } = fieldsOf(raw);
-    return { key, name: src.path, ids: idValuesOf(raw, idFieldOf(key, scalar)) };
-  }), [tableSources, parsed, idFieldOf]);
+    const cfg = key === activeKey ? { mapping } : configs[key];
+    const selfRef = !!cfg && Object.entries(cfg.mapping).some(([, m]) => m.enabled && m.target === 'ref' && (!m.refSource || m.refSource === key));
+    return [key, idFieldOf(key) ?? null, selfRef];
+  })), [tableSources, activeKey, mapping, configs, idFieldOf]);
+  // Ids of every table, so a field can be recognised as pointing into another one. A single
+  // table needs its own only when a field refers to it (the diagram's share of ids found)
+  const tableIds = useMemo((): SourceIds[] => {
+    const fields = JSON.parse(idFieldsSig) as [string, string | null, boolean][];
+    return tableSources.map((src, i) => {
+      const [key, idField, selfRef] = fields[i]!;
+      const ids = tableSources.length < 2 && !selfRef ? new Set<string>() : idValuesOf(rawRecordsForSource(parsed, src), idField ?? undefined);
+      return { key, name: src.path, ids };
+    });
+  }, [tableSources, parsed, idFieldsSig]);
 
   // Tables all keyed by a shared id (e.g. the case number in every "id"):
   // the hub and the tables whose id points at it
-  const sharedIdHub = useMemo(() => findSharedIdHub(tableSources.filter((src) => !linkTableKeys.has(sourceKey(src))).map((src) => {
+  const sharedIdHub = useMemo(() => tableSources.filter((src) => !linkTableKeys.has(sourceKey(src))).length < 2 ? { hub: null, members: new Set<string>() } : findSharedIdHub(tableSources.filter((src) => !linkTableKeys.has(sourceKey(src))).map((src) => {
     const raw = rawRecordsForSource(parsed, src);
-    const idField = fieldsOf(raw).scalarFields.find((f) => guessTarget(f.key) === 'id')?.key;
+    const idField = guessedIds.get(sourceKey(src));
     const ids = idValuesOf(raw, idField);
     const filled = idField ? raw.filter((r) => !isBlank(r[idField])).length : 0;
     return { key: sourceKey(src), ids, unique: ids.size > 0 && ids.size === filled };
-  })), [tableSources, parsed, linkTableKeys]);
+  })), [tableSources, parsed, linkTableKeys, guessedIds]);
 
   /** Default config of a table, references to the other tables included */
   const autoConfigFor = useCallback((key: string): SourceConfig | null => {
@@ -327,9 +435,9 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     if (!src) return null;
     const f = fieldsOf(rawRecordsForSource(parsed, src));
     const own = tableIds.find((x) => x.key === key);
-    const ownIdKey = f.scalarFields.find((x) => guessTarget(x.key) === 'id')?.key;
+    const ownIdKey = guessedIds.get(key);
     const crossRefs = detectCrossReferences(f.records, f.scalarFields, ownIdKey, own?.ids ?? new Set(), tableIds.filter((x) => x.key !== key));
-    const auto = autoFieldMappings(f.records, f.scalarFields, f.childArrayFields, crossRefs);
+    const auto = autoFieldMappings(f.records, f.scalarFields, f.childArrayFields, crossRefs, ownIdKey);
     // Its "id" is the hub's id (shared key): a reference to the hub, not its own identifier
     if (ownIdKey && sharedIdHub.hub && sharedIdHub.members.has(key)) {
       auto.mapping[ownIdKey] = { enabled: true, target: 'ref', propKey: '', refSource: sharedIdHub.hub };
@@ -342,6 +450,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       auto.mapping[ends.toField] = { enabled: true, target: 'ref', propKey: '', refSource: ends.toTable };
       const guess = guessLinkFields(f.records, f.fields, (k) => auto.mapping[k]?.target === 'date');
       links = { ...guess, fromField: ends.fromField, toField: ends.toField };
+      auto.mapping = withEndHolders(auto.mapping, f.records, links);
       auto.labelTemplate = ends.labelField ? `{${ends.labelField}}` : '';
       // The label field names the link: not repeated as a property of it
       if (ends.labelField && auto.mapping[ends.labelField]) auto.mapping[ends.labelField] = { ...auto.mapping[ends.labelField], enabled: false };
@@ -550,12 +659,30 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       if (!csvFirst) {
         try { data = JSON.parse(raw); } catch { data = undefined; }
       }
-      setFromCsv(data === undefined);
+      const fromCsvText = data === undefined;
+      // A GeoJSON: one table of its features, coordinates read from the geometry
+      if (isFeatureCollection(data)) data = geoJSONAsTable(data, name);
       if (data === undefined) {
         setDetectedDelim(detectCSVDelimiter(stripBom(raw)));
         data = csvAsTable(raw, name, delimiter);
         if (data === null) throw new Error('not JSON nor CSV');
       }
+      applyData(data, fromCsvText);
+    } catch {
+      setParsed(null);
+      setStreamed(null);
+      setError(t('importJsonMapping.invalidJson'));
+    }
+    // applyData is stable (setters only)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t]);
+
+  /** Parsed data in place: its tables, the one opened and the tables of links that come with it. */
+  const applyData = useCallback((data: unknown, csv: boolean, stream: StreamedRows | null = null) => {
+    {
+      setFromCsv(csv);
+      const first = findRecordSources(data)[0];
+      setStreamed(stream && first ? { ...stream, key: sourceKey(first) } : null);
       setError(null);
       setParsed(data);
       const srcs = findRecordSources(data);
@@ -573,15 +700,13 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       setIncluded(inc);
       setSelectedTemplateId('');
       if (!def) setError(t('importJsonMapping.noArray'));
-    } catch {
-      setParsed(null);
-      setError(t('importJsonMapping.invalidJson'));
     }
   }, [t]);
 
   // Load content: above LARGE_TEXT, keep it OUT of the textarea (10 MB in a
   // controlled textarea freezes the UI) — show an info banner instead.
   const loadContent = useCallback((content: string, label: string | null, name?: string) => {
+    bigFileRef.current = null;
     if (content.length > LARGE_TEXT) {
       setText('');
       setLoadedInfo(label ?? formatBytes(content.length, i18n.language));
@@ -599,11 +724,75 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     parse(content, name);
   }, [parse, i18n.language]);
 
+  /** A big CSV read from its bytes with `delimiter` (detected when empty); the file is kept to be read again */
+  const readBigCsv = useCallback(async (file: File, delimiter: string) => {
+    // Too big for the canvas: a sample, the file read again by slices at the import
+    const big = await openBigCsv(file, file.name, delimiter, SAMPLE);
+    if (big) {
+      setDetectedDelim(big.detected);
+      applyData(big.table, true, big.streamed);
+      return;
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    setDetectedDelim(detectCSVBytesDelimiter(bytes));
+    const data = csvBytesAsTable(bytes, file.name, delimiter);
+    if (data === null) {
+      setParsed(null);
+      setError(t('importJsonMapping.invalidJson'));
+      return;
+    }
+    applyData(data, true);
+  }, [applyData, t]);
+
+  /**
+   * Load a file: a big CSV is read from its bytes, never as one text (a file of hundreds of megabytes
+   * would sit in memory twice over); anything else as its text.
+   */
+  const loadFile = useCallback(async (file: File) => {
+    const label = `${file.name} — ${formatBytes(file.size, i18n.language)}`;
+    // A Parquet file: its rows read batch by batch, typed as JSON values
+    if (isParquetName(file.name)) {
+      setText('');
+      setLoadedInfo(label);
+      setRawHidden(true);
+      setContentFile(file.name);
+      setImportSource(file.name);
+      rawRef.current = '';
+      bigFileRef.current = null;
+      try {
+        const { table, streamed: rows } = await openParquet(file, file.name, SAMPLE);
+        applyData(table, false, rows);
+      } catch (e) {
+        setParsed(null);
+        setStreamed(null);
+        setError(t('importJsonMapping.parquetError', { message: e instanceof Error ? e.message : String(e) }));
+      }
+      return;
+    }
+    // A small file, or not a CSV: its text (a small one stays editable in the text box)
+    if (!/\.(csv|tsv)$/i.test(file.name) || file.size <= LARGE_TEXT) {
+      loadContent(await file.text(), label, file.name);
+      return;
+    }
+    setText('');
+    setLoadedInfo(label);
+    setRawHidden(true);
+    setContentFile(file.name);
+    setImportSource(file.name);
+    rawRef.current = '';
+    bigFileRef.current = file;
+    setDelimChoice('auto');
+    setCustomDelim('');
+    await readBigCsv(file, '');
+  }, [loadContent, readBigCsv, applyData, t, i18n.language]);
+
   const delimiterOf = (choice: typeof delimChoice, custom: string) => (choice === 'auto' ? '' : choice === 'custom' ? custom : choice);
   const changeDelimiter = (choice: typeof delimChoice, custom: string) => {
     setDelimChoice(choice);
     setCustomDelim(custom);
-    parse(rawRef.current, contentFile, delimiterOf(choice, custom));
+    // A big file read again from its bytes, else the text kept
+    if (bigFileRef.current) void readBigCsv(bigFileRef.current, delimiterOf(choice, custom));
+    else parse(rawRef.current, contentFile, delimiterOf(choice, custom));
   };
   const delimLabel = (d: string) => (d === '\t' ? t('export.csv.tab') : d);
 
@@ -615,19 +804,27 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       if ('error' in converted) toast.error(converted.error);
       return;
     }
-    const file = converted.file;
-    const content = await file.text();
-    loadContent(content, `${file.name} — ${formatBytes(file.size, i18n.language)}`, file.name);
-  }, [loadContent, i18n.language, toCsv]);
+    await loadFile(converted.file);
+  }, [loadFile, toCsv]);
 
   // Pre-fill from a paste when the modal opens
   useEffect(() => {
     if (isOpen && initialJson) {
       // A file shows its name rather than its content
       loadContent(initialJson, initialName ? `${initialName} — ${formatBytes(initialJson.length, i18n.language)}` : null, initialName);
+      onInitialTaken?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialJson, initialName]);
+
+  // Pre-fill from a file chosen in the import dialog (a big CSV: read from its bytes)
+  useEffect(() => {
+    if (!isOpen || !initialFile) return;
+    onInitialTaken?.();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loadFile reads the file before it sets any state
+    void loadFile(initialFile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialFile]);
 
   // Preview of the first record's computed label
   const previewLabel = useMemo(() => {
@@ -682,6 +879,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       return held.length > 0 && !held.some((m) => m.identifies);
     });
   }, [linkMapping, mapping]);
+  const setFieldPivotMatch = (key: string, pivotMatch: string) =>
+    setMapping((m) => ({ ...m, [key]: { ...m[key], pivotMatch: pivotMatch || undefined } }));
   const setFieldOwner = (key: string, pivotOwner: string | undefined) =>
     setMapping((m) => ({ ...m, [key]: { ...m[key], pivotOwner } }));
   /** Fields a pivot can be attached to, besides the record's element: the
@@ -748,7 +947,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     });
 
   /** Records each checked table would import (its filters and cap applied) */
-  const planFor = useCallback((key: string, cfg: SourceConfig) => {
+  const planFor = useCallback((key: string, cfg: SourceConfig, uncapped = false) => {
     const src = sources.find((x) => sourceKey(x) === key);
     if (!src) return null;
     const raw = rawRecordsForSource(parsed, src);
@@ -756,9 +955,19 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     const filtered = active.length === 0
       ? raw
       : raw.filter((r) => (cfg.filterMode === 'all' ? active.every((c) => evalCond(r, c)) : active.some((c) => evalCond(r, c))));
-    const capped = cfg.maxImport > 0 && !cfg.events ? filtered.slice(0, cfg.maxImport) : filtered;
-    return { key, src, cfg, raw: capped };
-  }, [sources, parsed]);
+    // The "Max" cap keeps the canvas usable: a mass import takes every record
+    const keep = (r: Record<string, unknown>) => cfg.filterMode === 'all' ? active.every((c) => evalCond(r, c)) : active.some((c) => evalCond(r, c));
+    // Too big to hold: the sample for the fields, the file read again (filtered) at the import
+    if (streamed?.key === key) {
+      const read = streamed.rows;
+      const rows = active.length === 0 ? read : async function* (signal?: AbortSignal) {
+        for await (const batch of read(signal)) yield batch.filter(keep);
+      };
+      return { key, src, cfg, raw: filtered, count: streamed.count, rows, cappedOut: 0 };
+    }
+    const capped = !uncapped && cfg.maxImport > 0 && !cfg.events ? filtered.slice(0, cfg.maxImport) : filtered;
+    return { key, src, cfg, raw: capped, count: undefined as number | undefined, rows: undefined as StreamedRows['rows'] | undefined, cappedOut: filtered.length - capped.length };
+  }, [sources, parsed, streamed]);
 
   // How many elements the checked tables give (the open one as edited)
   const includedCounts = useMemo(() => {
@@ -767,10 +976,21 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       if (key === activeKey) { counts.set(key, importCount); continue; }
       const cfg = configs[key] ?? autoConfigFor(key);
       const plan = cfg ? planFor(key, cfg) : null;
-      counts.set(key, plan?.raw.length ?? 0);
+      counts.set(key, plan ? plan.count ?? plan.raw.length : 0);
     }
     return counts;
   }, [included, activeKey, importCount, configs, autoConfigFor, planFor]);
+  // The same before the "Max" cap: the size of the file, which decides the mass import
+  const includedMatched = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const key of included) {
+      if (key === activeKey) { counts.set(key, matchedCount); continue; }
+      const cfg = configs[key] ?? autoConfigFor(key);
+      const plan = cfg ? planFor(key, cfg, true) : null;
+      counts.set(key, plan ? plan.count ?? plan.raw.length : 0);
+    }
+    return counts;
+  }, [included, activeKey, matchedCount, configs, autoConfigFor, planFor]);
   // References of the open table to another checked table: each can carry
   // its records into the element they point to
   const mergeSelectId = useId();
@@ -794,6 +1014,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       const ends = detectLinkEnds(records, fields, tableIds.filter((x) => x.key !== activeKey));
       if (ends) {
         setLinkMapping({ ...guess, fromField: ends.fromField, toField: ends.toField });
+        setMapping((m) => withEndHolders(m, records, ends));
         setMapping((m) => ({
           ...m,
           [ends.fromField]: { ...m[ends.fromField], enabled: true, target: 'ref', refSource: ends.fromTable },
@@ -801,12 +1022,18 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         }));
       } else {
         setLinkMapping(guess);
+        if (guess.fromField && guess.toField) setMapping((m) => withEndHolders(m, records, guess as { fromField: string; toField: string }));
       }
       // The label of each link is written by the analyst; empty, it takes the tag
       setLabelTemplate(ends?.labelField ? `{${ends.labelField}}` : '');
     } else {
       setLabelTemplate(guessLabelTemplate(scalarFields));
     }
+  };
+  /** Ends of the links chosen: the fields that follow one of them proposed on it */
+  const setLinkEnds = (next: LinkMapping) => {
+    setLinkMapping(next);
+    if (next.fromField && next.toField) setMapping((m) => withEndHolders(m, records, { fromField: next.fromField, toField: next.toField }));
   };
   /** Choosing a date column also picks its time column, when the file splits them */
   const withTime = <T extends { dateField?: string; timeField?: string; endField?: string; endTimeField?: string }>(cur: T, key: string, value: string | undefined): T => {
@@ -835,6 +1062,116 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     return merged;
   }, [included, activeKey, mapping, mergeField, configs]);
   const totalImportCount = [...includedCounts.entries()].reduce((sum, [key, n]) => sum + (mergedTables.has(key) ? 0 : n), 0);
+  // Records to create, as the measure of the import's size (for a table of
+  // links, the elements its ends create are known only once read)
+  // Offered by the size of the file (before the cap: a big file is seen with
+  // the default Max); the canvas refused by what would go on it (after the cap)
+  const totalMatchedCount = [...includedMatched.entries()].reduce((sum, [key, n]) => sum + (mergedTables.has(key) ? 0 : n), 0);
+  // A referential holds a DataLake only: always in mass
+  const massOffered = referential ? totalMatchedCount > 0 : totalMatchedCount > MASS_SUGGEST;
+  // A table read again at the import goes in mass only (only a sample of it is held)
+  const canvasRefused = totalImportCount > CANVAS_LIMIT || (streamed !== null && included.has(streamed.key));
+  // Past what the canvas holds, the mass is chosen unless the canvas is (the cap then applies)
+  const massActive = massOffered && (!!referential || canvasRefused || massChoice === 'mass' || (massChoice === null && totalMatchedCount > CANVAS_LIMIT));
+
+  // What the checked tables ask for that a mass import does not carry: said
+  // before the import, never dropped in silence
+  const massIssues = useMemo(() => {
+    if (!massActive) return null;
+    const events: string[] = [];
+    const items: { key: string; fields: string[] }[] = [];
+    const add = (key: string, field: string) => {
+      let item = items.find((x) => x.key === key);
+      if (!item) items.push((item = { key, fields: [] }));
+      if (!item.fields.includes(field)) item.fields.push(field);
+    };
+    const itemOf: Partial<Record<string, string>> = { asset: 'massItemAsset', polygon: 'massItemPolygon' };
+    for (const key of included) {
+      const cfg = key === activeKey
+        ? { mapping, childMappings, events: eventMapping, links: linkMapping, mergeField }
+        : configs[key] ?? autoConfigFor(key);
+      if (!cfg) continue;
+      const src = sources.find((x) => sourceKey(x) === key);
+      const name = src ? sourceName(src, wholeObject) : key;
+      if (cfg.events) { events.push(name); continue; }
+      for (const [field, m] of Object.entries(cfg.mapping)) {
+        if (!m?.enabled) continue;
+        if (MASS_UNSUPPORTED_TARGETS.includes(m.target)) add(itemOf[m.target]!, field);
+      }
+      for (const [field, cm] of Object.entries(cfg.childMappings)) if (cm?.enabled) add('massItemChildren', field);
+      if (!cfg.links && mergeTargetOf(key, cfg, included) && cfg.mergeField) add('massItemMerge', cfg.mergeField);
+    }
+    if (attachExisting) items.push({ key: 'massItemAttach', fields: [] });
+    return { events, items };
+  }, [massActive, included, activeKey, mapping, childMappings, eventMapping, linkMapping, mergeField, configs, autoConfigFor, sources, wholeObject, attachExisting]);
+
+  /**
+   * What the mass import will make of the checked element tables: the fields
+   * searched with the label, the coordinates placing them on the map, and a
+   * label repeated over many records (the search by label then finds nothing
+   * useful). Read on a sample spread over each table.
+   */
+  const massSearch = useMemo(() => {
+    if (!massActive) return null;
+    const searched: string[] = [];
+    const geo: string[] = [];
+    const dated: string[] = [];
+    const repeated: { table: string; distinct: number; sample: number }[] = [];
+    // A table with an id: its records may find elements already in the mass
+    let keyed = false;
+    for (const src of tableSources) {
+      const key = sourceKey(src);
+      if (!included.has(key)) continue;
+      const cfg = key === activeKey
+        ? { mapping, labelTemplate, events: eventMapping, links: linkMapping }
+        : configs[key] ?? autoConfigFor(key);
+      if (!cfg || cfg.events) continue;
+      const records = rawRecordsForSource(parsed, src);
+      // A table of links: the fields it puts on its ends are searched on their elements
+      if (cfg.links?.fromField && cfg.links.toField) {
+        for (const f of searchableFields({ records, mapping: cfg.mapping, links: cfg.links }, included)) if (!searched.includes(f.propKey)) searched.push(f.propKey);
+        continue;
+      }
+      if (Object.values(cfg.mapping).some((m) => m?.enabled && m.target === 'id')) keyed = true;
+      for (const f of searchableFields({ records, mapping: cfg.mapping }, included)) if (!searched.includes(f.propKey)) searched.push(f.propKey);
+      const time = timeFieldOf({ records, mapping: cfg.mapping }, included);
+      if (time && !dated.includes(time)) dated.push(time);
+      for (const [field, m] of Object.entries(cfg.mapping)) if (m?.enabled && (m.target === 'lat' || m.target === 'lng' || m.target === 'latlng') && !geo.includes(field)) geo.push(field);
+      const step = Math.max(1, Math.floor(records.length / SAMPLE));
+      const labels = new Set<string>();
+      let read = 0;
+      for (let i = 0; i < records.length && read < SAMPLE; i += step, read++) labels.add(applyTemplate(cfg.labelTemplate, flattenRecord(records[i]!)));
+      if (read >= 100 && labels.size * 10 < read) repeated.push({ table: sourceName(src, wholeObject), distinct: labels.size, sample: read });
+    }
+    return { searched, geo, dated, repeated, keyed };
+  }, [massActive, tableSources, included, activeKey, mapping, labelTemplate, eventMapping, linkMapping, configs, autoConfigFor, parsed, wholeObject]);
+
+  // Nothing dated in the DataLake: the columns of the open table that read as dates, one to choose
+  const dateColumns = useMemo(() => {
+    if (!massActive || !massSearch || massSearch.dated.length > 0) return [];
+    const src = tableSources.find((s) => sourceKey(s) === activeKey);
+    if (!src) return [];
+    const records = rawRecordsForSource(parsed, src);
+    const step = Math.max(1, Math.floor(records.length / 200));
+    const stats = new Map<string, { values: number; dates: number; distinct: Set<number> }>();
+    for (let i = 0, n = 0; i < records.length && n < 200; i += step, n++) {
+      for (const [k, v] of Object.entries(flattenRecord(records[i]!))) {
+        if (v === null || v === undefined || v === '' || typeof v === 'number' || typeof v === 'boolean') continue;
+        const s = stats.get(k) ?? { values: 0, dates: 0, distinct: new Set<number>() };
+        s.values++;
+        const d = coerceForTarget(v, 'date');
+        if (d instanceof Date && Number.isFinite(d.getTime())) {
+          s.dates++;
+          if (s.distinct.size < 3) s.distinct.add(d.getTime());
+        }
+        stats.set(k, s);
+      }
+    }
+    return [...stats.entries()].filter(([, s]) => s.dates >= Math.max(2, s.values / 2) && s.distinct.size > 1).map(([k]) => k);
+  }, [massActive, massSearch, tableSources, activeKey, parsed]);
+  /** The column chosen dates the elements: mapped as a date */
+  const dateBy = (key: string) =>
+    setMapping((prev) => ({ ...prev, [key]: { ...(prev[key] ?? { propKey: key }), enabled: true, target: 'date' } as FieldMapping }));
 
   // The checked tables and their references, for the diagram
   const diagramTables = useMemo((): DiagramTable[] => tableSources
@@ -870,15 +1207,125 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       return { key, name: src.path, count: includedCounts.get(key) ?? 0, idField, refs, candidates };
     }), [tableSources, included, activeKey, mapping, configs, autoConfigFor, scalarFields, parsed, includedCounts, tableIds]);
 
+  /**
+   * The checked tables written into the dossier's imported mass
+   * (massImport.ts), by batches, without building any element of the working
+   * graph; the new block framed on the canvas once written.
+   */
+  const importInMass = useCallback(async (dossierId: string | null, plans: NonNullable<ReturnType<typeof planFor>>[]) => {
+    const tables: MassTable[] = plans.map((p) => ({
+      key: p.key,
+      records: p.raw,
+      ...(p.rows ? { count: p.count, rows: p.rows } : {}),
+      mapping: p.cfg.mapping,
+      labelTemplate: p.cfg.labelTemplate,
+      kind: p.cfg.tagName,
+      links: p.cfg.links?.fromField && p.cfg.links.toField ? p.cfg.links : undefined,
+    }));
+    // The working graph's box: the new block goes under it too (a referential has none)
+    let minX = Infinity, maxY = -Infinity;
+    for (const el of dossierId === null ? [] : useDossierStore.getState().elements) {
+      if (el.position.x < minX) minX = el.position.x;
+      if (el.position.y > maxY) maxY = el.position.y;
+    }
+    const avoid = Number.isFinite(minX) ? { minX, maxY } : null;
+    setError(null);
+    setCreating(true);
+    setMassProgress({ phase: 'elements', done: 0, total: 0 });
+    const abort = new AbortController();
+    massAbortRef.current = abort;
+    let shown = 0;
+    // A new referential is made here, and dropped unless the import is done
+    let madeId: string | null = null;
+    let done = false;
+    const inBase = async <T,>(fn: (base: BaseHandle) => Promise<T>): Promise<T | null> => {
+      if (dossierId !== null) return withExistingDossierBase(dossierId, fn);
+      const id = referential!.id ?? (madeId ??= await createReferential(referential!.name));
+      return withReferentialBase(id, fn);
+    };
+    const changed = () => { if (dossierId !== null) dossierMassChanged(dossierId); };
+    try {
+      const result = await inBase((base) => writeMass(
+        base,
+        tables,
+        { noLabel: t('importJsonMapping.noLabel'), included, source: importSource.trim() || undefined, avoid, replace: massReplace, signal: abort.signal },
+        (phase, done, total, detail) => {
+          // A few repaints a second at most (the engine sends the finishing's steps as often)
+          const now = performance.now();
+          if (phase !== 'elements' && phase !== 'links') shown = 0;
+          if (now - shown < 100) return;
+          shown = now;
+          setMassProgress({ phase, done, total, ...(detail ? { detail } : {}) });
+        },
+      ));
+      if (result === null) {
+        setError(t('importJsonMapping.massUnavailable'));
+        return;
+      }
+      const c = result.counts;
+      if (dossierId === null) {
+        // The referential's counts, for the home page
+        const id = referential!.id ?? madeId!;
+        const totals = await withReferentialBase(id, async (base) => {
+          const { collections } = await base.stats();
+          return { elements: collections[IMPORTED_ELEMENTS]?.docs ?? 0, links: collections[IMPORTED_LINKS]?.docs ?? 0 };
+        });
+        await setReferentialCounts(id, totals);
+        done = true;
+        onImported?.();
+      } else {
+        // A dossier made on the home page for this import is no longer provisional:
+        // its working graph is empty, its data is in the mass
+        if (useUIStore.getState().provisionalDossierId === dossierId) useUIStore.getState().setProvisionalDossierId(null);
+        dossierMassChanged(dossierId);
+        // Shown in the DataLake (the working canvas does not draw the mass), framed on the new block
+        useTabStore.getState().setDataLake(DOSSIER_LAKE);
+        if (result.rect) useViewStore.getState().requestViewportChange(viewportFor(result.rect, window.innerWidth, window.innerHeight));
+      }
+      toast.success(t('importJsonMapping.massDone', { elements: c.elements.toLocaleString(), links: c.links.toLocaleString() }));
+      const cappedOut = plans.reduce((n, p) => n + p.cappedOut, 0);
+      if (cappedOut > 0) toast.warning(t('importJsonMapping.cappedOut', { count: cappedOut }));
+      if (c.existing > 0) toast.info(t('importJsonMapping.massExisting', { count: c.existing }));
+      if (c.replaced > 0) toast.info(t('importJsonMapping.massReplaced', { count: c.replaced }));
+      if (c.skippedLinks > 0) toast.warning(t('importJsonMapping.linksSkipped', { count: c.skippedLinks }));
+      if (c.unmatchedEnds > 0) toast.warning(t('importJsonMapping.linkEndsNotFound', { count: c.unmatchedEnds }));
+      if (c.endConflicts > 0) toast.warning(t('importJsonMapping.massEndConflicts', { count: c.endConflicts }));
+      if (c.pivotAmbiguous > 0) toast.warning(t('importJsonMapping.massPivotAmbiguous', { count: c.pivotAmbiguous }));
+      if (c.endAmbiguous > 0) toast.warning(t('importJsonMapping.massEndAmbiguous', { count: c.endAmbiguous }));
+      if (c.pivotNotFound > 0) toast.warning(t('importJsonMapping.massPivotNotFound', { count: c.pivotNotFound }));
+      if (c.refsNotFound > 0) toast.warning(t('importJsonMapping.massRefsNotFound', { count: c.refsNotFound }));
+      if (c.unreadDates > 0) toast.warning(t('importJsonMapping.datesKeptAsText', { count: c.unreadDates }));
+      handleClose();
+    } catch (e) {
+      if (e instanceof MassCancelled) {
+        // Nothing kept of a first load; batches written into a DataLake already there stay
+        toast.info(t('importJsonMapping.massCancelled'));
+        changed();
+        return;
+      }
+      console.error('Mass import failed', e);
+      setError((e as { code?: string })?.code === 'QUOTA'
+        ? t('importJsonMapping.massQuota')
+        : t('importJsonMapping.massFailed', { message: e instanceof Error ? e.message : String(e) }));
+      // What was written before the error is in the mass: shown as it is
+      changed();
+    } finally {
+      if (madeId !== null && !done) await dropReferential(madeId).catch((err) => console.warn('[ZN] Referential left', madeId, err));
+      massAbortRef.current = null;
+      setCreating(false);
+      setMassProgress(null);
+    }
+  }, [t, included, importSource, massReplace, handleClose, referential, onImported]);
+
   const handleImport = useCallback(async () => {
     const dossier = useDossierStore.getState().currentDossier;
-    if (!dossier || totalImportCount === 0) return;
+    if ((!dossier && !referential) || totalImportCount === 0) return;
     // Settings of every checked table — the open one as being edited
     const all: Record<string, SourceConfig> = { ...configs, [activeKey]: snapshot() };
     const plans = sources
       .map((src) => sourceKey(src))
       .filter((key) => included.has(key))
-      .map((key) => { const cfg = all[key] ?? autoConfigFor(key); return cfg ? planFor(key, cfg) : null; })
+      .map((key) => { const cfg = all[key] ?? autoConfigFor(key); return cfg ? planFor(key, cfg, massActive) : null; })
       .filter((p): p is NonNullable<typeof p> => !!p && p.raw.length > 0);
     if (plans.length === 0) return;
     // Tables folded into another one come after it: their records look up
@@ -887,6 +1334,11 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     // Event and link tables last too: their elements may be those of another table
     const rank = (p: (typeof plans)[number]) => (mergeTargets.get(p.key) || p.cfg.events || p.cfg.links ? 1 : 0);
     plans.sort((a, b) => rank(a) - rank(b));
+    if (massActive) {
+      await importInMass(referential ? null : dossier!.id, plans);
+      return;
+    }
+    if (!dossier) return;
     let skippedEvents = 0;
     // Rows missing one end: no link
     let skippedLinks = 0;
@@ -999,7 +1451,9 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
             continue;
           }
           switch (m.target) {
-            case 'id': case 'ref': case 'polygon': case 'latlng': case 'asset': case 'pivot': break; // handled separately
+            // An id named like a reference stays on the element too, as in mass
+            case 'id': if (isReferenceName(f.key)) properties.push({ key: propKey, value: valueToString(raw).trim(), type: 'text' }); break;
+            case 'ref': case 'polygon': case 'latlng': case 'asset': case 'pivot': break; // handled separately
             case 'source': source = source ? `${source} | ${coerced}` : String(coerced); break;
             case 'notes': notesParts.push({ key: propKey, text: String(coerced) }); break;
             case 'lat': lat = coerced as number; break;
@@ -1481,6 +1935,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         },
         dossierId: dossier.id,
       });
+      const cappedOut = plans.reduce((n, p) => n + p.cappedOut, 0);
+      if (cappedOut > 0) toast.warning(t('importJsonMapping.cappedOut', { count: cappedOut }));
       if (skippedEvents > 0) toast.warning(t('importJsonMapping.eventsSkipped', { count: skippedEvents }));
       if (skippedLinks > 0) toast.warning(t('importJsonMapping.linksSkipped', { count: skippedLinks }));
       if (selfEvents > 0) toast.info(t('importJsonMapping.selfLinksAsEvents', { count: selfEvents }));
@@ -1496,9 +1952,12 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [totalImportCount, activeKey, configs, sources, included, autoConfigFor, planFor, parsed, ignoreEmpty, layout, t, handleClose,
     fieldSig, mapping, childMappings, labelTemplate, tagName, filters, filterMode, maxImport, mergeField, eventMapping, linkMapping, importSource,
-    attachExisting]);
+    attachExisting, massActive, importInMass, referential]);
 
   const titleId = useId();
+  // A mass import writing cannot be left halfway from the form: it closes once done
+  const massWriting = massProgress !== null;
+  const closeIfIdle = useCallback(() => { if (!massWriting) handleClose(); }, [massWriting, handleClose]);
 
   if (!isOpen) return null;
 
@@ -1511,664 +1970,836 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     if (cfg?.links) return !!cfg.links.fromField && !!cfg.links.toField && cfg.links.fromField !== cfg.links.toField;
     return (cfg?.labelTemplate ?? '{}').trim().length > 0;
   });
-  const canImport = totalImportCount > 0 && labelsOk && !creating;
+  // In mass: a base to write into, and no table of events
+  const massBlocked = massActive && (massAvailable !== true || (massIssues?.events.length ?? 0) > 0);
+  const canImport = totalImportCount > 0 && labelsOk && !creating && !massBlocked;
+  // The engine's step while it finishes: the last batch written, its indexes, the batches merged, the merged indexes
+  const finishText = (d: MassFinishDetail) => {
+    const n = { done: d.done.toLocaleString(), total: d.total.toLocaleString() };
+    switch (d.step) {
+      case 'write': return t('importJsonMapping.massFinishWrite');
+      case 'index': return t('importJsonMapping.massFinishIndex', { done: d.done + 1, total: d.total });
+      case 'merge': return t('importJsonMapping.massFinishMerge', n);
+      case 'mergeIndex': return t('importJsonMapping.massFinishMergeIndex', { done: d.done + 1, total: d.total });
+      default: return t('importJsonMapping.massFinishing');
+    }
+  };
+  // A batch completing a segment while the file is read: written with its indexes
+  const batchText = (d: MassFinishDetail) =>
+    d.step === 'index' ? t('importJsonMapping.massBatchIndex', { done: d.done + 1, total: d.total }) : t('importJsonMapping.massBatchWrite');
+  const massProgressText = massProgress === null
+    ? null
+    : massProgress.phase === 'index'
+      ? t('importJsonMapping.massIndexing')
+      : massProgress.phase === 'finishing' && massProgress.detail
+      ? finishText(massProgress.detail)
+      : massProgress.detail
+      ? `${t('importJsonMapping.massProgress', { done: massProgress.done.toLocaleString(), total: massProgress.total.toLocaleString() })} · ${batchText(massProgress.detail)}`
+      : massProgress.phase === 'finishing' || massProgress.phase === 'done'
+      ? t('importJsonMapping.massFinishing')
+      : t('importJsonMapping.massProgress', { done: massProgress.done.toLocaleString(), total: massProgress.total.toLocaleString() });
 
   return (
     <>
     <DialogFrame
-      onClose={handleClose}
-      layer="z-[1100]"
-      backdrop="bg-black/40"
-      closeOnBackdrop={false}
-      labelledBy={titleId}
-      testId="json-mapping-modal"
-      className={`bg-bg-primary border border-border-default sketchy-border-soft modal-shadow w-[92vw] ${showAttach ? 'max-w-5xl' : 'max-w-4xl'} max-h-[88vh] flex flex-col`}
-    >
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border-default">
-        <div className="flex items-center gap-2">
-          <FileJson size={16} className="text-text-secondary" />
-          <h2 id={titleId} className="text-sm font-semibold text-text-primary">{t('importJsonMapping.title')}</h2>
-        </div>
-        <button onClick={handleClose} aria-label={t('common:actions.close')} className="p-1 hover:bg-bg-tertiary rounded transition-colors">
-          <X size={18} className="text-text-secondary" />
-        </button>
-      </div>
-
-      <div className="p-4 overflow-y-auto flex-1 space-y-4">
-        {/* JSON input */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.pasteLabel')}</label>
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="text-xs text-text-secondary hover:text-accent"
-            >
-              {t('importJsonMapping.orFile')}
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json,application/json,.txt,.csv,text/csv,.tsv,.xlsx,.xlsm,.ods"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }}
-              className="hidden"
-            />
+        onClose={closeIfIdle}
+        layer="z-[1100]"
+        backdrop="bg-black/40"
+        closeOnBackdrop={false}
+        labelledBy={titleId}
+        testId="json-mapping-modal"
+        className={`bg-bg-primary border border-border-default sketchy-border-soft modal-shadow w-[92vw] ${showAttach ? 'max-w-5xl' : 'max-w-4xl'} max-h-[88vh] flex flex-col`}
+      >
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border-default">
+          <div className="flex items-center gap-2">
+            <FileJson size={16} className="text-text-secondary" />
+            <h2 id={titleId} className="text-sm font-semibold text-text-primary">{t('importJsonMapping.title')}</h2>
           </div>
-          {(loadedInfo || (rawHidden && parsed != null)) && (
-            <div className="flex items-center gap-3 px-2 py-1.5 text-xs bg-bg-secondary border border-border-default rounded" data-testid="json-mapping-raw-folded">
-              <span className="flex-1 text-text-secondary truncate">
-                <FileJson size={12} className="inline mr-1 text-text-tertiary" />
-                {loadedInfo ?? `${contentFile ?? t('importJsonMapping.pastedText')} — ${formatBytes(text.length, i18n.language)}`}
-              </span>
-              {!loadedInfo && (
-                <button onClick={() => setRawHidden(false)} data-testid="json-mapping-raw-show" className="text-text-tertiary hover:text-text-secondary shrink-0">{t('importJsonMapping.showRaw')}</button>
-              )}
-              <button onClick={() => { setText(''); setParsed(null); setLoadedInfo(null); setRawHidden(false); setContentFile(undefined); setFromCsv(false); rawRef.current = ''; }} className="text-text-tertiary hover:text-text-secondary shrink-0">{t('importJsonMapping.clear')}</button>
-            </div>
-          )}
-          {fromCsv && (text.trim() !== '' || loadedInfo) && (
-            <div className="flex items-center gap-2">
-              <label htmlFor={`${titleId}-delim`} className="text-xs font-medium text-text-secondary">{t('importJsonMapping.delimiter')}</label>
-              <select
-                id={`${titleId}-delim`}
-                value={delimChoice}
-                data-testid="json-mapping-delimiter"
-                onChange={(e) => changeDelimiter(e.target.value as typeof delimChoice, customDelim)}
-                className="px-2 py-1 text-xs rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent"
-              >
-                <option value="auto">{t('importJsonMapping.delimiterAuto', { detected: delimLabel(detectedDelim) })}</option>
-                {CSV_DELIMITERS.map((d) => <option key={d} value={d}>{delimLabel(d)}</option>)}
-                <option value="custom">{t('importJsonMapping.delimiterOther')}</option>
-              </select>
-              {delimChoice === 'custom' && (
-                <input
-                  value={customDelim}
-                  maxLength={1}
-                  autoFocus
-                  aria-label={t('importJsonMapping.delimiterOther')}
-                  data-testid="json-mapping-delimiter-custom"
-                  // A quote or a line break cannot split fields: they frame cells and rows
-                  onChange={(e) => changeDelimiter('custom', e.target.value.replace(/["\r\n]/g, ''))}
-                  className="w-10 px-2 py-1 text-xs font-mono text-center rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent"
-                />
-              )}
-            </div>
-          )}
-          {!loadedInfo && (
-            <textarea
-              value={text}
-              onChange={(e) => { setText(e.target.value); parse(e.target.value, contentFile, delimiterOf(delimChoice, customDelim)); }}
-              onPaste={() => setRawHidden(true)}
-              placeholder={t('importJsonMapping.pastePlaceholder')}
-              spellCheck={false}
-              className={`${rawHidden && parsed != null ? 'hidden' : ''} w-full h-28 px-2 py-1.5 text-xs font-mono bg-bg-secondary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary resize-y`}
-            />
-          )}
+          <button onClick={closeIfIdle} disabled={massWriting} aria-label={t('common:actions.close')} className="p-1 hover:bg-bg-tertiary rounded transition-colors disabled:opacity-50">
+            <X size={18} className="text-text-secondary" />
+          </button>
         </div>
 
-        {error && (
-          <div className="flex items-center gap-2 p-2 rounded bg-error/10 border border-error/30">
-            <AlertCircle size={14} className="text-error shrink-0" />
-            <span className="text-xs text-error">{error}</span>
-          </div>
-        )}
-
-        {records.length > 0 && (
-          <>
-            {/* Templates (save / load / manage) */}
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.template')}</label>
-              <select
-                value={selectedTemplateId}
-                data-testid="json-mapping-template"
-                onChange={(e) => {
-                  const tpl = templates.find((x) => x.id === e.target.value);
-                  setSelectedTemplateId(e.target.value);
-                  if (tpl) applyConfig(tpl.config);
-                }}
-                className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+        <div className="p-4 overflow-y-auto flex-1 space-y-4">
+          {/* JSON input */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.pasteLabel')}</label>
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                className="text-xs text-text-secondary hover:text-accent"
               >
-                <option value="">{templates.length ? t('importJsonMapping.loadTemplate') : t('importJsonMapping.noTemplates')}</option>
-                {templates.map((tpl) => <option key={tpl.id} value={tpl.id}>{tpl.name}</option>)}
-              </select>
-              {savingName === null ? (
-                <button
-                  onClick={() => (templates.some((x) => x.id === selectedTemplateId) ? handleSaveTemplate(null) : setSavingName(''))}
-                  data-testid="json-mapping-save-template"
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs text-text-secondary hover:text-text-primary hover:bg-bg-tertiary rounded border border-border-default"
-                >
-                  {templateSaved ? <Check size={12} className="text-success" /> : <Save size={12} />} {t('importJsonMapping.saveTemplate')}
-                </button>
-              ) : (
-                <span className="inline-flex items-center gap-1">
-                  <input
-                    type="text" value={savingName} autoFocus
-                    data-testid="json-mapping-template-name"
-                    onChange={(e) => setSavingName(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') handleSaveTemplate(savingName); if (e.key === 'Escape') setSavingName(null); }}
-                    placeholder={t('importJsonMapping.templateName')}
-                    className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                  />
-                  <button onClick={() => handleSaveTemplate(savingName)} disabled={!savingName.trim()} className="p-1 text-success hover:bg-bg-tertiary rounded disabled:opacity-40"><Check size={14} /></button>
-                  <button onClick={() => setSavingName(null)} className="p-1 text-text-tertiary hover:bg-bg-tertiary rounded"><X size={14} /></button>
-                </span>
-              )}
-              <button onClick={() => setManagerOpen(true)} className="inline-flex items-center gap-1 px-2 py-1 text-xs text-text-secondary hover:text-text-primary hover:bg-bg-tertiary rounded border border-border-default">
-                <FolderOpen size={12} /> {t('importJsonMapping.manage')}
+                {t('importJsonMapping.orFile')}
               </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json,.txt,.csv,text/csv,.tsv,.xlsx,.xlsm,.ods,.parquet"
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }}
+                className="hidden"
+              />
             </div>
-
-            {/* Suggestion banner */}
-            {suggestion && (
-              <div className="flex items-center gap-2 p-2 rounded bg-accent/10 border border-accent/30">
-                <span className="text-xs text-text-primary flex-1">{t('importJsonMapping.suggestion', { name: suggestion.name })}</span>
-                <button onClick={() => { applyConfig(suggestion.config); setSelectedTemplateId(suggestion.id); }} className="px-2 py-1 text-xs bg-accent text-white rounded hover:bg-accent-hover">{t('importJsonMapping.apply')}</button>
-                <button onClick={() => setSuggestionDismissed(true)} className="px-2 py-1 text-xs text-text-secondary hover:bg-bg-tertiary rounded">{t('importJsonMapping.dismiss')}</button>
+            {(loadedInfo || (rawHidden && parsed != null)) && (
+              <div className="flex items-center gap-3 px-2 py-1.5 text-xs bg-bg-secondary border border-border-default rounded" data-testid="json-mapping-raw-folded">
+                <span className="flex-1 text-text-secondary truncate">
+                  <FileJson size={12} className="inline mr-1 text-text-tertiary" />
+                  {loadedInfo ?? `${contentFile ?? t('importJsonMapping.pastedText')} — ${formatBytes(text.length, i18n.language)}`}
+                </span>
+                {!loadedInfo && (
+                  <button onClick={() => setRawHidden(false)} data-testid="json-mapping-raw-show" className="text-text-tertiary hover:text-text-secondary shrink-0">{t('importJsonMapping.showRaw')}</button>
+                )}
+                <button onClick={() => { setText(''); setParsed(null); setLoadedInfo(null); setRawHidden(false); setContentFile(undefined); setFromCsv(false); rawRef.current = ''; bigFileRef.current = null; setStreamed(null); }} className="text-text-tertiary hover:text-text-secondary shrink-0">{t('importJsonMapping.clear')}</button>
               </div>
             )}
+            {fromCsv && (text.trim() !== '' || loadedInfo) && (
+              <div className="flex items-center gap-2">
+                <label htmlFor={`${titleId}-delim`} className="text-xs font-medium text-text-secondary">{t('importJsonMapping.delimiter')}</label>
+                <select
+                  id={`${titleId}-delim`}
+                  value={delimChoice}
+                  data-testid="json-mapping-delimiter"
+                  onChange={(e) => changeDelimiter(e.target.value as typeof delimChoice, customDelim)}
+                  className="px-2 py-1 text-xs rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent"
+                >
+                  <option value="auto">{t('importJsonMapping.delimiterAuto', { detected: delimLabel(detectedDelim) })}</option>
+                  {CSV_DELIMITERS.map((d) => <option key={d} value={d}>{delimLabel(d)}</option>)}
+                  <option value="custom">{t('importJsonMapping.delimiterOther')}</option>
+                </select>
+                {delimChoice === 'custom' && (
+                  <input
+                    value={customDelim}
+                    maxLength={1}
+                    autoFocus
+                    aria-label={t('importJsonMapping.delimiterOther')}
+                    data-testid="json-mapping-delimiter-custom"
+                    // A quote or a line break cannot split fields: they frame cells and rows
+                    onChange={(e) => changeDelimiter('custom', e.target.value.replace(/["\r\n]/g, ''))}
+                    className="w-10 px-2 py-1 text-xs font-mono text-center rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent"
+                  />
+                )}
+              </div>
+            )}
+            {!loadedInfo && (
+              <textarea
+                value={text}
+                onChange={(e) => { setText(e.target.value); parse(e.target.value, contentFile, delimiterOf(delimChoice, customDelim)); }}
+                onPaste={() => setRawHidden(true)}
+                placeholder={t('importJsonMapping.pastePlaceholder')}
+                spellCheck={false}
+                className={`${rawHidden && parsed != null ? 'hidden' : ''} w-full h-28 px-2 py-1.5 text-xs font-mono bg-bg-secondary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary resize-y`}
+              />
+            )}
+          </div>
 
-            {/* Tables: tick the ones to import, click one to set its mapping */}
-            {sources.length > 1 && (
+          {error && (
+            <div className="flex items-center gap-2 p-2 rounded bg-error/10 border border-error/30">
+              <AlertCircle size={14} className="text-error shrink-0" />
+              <span className="text-xs text-error">{error}</span>
+            </div>
+          )}
+
+          {records.length > 0 && (
+            <>
+              {/* Templates (save / load / manage) */}
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.template')}</label>
+                <select
+                  value={selectedTemplateId}
+                  data-testid="json-mapping-template"
+                  onChange={(e) => {
+                    const tpl = templates.find((x) => x.id === e.target.value);
+                    setSelectedTemplateId(e.target.value);
+                    if (tpl) applyConfig(tpl.config);
+                  }}
+                  className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                >
+                  <option value="">{templates.length ? t('importJsonMapping.loadTemplate') : t('importJsonMapping.noTemplates')}</option>
+                  {templates.map((tpl) => <option key={tpl.id} value={tpl.id}>{tpl.name}</option>)}
+                </select>
+                {savingName === null ? (
+                  <button
+                    onClick={() => (templates.some((x) => x.id === selectedTemplateId) ? handleSaveTemplate(null) : setSavingName(''))}
+                    data-testid="json-mapping-save-template"
+                    className="inline-flex items-center gap-1 px-2 py-1 text-xs text-text-secondary hover:text-text-primary hover:bg-bg-tertiary rounded border border-border-default"
+                  >
+                    {templateSaved ? <Check size={12} className="text-success" /> : <Save size={12} />} {t('importJsonMapping.saveTemplate')}
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1">
+                    <input
+                      type="text" value={savingName} autoFocus
+                      data-testid="json-mapping-template-name"
+                      onChange={(e) => setSavingName(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') handleSaveTemplate(savingName); if (e.key === 'Escape') setSavingName(null); }}
+                      placeholder={t('importJsonMapping.templateName')}
+                      className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                    />
+                    <button onClick={() => handleSaveTemplate(savingName)} disabled={!savingName.trim()} className="p-1 text-success hover:bg-bg-tertiary rounded disabled:opacity-40"><Check size={14} /></button>
+                    <button onClick={() => setSavingName(null)} className="p-1 text-text-tertiary hover:bg-bg-tertiary rounded"><X size={14} /></button>
+                  </span>
+                )}
+                <button onClick={() => setManagerOpen(true)} className="inline-flex items-center gap-1 px-2 py-1 text-xs text-text-secondary hover:text-text-primary hover:bg-bg-tertiary rounded border border-border-default">
+                  <FolderOpen size={12} /> {t('importJsonMapping.manage')}
+                </button>
+              </div>
+
+              {/* Suggestion banner */}
+              {suggestion && (
+                <div className="flex items-center gap-2 p-2 rounded bg-accent/10 border border-accent/30">
+                  <span className="text-xs text-text-primary flex-1">{t('importJsonMapping.suggestion', { name: suggestion.name })}</span>
+                  <button onClick={() => { applyConfig(suggestion.config); setSelectedTemplateId(suggestion.id); }} className="px-2 py-1 text-xs bg-accent text-white rounded hover:bg-accent-hover">{t('importJsonMapping.apply')}</button>
+                  <button onClick={() => setSuggestionDismissed(true)} className="px-2 py-1 text-xs text-text-secondary hover:bg-bg-tertiary rounded">{t('importJsonMapping.dismiss')}</button>
+                </div>
+              )}
+
+              {/* Tables: tick the ones to import, click one to set its mapping */}
+              {sources.length > 1 && (
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.tables')}</label>
+                  <div className="flex flex-wrap gap-1.5" data-testid="json-mapping-tables">
+                    {sources.map((src) => {
+                      const key = sourceKey(src);
+                      const active = key === activeKey;
+                      const on = included.has(key);
+                      return (
+                        <div
+                          key={key}
+                          className={`flex items-center gap-1.5 pl-2 pr-1 py-0.5 text-xs rounded border ${active ? 'border-accent bg-accent/10' : 'border-border-default bg-bg-primary'}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={on}
+                            onChange={() => toggleIncluded(key)}
+                            aria-label={t('importJsonMapping.includeTable', { name: sourceName(src, wholeObject) })}
+                            className="rounded border-border-default"
+                          />
+                          <button
+                            onClick={() => selectSource(key)}
+                            className={`px-1 ${active ? 'text-text-primary font-medium' : 'text-text-secondary hover:text-text-primary'}`}
+                          >
+                            {sourceName(src, wholeObject)}
+                            <span className="text-text-tertiary"> — {on ? (includedCounts.get(key) ?? 0) : src.length}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {!included.has(activeKey) && (
+                    <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.tableNotIncluded')}</p>
+                  )}
+                  {diagramTables.length >= 2 && (
+                    <JsonTablesDiagram
+                      tables={diagramTables}
+                      activeKey={activeKey}
+                      onOpen={selectSource}
+                      onSetRef={setTableRef}
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Each record: an element, an event of an element, or a link between two */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <label className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-text-secondary">{t('importJsonMapping.recordAs')}</span>
+                  <select
+                    id={recordAsId}
+                    value={eventMapping ? 'event' : linkMapping ? 'link' : 'element'}
+                    onChange={(e) => setRecordAs(e.target.value as 'element' | 'event' | 'link')}
+                    data-testid="json-mapping-record-as"
+                    className={modeSelectCls}
+                  >
+                    <option value="element">{t('importJsonMapping.recordAsElement')}</option>
+                    <option value="event" disabled={massActive}>{t('importJsonMapping.recordAsEvent')}</option>
+                    <option value="link">{t('importJsonMapping.recordAsLink')}</option>
+                  </select>
+                </label>
+                {eventMapping && (
+                  <>
+                    {fieldSelect(eventMapping, setEventMapping, 'hostField', 'json-mapping-hostField', 'eventHost', false)}
+                    {datePair(<>
+                      {fieldSelect(eventMapping, setEventMapping, 'dateField', 'json-mapping-dateField', 'eventDate', false)}
+                      {fieldSelect(eventMapping, setEventMapping, 'timeField', 'json-mapping-timeField', 'fieldTime', true, true)}
+                      <TimeZoneButton value={eventMapping.timeZone} onChange={(timeZone) => setEventMapping({ ...eventMapping, timeZone })} />
+                    </>)}
+                    {datePair(<>
+                      {fieldSelect(eventMapping, setEventMapping, 'endField', 'json-mapping-endField', 'eventEnd', true)}
+                      {eventMapping.endField && fieldSelect(eventMapping, setEventMapping, 'endTimeField', 'json-mapping-endTimeField', 'fieldEndTime', true, true)}
+                    </>)}
+                  </>
+                )}
+                {linkMapping && (
+                  <>
+                    {fieldSelect(linkMapping, setLinkEnds, 'fromField', 'json-mapping-link-fromField', 'linkFrom', false)}
+                    {fieldSelect(linkMapping, setLinkEnds, 'toField', 'json-mapping-link-toField', 'linkTo', false)}
+                    {datePair(<>
+                      {fieldSelect(linkMapping, setLinkMapping, 'dateField', 'json-mapping-link-dateField', 'eventDate', true)}
+                      {linkMapping.dateField && fieldSelect(linkMapping, setLinkMapping, 'timeField', 'json-mapping-link-timeField', 'fieldTime', true, true)}
+                      {linkMapping.dateField && <TimeZoneButton value={linkMapping.timeZone} onChange={(timeZone) => setLinkMapping({ ...linkMapping, timeZone })} />}
+                    </>)}
+                    {linkMapping.dateField && datePair(<>
+                      {fieldSelect(linkMapping, setLinkMapping, 'endField', 'json-mapping-link-endField', 'eventEnd', true)}
+                      {linkMapping.endField && fieldSelect(linkMapping, setLinkMapping, 'endTimeField', 'json-mapping-link-endTimeField', 'fieldEndTime', true, true)}
+                    </>)}
+                  </>
+                )}
+              </div>
+              {homonymEnds.length > 0 && (
+                <p className="text-[10px] text-warning -mt-1" data-testid="json-mapping-link-homonyms">
+                  {t('importJsonMapping.linkHomonyms', { ends: homonymEnds.map((e) => t(e === 'from' ? 'importJsonMapping.linkFrom' : 'importJsonMapping.linkTo')).join(', ') })}
+                </p>
+              )}
+              {eventMapping && (
+                <>
+                  <label className="flex items-center gap-1.5 text-xs text-text-secondary -mt-1">
+                    <input
+                      type="checkbox"
+                      checked={eventMapping.alsoOnPivots !== false}
+                      onChange={(e) => setEventMapping({ ...eventMapping, alsoOnPivots: e.target.checked })}
+                      data-testid="json-mapping-event-on-pivots"
+                      className="rounded border-border-default"
+                    />
+                    {t('importJsonMapping.eventOnPivots')}
+                  </label>
+                  <label className="flex items-center gap-1.5 text-xs text-text-secondary -mt-1">
+                    <input
+                      type="checkbox"
+                      checked={eventMapping.midnightIsDayBefore === true}
+                      onChange={(e) => setEventMapping({ ...eventMapping, midnightIsDayBefore: e.target.checked || undefined })}
+                      data-testid="json-mapping-midnight-day-before"
+                      className="rounded border-border-default"
+                    />
+                    {t('importJsonMapping.midnightIsDayBefore')}
+                  </label>
+                </>
+              )}
+
+              {/* Label template */}
               <div className="space-y-1">
-                <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.tables')}</label>
-                <div className="flex flex-wrap gap-1.5" data-testid="json-mapping-tables">
-                  {sources.map((src) => {
-                    const key = sourceKey(src);
-                    const active = key === activeKey;
-                    const on = included.has(key);
+                <label className="text-xs font-medium text-text-secondary">{t(eventMapping ? 'importJsonMapping.eventLabelTemplate' : linkMapping ? 'importJsonMapping.linkLabelTemplate' : 'importJsonMapping.labelTemplate')}</label>
+                <input
+                  type="text"
+                  value={labelTemplate}
+                  onChange={(e) => setLabelTemplate(e.target.value)}
+                  placeholder="{first_name} {last_name}"
+                  className="w-full px-2 py-1.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary font-mono"
+                />
+                <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.labelTemplateHint')}</p>
+              </div>
+
+              {/* Tag + options */}
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.tag')}</label>
+                  <TagCombobox
+                    value={tagName}
+                    onChange={setTagName}
+                    placeholder={t('importJsonMapping.tagPlaceholder')}
+                    aria-label={t('importJsonMapping.tag')}
+                    className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <label htmlFor={importSourceId} className="text-xs font-medium text-text-secondary">{t('importJsonMapping.importSource')}</label>
+                  <input
+                    id={importSourceId}
+                    type="text"
+                    value={importSource}
+                    onChange={(e) => setImportSource(e.target.value)}
+                    placeholder={t('importJsonMapping.importSourcePlaceholder')}
+                    data-testid="json-mapping-source"
+                    className="w-48 px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                  />
+                </div>
+                {mergeCandidates.length > 0 && !eventMapping && !linkMapping && (
+                  <div className="flex items-center gap-2">
+                    <label htmlFor={mergeSelectId} className="text-xs font-medium text-text-secondary">{t('importJsonMapping.mergeInto')}</label>
+                    <select
+                      id={mergeSelectId}
+                      value={mergeCandidates.some((c) => c.field === mergeField) ? mergeField : ''}
+                      onChange={(e) => setMergeField(e.target.value || undefined)}
+                      disabled={massActive}
+                      data-testid="json-mapping-merge"
+                      className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                    >
+                      <option value="">{t('importJsonMapping.mergeNone')}</option>
+                      {mergeCandidates.map((c) => (
+                        <option key={c.field} value={c.field}>{c.table} ({c.field})</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <label className="flex items-center gap-1.5 text-xs text-text-secondary">
+                  <input type="checkbox" checked={ignoreEmpty} onChange={(e) => setIgnoreEmpty(e.target.checked)} className="rounded border-border-default" />
+                  {t('importJsonMapping.ignoreEmpty')}
+                </label>
+                <label className="flex items-center gap-1.5 text-xs text-text-secondary">
+                  <input type="checkbox" checked={attachExisting} onChange={(e) => setAttachExisting(e.target.checked)} disabled={massActive} data-testid="json-mapping-attach-existing" className="rounded border-border-default" />
+                  {t('importJsonMapping.attachExisting')}
+                </label>
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.layout')}</label>
+                  <select
+                    value={layout}
+                    onChange={(e) => setLayout(e.target.value as LayoutType)}
+                    disabled={massActive}
+                    className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                  >
+                    {LAYOUTS.map((l) => (
+                      <option key={l} value={l}>{t(`pages:dossier.layout.types.${l}.name`)}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Import filter (multi-condition) + cap */}
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.filter')}</label>
+                  {filters.length > 1 && (
+                    <select
+                      value={filterMode}
+                      onChange={(e) => setFilterMode(e.target.value as 'all' | 'any')}
+                      className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                    >
+                      <option value="all">{t('importJsonMapping.filterAll')}</option>
+                      <option value="any">{t('importJsonMapping.filterAny')}</option>
+                    </select>
+                  )}
+                  <button onClick={addFilter} className="text-xs text-text-secondary hover:text-accent">+ {t('importJsonMapping.addCondition')}</button>
+                  {!eventMapping && <div className="flex items-center gap-1.5 ml-auto">
+                    <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.max')}</label>
+                    <input
+                      type="number" min={0} value={maxImport}
+                      onChange={(e) => setMaxImport(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                      disabled={massActive}
+                      className="w-20 px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary disabled:text-text-tertiary"
+                      title={massActive ? t('importJsonMapping.maxIgnoredMass') : t('importJsonMapping.maxHint')}
+                    />
+                  </div>}
+                </div>
+                {filters.map((c, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <select
+                      value={c.field}
+                      onChange={(e) => updateFilter(i, { field: e.target.value })}
+                      className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary max-w-[180px]"
+                    >
+                      <option value="">{t('importJsonMapping.filterField')}</option>
+                      {scalarFields.map((f) => <option key={f.key} value={f.key}>{f.key}</option>)}
+                    </select>
+                    <select
+                      value={c.op}
+                      onChange={(e) => updateFilter(i, { op: e.target.value as FilterOp })}
+                      className="px-1 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                    >
+                      <option value="contains">{t('importJsonMapping.filterContains')}</option>
+                      <option value="equals">{t('importJsonMapping.filterEquals')}</option>
+                      <option value="nonempty">{t('importJsonMapping.filterNonEmpty')}</option>
+                    </select>
+                    {c.op !== 'nonempty' && (
+                      <input
+                        type="text" value={c.value}
+                        onChange={(e) => updateFilter(i, { value: e.target.value })}
+                        placeholder={t('importJsonMapping.filterValue')}
+                        className="flex-1 px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                      />
+                    )}
+                    <button onClick={() => removeFilter(i)} className="p-1 text-text-tertiary hover:text-error shrink-0"><X size={14} /></button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Mapping table */}
+              <div className="border border-border-default rounded overflow-hidden">
+                <div className={`grid ${gridCols} gap-2 px-2 py-1.5 bg-bg-secondary text-[10px] font-medium text-text-secondary uppercase tracking-wider items-center`}>
+                  <input
+                    type="checkbox"
+                    checked={allEnabled}
+                    onChange={toggleAll}
+                    className="rounded border-border-default"
+                    title={t('importJsonMapping.toggleAll')}
+                  />
+                  <span>{t('importJsonMapping.field')}</span>
+                  <span>{t('importJsonMapping.sample')}</span>
+                  <span>{t('importJsonMapping.target')}</span>
+                  {showAttach && <span>{t('importJsonMapping.pivotOwner')}</span>}
+                  <span>{t('importJsonMapping.propKey')}</span>
+                </div>
+                <div className="max-h-64 overflow-y-auto divide-y divide-border-default">
+                  {scalarFields.map((f) => {
+                    const m = mapping[f.key];
+                    if (!m) return null;
+                    const showKey = m.target === 'property' || m.target === 'date' || m.target === 'country' || m.target === 'ref' || m.target === 'link' || m.target === 'pivot' || m.target === 'notes';
+                    // Records as links: the field goes on the link or on one of its ends
+                    const holdable = !!linkMapping && HOLDABLE_TARGETS.includes(m.target);
+                    const owners = m.target === 'pivot' ? pivotOwners(f.key) : [];
+                    const role = roles.get(f.key);
+                    if (role) {
+                      return (
+                        <div key={f.key} className={`grid ${gridCols} gap-2 px-2 py-1 items-center`}>
+                          <span />
+                          <span className="text-xs font-mono text-text-primary truncate" title={f.key}>{f.key}</span>
+                          <span className="text-xs text-text-tertiary truncate" title={f.sample}>{f.sample}</span>
+                          <div className={`flex items-center gap-2 min-w-0 ${showAttach ? 'col-span-3' : 'col-span-2'}`}>
+                            <span className="text-xs text-text-secondary" data-testid={`json-mapping-role-${f.key}`}>{t(`importJsonMapping.${role}`)}</span>
+                            {(role === 'linkFrom' || role === 'linkTo' || role === 'eventHost') && endTables.length > 0 && (
+                              <select
+                                value={m.target === 'ref' && m.refSource && m.refSource !== activeKey ? m.refSource : ''}
+                                onChange={(e) => setEndTable(f.key, e.target.value || undefined)}
+                                aria-label={t('importJsonMapping.refTable')}
+                                data-testid={`json-mapping-end-table-${f.key}`}
+                                className="min-w-0 px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                              >
+                                <option value="">{t('importJsonMapping.endByValue')}</option>
+                                {endTables.map((src) => (
+                                  <option key={sourceKey(src)} value={sourceKey(src)}>→ {sourceName(src, wholeObject)}</option>
+                                ))}
+                              </select>
+                            )}
+                            {m.target === 'ref' && m.refSource && m.refSource !== activeKey && !included.has(m.refSource) && (
+                              <span className="text-[10px] text-warning leading-tight truncate">{t('importJsonMapping.endTableNotIncluded')}</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    }
+                    const selectCls = 'w-full px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary';
                     return (
-                      <div
-                        key={key}
-                        className={`flex items-center gap-1.5 pl-2 pr-1 py-0.5 text-xs rounded border ${active ? 'border-accent bg-accent/10' : 'border-border-default bg-bg-primary'}`}
-                      >
+                      <div key={f.key} className={`grid ${gridCols} gap-2 px-2 py-1 items-center ${m.enabled ? '' : 'opacity-45'}`}>
                         <input
                           type="checkbox"
-                          checked={on}
-                          onChange={() => toggleIncluded(key)}
-                          aria-label={t('importJsonMapping.includeTable', { name: sourceName(src, wholeObject) })}
+                          checked={m.enabled}
+                          onChange={(e) => setFieldEnabled(f.key, e.target.checked)}
                           className="rounded border-border-default"
                         />
-                        <button
-                          onClick={() => selectSource(key)}
-                          className={`px-1 ${active ? 'text-text-primary font-medium' : 'text-text-secondary hover:text-text-primary'}`}
+                        <span className="text-xs font-mono text-text-primary truncate" title={f.key}>{f.key}</span>
+                        <span className="text-xs text-text-tertiary truncate" title={f.sample}>{f.sample}</span>
+                        <select
+                          value={m.target}
+                          disabled={!m.enabled}
+                          onChange={(e) => setFieldTarget(f.key, e.target.value as MappingTarget)}
+                          data-testid={`json-mapping-target-${f.key}`}
+                          className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary disabled:opacity-60"
                         >
-                          {sourceName(src, wholeObject)}
-                          <span className="text-text-tertiary"> — {on ? (includedCounts.get(key) ?? 0) : src.length}</span>
-                        </button>
+                          {TARGETS.map((tg) => (
+                            <option key={tg} value={tg} disabled={(!!eventMapping && ['id', 'ref', 'asset'].includes(tg)) || (!!linkMapping && LINK_OFF_TARGETS.includes(tg))}>{t(`importJsonMapping.targets.${tg}`)}</option>
+                          ))}
+                        </select>
+                        {showAttach && (
+                          !m.enabled ? <span /> : holdable && linkMapping ? (
+                            <select
+                              value={m.holder ? (m.identifies ? `${m.holder}-id` : m.holder) : 'link'}
+                              onChange={(e) => setFieldHolder(f.key, e.target.value as HolderChoice)}
+                              aria-label={t('importJsonMapping.pivotOwner')}
+                              data-testid={`json-mapping-holder-${f.key}`}
+                              className={selectCls}
+                            >
+                              <option value="link">{t('importJsonMapping.holderLink')}</option>
+                              <option value="from">{t('importJsonMapping.linkFrom')}</option>
+                              <option value="from-id">{t('importJsonMapping.holderFromId')}</option>
+                              <option value="to">{t('importJsonMapping.linkTo')}</option>
+                              <option value="to-id">{t('importJsonMapping.holderToId')}</option>
+                            </select>
+                          ) : owners.length > 0 ? (
+                            <select
+                              value={m.pivotOwner && owners.includes(m.pivotOwner) ? m.pivotOwner : ''}
+                              onChange={(e) => setFieldOwner(f.key, e.target.value || undefined)}
+                              aria-label={t('importJsonMapping.pivotOwner')}
+                              data-testid={`json-mapping-owner-${f.key}`}
+                              className={selectCls}
+                            >
+                              <option value="">{linkMapping ? t('importJsonMapping.linkFrom') : t('importJsonMapping.eventHost')}</option>
+                              {owners.map((k) => (
+                                <option key={k} value={k}>{k === linkMapping?.toField ? t('importJsonMapping.linkTo') : k}</option>
+                              ))}
+                            </select>
+                          ) : <span />
+                        )}
+                        <div className="flex flex-col gap-1 min-w-0">
+                        {m.enabled && m.target === 'polygon' ? (
+                          <select
+                            value={m.coordOrder ?? 'latlng'}
+                            onChange={(e) => setFieldOrder(f.key, e.target.value as CoordOrder)}
+                            className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                            title={t('importJsonMapping.coordOrder')}
+                          >
+                            <option value="latlng">lat, lng</option>
+                            <option value="lnglat">lng, lat</option>
+                          </select>
+                        ) : showKey && m.enabled ? (
+                          <div className="flex flex-col gap-1">
+                            {m.target === 'ref' && tableSources.length > 1 && (
+                              <select
+                                value={m.refSource || activeKey}
+                                onChange={(e) => setFieldRefSource(f.key, e.target.value === activeKey ? undefined : e.target.value)}
+                                title={t('importJsonMapping.refTable')}
+                                aria-label={t('importJsonMapping.refTable')}
+                                className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                              >
+                                {tableSources.map((src) => (
+                                  <option key={sourceKey(src)} value={sourceKey(src)}>→ {sourceName(src, wholeObject)}</option>
+                                ))}
+                              </select>
+                            )}
+                            {m.target === 'ref' && m.refSource && !included.has(m.refSource) && (
+                              <span className="text-[10px] text-warning leading-tight">{t('importJsonMapping.refTableNotIncluded')}</span>
+                            )}
+                            <input
+                              type="text"
+                              value={m.propKey}
+                              onChange={(e) => setFieldKey(f.key, e.target.value)}
+                              placeholder={m.target === 'ref' ? t('importJsonMapping.linkLabel') : undefined}
+                              className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                            />
+                            {/* In the DataLake: the pivot found again by a property of its elements (else by label) */}
+                            {m.target === 'pivot' && massActive && (
+                              <input
+                                type="text"
+                                value={m.pivotMatch ?? ''}
+                                onChange={(e) => setFieldPivotMatch(f.key, e.target.value)}
+                                placeholder={t('importJsonMapping.pivotMatch')}
+                                title={t('importJsonMapping.pivotMatchHint')}
+                                data-testid={`json-mapping-pivot-match-${f.key}`}
+                                className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                              />
+                            )}
+                          </div>
+                        ) : <span />}
+                        </div>
                       </div>
                     );
                   })}
                 </div>
-                {!included.has(activeKey) && (
-                  <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.tableNotIncluded')}</p>
-                )}
-                {diagramTables.length >= 2 && (
-                  <JsonTablesDiagram
-                    tables={diagramTables}
-                    activeKey={activeKey}
-                    onOpen={selectSource}
-                    onSetRef={setTableRef}
-                  />
-                )}
               </div>
-            )}
+              <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.enabledCount', { enabled: scalarFields.filter((f) => !roles.has(f.key) && mapping[f.key]?.enabled).length, total: scalarFields.filter((f) => !roles.has(f.key)).length })}</p>
 
-            {/* Each record: an element, an event of an element, or a link between two */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <label className="flex items-center gap-2">
-                <span className="text-xs font-medium text-text-secondary">{t('importJsonMapping.recordAs')}</span>
-                <select
-                  id={recordAsId}
-                  value={eventMapping ? 'event' : linkMapping ? 'link' : 'element'}
-                  onChange={(e) => setRecordAs(e.target.value as 'element' | 'event' | 'link')}
-                  data-testid="json-mapping-record-as"
-                  className={modeSelectCls}
-                >
-                  <option value="element">{t('importJsonMapping.recordAsElement')}</option>
-                  <option value="event">{t('importJsonMapping.recordAsEvent')}</option>
-                  <option value="link">{t('importJsonMapping.recordAsLink')}</option>
-                </select>
-              </label>
-              {eventMapping && (
-                <>
-                  {fieldSelect(eventMapping, setEventMapping, 'hostField', 'json-mapping-hostField', 'eventHost', false)}
-                  {datePair(<>
-                    {fieldSelect(eventMapping, setEventMapping, 'dateField', 'json-mapping-dateField', 'eventDate', false)}
-                    {fieldSelect(eventMapping, setEventMapping, 'timeField', 'json-mapping-timeField', 'fieldTime', true, true)}
-                    <TimeZoneButton value={eventMapping.timeZone} onChange={(timeZone) => setEventMapping({ ...eventMapping, timeZone })} />
-                  </>)}
-                  {datePair(<>
-                    {fieldSelect(eventMapping, setEventMapping, 'endField', 'json-mapping-endField', 'eventEnd', true)}
-                    {eventMapping.endField && fieldSelect(eventMapping, setEventMapping, 'endTimeField', 'json-mapping-endTimeField', 'fieldEndTime', true, true)}
-                  </>)}
-                </>
-              )}
-              {linkMapping && (
-                <>
-                  {fieldSelect(linkMapping, setLinkMapping, 'fromField', 'json-mapping-link-fromField', 'linkFrom', false)}
-                  {fieldSelect(linkMapping, setLinkMapping, 'toField', 'json-mapping-link-toField', 'linkTo', false)}
-                  {datePair(<>
-                    {fieldSelect(linkMapping, setLinkMapping, 'dateField', 'json-mapping-link-dateField', 'eventDate', true)}
-                    {linkMapping.dateField && fieldSelect(linkMapping, setLinkMapping, 'timeField', 'json-mapping-link-timeField', 'fieldTime', true, true)}
-                    {linkMapping.dateField && <TimeZoneButton value={linkMapping.timeZone} onChange={(timeZone) => setLinkMapping({ ...linkMapping, timeZone })} />}
-                  </>)}
-                  {linkMapping.dateField && datePair(<>
-                    {fieldSelect(linkMapping, setLinkMapping, 'endField', 'json-mapping-link-endField', 'eventEnd', true)}
-                    {linkMapping.endField && fieldSelect(linkMapping, setLinkMapping, 'endTimeField', 'json-mapping-link-endTimeField', 'fieldEndTime', true, true)}
-                  </>)}
-                </>
-              )}
-            </div>
-            {homonymEnds.length > 0 && (
-              <p className="text-[10px] text-warning -mt-1" data-testid="json-mapping-link-homonyms">
-                {t('importJsonMapping.linkHomonyms', { ends: homonymEnds.map((e) => t(e === 'from' ? 'importJsonMapping.linkFrom' : 'importJsonMapping.linkTo')).join(', ') })}
-              </p>
-            )}
-            {eventMapping && (
-              <>
-                <label className="flex items-center gap-1.5 text-xs text-text-secondary -mt-1">
-                  <input
-                    type="checkbox"
-                    checked={eventMapping.alsoOnPivots !== false}
-                    onChange={(e) => setEventMapping({ ...eventMapping, alsoOnPivots: e.target.checked })}
-                    data-testid="json-mapping-event-on-pivots"
-                    className="rounded border-border-default"
-                  />
-                  {t('importJsonMapping.eventOnPivots')}
-                </label>
-                <label className="flex items-center gap-1.5 text-xs text-text-secondary -mt-1">
-                  <input
-                    type="checkbox"
-                    checked={eventMapping.midnightIsDayBefore === true}
-                    onChange={(e) => setEventMapping({ ...eventMapping, midnightIsDayBefore: e.target.checked || undefined })}
-                    data-testid="json-mapping-midnight-day-before"
-                    className="rounded border-border-default"
-                  />
-                  {t('importJsonMapping.midnightIsDayBefore')}
-                </label>
-              </>
-            )}
-
-            {/* Label template */}
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-text-secondary">{t(eventMapping ? 'importJsonMapping.eventLabelTemplate' : linkMapping ? 'importJsonMapping.linkLabelTemplate' : 'importJsonMapping.labelTemplate')}</label>
-              <input
-                type="text"
-                value={labelTemplate}
-                onChange={(e) => setLabelTemplate(e.target.value)}
-                placeholder="{first_name} {last_name}"
-                className="w-full px-2 py-1.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary font-mono"
-              />
-              <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.labelTemplateHint')}</p>
-            </div>
-
-            {/* Tag + options */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2">
-                <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.tag')}</label>
-                <TagCombobox
-                  value={tagName}
-                  onChange={setTagName}
-                  placeholder={t('importJsonMapping.tagPlaceholder')}
-                  aria-label={t('importJsonMapping.tag')}
-                  className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <label htmlFor={importSourceId} className="text-xs font-medium text-text-secondary">{t('importJsonMapping.importSource')}</label>
-                <input
-                  id={importSourceId}
-                  type="text"
-                  value={importSource}
-                  onChange={(e) => setImportSource(e.target.value)}
-                  placeholder={t('importJsonMapping.importSourcePlaceholder')}
-                  data-testid="json-mapping-source"
-                  className="w-48 px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                />
-              </div>
-              {mergeCandidates.length > 0 && !eventMapping && !linkMapping && (
-                <div className="flex items-center gap-2">
-                  <label htmlFor={mergeSelectId} className="text-xs font-medium text-text-secondary">{t('importJsonMapping.mergeInto')}</label>
-                  <select
-                    id={mergeSelectId}
-                    value={mergeCandidates.some((c) => c.field === mergeField) ? mergeField : ''}
-                    onChange={(e) => setMergeField(e.target.value || undefined)}
-                    data-testid="json-mapping-merge"
-                    className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                  >
-                    <option value="">{t('importJsonMapping.mergeNone')}</option>
-                    {mergeCandidates.map((c) => (
-                      <option key={c.field} value={c.field}>{c.table} ({c.field})</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <label className="flex items-center gap-1.5 text-xs text-text-secondary">
-                <input type="checkbox" checked={ignoreEmpty} onChange={(e) => setIgnoreEmpty(e.target.checked)} className="rounded border-border-default" />
-                {t('importJsonMapping.ignoreEmpty')}
-              </label>
-              <label className="flex items-center gap-1.5 text-xs text-text-secondary">
-                <input type="checkbox" checked={attachExisting} onChange={(e) => setAttachExisting(e.target.checked)} data-testid="json-mapping-attach-existing" className="rounded border-border-default" />
-                {t('importJsonMapping.attachExisting')}
-              </label>
-              <div className="flex items-center gap-2">
-                <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.layout')}</label>
-                <select
-                  value={layout}
-                  onChange={(e) => setLayout(e.target.value as LayoutType)}
-                  className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                >
-                  {LAYOUTS.map((l) => (
-                    <option key={l} value={l}>{t(`pages:dossier.layout.types.${l}.name`)}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Import filter (multi-condition) + cap */}
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
-                <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.filter')}</label>
-                {filters.length > 1 && (
-                  <select
-                    value={filterMode}
-                    onChange={(e) => setFilterMode(e.target.value as 'all' | 'any')}
-                    className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                  >
-                    <option value="all">{t('importJsonMapping.filterAll')}</option>
-                    <option value="any">{t('importJsonMapping.filterAny')}</option>
-                  </select>
-                )}
-                <button onClick={addFilter} className="text-xs text-text-secondary hover:text-accent">+ {t('importJsonMapping.addCondition')}</button>
-                {!eventMapping && <div className="flex items-center gap-1.5 ml-auto">
-                  <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.max')}</label>
-                  <input
-                    type="number" min={0} value={maxImport}
-                    onChange={(e) => setMaxImport(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                    className="w-20 px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                    title={t('importJsonMapping.maxHint')}
-                  />
-                </div>}
-              </div>
-              {filters.map((c, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <select
-                    value={c.field}
-                    onChange={(e) => updateFilter(i, { field: e.target.value })}
-                    className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary max-w-[180px]"
-                  >
-                    <option value="">{t('importJsonMapping.filterField')}</option>
-                    {scalarFields.map((f) => <option key={f.key} value={f.key}>{f.key}</option>)}
-                  </select>
-                  <select
-                    value={c.op}
-                    onChange={(e) => updateFilter(i, { op: e.target.value as FilterOp })}
-                    className="px-1 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                  >
-                    <option value="contains">{t('importJsonMapping.filterContains')}</option>
-                    <option value="equals">{t('importJsonMapping.filterEquals')}</option>
-                    <option value="nonempty">{t('importJsonMapping.filterNonEmpty')}</option>
-                  </select>
-                  {c.op !== 'nonempty' && (
-                    <input
-                      type="text" value={c.value}
-                      onChange={(e) => updateFilter(i, { value: e.target.value })}
-                      placeholder={t('importJsonMapping.filterValue')}
-                      className="flex-1 px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                    />
-                  )}
-                  <button onClick={() => removeFilter(i)} className="p-1 text-text-tertiary hover:text-error shrink-0"><X size={14} /></button>
-                </div>
-              ))}
-            </div>
-
-            {/* Mapping table */}
-            <div className="border border-border-default rounded overflow-hidden">
-              <div className={`grid ${gridCols} gap-2 px-2 py-1.5 bg-bg-secondary text-[10px] font-medium text-text-secondary uppercase tracking-wider items-center`}>
-                <input
-                  type="checkbox"
-                  checked={allEnabled}
-                  onChange={toggleAll}
-                  className="rounded border-border-default"
-                  title={t('importJsonMapping.toggleAll')}
-                />
-                <span>{t('importJsonMapping.field')}</span>
-                <span>{t('importJsonMapping.sample')}</span>
-                <span>{t('importJsonMapping.target')}</span>
-                {showAttach && <span>{t('importJsonMapping.pivotOwner')}</span>}
-                <span>{t('importJsonMapping.propKey')}</span>
-              </div>
-              <div className="max-h-64 overflow-y-auto divide-y divide-border-default">
-                {scalarFields.map((f) => {
-                  const m = mapping[f.key];
-                  if (!m) return null;
-                  const showKey = m.target === 'property' || m.target === 'date' || m.target === 'country' || m.target === 'ref' || m.target === 'link' || m.target === 'pivot' || m.target === 'notes';
-                  // Records as links: the field goes on the link or on one of its ends
-                  const holdable = !!linkMapping && HOLDABLE_TARGETS.includes(m.target);
-                  const owners = m.target === 'pivot' ? pivotOwners(f.key) : [];
-                  const role = roles.get(f.key);
-                  if (role) {
-                    return (
-                      <div key={f.key} className={`grid ${gridCols} gap-2 px-2 py-1 items-center`}>
-                        <span />
-                        <span className="text-xs font-mono text-text-primary truncate" title={f.key}>{f.key}</span>
-                        <span className="text-xs text-text-tertiary truncate" title={f.sample}>{f.sample}</span>
-                        <div className={`flex items-center gap-2 min-w-0 ${showAttach ? 'col-span-3' : 'col-span-2'}`}>
-                          <span className="text-xs text-text-secondary" data-testid={`json-mapping-role-${f.key}`}>{t(`importJsonMapping.${role}`)}</span>
-                          {(role === 'linkFrom' || role === 'linkTo' || role === 'eventHost') && endTables.length > 0 && (
-                            <select
-                              value={m.target === 'ref' && m.refSource && m.refSource !== activeKey ? m.refSource : ''}
-                              onChange={(e) => setEndTable(f.key, e.target.value || undefined)}
-                              aria-label={t('importJsonMapping.refTable')}
-                              data-testid={`json-mapping-end-table-${f.key}`}
-                              className="min-w-0 px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                            >
-                              <option value="">{t('importJsonMapping.endByValue')}</option>
-                              {endTables.map((src) => (
-                                <option key={sourceKey(src)} value={sourceKey(src)}>→ {sourceName(src, wholeObject)}</option>
-                              ))}
-                            </select>
-                          )}
-                          {m.target === 'ref' && m.refSource && m.refSource !== activeKey && !included.has(m.refSource) && (
-                            <span className="text-[10px] text-warning leading-tight truncate">{t('importJsonMapping.endTableNotIncluded')}</span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  }
-                  const selectCls = 'w-full px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary';
-                  return (
-                    <div key={f.key} className={`grid ${gridCols} gap-2 px-2 py-1 items-center ${m.enabled ? '' : 'opacity-45'}`}>
-                      <input
-                        type="checkbox"
-                        checked={m.enabled}
-                        onChange={(e) => setFieldEnabled(f.key, e.target.checked)}
-                        className="rounded border-border-default"
-                      />
-                      <span className="text-xs font-mono text-text-primary truncate" title={f.key}>{f.key}</span>
-                      <span className="text-xs text-text-tertiary truncate" title={f.sample}>{f.sample}</span>
-                      <select
-                        value={m.target}
-                        disabled={!m.enabled}
-                        onChange={(e) => setFieldTarget(f.key, e.target.value as MappingTarget)}
-                        data-testid={`json-mapping-target-${f.key}`}
-                        className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary disabled:opacity-60"
-                      >
-                        {TARGETS.map((tg) => (
-                          <option key={tg} value={tg} disabled={(!!eventMapping && ['id', 'ref', 'asset'].includes(tg)) || (!!linkMapping && LINK_OFF_TARGETS.includes(tg))}>{t(`importJsonMapping.targets.${tg}`)}</option>
-                        ))}
-                      </select>
-                      {showAttach && (
-                        !m.enabled ? <span /> : holdable && linkMapping ? (
-                          <select
-                            value={m.holder ? (m.identifies ? `${m.holder}-id` : m.holder) : 'link'}
-                            onChange={(e) => setFieldHolder(f.key, e.target.value as HolderChoice)}
-                            aria-label={t('importJsonMapping.pivotOwner')}
-                            data-testid={`json-mapping-holder-${f.key}`}
-                            className={selectCls}
-                          >
-                            <option value="link">{t('importJsonMapping.holderLink')}</option>
-                            <option value="from">{t('importJsonMapping.linkFrom')}</option>
-                            <option value="from-id">{t('importJsonMapping.holderFromId')}</option>
-                            <option value="to">{t('importJsonMapping.linkTo')}</option>
-                            <option value="to-id">{t('importJsonMapping.holderToId')}</option>
-                          </select>
-                        ) : owners.length > 0 ? (
-                          <select
-                            value={m.pivotOwner && owners.includes(m.pivotOwner) ? m.pivotOwner : ''}
-                            onChange={(e) => setFieldOwner(f.key, e.target.value || undefined)}
-                            aria-label={t('importJsonMapping.pivotOwner')}
-                            data-testid={`json-mapping-owner-${f.key}`}
-                            className={selectCls}
-                          >
-                            <option value="">{linkMapping ? t('importJsonMapping.linkFrom') : t('importJsonMapping.eventHost')}</option>
-                            {owners.map((k) => (
-                              <option key={k} value={k}>{k === linkMapping?.toField ? t('importJsonMapping.linkTo') : k}</option>
-                            ))}
-                          </select>
-                        ) : <span />
-                      )}
-                      <div className="flex flex-col gap-1 min-w-0">
-                      {m.enabled && m.target === 'polygon' ? (
-                        <select
-                          value={m.coordOrder ?? 'latlng'}
-                          onChange={(e) => setFieldOrder(f.key, e.target.value as CoordOrder)}
-                          className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                          title={t('importJsonMapping.coordOrder')}
-                        >
-                          <option value="latlng">lat, lng</option>
-                          <option value="lnglat">lng, lat</option>
-                        </select>
-                      ) : showKey && m.enabled ? (
-                        <div className="flex flex-col gap-1">
-                          {m.target === 'ref' && tableSources.length > 1 && (
-                            <select
-                              value={m.refSource || activeKey}
-                              onChange={(e) => setFieldRefSource(f.key, e.target.value === activeKey ? undefined : e.target.value)}
-                              title={t('importJsonMapping.refTable')}
-                              aria-label={t('importJsonMapping.refTable')}
-                              className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                            >
-                              {tableSources.map((src) => (
-                                <option key={sourceKey(src)} value={sourceKey(src)}>→ {sourceName(src, wholeObject)}</option>
-                              ))}
-                            </select>
-                          )}
-                          {m.target === 'ref' && m.refSource && !included.has(m.refSource) && (
-                            <span className="text-[10px] text-warning leading-tight">{t('importJsonMapping.refTableNotIncluded')}</span>
-                          )}
-                          <input
-                            type="text"
-                            value={m.propKey}
-                            onChange={(e) => setFieldKey(f.key, e.target.value)}
-                            placeholder={m.target === 'ref' ? t('importJsonMapping.linkLabel') : undefined}
-                            className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
-                          />
-                        </div>
-                      ) : <span />}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.enabledCount', { enabled: scalarFields.filter((f) => !roles.has(f.key) && mapping[f.key]?.enabled).length, total: scalarFields.filter((f) => !roles.has(f.key)).length })}</p>
-
-            {/* Linked sub-elements (array-of-objects fields) */}
-            {childArrayFields.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.subElements')}</label>
-                  {childArrayFields.length > 1 && (
-                    <label className="flex items-center gap-1.5 text-[11px] text-text-secondary cursor-pointer">
-                      <input type="checkbox" checked={allChildrenEnabled} onChange={toggleAllChildren} className="rounded border-border-default" />
-                      {t('importJsonMapping.toggleAll')}
-                    </label>
-                  )}
-                </div>
-                <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.subElementsHint')}</p>
-                {childArrayFields.map((f) => {
-                  const cm = childMappings[f.key];
-                  if (!cm) return null;
-                  const count = records.reduce((n, r) => n + (Array.isArray(r[f.key]) ? (r[f.key] as unknown[]).length : 0), 0);
-                  return (
-                    <div key={f.key} className={`border border-border-default rounded p-2 space-y-2 ${cm.enabled ? '' : 'opacity-60'}`}>
-                      <label className="flex items-center gap-2 text-xs">
-                        <input type="checkbox" checked={cm.enabled} onChange={(e) => setChild(f.key, { enabled: e.target.checked })} className="rounded border-border-default" />
-                        <span className="font-mono text-text-primary">{f.key}</span>
-                        <span className="text-text-tertiary">— {t('importJsonMapping.subElementsCount', { count })}</span>
+              {/* Linked sub-elements (array-of-objects fields) */}
+              {childArrayFields.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.subElements')}</label>
+                    {childArrayFields.length > 1 && (
+                      <label className="flex items-center gap-1.5 text-[11px] text-text-secondary cursor-pointer">
+                        <input type="checkbox" checked={allChildrenEnabled} onChange={toggleAllChildren} className="rounded border-border-default" />
+                        {t('importJsonMapping.toggleAll')}
                       </label>
-                      {cm.enabled && (
-                        <label className="flex items-center gap-2 pl-6 text-xs text-text-secondary">
-                          <input type="checkbox" checked={!!cm.asEvents} onChange={(e) => setChild(f.key, { asEvents: e.target.checked })} className="rounded border-border-default" />
-                          {t('importJsonMapping.childAsEvents')}
+                    )}
+                  </div>
+                  <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.subElementsHint')}</p>
+                  {childArrayFields.map((f) => {
+                    const cm = childMappings[f.key];
+                    if (!cm) return null;
+                    const count = records.reduce((n, r) => n + (Array.isArray(r[f.key]) ? (r[f.key] as unknown[]).length : 0), 0);
+                    return (
+                      <div key={f.key} className={`border border-border-default rounded p-2 space-y-2 ${cm.enabled ? '' : 'opacity-60'}`}>
+                        <label className="flex items-center gap-2 text-xs">
+                          <input type="checkbox" checked={cm.enabled} onChange={(e) => setChild(f.key, { enabled: e.target.checked })} className="rounded border-border-default" />
+                          <span className="font-mono text-text-primary">{f.key}</span>
+                          <span className="text-text-tertiary">— {t('importJsonMapping.subElementsCount', { count })}</span>
                         </label>
-                      )}
-                      {cm.enabled && cm.asEvents && (
-                        <label className="flex flex-col gap-0.5 pl-6">
-                          <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.eventLabelTemplate')}</span>
-                          <input type="text" value={cm.labelTemplate} onChange={(e) => setChild(f.key, { labelTemplate: e.target.value })} className="px-1 py-0.5 text-xs font-mono bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
-                        </label>
-                      )}
-                      {cm.enabled && !cm.asEvents && (
-                        <div className="grid grid-cols-[1fr_1fr_1fr] gap-2 pl-6">
-                          <label className="flex flex-col gap-0.5">
-                            <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.childTag')}</span>
-                            <TagCombobox value={cm.tag} onChange={(tag) => setChild(f.key, { tag })} aria-label={t('importJsonMapping.childTag')} className="w-full px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
+                        {cm.enabled && (
+                          <label className="flex items-center gap-2 pl-6 text-xs text-text-secondary">
+                            <input type="checkbox" checked={!!cm.asEvents} onChange={(e) => setChild(f.key, { asEvents: e.target.checked })} className="rounded border-border-default" />
+                            {t('importJsonMapping.childAsEvents')}
                           </label>
-                          <label className="flex flex-col gap-0.5">
-                            <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.childLabel')}</span>
+                        )}
+                        {cm.enabled && cm.asEvents && (
+                          <label className="flex flex-col gap-0.5 pl-6">
+                            <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.eventLabelTemplate')}</span>
                             <input type="text" value={cm.labelTemplate} onChange={(e) => setChild(f.key, { labelTemplate: e.target.value })} className="px-1 py-0.5 text-xs font-mono bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
                           </label>
-                          <label className="flex flex-col gap-0.5">
-                            <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.linkLabel')}</span>
-                            <input type="text" value={cm.linkLabel} onChange={(e) => setChild(f.key, { linkLabel: e.target.value })} className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
-                          </label>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {recordCount > SAMPLE && (
-              <p className="text-[10px] text-warning">{t('importJsonMapping.largeNotice', { sample: SAMPLE, count: recordCount })}</p>
-            )}
-
-            {/* Preview */}
-            <div className="text-xs text-text-secondary">
-              {eventMapping && included.size <= 1
-                ? t('importJsonMapping.willCreateEvents', { count: importCount })
-                : linkMapping && included.size <= 1
-                  ? t('importJsonMapping.willCreateLinks', { count: importCount })
-                  : t('importJsonMapping.willCreate', { count: included.size > 1 ? totalImportCount : importCount })}
-              {included.size > 1 && <span className="text-text-tertiary"> ({t('importJsonMapping.fromTables', { count: included.size })})</span>}
-              {matchedCount !== recordCount && <span className="text-text-tertiary"> ({t('importJsonMapping.matchedOf', { matched: matchedCount, total: recordCount })})</span>}
-              {importCount < matchedCount && <span className="text-warning"> — {t('importJsonMapping.capped', { max: maxImport })}</span>}
-              {previewLabel && (
-                <span className="text-text-tertiary"> — {t('importJsonMapping.previewLabel')} <span className="text-text-primary font-medium">{previewLabel}</span></span>
+                        )}
+                        {cm.enabled && !cm.asEvents && (
+                          <div className="grid grid-cols-[1fr_1fr_1fr] gap-2 pl-6">
+                            <label className="flex flex-col gap-0.5">
+                              <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.childTag')}</span>
+                              <TagCombobox value={cm.tag} onChange={(tag) => setChild(f.key, { tag })} aria-label={t('importJsonMapping.childTag')} className="w-full px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
+                            </label>
+                            <label className="flex flex-col gap-0.5">
+                              <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.childLabel')}</span>
+                              <input type="text" value={cm.labelTemplate} onChange={(e) => setChild(f.key, { labelTemplate: e.target.value })} className="px-1 py-0.5 text-xs font-mono bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
+                            </label>
+                            <label className="flex flex-col gap-0.5">
+                              <span className="text-[10px] text-text-tertiary">{t('importJsonMapping.linkLabel')}</span>
+                              <input type="text" value={cm.linkLabel} onChange={(e) => setChild(f.key, { linkLabel: e.target.value })} className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary" />
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               )}
-            </div>
-          </>
-        )}
-      </div>
 
-      <div className="flex justify-end gap-2 px-4 py-3 border-t border-border-default bg-bg-secondary">
-        <button onClick={handleClose} className="px-3 py-1.5 text-sm text-text-secondary hover:bg-bg-tertiary rounded">
-          {t('importJsonMapping.cancel')}
-        </button>
-        <button
-          onClick={handleImport}
-          disabled={!canImport}
-          data-testid="json-mapping-import"
-          className="px-3 py-1.5 bg-accent text-white text-sm font-medium rounded hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {creating ? t('importJsonMapping.importing') : t('importJsonMapping.import')}
-        </button>
-      </div>
+              {/* "All will be imported" is true only without the cap */}
+              {recordCount > SAMPLE && importCount >= matchedCount && (
+                <p className="text-[10px] text-warning">{t('importJsonMapping.largeNotice', { sample: SAMPLE, count: recordCount })}</p>
+              )}
+
+              {/* Large imports: the working graph or the imported mass, outside it */}
+              {massOffered && (
+                <div className="space-y-1.5 px-2 py-2 border border-border-default rounded bg-bg-secondary" data-testid="json-mapping-mass">
+                  {/* A referential holds a DataLake only: no choice there */}
+                  {!referential && (<>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1" role="radiogroup" aria-label={t('importJsonMapping.massChoice')}>
+                    <span className="text-xs font-medium text-text-secondary">{t('importJsonMapping.massChoice')}</span>
+                    <label className={`flex items-center gap-1.5 text-xs ${canvasRefused ? 'text-text-tertiary' : 'text-text-primary'}`}>
+                      <input
+                        type="radio" name="json-mapping-mass-choice" checked={!massActive}
+                        disabled={canvasRefused || creating}
+                        onChange={() => setMassChoice('canvas')}
+                        data-testid="json-mapping-mass-canvas"
+                      />
+                      {t('importJsonMapping.massChoiceCanvas')}
+                      <span className="text-text-tertiary">— {t('importJsonMapping.massChoiceCanvasHint')}</span>
+                    </label>
+                    <label className="flex items-center gap-1.5 text-xs text-text-primary">
+                      <input
+                        type="radio" name="json-mapping-mass-choice" checked={massActive}
+                        disabled={creating}
+                        onChange={() => setMassChoice('mass')}
+                        data-testid="json-mapping-mass-mass"
+                      />
+                      {t('importJsonMapping.massChoiceMass')}
+                      <span className="text-text-tertiary">— {t('importJsonMapping.massChoiceMassHint')}</span>
+                    </label>
+                  </div>
+                  <p className="text-[10px] text-text-tertiary">
+                    {canvasRefused
+                      ? t('importJsonMapping.massRequired', { limit: CANVAS_LIMIT.toLocaleString() })
+                      : t('importJsonMapping.massSuggest', { limit: MASS_SUGGEST.toLocaleString() })}
+                  </p>
+                  </>)}
+                  {massActive && massAvailable === false && (
+                    <p className="text-[10px] text-error" data-testid="json-mapping-mass-unavailable">{t('importJsonMapping.massUnavailable')}</p>
+                  )}
+                  {massActive && massIssues && massIssues.events.length > 0 && (
+                    <p className="text-[10px] text-error">{t('importJsonMapping.massNoEvents', { tables: massIssues.events.join(', ') })}</p>
+                  )}
+                  {massActive && massIssues && massIssues.items.length > 0 && (
+                    <div className="text-[10px] text-warning" data-testid="json-mapping-mass-not-handled">
+                      <span>{t('importJsonMapping.massNotHandled')}</span>
+                      <ul className="list-disc pl-4">
+                        {massIssues.items.map((item) => (
+                          <li key={item.key}>{t(`importJsonMapping.${item.key}`, { fields: item.fields.join(', ') })}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {massSearch && massSearch.repeated.map((r) => (
+                    <p key={r.table} className="text-[10px] text-warning" data-testid="json-mapping-mass-label-repeats">
+                      {t('importJsonMapping.massLabelRepeats', { table: r.table, distinct: r.distinct, sample: r.sample })}
+                    </p>
+                  ))}
+                  {massSearch && (massSearch.searched.length > 0 ? (
+                    // The fields searched: their number, their list unfolded on demand
+                    <details className="text-[10px] text-text-tertiary" data-testid="json-mapping-mass-searched">
+                      <summary className="cursor-pointer select-none">{t('importJsonMapping.massSearchedCount', { count: massSearch.searched.length + 1 })}</summary>
+                      <p className="mt-0.5">{[t('importJsonMapping.massLabelField'), ...massSearch.searched].join(', ')}</p>
+                    </details>
+                  ) : (
+                    <p className="text-[10px] text-text-tertiary" data-testid="json-mapping-mass-searched">{t('importJsonMapping.massSearchedNone')}</p>
+                  ))}
+                  {massSearch && (
+                    <div className="flex flex-wrap items-center gap-2 text-[10px] text-text-tertiary" data-testid="json-mapping-mass-time">
+                      <span>
+                        {massSearch.dated.length > 0
+                          ? t('importJsonMapping.massTime', { fields: massSearch.dated.join(', ') })
+                          : t('importJsonMapping.massTimeNone')}
+                      </span>
+                      {dateColumns.length > 0 ? (
+                        <select
+                          value=""
+                          onChange={(e) => e.target.value && dateBy(e.target.value)}
+                          className="px-1 py-0.5 text-[10px] rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent"
+                          data-testid="json-mapping-mass-date-by"
+                        >
+                          <option value="">{t('importJsonMapping.massDateBy')}</option>
+                          {dateColumns.map((k) => <option key={k} value={k}>{k}</option>)}
+                        </select>
+                      ) : null}
+                    </div>
+                  )}
+                  {massSearch && massSearch.geo.length > 0 && (
+                    <p className="text-[10px] text-text-tertiary" data-testid="json-mapping-mass-geo">{t('importJsonMapping.massGeo', { fields: massSearch.geo.join(', ') })}</p>
+                  )}
+                  {massActive && massHasElements && massSearch?.keyed && (
+                    <label className="flex items-center gap-1.5 text-xs text-text-primary">
+                      <input type="checkbox" checked={massReplace} onChange={(e) => setMassReplace(e.target.checked)} disabled={creating} data-testid="json-mapping-mass-replace" className="rounded border-border-default" />
+                      {t('importJsonMapping.massReplace')}
+                    </label>
+                  )}
+                  {massActive && <p className="text-[10px] text-text-tertiary">{t('importJsonMapping.massLimits')}</p>}
+                </div>
+              )}
+
+              {/* Preview */}
+              <div className="text-xs text-text-secondary">
+                {massActive
+                  ? t('importJsonMapping.willCreateMass', { count: totalMatchedCount })
+                  : eventMapping && included.size <= 1
+                  ? t('importJsonMapping.willCreateEvents', { count: importCount })
+                  : linkMapping && included.size <= 1
+                    ? t('importJsonMapping.willCreateLinks', { count: importCount })
+                    : t('importJsonMapping.willCreate', { count: included.size > 1 ? totalImportCount : importCount })}
+                {included.size > 1 && <span className="text-text-tertiary"> ({t('importJsonMapping.fromTables', { count: included.size })})</span>}
+                {matchedCount !== recordCount && <span className="text-text-tertiary"> ({t('importJsonMapping.matchedOf', { matched: matchedCount, total: recordCount })})</span>}
+                {!massActive && importCount < matchedCount && <span className="text-warning"> — {t('importJsonMapping.cappedLeft', { max: maxImport, left: matchedCount - importCount })}</span>}
+                {previewLabel && (
+                  <span className="text-text-tertiary"> — {t('importJsonMapping.previewLabel')} <span className="text-text-primary font-medium">{previewLabel}</span></span>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="flex justify-end gap-2 px-4 py-3 border-t border-border-default bg-bg-secondary">
+          <button onClick={closeIfIdle} disabled={massWriting} className="px-3 py-1.5 text-sm text-text-secondary hover:bg-bg-tertiary rounded disabled:opacity-50 disabled:cursor-not-allowed">
+            {t('importJsonMapping.cancel')}
+          </button>
+          <button
+            onClick={handleImport}
+            disabled={!canImport}
+            data-testid="json-mapping-import"
+            className="px-3 py-1.5 bg-accent text-white text-sm font-medium rounded hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {creating ? t('importJsonMapping.importing') : massActive ? t('importJsonMapping.massImport') : t('importJsonMapping.import')}
+          </button>
+        </div>
     </DialogFrame>
     <JsonMappingManagerModal isOpen={managerOpen} onClose={() => setManagerOpen(false)} />
     {sheetPicker}
+    {massProgress !== null ? (
+      // The import running: above everything, the rest of the page out of reach until it ends
+      <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/40" data-testid="json-mapping-mass-running">
+        <div role="dialog" aria-modal="true" aria-labelledby={`${titleId}-mass`} className="w-[400px] bg-bg-primary border border-border-default sketchy-border-soft modal-shadow">
+          <div className="px-4 py-3 border-b border-border-default">
+            <h2 id={`${titleId}-mass`} className="text-sm font-semibold text-text-primary">{t('importJsonMapping.massRunning')}</h2>
+          </div>
+          <div className="px-4 py-3 space-y-2">
+            <p className="text-xs text-text-primary" role="status" aria-live="polite" data-testid="json-mapping-mass-progress">{massProgressText}</p>
+            <div className="h-1.5 rounded bg-bg-tertiary overflow-hidden">
+              <div
+                className="h-full bg-accent transition-[width]"
+                style={{ width: `${Math.round(100 * (massProgress.detail && massProgress.phase === 'finishing' ? (massProgress.detail.total > 0 ? massProgress.detail.done / massProgress.detail.total : 0) : massProgress.total > 0 ? massProgress.done / massProgress.total : 0))}%` }}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 px-4 py-3 border-t border-border-default bg-bg-secondary">
+            <button
+              onClick={() => massAbortRef.current?.abort()}
+              disabled={massProgress.phase !== 'elements' || massAbortRef.current?.signal.aborted === true}
+              title={massProgress.phase !== 'elements' ? t('importJsonMapping.massCancelLate') : undefined}
+              className="px-3 py-1.5 text-sm font-medium rounded border border-border-default text-text-primary bg-bg-primary hover:bg-bg-secondary disabled:opacity-40"
+              data-testid="json-mapping-mass-cancel"
+            >
+              {t('importJsonMapping.massCancel')}
+            </button>
+          </div>
+        </div>
+      </div>
+    ) : null}
     </>
   );
 }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import * as storageModule from '../db/storage';
 import { db } from '../db/database';
 import { dossierRepository } from '../db/repositories/dossierRepository';
 import {
@@ -66,6 +67,16 @@ describe('dossierPurge', () => {
     expect(receipt.checks.filter((c) => c.remaining !== 0)).toEqual([]);
     expect(receipt.ok).toBe(true);
     expect((await verifyDossierPurged('B')).ok).toBe(false);
+  });
+
+  it('checks without opening the dossier through the storage (that would make its base again)', async () => {
+    await seedDossier('gone');
+    await dossierRepository.delete('gone' as never);
+    const spy = vi.spyOn(storageModule, 'storage');
+    const receipt = await verifyDossierPurged('gone');
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+    expect(receipt.checks.filter((c) => c.store.startsWith('dexie:')).every((c) => c.remaining === 0)).toBe(true);
   });
 
   it('waits for a blocked Y.js database to be released', async () => {

@@ -16,7 +16,29 @@ export const ZIP_LIMITS = {
   MAX_ASSETS: 5000,
   /** Decompressed / compressed; a higher ratio suggests a ZIP bomb */
   MAX_COMPRESSION_RATIO: 100,
+  /** Archive file size when it carries a dossier's imported mass (NeuroneDB storage): 2 GB */
+  MAX_ZIP_SIZE_WITH_MASS: 2000 * 1024 * 1024,
+  /** Total decompressed size of such an archive: 16 GB, the ratio check still applying */
+  MAX_DECOMPRESSED_SIZE_WITH_MASS: 16 * 1024 * 1024 * 1024,
 };
+
+/**
+ * With the NeuroneDB storage, a dossier's imported mass (millions of rows)
+ * travels in its ZIP (massArchive.ts): archives up to MAX_ZIP_SIZE_WITH_MASS
+ * are then read, those past MAX_ZIP_SIZE only if they carry a mass. Off
+ * without it (Dexie, unit tests): the limits stay as they were.
+ */
+let massArchives = false;
+
+/** Called by the NeuroneDB storage at startup. */
+export function allowMassArchives(): void {
+  massArchives = true;
+}
+
+/** The largest archive file read: MAX_ZIP_SIZE, or MAX_ZIP_SIZE_WITH_MASS with the NeuroneDB storage. */
+export function maxArchiveBytes(): number {
+  return massArchives ? ZIP_LIMITS.MAX_ZIP_SIZE_WITH_MASS : ZIP_LIMITS.MAX_ZIP_SIZE;
+}
 
 /** Raised when an entry decompresses past its limit; reading stops there. */
 export class ZipEntryTooLargeError extends Error {

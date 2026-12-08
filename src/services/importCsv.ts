@@ -1,6 +1,7 @@
 /** CSV import: one file with a type column, elements and links */
 
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { generateUUID } from '../utils';
 import type { DateRange, DossierId, Element, ElementId, Link, Position, GeoData, Confidence, ElementShape, ElementVisual, ElementEvent, LinkStyle, Property } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
@@ -145,9 +146,7 @@ export async function importFromCSV(
     const elementsByLabel = new Map<string, Element>();
 
     // First, get existing elements
-    const existingElements = await db.elements
-      .where({ dossierId: targetDossierId })
-      .toArray();
+    const existingElements = await storage().dossier(targetDossierId).elements.all();
     existingElements.forEach((el) => {
       elementsByLabel.set(el.label.toLowerCase(), el);
     });
@@ -249,7 +248,7 @@ export async function importFromCSV(
         isGroup,
       });
 
-      await db.elements.add(element);
+      await storage().insertByDossier({ elements: [element] });
       elementsByLabel.set(label.toLowerCase(), element);
       result.elementsImported++;
       rowNum++;
@@ -288,7 +287,7 @@ export async function importFromCSV(
           label: values[deIdx].trim(),
           position: { x: Math.random() * 500, y: Math.random() * 500 },
         });
-        await db.elements.add(fromElement);
+        await storage().insertByDossier({ elements: [fromElement] });
         elementsByLabel.set(deValue, fromElement);
         result.elementsImported++;
       }
@@ -298,7 +297,7 @@ export async function importFromCSV(
           label: values[versIdx].trim(),
           position: { x: Math.random() * 500, y: Math.random() * 500 },
         });
-        await db.elements.add(toElement);
+        await storage().insertByDossier({ elements: [toElement] });
         elementsByLabel.set(versValue, toElement);
         result.elementsImported++;
       }
@@ -356,7 +355,7 @@ export async function importFromCSV(
         },
       });
 
-      await db.links.add(link);
+      await storage().insertByDossier({ links: [link] });
       result.linksImported++;
       rowNum++;
     }
@@ -392,7 +391,7 @@ export async function importFromCSV(
           label: values[deIdx].trim(),
           position: { x: Math.random() * 500, y: Math.random() * 500 },
         });
-        await db.elements.add(parentElement);
+        await storage().insertByDossier({ elements: [parentElement] });
         elementsByLabel.set(parentValue, parentElement);
         result.elementsImported++;
       }
@@ -466,12 +465,12 @@ export async function importFromCSV(
 
     // Persist accumulated events onto their parent elements
     for (const [elementId, newEvents] of eventsByElementId) {
-      const parent = await db.elements.get(elementId as ElementId);
+      const parent = await storage().dossier(targetDossierId).elements.get(elementId as ElementId);
       if (!parent) continue;
-      await db.elements.update(elementId as ElementId, {
-        events: [...(parent.events ?? []), ...newEvents],
-        updatedAt: new Date(),
-      });
+      await storage().dossier(targetDossierId).elements.patch([{
+        id: elementId,
+        changes: { events: [...(parent.events ?? []), ...newEvents], updatedAt: new Date() },
+      }]);
     }
 
     // Update dossier timestamp
@@ -616,7 +615,7 @@ async function importElementsFromCSV(
           ),
         });
 
-        await db.elements.add(element);
+        await storage().insertByDossier({ elements: [element] });
         result.elementsImported++;
       } catch (error) {
         result.warnings.push(importMessage('common.lineError', { row: rowNum, message: error instanceof Error ? error.message : importMessage('common.error') }));
@@ -666,9 +665,7 @@ async function importLinksFromCSV(
     }
 
     // Get existing elements to map by label
-    const existingElements = await db.elements
-      .where({ dossierId: targetDossierId })
-      .toArray();
+    const existingElements = await storage().dossier(targetDossierId).elements.all();
     const elementsByLabel = new Map<string, Element>();
     existingElements.forEach((el) => {
       elementsByLabel.set(el.label.toLowerCase(), el);
@@ -726,7 +723,7 @@ async function importLinksFromCSV(
             label: values[fromIdx].trim(),
             position: { x: Math.random() * 500, y: Math.random() * 500 },
           });
-          await db.elements.add(fromElement);
+          await storage().insertByDossier({ elements: [fromElement] });
           elementsByLabel.set(fromValue, fromElement);
           result.elementsImported++;
         }
@@ -736,7 +733,7 @@ async function importLinksFromCSV(
             label: values[toIdx].trim(),
             position: { x: Math.random() * 500, y: Math.random() * 500 },
           });
-          await db.elements.add(toElement);
+          await storage().insertByDossier({ elements: [toElement] });
           elementsByLabel.set(toValue, toElement);
           result.elementsImported++;
         }
@@ -794,7 +791,7 @@ async function importLinksFromCSV(
           },
         });
 
-        await db.links.add(link);
+        await storage().insertByDossier({ links: [link] });
         result.linksImported++;
       } catch (error) {
         result.warnings.push(importMessage('common.lineError', { row: rowNum, message: error instanceof Error ? error.message : importMessage('common.error') }));

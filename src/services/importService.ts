@@ -1,8 +1,9 @@
-import type { Table } from 'dexie';
 import JSZip from 'jszip';
-import { ZIP_LIMITS, ZipEntryTooLargeError, readZipEntryBuffer, readZipEntryText } from './zipLimits';
+import { ZIP_LIMITS, ZipEntryTooLargeError, maxArchiveBytes, readZipEntryBuffer, readZipEntryText } from './zipLimits';
+import { MASS_MANIFEST } from './massArchive';
 import { selectZipTabs, zipTabsOverview, type ImportedTabPlan, type ZipTabSelection, type ZipTabsOverview } from './zipTabSelection';
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { getPlugins } from '../plugins/pluginRegistry';
 import { generateUUID } from '../utils';
 import { decryptZip, isEncryptedZipBuffer } from './encryption/zipEncryption';
@@ -32,7 +33,7 @@ import { importSTIX2, isSTIX2Format } from './importSTIX2';
 import { importGephiLiteJSON, isGephiLiteFormat } from './importGephi';
 import { importGenealogyFile, type GenealogyImportOptions } from './genealogy';
 import { parseDateValue, parsePropertyDate } from '../utils/dates';
-import { reportMediaProgress } from './importProgress';
+import { reportDataLakeProgress, reportMediaProgress } from './importProgress';
 import { reportRefRegex } from '../utils/reportRefs';
 import { importFromCSV } from './importCsv';
 import { analyzeGeoJSONFields as analyzeGeoJSONFieldsImpl, importFromGeoJSON as importFromGeoJSONImpl } from './importGeoJSON';
@@ -82,6 +83,8 @@ export interface ImportResult {
   /** New ids of elements brought only as linked ones, filed in a tab left out:
    *  kept out of the open tab (ghosts of the tabs they are linked from) */
   linkedOnlyIds?: string[];
+  /** Documents of the imported mass loaded into the dossier's base (massArchive.ts) */
+  massImported?: number;
 }
 
 export interface CSVImportOptions {
@@ -106,9 +109,9 @@ export interface ImportBoundingBox {
  * single-row transactions kept the import waiting on IndexedDB for seconds.
  * Batches leave the event loop free in between, so progress can be shown.
  */
-async function bulkAddInBatches<T>(table: Table<T, string>, rows: T[], size = 500): Promise<void> {
+async function insertInBatches(table: 'elements' | 'links', rows: Element[] | Link[], size = 500): Promise<void> {
   for (let i = 0; i < rows.length; i += size) {
-    await table.bulkAdd(rows.slice(i, i + size));
+    await storage().insertByDossier({ [table]: rows.slice(i, i + size) });
   }
 }
 
@@ -203,20 +206,23 @@ export class ImportService {
     positionOffset?: Position,
     /** Only these tabs of the archive (into an open dossier) */
     selection?: ZipTabSelection,
-    /** Stops the import between two media files, before the graph is written */
+    /** Stops the import between two media files, before the graph is written, or while loading the DataLake */
     signal?: AbortSignal,
   ): Promise<ImportResult> {
     const result: ImportResult = emptyImportResult();
 
     try {
       // ========== SECURITY CHECK: ZIP file size ==========
-      if (file.size > ZIP_LIMITS.MAX_ZIP_SIZE) {
-        const maxMB = (ZIP_LIMITS.MAX_ZIP_SIZE / 1024 / 1024).toFixed(0);
-        result.errors.push(importMessage('archive.tooLarge', { max: maxMB }));
+      // Past MAX_ZIP_SIZE, only an archive carrying an imported mass, with the NeuroneDB storage
+      const tooLarge = (max: number) => {
+        result.errors.push(importMessage('archive.tooLarge', { max: (max / 1024 / 1024).toFixed(0) }));
         return result;
-      }
+      };
+      if (file.size > maxArchiveBytes()) return tooLarge(maxArchiveBytes());
 
       const zip = await JSZip.loadAsync(file);
+      const carriesMass = zip.file(MASS_MANIFEST) !== null;
+      if (file.size > ZIP_LIMITS.MAX_ZIP_SIZE && !carriesMass) return tooLarge(ZIP_LIMITS.MAX_ZIP_SIZE);
 
       // ========== SECURITY CHECK: File count in ZIP ==========
       const fileCount = Object.keys(zip.files).length;
@@ -224,6 +230,10 @@ export class ImportService {
         result.errors.push(importMessage('archive.tooManyFiles', { max: ZIP_LIMITS.MAX_FILES_IN_ZIP }));
         return result;
       }
+
+      // A DataLake on its own (dataLakeArchive.ts): into the dossier's base, no graph
+      const { isDataLakeZip } = await import('./dataLakeArchive');
+      if (isDataLakeZip(zip)) return this.importDataLakeZip(zip, file.size, targetDossierId, result, signal);
 
       // Read the JSON metadata (or legacy investigation.json)
       const jsonFile = zip.file('dossier.json') || zip.file('investigation.json');
@@ -289,6 +299,18 @@ export class ImportService {
       if (data.assets && data.assets.length > ZIP_LIMITS.MAX_ASSETS) {
         result.errors.push(importMessage('archive.tooManyAssets', { max: ZIP_LIMITS.MAX_ASSETS }));
         return result;
+      }
+
+      // Copies of referentials this browser lacks: kept as they are, said (docs/datalake-commun-v1.md §6)
+      try {
+        const { missingReferentials } = await import('./referentialCopies');
+        const missing = await missingReferentials(data.elements, Array.isArray(data.referentials) ? data.referentials : []);
+        // Names from the archive: a few, cut short
+        const names = missing.slice(0, 10).map((r) => (r.name.length > 80 ? `${r.name.slice(0, 80)}…` : r.name));
+        if (missing.length > 10) names.push('…');
+        if (missing.length > 0) result.warnings.push(importMessage('archive.referentialsMissing', { count: missing.length, names: names.join(', ') }));
+      } catch (error) {
+        console.warn('[ZN] Referentials of the archive not checked', error);
       }
 
       // Create ID mappings (old ID -> new ID)
@@ -412,6 +434,8 @@ export class ImportService {
         }
       }
 
+      await this.importMass(zip, targetDossierId, result, ZIP_LIMITS.MAX_DECOMPRESSED_SIZE_WITH_MASS - totalDecompressedSize, file.size, selection !== undefined || positionOffset !== undefined, signal);
+
       result.success = true;
       if (result.linksImported > 0) {
         await this.applyImportDisplaySettings(targetDossierId);
@@ -425,6 +449,53 @@ export class ImportService {
     }
 
     return result;
+  }
+
+  /** A DataLake archive into the dossier's base: refused when the dossier already has a DataLake. */
+  async importDataLakeZip(zip: JSZip, zipBytes: number, dossierId: DossierId, result: ImportResult, signal?: AbortSignal): Promise<ImportResult> {
+    const [{ restoreDataLake, DataLakePresentError, ReferentialArchiveError }, { withDossierBase }, { dossierMassChanged }] = await Promise.all([
+      import('./dataLakeArchive'), import('../db/storageSelect'), import('../hooks/useDossierMass'),
+    ]);
+    try {
+      result.massImported = await withDossierBase(dossierId, (base) => restoreDataLake(zip, zipBytes, base, reportDataLakeProgress, signal));
+      dossierMassChanged(dossierId);
+      result.success = true;
+    } catch (error) {
+      if (signal?.aborted) result.errors.push(importMessage('common.cancelled'));
+      else result.errors.push(error instanceof DataLakePresentError
+        ? importMessage('archive.dataLakePresent')
+        : error instanceof ReferentialArchiveError
+          ? importMessage('archive.referentialArchive', { name: error.message })
+          : importMessage('archive.massFailed', { message: errorText(error) }));
+    }
+    return result;
+  }
+
+  /**
+   * The imported mass of the archive (imported/), into the dossier's base:
+   * only into a dossier that has none of its collections, and not merged into
+   * an open dossier (chosen tabs, placement). A mass that cannot be read is a
+   * warning: the working graph is imported all the same.
+   */
+  private async importMass(zip: JSZip, dossierId: DossierId, result: ImportResult, bytesLeft: number, zipBytes: number, merging: boolean, signal?: AbortSignal): Promise<void> {
+    const { readMassManifest, restoreMassFromZip, massTotal } = await import('./massArchive');
+    try {
+      const manifest = await readMassManifest(zip);
+      if (manifest === null || manifest.collections.length === 0) return;
+      if (merging) {
+        result.warnings.push(importMessage('archive.massNotMerged'));
+        return;
+      }
+      const { withDossierBase } = await import('../db/storageSelect');
+      const total = massTotal(manifest);
+      reportDataLakeProgress(0, total);
+      const restored = await withDossierBase(dossierId, (base) =>
+        restoreMassFromZip(zip, manifest, base, { left: bytesLeft, ratioOf: zipBytes }, (docs) => reportDataLakeProgress(docs, total), signal));
+      result.massImported = restored.docs;
+      if (restored.skipped.length > 0) result.warnings.push(importMessage('archive.massSkipped', { names: restored.skipped.join(', ') }));
+    } catch (error) {
+      result.warnings.push(importMessage('archive.massFailed', { message: errorText(error) }));
+    }
   }
 
   /**
@@ -565,7 +636,7 @@ export class ImportService {
 
     const elementCount = isOpen
       ? store.elements.length
-      : await db.elements.where('dossierId').equals(targetDossierId).count();
+      : await storage().dossier(targetDossierId).elements.count();
     if (dossier.evaluationModel === undefined && elementCount === 0) {
       if (isOpen) {
         await store.updateDossier(targetDossierId, { evaluationModel: rawModel });
@@ -855,7 +926,7 @@ export class ImportService {
           updatedAt: parsedElement.updatedAt,
         };
 
-        await db.elements.add(element);
+        await storage().insertByDossier({ elements: [element] });
         result.elementsImported++;
       }
 
@@ -888,7 +959,7 @@ export class ImportService {
           updatedAt: parsedLink.updatedAt,
         });
 
-        await db.links.add(link);
+        await storage().insertByDossier({ links: [link] });
         result.linksImported++;
       }
 
@@ -1039,7 +1110,7 @@ export class ImportService {
 
       elements.push(element);
     }
-    await bulkAddInBatches(db.elements, elements);
+    await insertInBatches('elements', elements);
     result.elementsImported += elements.length;
 
     // Import links with updated element IDs
@@ -1082,7 +1153,7 @@ export class ImportService {
 
       links.push(link);
     }
-    await bulkAddInBatches(db.links, links);
+    await insertInBatches('links', links);
     result.linksImported += links.length;
 
     // Import tabs with remapped element IDs (only for new dossier, not merge)
@@ -1109,7 +1180,7 @@ export class ImportService {
           updatedAt: new Date(),
         };
 
-        await db.canvasTabs.add(tab);
+        await storage().insertByDossier({ canvasTabs: [tab] });
       }
     }
 
@@ -1140,7 +1211,7 @@ export class ImportService {
           updatedAt: new Date(),
         };
 
-        await db.views.add(view);
+        await storage().insertByDossier({ views: [view] });
       }
     }
 
@@ -1155,7 +1226,7 @@ export class ImportService {
           createdAt: new Date(),
           updatedAt: new Date(),
         };
-        await db.savedQueries.add(query);
+        await storage().insertByDossier({ savedQueries: [query] });
       }
     }
 
@@ -1175,7 +1246,7 @@ export class ImportService {
           dossierId: targetDossierId,
           targetId: newTargetId,
         };
-        await db.comments.add(comment);
+        await storage().insertByDossier({ comments: [comment] });
       }
     }
 
@@ -1201,9 +1272,7 @@ export class ImportService {
     linkIdMap?: Map<LinkId, LinkId>
   ): Promise<void> {
     try {
-      const existingReports = await db.reports
-        .where({ dossierId: targetDossierId })
-        .toArray();
+      const existingReports = await storage().dossier(targetDossierId).reports.all();
 
       if (existingReports.length > 0) {
         // Report already exists, skip import but add warning
@@ -1232,7 +1301,7 @@ export class ImportService {
         updatedAt: new Date(),
       };
 
-      await db.reports.add(report);
+      await storage().insertByDossier({ reports: [report] });
       result.reportImported = true;
     } catch (error) {
       result.warnings.push(
@@ -1329,14 +1398,14 @@ export class ImportService {
 
       for (const element of importData.elements) {
         if (element.id) {
-          await db.elements.add(element as Element);
+          await storage().insertByDossier({ elements: [element as Element] });
           result.elementsImported++;
         }
       }
 
       for (const link of importData.links) {
         if (link.id && link.fromId && link.toId) {
-          await db.links.add(link as Link);
+          await storage().insertByDossier({ links: [link as Link] });
           result.linksImported++;
         }
       }

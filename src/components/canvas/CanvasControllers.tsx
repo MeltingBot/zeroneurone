@@ -8,7 +8,11 @@ import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react';
 
 import { isExportedNode, withLayersAt } from './overview/exportLayers';
 
-import { useSelectionStore, useViewStore, useUIStore } from '../../stores';
+import { useDossierStore, useSelectionStore, useTabStore, useViewStore, useUIStore } from '../../stores';
+import { withLakeBase } from '../../db/storageSelect';
+import { lakeKey } from '../../utils/dataLakeTarget';
+import { dataLakeViewport } from '../../services/massView';
+import { DATALAKE_MIN_ZOOM } from '../../services/massGeoLayout';
 import type { CaptureResult } from '../../stores/uiStore';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -56,6 +60,7 @@ export function CanvasCaptureHandler() {
   return null;
 }
 
+
 // Zoom controls for the toolbar - must be inside ReactFlowProvider
 export function CanvasZoomControls() {
   const { t } = useTranslation('pages');
@@ -69,13 +74,27 @@ export function CanvasZoomControls() {
     zoomOut({ duration: 200 });
   }, [zoomOut]);
 
-  const handleFitView = useCallback(() => {
-    fitView({ padding: 0.2, duration: 300, includeHiddenNodes: useUIStore.getState().canvasOverviewLayer });
-  }, [fitView]);
+  const { width, height } = useFlowStore(useShallow((s) => ({ width: s.width, height: s.height })));
+  /** In the DataLake: the view on the mass, in the layout shown (the working graph's nodes are not what is drawn) */
+  const frameDataLake = useCallback(async (): Promise<boolean> => {
+    const { dataLake, dataLakeLayout } = useTabStore.getState();
+    const dossierId = useDossierStore.getState().currentDossier?.id;
+    if (!dataLake || !dossierId) return false;
+    const view = await withLakeBase(lakeKey(dossierId, dataLake), (base) => dataLakeViewport(base, dataLakeLayout, width, height, DATALAKE_MIN_ZOOM)).catch(() => null);
+    if (view) setViewport(view, { duration: 300 });
+    return true;
+  }, [setViewport, width, height]);
 
-  const handleReset = useCallback(() => {
+  const handleFitView = useCallback(async () => {
+    if (await frameDataLake()) return;
+    fitView({ padding: 0.2, duration: 300, includeHiddenNodes: useUIStore.getState().canvasOverviewLayer });
+  }, [fitView, frameDataLake]);
+
+  // In the DataLake, the view the mass opens on (its origin is nowhere in particular)
+  const handleReset = useCallback(async () => {
+    if (await frameDataLake()) return;
     setViewport({ x: 0, y: 0, zoom: 1 }, { duration: 300 });
-  }, [setViewport]);
+  }, [setViewport, frameDataLake]);
 
   return (
     <>
@@ -95,7 +114,7 @@ export function CanvasZoomControls() {
       </button>
       <div className="w-px h-4 bg-border-default mx-1" />
       <button
-        onClick={handleFitView}
+        onClick={() => void handleFitView()}
         data-testid="fit-view"
         className="p-1.5 text-text-secondary hover:bg-bg-tertiary rounded"
         title={t('dossier.toolbar.fitView')}
@@ -103,7 +122,8 @@ export function CanvasZoomControls() {
         <Maximize2 size={16} />
       </button>
       <button
-        onClick={handleReset}
+        onClick={() => void handleReset()}
+        data-testid="reset-view"
         className="p-1.5 text-text-secondary hover:bg-bg-tertiary rounded"
         title={t('dossier.toolbar.resetView')}
       >

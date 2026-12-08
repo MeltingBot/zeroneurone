@@ -6,6 +6,7 @@
  */
 
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { generateUUID } from '../utils';
 import { getBaseSize } from '../utils/elementDimensions';
 import type {
@@ -241,7 +242,7 @@ export async function importGEXF(
     }
     spreadGephiPositions(parsedNodes);
     for (let i = 0; i < parsedNodes.length; i++) {
-      await db.elements.add(parsedNodes[i].element);
+      await storage().insertByDossier({ elements: [parsedNodes[i].element] });
       result.elementsImported++;
     }
 
@@ -346,7 +347,7 @@ export async function importGEXF(
         },
       });
 
-      await db.links.add(link);
+      await storage().insertByDossier({ links: [link] });
       result.linksImported++;
     }
     if (reciprocalMerged > 0) {
@@ -616,7 +617,7 @@ export async function importGephiLiteJSON(
     }
     spreadGephiPositions(parsedLiteNodes);
     for (let i = 0; i < parsedLiteNodes.length; i++) {
-      await db.elements.add(parsedLiteNodes[i].element);
+      await storage().insertByDossier({ elements: [parsedLiteNodes[i].element] });
       result.elementsImported++;
     }
 
@@ -735,7 +736,7 @@ export async function importGephiLiteJSON(
     }
 
     for (const parsed of parsedLiteEdges) {
-      await db.links.add(parsed.link);
+      await storage().insertByDossier({ links: [parsed.link] });
       result.linksImported++;
     }
 

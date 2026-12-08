@@ -6,6 +6,7 @@ import { ReactFlow, ReactFlowProvider, useReactFlow, useStoreApi as useFlowStore
 import { Grid3x3, Magnet, Map as MapIcon, Box, Link2, X, Eye, EyeOff, List } from 'lucide-react';
 import '@xyflow/react/dist/style.css';
 
+import { shownElements, tabGhostIds } from './canvasMembership';
 import { ElementNode, LowDetailContext } from './ElementNode';
 import { LowDetailHandleRepair } from './lowDetailHandles';
 import { GroupNode } from './GroupNode';
@@ -21,6 +22,9 @@ import type { BundleItem } from './LinkBundleTooltip';
 import { SimpleEdge } from './SimpleEdge';
 import { ContextMenu } from './ContextMenu';
 import { CanvasContextMenu } from './CanvasContextMenu';
+import { DataLakePointMenu } from '../panels/DataLakePointMenu';
+import { useDataLakeMenu } from '../../services/dataLakeMenu';
+import { IMPORTED_ELEMENTS } from '../../db/importedData';
 import { LinkContextMenu } from './LinkContextMenu';
 import { MergeElementsModal } from '../modals/MergeElementsModal';
 import { anyNodeInView } from '../../utils/nodesInView';
@@ -30,6 +34,20 @@ import { LayoutDropdown } from './LayoutDropdown';
 import { ImportPlacementOverlay } from './ImportPlacementOverlay';
 import { OverviewLayer, type OverviewHandle } from './overview/OverviewLayer';
 import { LinksLayer } from './overview/LinksLayer';
+import { MassLayer } from './mass/MassLayer';
+import { useDossierMass } from '../../hooks/useDossierMass';
+import { withLakeBase } from '../../db/storageSelect';
+import { currentLake, useLake } from '../../hooks/useLake';
+import { pickMassGeoOnCanvas, pickMassOnCanvas } from '../../services/massView';
+import { planeOf } from '../../services/dataLakePlanes';
+import { CANVAS_MIN_ZOOM, DATALAKE_MIN_ZOOM } from '../../services/massGeoLayout';
+import { useImportedZone } from '../../services/importedZone';
+import { useDataLakeTagFilter } from '../../services/dataLakeTagFilter';
+import { useImportedFocus } from '../../services/importedFocus';
+import { pickMassLink } from '../../services/massLinkPick';
+import { useDataLakePick } from '../../services/dataLakePick';
+import { DataLakePickToolbar } from './mass/DataLakePickToolbar';
+import { DataLakeTemporalBar, DataLakeTemporalToggle } from '../common/DataLakeTemporal';
 import { buildOverviewScene, linkFlagsOf, nodeFootprint } from './overview/overviewScene';
 import { displayedIcon } from '../../utils/elementIcon';
 import { setDragShift } from './dragShift';
@@ -336,6 +354,8 @@ export function Canvas() {
   const viewHiddenIds = useHiddenElementIds();
 
   const activeTabId = useTabStore((s) => s.activeTabId);
+  // The DataLake: the imported mass instead of the working graph (tabStore)
+  const dataLake = useTabStore((s) => s.dataLake);
   const extraTabIds = useTabStore((s) => s.extraTabIds);
   const tabMemberSet = useTabStore((s) => s.memberSet);
   const tabExcludedSet = useTabStore((s) => s.excludedSet);
@@ -349,19 +369,10 @@ export function Canvas() {
   const saveTabViewport = useTabStore((s) => s.saveTabViewport);
 
   // Synchronous ghost computation — no useEffect delay
-  const localGhostIds = useMemo(() => {
-    if (activeTabId === null || tabMemberSet.size === 0) return new Set<string>();
-    const ghosts = new Set<string>();
-    for (const link of links) {
-      if (tabMemberSet.has(link.fromId) && !tabMemberSet.has(link.toId)) {
-        if (!tabExcludedSet.has(link.toId)) ghosts.add(link.toId);
-      }
-      if (tabMemberSet.has(link.toId) && !tabMemberSet.has(link.fromId)) {
-        if (!tabExcludedSet.has(link.fromId)) ghosts.add(link.fromId);
-      }
-    }
-    return ghosts;
-  }, [links, activeTabId, tabMemberSet, tabExcludedSet]);
+  const localGhostIds = useMemo(
+    () => tabGhostIds(links, activeTabId, tabMemberSet, tabExcludedSet),
+    [links, activeTabId, tabMemberSet, tabExcludedSet],
+  );
 
   // Frozen viewport for edge culling — edges are NOT recalculated during pan/zoom.
   // React Flow already applies CSS transform during movement, so edges scale naturally.
@@ -969,12 +980,8 @@ export function Canvas() {
     };
 
     // Tab filtering: on "Tous" all elements pass, on specific tab only members + ghosts
-    const filtered = elements.filter((el) => {
-      if (viewHiddenIds.has(el.id)) return false;
-      if (temporalHiddenElementIds.has(el.id)) return false;
-      if (activeTabId !== null && !tabMemberSet.has(el.id) && !localGhostIds.has(el.id)) return false;
-      return true;
-    });
+    // The DataLake draws the mass (MassLayer), not the working graph
+    const filtered = dataLake ? [] : shownElements(elements, { viewHiddenIds, temporalHiddenElementIds, activeTabId, tabMemberSet, ghostIds: localGhostIds });
     const scaledCache = scaledElementCacheRef.current;
     // A node whose drawn size changes with the option keeps its last measured
     // size until React Flow measures it again, which never happens while the
@@ -1034,7 +1041,7 @@ export function Canvas() {
     }
 
     return result;
-  }, [elements, degreeMap, viewHiddenIds, temporalHiddenElementIds, assetMap, commentCountMap, filters.badgePropertyKey, displayedProperties, propertyDateLocale, activeTabId, tabMemberSet, localGhostIds, showTagIcons, tagSets]);
+  }, [elements, degreeMap, viewHiddenIds, temporalHiddenElementIds, assetMap, commentCountMap, filters.badgePropertyKey, displayedProperties, propertyDateLocale, activeTabId, tabMemberSet, localGhostIds, dataLake, showTagIcons, tagSets]);
 
   // --- Measured dimensions cache ---
   // --- Phase B: Final node assembly (incremental patching for performance) ---
@@ -2428,6 +2435,28 @@ export function Canvas() {
   const handlePaneContextMenu = useCallback(
     (event: MouseEvent | React.MouseEvent<globalThis.Element, MouseEvent>) => {
       event.preventDefault();
+      // DataLake: the menu of the point under the pointer, if any; never the graph's menu
+      if (useTabStore.getState().dataLake) {
+        setCanvasContextMenu(null);
+        useDataLakeMenu.getState().close();
+        const dossierId = useDossierStore.getState().currentDossier?.id;
+        const bounds = reactFlowWrapper.current?.getBoundingClientRect();
+        if (!dossierId || !bounds) return;
+        const lake = currentLake(dossierId);
+        const { x: vx, y: vy, zoom } = useViewStore.getState().viewport;
+        const cx = (event.clientX - bounds.left - vx) / zoom;
+        const cy = (event.clientY - bounds.top - vy) / zoom;
+        const layout = useTabStore.getState().dataLakeLayout;
+        const at = { x: event.clientX, y: event.clientY };
+        void withLakeBase(lake.key, async (base) => {
+          const tag = useDataLakeTagFilter.getState().tag;
+          const hit = layout === 'geo' ? await pickMassGeoOnCanvas(base, cx, cy, Math.max(6, 10 / zoom), tag) : await pickMassOnCanvas(base, cx, cy, Math.max(6, 10 / zoom), tag, planeOf(layout));
+          return hit ? (await base.getMany(IMPORTED_ELEMENTS, [hit.id]))[0] : null;
+        }).then((doc) => {
+          if (doc) useDataLakeMenu.getState().open(at.x, at.y, doc as unknown as Record<string, unknown>);
+        }).catch(() => {});
+        return;
+      }
       // Overview: nodes are drawn on a canvas, a right-click on one reaches
       // the pane. Same menu as on the node, acting on the selection when the
       // element belongs to a multiple one.
@@ -2699,6 +2728,48 @@ export function Canvas() {
       return;
     }
 
+    // DataLake: a dot of the mass clicked opens its element in the side panel
+    if (useTabStore.getState().dataLake) {
+      const dossierId = useDossierStore.getState().currentDossier?.id;
+      const bounds = reactFlowWrapper.current?.getBoundingClientRect();
+      if (!dossierId || !bounds) return;
+      const { x: vx, y: vy, zoom } = useViewStore.getState().viewport;
+      const cx = (event.clientX - bounds.left - vx) / zoom;
+      const cy = (event.clientY - bounds.top - vy) / zoom;
+      const layout = useTabStore.getState().dataLakeLayout;
+      const tag = useDataLakeTagFilter.getState().tag;
+      const lake = currentLake(dossierId);
+      const hit: { id: string; label: string; place?: [number, number][] } | null = await withLakeBase(lake.key, (base) => (layout === 'geo'
+        ? pickMassGeoOnCanvas(base, cx, cy, Math.max(6, 10 / zoom), tag)
+        : pickMassOnCanvas(base, cx, cy, Math.max(6, 10 / zoom), tag, planeOf(layout)))).catch(() => null);
+      if (hit && !hit.place && (event.ctrlKey || event.metaKey)) {
+        // Ctrl / Cmd + click: picked (or taken out), to add several at once from the panel; the pick is
+        // of the DataLake shown (its key), as the rectangle's (MassLayer) and the map's
+        useDataLakePick.getState().toggle(lake.key, { id: hit.id, label: hit.label });
+        useUIStore.getState().setSidePanelTab('imported');
+      } else if (hit?.place) {
+        // Several at its very place (antennas of one support): those within a few metres of it, the radius set in the panel
+        const place = hit.place;
+        if (layout === 'geo') {
+          const lng = place.reduce((a, p) => a + p[0], 0) / place.length;
+          const lat = place.reduce((a, p) => a + p[1], 0) / place.length;
+          useImportedZone.getState().openPlace(lake.key, { lat, lng });
+        } else useImportedZone.getState().open(lake.key, place, { kind: 'place' });
+        useUIStore.getState().setSidePanelTab('imported');
+      } else if (hit) {
+        useImportedFocus.getState().open({ id: hit.id, label: hit.label, kind: null });
+        useUIStore.getState().setSidePanelTab('imported');
+      } else {
+        // A link clicked: one end opened, its links with the other unfolded (their fields)
+        const link = pickMassLink(cx, cy, Math.max(4, 6 / zoom));
+        if (link) {
+          useImportedFocus.getState().open({ ...link.a, kind: null }, link.b.id);
+          useUIStore.getState().setSidePanelTab('imported');
+        }
+      }
+      return;
+    }
+
     // Overview: nodes are drawn on a canvas, so a click on one reaches the pane
     if (overviewActiveRef.current) {
       const hitId = overviewHandleRef.current?.hitTestClient(event.clientX, event.clientY);
@@ -2730,6 +2801,8 @@ export function Canvas() {
   const handlePaneDoubleClick = useCallback(
     async (event: React.MouseEvent) => {
       if (!reactFlowWrapper.current) return;
+      // DataLake: read only, nothing is created there
+      if (useTabStore.getState().dataLake) return;
 
       // Overview: a double-click zooms in (nothing can be edited at this
       // scale), centred on the element under the cursor if any. The move end
@@ -3081,14 +3154,20 @@ export function Canvas() {
   );
 
   // Toolbar counts: the dossier, or in a tab its members and the links between them
+  // The DataLake shown: the dossier's or a referential's (its key reads it)
+  const lake = useLake(currentDossier?.id ?? '');
+  const mass = useDossierMass(currentDossier ? lake.key : undefined);
+  /** Where the DataLake layer puts its settings in the toolbar (MassLayer) */
+  const [dataLakeToolbar, setDataLakeToolbar] = useState<HTMLDivElement | null>(null);
   const toolbarCounts = useMemo(() => {
+    if (dataLake) return { elements: mass?.elements ?? 0, links: mass?.links ?? 0 };
     if (activeTabId === null) return { elements: elements.length, links: links.length };
     let elementCount = 0;
     for (const el of elements) if (tabMemberSet.has(el.id)) elementCount++;
     let linkCount = 0;
     for (const link of links) if (tabMemberSet.has(link.fromId) && tabMemberSet.has(link.toId)) linkCount++;
     return { elements: elementCount, links: linkCount };
-  }, [activeTabId, tabMemberSet, elements, links]);
+  }, [dataLake, mass, activeTabId, tabMemberSet, elements, links]);
 
   return (
     <ReactFlowProvider>
@@ -3107,6 +3186,13 @@ export function Canvas() {
                   {toolbarCounts.links}
                 </span>
               </div>
+              {dataLake && (
+                <>
+                  <DataLakePickToolbar dossierId={currentDossier ? lake.key : undefined} />
+                  {/* The DataLake layer's settings (layout, tag), put here by it */}
+                  <div ref={setDataLakeToolbar} className="contents" />
+                </>
+              )}
               {selectedElementIds.size + selectedLinkIds.size > 0 && (
                 // No width of its own (its gap taken inside it): it fills the room left on the toolbar's
                 // line, its count shortened then cut when short, so a selection never moves the toolbar
@@ -3132,8 +3218,13 @@ export function Canvas() {
               )}
             </div>
           }
+          // In the DataLake: no media, no comments, nothing to align nor lay out; redaction stays
+          showMediaToggle={!dataLake}
+          showCommentBadgesToggle={!dataLake}
           rightContent={
             <>
+              {!dataLake && (
+              <>
               <button
                 onClick={toggleSnapToGrid}
                 className={`p-1.5 rounded transition-colors ${snapToGrid ? 'bg-accent/10 text-accent' : 'text-text-secondary hover:bg-bg-tertiary'}`}
@@ -3169,6 +3260,10 @@ export function Canvas() {
               <AlignDropdown />
               <LayoutDropdown />
               <div className="w-px h-4 bg-border-default mx-1" />
+              </>
+              )}
+              {/* The DataLake's own navigator, apart from the graph's */}
+              {dataLake && <DataLakeTemporalToggle dossierId={currentDossier ? lake.key : undefined} />}
               <CanvasZoomControls />
             </>
           }
@@ -3195,11 +3290,14 @@ export function Canvas() {
           />
         )}
 
+        {dataLake && <DataLakeTemporalBar dossierId={currentDossier ? lake.key : undefined} />}
+
         {/* Canvas */}
         <div
           ref={reactFlowWrapper}
           className={`zn-canvas-surface flex-1 relative outline-none ${importPlacementMode ? 'cursor-crosshair' : ''} ${isViewportMoving && elements.length > 500 ? 'edges-hidden' : ''}`}
           data-testid="canvas"
+          data-datalake={dataLake ? '' : undefined}
           data-tutorial="canvas"
           data-report-capture="canvas"
           onPointerDownCapture={handleOverviewPointerDown}
@@ -3292,7 +3390,8 @@ export function Canvas() {
               defaultViewport={initialViewport}
               snapToGrid={snapToGrid}
               snapGrid={[gridSize, gridSize]}
-              minZoom={0.005}
+              // The DataLake drawn over the whole world (overseas included) needs a far lower zoom
+              minZoom={dataLake ? DATALAKE_MIN_ZOOM : CANVAS_MIN_ZOOM}
               maxZoom={4}
               selectionMode={SelectionMode.Partial}
               connectionMode={ConnectionMode.Loose}
@@ -3323,6 +3422,7 @@ export function Canvas() {
                 />
               )}
               <LinksLayer scene={linksLayerScene} themeMode={themeMode} />
+              {dataLake ? <MassLayer key={lake.key} dossierId={currentDossier ? lake.key : undefined} themeMode={themeMode} toolbarSlot={dataLakeToolbar} /> : null}
               <LinkWidthScale />
               <FlowStoreBridge storeRef={flowStoreRef} />
               <CanvasCaptureHandler />
@@ -3332,8 +3432,8 @@ export function Canvas() {
               <FitViewController />
               {/* With the overview layer, drawn from a scene on a canvas: React Flow's
                   minimap skips hidden nodes and costs one component per node */}
-              <DraggableMinimap scene={overviewActive ? overviewScene : minimapScene} />
-              <CanvasLegend />
+              {dataLake ? null : <DraggableMinimap scene={overviewActive ? overviewScene : minimapScene} />}
+              {dataLake ? null : <CanvasLegend />}
               <ImportPlacementOverlay />
               <SuggestionPreviewLines />
             </ReactFlow>
@@ -3360,7 +3460,7 @@ export function Canvas() {
           )}
 
           {/* Empty-canvas hint (onboarding) — fades out once content exists */}
-          {elements.length === 0 && !isDraggingFile && (
+          {elements.length === 0 && !isDraggingFile && !dataLake && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
               <p className="text-xs text-text-tertiary text-center px-4 max-w-md leading-relaxed">
                 {tPages('home.onboarding.canvasHint')}
@@ -3492,6 +3592,7 @@ export function Canvas() {
           })()}
 
           {/* Context menu for canvas (empty space) */}
+          <DataLakePointMenu />
           {canvasContextMenu && (
             <CanvasContextMenu
               x={canvasContextMenu.x}

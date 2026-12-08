@@ -344,3 +344,13 @@ export function formatPropertyValue(
   }
   return String(value);
 }
+
+/** A time gap, signed: « +45 s », « −2 min », « +1 h 05 ». */
+export function gapText(ms: number): string {
+  const sign = ms < 0 ? '−' : '+';
+  const s = Math.round(Math.abs(ms) / 1000);
+  if (s < 60) return `${sign}${s} s`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${sign}${m} min`;
+  return `${sign}${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+}

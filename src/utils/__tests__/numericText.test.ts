@@ -13,6 +13,10 @@ describe('parseNumericText', () => {
   it('leaves what only looks like a number as text', () => {
     expect(parseNumericText('0639983317')).toBeNull();      // phone
     expect(parseNumericText('06 39 98 33 17')).toBeNull();  // phone with spaces
+    expect(parseNumericText('+33612345678')).toBeNull();    // international phone
+    expect(parseNumericText('+447700900')).toBeNull();
+    expect(parseNumericText('+12')).toBe(12);               // a signed quantity stays one
+    expect(parseNumericText('+1234.5')).toBe(1234.5);
     expect(parseNumericText('01000')).toBeNull();           // postcode
     expect(parseNumericText('355430686724949')).toBeNull();   // IMEI, 15 digits
     expect(parseNumericText('12345678901.23')).toBeNull();    // > 12 digits

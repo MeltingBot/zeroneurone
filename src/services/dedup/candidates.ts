@@ -8,6 +8,7 @@
  * key of a name word, or sitting next to each other once names are sorted.
  * Only those pairs are scored.
  */
+import { byId } from '../../utils/byId';
 import type { Element } from '../../types';
 import { jaroWinkler } from './jaroWinkler';
 import { phonexKey } from './phonex';
@@ -220,7 +221,9 @@ function scorePair(a: Profile, b: Profile): { level: MergeLevel; score: number; 
  * can be merged (no groups, no annotations). Pairs already linked stay: a link
  * does not make two records two people.
  */
-export function findMergeCandidates(elements: readonly Element[], options: MergeOptions = {}): MergeCandidate[] {
+export function findMergeCandidates(given: readonly Element[], options: MergeOptions = {}): MergeCandidate[] {
+  // In the order of their ids: the result does not depend on the order given (neighbour window, first forms)
+  const elements = byId(given);
   const minRank = options.minRank ?? DEFAULT_MERGE_RANK;
   const rankOf = (level: MergeLevel) => MERGE_LEVELS.find((l) => l.level === level)!.rank;
   const profiles = elements.map((el) => profileOf(el, options.parsePhone ?? null));

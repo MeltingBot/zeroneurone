@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, ty
 import type { Edge, Node } from '@xyflow/react';
 
 import type { EvaluationModel, Link, OrthogonalRoute, Position } from '../../types';
+import { linksInView } from './canvasMembership';
 import type { RouteHandles } from './CustomEdge';
 import type { Point } from '../../utils/freeBends';
 import { propertiesOf, VALUES_SEPARATOR } from '../../utils/propertyRows';
@@ -182,19 +183,7 @@ export function useCanvasEdges({
     const vRight = (-cv.x + (wrapperSize.width + bufferPx)) / cv.zoom;
     const vBottom = (-cv.y + (wrapperSize.height + bufferPx)) / cv.zoom;
 
-    const visibleLinks = links.filter(link => {
-      if (temporalHiddenLinkIds.has(link.id)) return false;
-      if (viewHiddenIds.has(link.fromId) || viewHiddenIds.has(link.toId)) return false;
-      const fromPos = nodePositions.get(link.fromId);
-      const toPos = nodePositions.get(link.toId);
-      // An endpoint with no position is not displayed (outside the active
-      // tab, filtered, hidden): the edge cannot be drawn. Letting it through
-      // would also take a place under MAX_RENDERED_EDGES from a drawable one.
-      if (!fromPos || !toPos) return false;
-      const fromVisible = fromPos.x >= vLeft && fromPos.x <= vRight && fromPos.y >= vTop && fromPos.y <= vBottom;
-      const toVisible = toPos.x >= vLeft && toPos.x <= vRight && toPos.y >= vTop && toPos.y <= vBottom;
-      return fromVisible || toVisible;
-    });
+    const visibleLinks = linksInView(links, nodePositions, { temporalHiddenLinkIds, viewHiddenIds }, { left: vLeft, top: vTop, right: vRight, bottom: vBottom });
 
     // Several links between two elements merged into one line (dossier option):
     // the line is drawn by the first link of its bundle

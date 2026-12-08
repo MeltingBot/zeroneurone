@@ -52,8 +52,6 @@ class SearchService {
   /** Bumped when the indexed documents change: the regex worker then gets them again */
   private docsVersion = 0;
   private regexRunner = new RegexSearchRunner();
-  /** Apart from Ctrl+K's: a query's probe and a search do not cancel each other */
-  private probeRunner = new RegexSearchRunner();
 
   /** Bumped by every full load and by clear(): a load that sees another value stops */
   private loadGeneration = 0;
@@ -242,16 +240,6 @@ class SearchService {
   }
 
   /**
-   * Whether a regex runs within the delay over the dossier's indexed text: a
-   * query (MATCHES), which applies it on the page, tries it here first.
-   * 'cancelled' when a newer probe took its place.
-   */
-  async probeRegex(re: RegExp): Promise<'safe' | 'slow' | 'cancelled'> {
-    const outcome = await this.probeRunner.run(() => Array.from(this.indexedFrom.values(), (entry) => entry.doc), this.docsVersion, re, 1);
-    return outcome.status === 'done' ? 'safe' : outcome.status === 'timeout' ? 'slow' : 'cancelled';
-  }
-
-  /**
    * Get suggestions based on partial query
    */
   suggest(query: string, limit = 5): string[] {
@@ -275,7 +263,6 @@ class SearchService {
     this.indexedFrom.clear();
     this.docsVersion++;
     this.regexRunner.dispose();
-    this.probeRunner.dispose();
     this.currentDossierId = null;
   }
 

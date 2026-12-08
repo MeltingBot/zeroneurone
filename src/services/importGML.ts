@@ -15,6 +15,7 @@
  */
 
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { generateUUID } from '../utils';
 import type { DossierId, Element, ElementId, ElementShape, Link, LinkDirection, Property } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
@@ -372,11 +373,8 @@ export async function importGML(content: string, targetDossierId: DossierId): Pr
   }
 
   try {
-    await db.transaction('rw', db.elements, db.links, db.dossiers, async () => {
-      await db.elements.bulkAdd(graph.elements);
-      await db.links.bulkAdd(graph.links);
-      await db.dossiers.update(targetDossierId, { updatedAt: new Date() });
-    });
+    await storage().insertByDossier({ elements: graph.elements, links: graph.links });
+    await db.dossiers.update(targetDossierId, { updatedAt: new Date() });
     result.elementsImported = graph.elements.length;
     result.linksImported = graph.links.length;
     result.warnings = graph.warnings;

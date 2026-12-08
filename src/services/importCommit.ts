@@ -1,4 +1,5 @@
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { syncService } from './syncService';
 import { getYMaps } from '../types/yjs';
 import * as Y from 'yjs';
@@ -31,10 +32,10 @@ export async function snapshotBeforeImport(dossierId: DossierId): Promise<Import
   const target = await db.dossiers.get(dossierId);
   if (target?.closedAt) refuseWrite('closed');
   const [elementIds, linkIds, commentIds, tabIds] = await Promise.all([
-    db.elements.where('dossierId').equals(dossierId).primaryKeys(),
-    db.links.where('dossierId').equals(dossierId).primaryKeys(),
-    db.comments.where('dossierId').equals(dossierId).primaryKeys(),
-    db.canvasTabs.where('dossierId').equals(dossierId).primaryKeys(),
+    storage().dossier(dossierId).elements.ids(),
+    storage().dossier(dossierId).links.ids(),
+    storage().dossier(dossierId).comments.ids(),
+    storage().dossier(dossierId).canvasTabs.ids(),
   ]);
   return {
     dossierId,
@@ -56,8 +57,8 @@ export async function snapshotBeforeImport(dossierId: DossierId): Promise<Import
  */
 export async function commitImportToYDoc(snapshot: ImportSnapshot, format = 'unknown'): Promise<void> {
   const [newElements, newLinks] = await Promise.all([
-    db.elements.where('dossierId').equals(snapshot.dossierId).filter((e) => !snapshot.elementIds.has(e.id)).count(),
-    db.links.where('dossierId').equals(snapshot.dossierId).filter((l) => !snapshot.linkIds.has(l.id)).count(),
+    storage().dossier(snapshot.dossierId).elements.ids().then((ids) => ids.filter((id) => !snapshot.elementIds.has(id)).length),
+    storage().dossier(snapshot.dossierId).links.ids().then((ids) => ids.filter((id) => !snapshot.linkIds.has(id)).length),
   ]);
   emitImported(snapshot.dossierId, format, true, { elements: newElements, links: newLinks });
 
@@ -66,10 +67,10 @@ export async function commitImportToYDoc(snapshot: ImportSnapshot, format = 'unk
 
   const id = snapshot.dossierId;
   const [elements, links, comments, tabs] = await Promise.all([
-    db.elements.where('dossierId').equals(id).toArray(),
-    db.links.where('dossierId').equals(id).filter((l) => !snapshot.linkIds.has(l.id)).toArray(),
-    db.comments.where('dossierId').equals(id).filter((c) => !snapshot.commentIds.has(c.id)).toArray(),
-    db.canvasTabs.where('dossierId').equals(id).filter((t) => !snapshot.tabIds.has(t.id)).toArray(),
+    storage().dossier(id).elements.all(),
+    storage().dossier(id).links.all().then((links) => links.filter((l) => !snapshot.linkIds.has(l.id))),
+    storage().dossier(id).comments.all().then((rows) => rows.filter((c) => !snapshot.commentIds.has(c.id))),
+    storage().dossier(id).canvasTabs.all().then((rows) => rows.filter((t) => !snapshot.tabIds.has(t.id))),
   ]);
   const touched = elements.filter((e) =>
     !snapshot.elementIds.has(e.id) || new Date(e.updatedAt).getTime() >= snapshot.startedAt,

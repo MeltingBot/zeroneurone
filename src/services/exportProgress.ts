@@ -30,7 +30,8 @@ function overallPercent(p: ExportProgress): number | null {
   if (!p.phase) return null;
   const share = p.total > 0 ? p.done / p.total : 0;
   if (p.phase === 'files') return Math.round(share * 35);
-  if (p.phase === 'data') return 35;
+  // The DataLake read, counted (total > 1): it moves on, before the compression
+  if (p.phase === 'data') return p.total > 1 ? 35 + Math.round(share * 5) : 35;
   if (p.phase === 'compress') return 40 + Math.round(share * 55);
   return 95;
 }

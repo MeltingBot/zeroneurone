@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, CheckCircle, AlertCircle, Info, AlertTriangle } from 'lucide-react';
-import { useToastStore, type ToastType } from '../../stores/toastStore';
+import { useToastStore, type ToastAction, type ToastType } from '../../stores/toastStore';
 import { useShallow } from 'zustand/react/shallow';
 
 const icons: Record<ToastType, typeof CheckCircle> = {
@@ -40,6 +40,7 @@ export function ToastContainer() {
             id={toast.id}
             type={toast.type}
             message={toast.message}
+            action={toast.action}
             Icon={Icon}
             onRemove={removeToast}
           />
@@ -53,11 +54,12 @@ interface ToastItemProps {
   id: string;
   type: ToastType;
   message: string;
+  action?: ToastAction;
   Icon: typeof CheckCircle;
   onRemove: (id: string) => void;
 }
 
-function ToastItem({ id, type, message, Icon, onRemove }: ToastItemProps) {
+function ToastItem({ id, type, message, action, Icon, onRemove }: ToastItemProps) {
   const { t } = useTranslation('common');
   const [isExiting, setIsExiting] = useState(false);
   const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -92,6 +94,18 @@ function ToastItem({ id, type, message, Icon, onRemove }: ToastItemProps) {
     >
       <Icon size={18} className={`shrink-0 mt-0.5 ${iconStyles[type]}`} />
       <p className="flex-1 text-sm">{message}</p>
+      {action ? (
+        <button
+          onClick={() => {
+            action.run();
+            handleRemove();
+          }}
+          className="shrink-0 px-1.5 py-0.5 text-sm font-medium rounded border border-border-default bg-bg-primary hover:bg-bg-secondary"
+          data-testid="toast-action"
+        >
+          {action.label}
+        </button>
+      ) : null}
       <button
         onClick={handleRemove}
         className="shrink-0 p-0.5 rounded hover:bg-black/10 transition-colors"

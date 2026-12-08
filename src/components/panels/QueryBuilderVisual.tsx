@@ -4,7 +4,10 @@ import { useQueryStore } from '../../stores/queryStore';
 import { editQuery } from '../../stores/filterQuerySync';
 import { useDossierStore } from '../../stores/dossierStore';
 import { RESERVED_FIELDS, OPERATOR_SYMBOLS } from '../../services/query/types';
-import type { QueryCondition, QueryOperator, QueryNode, QueryAnd, QueryOr, QueryNot, QueryWithin } from '../../services/query/types';
+import { IMPORTED_FIELDS } from '../../services/query/ndb/imported';
+import { useMassSample } from '../../services/massQuery';
+import { useQueryOnMass } from '../../hooks/useQueryOnMass';
+import type { QueryCondition, QueryOperator, QueryNode, QueryAnd, QueryOr, QueryNot, QueryWithin, QueryPath, QueryShares } from '../../services/query/types';
 import { serializeQuery } from '../../services/query/serializer';
 import { Plus, X, ToggleLeft, ToggleRight, MapPin, Waypoints } from 'lucide-react';
 import { toLocalDateKey } from '../../utils/dates';
@@ -19,6 +22,8 @@ interface ConditionRowProps {
   onRemove: () => void;
   availableFields: string[];
   availableTags: string[];
+  /** Reserved fields offered (on the imported mass: those it has) */
+  systemFields: readonly string[];
 }
 
 // ── Field type helpers for operator filtering ──
@@ -67,27 +72,29 @@ function isGeoField(field: string): boolean {
 
 // ── NEAR value helpers ──
 
-function parseNearDisplayValue(value: unknown): { lat: string; lng: string; radius: string; unit: string } {
+/** `margin`: the time margin of a DataLake link's NEAR (minutes), kept as written ('' for none) */
+function parseNearDisplayValue(value: unknown): { lat: string; lng: string; radius: string; unit: string; margin: string } {
   if (typeof value === 'string' && value.includes(',')) {
     const parts = value.split(',');
-    if (parts.length === 3) {
+    if (parts.length === 3 || parts.length === 4) {
+      const margin = parts[3] ?? '';
       const radiusKm = parseFloat(parts[2]);
       if (radiusKm < 1) {
-        return { lat: parts[0], lng: parts[1], radius: String(Math.round(radiusKm * 1000)), unit: 'm' };
+        return { lat: parts[0], lng: parts[1], radius: String(Math.round(radiusKm * 1000)), unit: 'm', margin };
       }
-      return { lat: parts[0], lng: parts[1], radius: parts[2], unit: 'km' };
+      return { lat: parts[0], lng: parts[1], radius: parts[2], unit: 'km', margin };
     }
   }
-  return { lat: '', lng: '', radius: '10', unit: 'km' };
+  return { lat: '', lng: '', radius: '10', unit: 'km', margin: '' };
 }
 
-function buildNearValue(lat: string, lng: string, radius: string, unit: string): string {
+function buildNearValue(lat: string, lng: string, radius: string, unit: string, margin = ''): string {
   const r = parseFloat(radius) || 10;
   const radiusKm = unit === 'm' ? r / 1000 : r;
-  return `${lat || 0},${lng || 0},${radiusKm}`;
+  return margin === '' ? `${lat || 0},${lng || 0},${radiusKm}` : `${lat || 0},${lng || 0},${radiusKm},${margin}`;
 }
 
-function ConditionRow({ condition, onChange, onRemove, availableFields, availableTags }: ConditionRowProps) {
+function ConditionRow({ condition, onChange, onRemove, availableFields, availableTags, systemFields }: ConditionRowProps) {
   const { t } = useTranslation('panels');
   const isExistence = condition.operator === 'exists' || condition.operator === 'not_exists';
   const isNear = condition.operator === 'near';
@@ -142,10 +149,10 @@ function ConditionRow({ condition, onChange, onRemove, availableFields, availabl
   // NEAR value parts
   const nearParts = isNear ? parseNearDisplayValue(condition.value) : null;
 
-  const handleNearPartChange = useCallback((part: 'lat' | 'lng' | 'radius' | 'unit', val: string) => {
+  const handleNearPartChange = useCallback((part: 'lat' | 'lng' | 'radius' | 'unit' | 'margin', val: string) => {
     if (!nearParts) return;
     const updated = { ...nearParts, [part]: val };
-    onChange({ ...condition, value: buildNearValue(updated.lat, updated.lng, updated.radius, updated.unit) });
+    onChange({ ...condition, value: buildNearValue(updated.lat, updated.lng, updated.radius, updated.unit, updated.margin) });
   }, [condition, onChange, nearParts]);
 
   const handleDateChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -252,7 +259,7 @@ function ConditionRow({ condition, onChange, onRemove, availableFields, availabl
         >
           <option value="">{t('query.selectField')}</option>
           <optgroup label={t('query.systemFields')}>
-            {[...RESERVED_FIELDS].map(f => (
+            {systemFields.map(f => (
               <option key={f} value={f}>{f}</option>
             ))}
           </optgroup>
@@ -316,7 +323,7 @@ function ConditionRow({ condition, onChange, onRemove, availableFields, availabl
           onConfirm={(lat, lng, radiusKm) => {
             onChange({
               ...condition,
-              value: buildNearValue(String(lat), String(lng), nearParts.unit === 'm' ? String(Math.round(radiusKm * 1000)) : String(radiusKm), nearParts.unit),
+              value: buildNearValue(String(lat), String(lng), nearParts.unit === 'm' ? String(Math.round(radiusKm * 1000)) : String(radiusKm), nearParts.unit, nearParts.margin),
             });
             setShowGeoRadiusPicker(false);
           }}
@@ -328,11 +335,13 @@ function ConditionRow({ condition, onChange, onRemove, availableFields, availabl
   );
 }
 
-// ── WITHIN chip (read-only; authored in text mode) ──
+// ── Graph predicate chip: WITHIN, PATH, SHARES CONTACT (read-only; authored in text mode) ──
 
-function WithinChip({ node, onRemove }: { node: QueryWithin; onRemove: () => void }) {
+function GraphChip({ node, onRemove }: { node: QueryWithin | QueryPath | QueryShares; onRemove: () => void }) {
   const { t } = useTranslation('panels');
-  const target = serializeQuery(node.target);
+  const text = serializeQuery(node);
+  // Its keyword in bold, the rest as written
+  const keyword = node.type === 'within' ? 'WITHIN' : node.type === 'path' ? 'PATH' : 'SHARES CONTACT';
   return (
     <div
       className="flex items-center gap-1.5 px-2 py-1 text-xs rounded border border-border-default bg-bg-secondary text-text-secondary"
@@ -340,7 +349,7 @@ function WithinChip({ node, onRemove }: { node: QueryWithin; onRemove: () => voi
     >
       <Waypoints size={12} className="text-text-tertiary shrink-0" />
       <span className="truncate">
-        <span className="font-medium text-text-primary">WITHIN {node.hops} HOPS OF</span> {target}
+        <span className="font-medium text-text-primary">{keyword}</span>{text.slice(keyword.length)}
       </span>
       <button
         onClick={onRemove}
@@ -364,9 +373,11 @@ interface VisualGroupProps {
   depth: number;
   availableFields: string[];
   availableTags: string[];
+  /** Reserved fields offered (on the imported mass: those it has) */
+  systemFields: readonly string[];
 }
 
-function VisualGroup({ node, onChange, onRemove, depth, availableFields, availableTags }: VisualGroupProps) {
+function VisualGroup({ node, onChange, onRemove, depth, availableFields, availableTags, systemFields }: VisualGroupProps) {
   const { t } = useTranslation('panels');
   const combinator = node.type;
 
@@ -482,6 +493,7 @@ function VisualGroup({ node, onChange, onRemove, depth, availableFields, availab
                     onRemove={() => removeChild(i)}
                     depth={depth + 1}
                     availableFields={availableFields}
+                    systemFields={systemFields}
                     availableTags={availableTags}
                   />
                 ) : innerNode.type === 'condition' ? (
@@ -490,10 +502,11 @@ function VisualGroup({ node, onChange, onRemove, depth, availableFields, availab
                     onChange={(c) => updateChild(i, isNegated ? { type: 'not', child: c } as QueryNot : c)}
                     onRemove={() => removeChild(i)}
                     availableFields={availableFields}
+                    systemFields={systemFields}
                     availableTags={availableTags}
                   />
-                ) : innerNode.type === 'within' ? (
-                  <WithinChip node={innerNode} onRemove={() => removeChild(i)} />
+                ) : innerNode.type === 'within' || innerNode.type === 'path' || innerNode.type === 'shares' ? (
+                  <GraphChip node={innerNode} onRemove={() => removeChild(i)} />
                 ) : null}
               </div>
             </div>
@@ -534,7 +547,11 @@ export function QueryBuilderVisual() {
   const elements = useDossierStore((s) => s.elements);
   const links = useDossierStore((s) => s.links);
 
+  // On the imported mass: its property keys and the reserved fields it has
+  const { onMass, dossierId } = useQueryOnMass();
+  const massSample = useMassSample(onMass ? dossierId : undefined);
   const availableFields = useMemo(() => {
+    if (onMass) return massSample?.keys ?? [];
     const keys = new Set<string>();
     for (const el of elements.values()) {
       for (const p of el.properties) keys.add(p.key);
@@ -543,15 +560,17 @@ export function QueryBuilderVisual() {
       for (const p of lk.properties) keys.add(p.key);
     }
     return [...keys].sort();
-  }, [elements, links]);
+  }, [elements, links, onMass, massSample]);
+  const systemFields = useMemo(() => (onMass ? [...RESERVED_FIELDS].filter((f) => IMPORTED_FIELDS.has(f)) : [...RESERVED_FIELDS]), [onMass]);
 
   const availableTags = useMemo(() => {
+    if (onMass) return [];
     const tags = new Set<string>();
     for (const el of elements.values()) {
       for (const t of el.tags) if (t) tags.add(t);
     }
     return [...tags].sort();
-  }, [elements]);
+  }, [elements, onMass]);
 
   // Normalize AST to a root group for the visual editor
   const rootGroup = useMemo((): QueryAnd | QueryOr => {
@@ -579,6 +598,7 @@ export function QueryBuilderVisual() {
         onChange={handleRootChange}
         depth={0}
         availableFields={availableFields}
+        systemFields={systemFields}
         availableTags={availableTags}
       />
 

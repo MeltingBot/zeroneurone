@@ -1,8 +1,15 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Eye, EyeOff, Trash2, X, Copy, CopyPlus, Scissors, Image, Layers, ArrowRight, ArrowDownLeft, Plus, ExternalLink, Link2,
+  Eye, EyeOff, Trash2, X, Copy, CopyPlus, Scissors, Image, Layers, ArrowRight, ArrowDownLeft, Plus, ExternalLink, Link2, Database,
 } from 'lucide-react';
+import { useDossierStore, useTabStore, useUIStore, useViewStore } from '../../stores';
+import { useDossierMass } from '../../hooks/useDossierMass';
+import { useImportedZone } from '../../services/importedZone';
+import { useImportedFocus } from '../../services/importedFocus';
+import { copyOriginOf } from '../../services/importedPromotion';
+import { referentialExists } from '../../db/storageSelect';
+import { isGeoPolygon } from '../../utils/geo';
 import type { CanvasTab, TabId } from '../../types';
 import type { ContextMenuExtension, MenuContext } from '../../types/plugins';
 import { ContextMenuShell } from './contextMenu/ContextMenuShell';
@@ -10,6 +17,7 @@ import { usePluginMenuItems } from './contextMenu/usePluginMenuItems';
 import { submenu, type MenuItem } from './contextMenu/types';
 import { copyAsItem } from './contextMenu/copyAsItem';
 import { analyzeSubmenu, focusSubmenu, linkSelectionItem, organizeSubmenu, selectFromItems } from './contextMenu/selectionItems';
+import { DOSSIER_LAKE } from '../../utils/dataLakeTarget';
 
 interface ContextMenuProps {
   x: number;
@@ -160,6 +168,58 @@ function ContextMenuComponent({
   const hasTwoSelected = !!otherSelectedId && !!otherSelectedLabel;
   const pluginItems = usePluginMenuItems(pluginExtensions, menuContext);
 
+  // ── A zone of the graph: the elements of the imported mass placed inside it, in the DataLake ──
+  const dossierId = useDossierStore((s) => s.currentDossier?.id);
+  const zoneGeo = useDossierStore((s) => {
+    const geo = s.elements.find((el) => el.id === elementId)?.geo;
+    return isGeoPolygon(geo) ? geo : null;
+  });
+  const mass = useDossierMass(zoneGeo ? dossierId : undefined);
+  const zoneItem: MenuItem | null = zoneGeo && dossierId && mass && mass.geo > 0 ? {
+    id: 'imported-in-zone',
+    label: cm('importedInZone'),
+    icon: Database,
+    onSelect: () => {
+      // The dossier's DataLake shown first: leaving another one (a referential) closes its zone
+      useTabStore.getState().setDataLake(DOSSIER_LAKE);
+      useImportedZone.getState().open(dossierId, zoneGeo.coordinates, { label: elementLabel, fit: true });
+      useViewStore.getState().setDisplayMode('map');
+      useUIStore.getState().setSidePanelTab('imported');
+    },
+  } : null;
+
+  // ── An element copied from the DataLake: shown there, its element opened ──
+  // In the DataLake it was copied from: the dossier's own, or its referential when still in the registry
+  const importedId = useDossierStore((s) => {
+    const el = s.elements.find((e) => e.id === elementId);
+    return el ? copyOriginOf(el)?.id ?? null : null;
+  });
+  const fromReferential = useDossierStore((s) => {
+    const el = s.elements.find((e) => e.id === elementId);
+    return el ? copyOriginOf(el)?.referentialId ?? null : null;
+  });
+  const [knownReferential, setKnownReferential] = useState<string | null>(null);
+  useEffect(() => {
+    if (fromReferential === null) return;
+    let live = true;
+    referentialExists(fromReferential)
+      .then((known) => live && setKnownReferential(known ? fromReferential : null))
+      .catch(() => live && setKnownReferential(null));
+    return () => {
+      live = false;
+    };
+  }, [fromReferential]);
+  const locateItem: MenuItem | null = importedId && (fromReferential === null || knownReferential === fromReferential) ? {
+    id: 'locate-in-datalake',
+    label: cm('locateInDataLake'),
+    icon: Database,
+    onSelect: () => {
+      useTabStore.getState().setDataLake(fromReferential === null ? DOSSIER_LAKE : { kind: 'referential', id: fromReferential });
+      useImportedFocus.getState().open({ id: importedId, label: elementLabel, kind: null });
+      useUIStore.getState().setSidePanelTab('imported');
+    },
+  } : null;
+
   // ── URLs: one URL inline, several grouped under "Links (N)" ──
   let urlItems: MenuItem[] = [];
   if (urls && urls.length === 1 && onOpenUrl) {
@@ -304,6 +364,7 @@ function ContextMenuComponent({
               ]),
         ],
         selectFromItems(cm, onSelectNeighbors, onSelectLinks),
+        [zoneItem, locateItem],
         pluginItems,
         [{ id: 'delete', label: cm('delete'), icon: Trash2, danger: true, onSelect: onDelete }],
       ]}

@@ -11,15 +11,19 @@ function interpolate(text: string, options?: Record<string, unknown>): string {
 
 /**
  * Text of `importData:<key>`. Before i18next is initialised (unit tests,
- * early errors), falls back to the French text of the same key.
+ * early errors), falls back to the French text of the same key. A key with
+ * plural forms (`<key>_one`, `<key>_other`) takes the one of `count`.
  */
 export function importMessage(key: string, options?: Record<string, unknown>): string {
-  if (i18next.isInitialized && i18next.exists(`importData:${key}`)) {
+  if (i18next.isInitialized && i18next.exists(`importData:${key}`, options ?? {})) {
     return i18next.t(`importData:${key}`, options ?? {}) as string;
   }
-  const french = key
+  const at = (path: string) => path
     .split('.')
     .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], frImportData);
+  const count = options?.count;
+  const plural = typeof count === 'number' ? at(`${key}_${count < 2 ? 'one' : 'other'}`) : undefined;
+  const french = typeof plural === 'string' ? plural : at(key);
   return typeof french === 'string' ? interpolate(french, options) : key;
 }
 

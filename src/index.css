@@ -200,6 +200,12 @@ button {
   cursor: default;
 }
 
+/* DataLake: Shift + drag selects the imported mass (MassLayer), drawn as its zone on the map */
+[data-datalake] .react-flow__selection {
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  border: 1px dashed var(--color-accent);
+}
+
 /* Suppress default selection outline/shadow on group frame nodes */
 .react-flow__node-groupFrame.selected,
 .react-flow__node-groupFrame.selected:focus,
@@ -468,6 +474,21 @@ button {
 .edge-label-bg {
   fill: var(--color-bg-primary);
   fill-opacity: 0.95;
+}
+
+/* Label of a point of the imported mass, on hover (DataLake map): the theme's colours */
+.imported-mass-popup .maplibregl-popup-content {
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-default);
+  padding: 2px 8px;
+  font-size: 11px;
+  border-radius: 3px;
+  box-shadow: none;
+  pointer-events: none;
+}
+.imported-mass-popup .maplibregl-popup-tip {
+  display: none;
 }
 
 /* Zone draw tooltip */

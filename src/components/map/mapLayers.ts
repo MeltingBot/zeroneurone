@@ -38,6 +38,11 @@ export function densityPointWeight(count: number): number {
   return Math.min(1, 10 / Math.sqrt(Math.max(1, count)));
 }
 
+/** Intensity of the graph's density, by zoom. */
+export const DENSITY_INTENSITY: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 0, 1, 15, 3];
+/** Radius of the graph's density, by zoom: wide enough at low zoom for a lone point to stay visible. */
+export const DENSITY_RADIUS: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 0, 12, 6, 24, 15, 50];
+
 /** Adds the density source and layer, unless a style already has them. */
 export function ensureDensityLayer(map: maplibregl.Map) {
   if (map.getSource(DENSITY_SOURCE)) return;
@@ -48,9 +53,8 @@ export function ensureDensityLayer(map: maplibregl.Map) {
     source: DENSITY_SOURCE,
     paint: {
       'heatmap-weight': 1,
-      'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 1, 15, 3],
-      // Wide enough at low zoom for a lone point to stay visible
-      'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 12, 6, 24, 15, 50],
+      'heatmap-intensity': DENSITY_INTENSITY,
+      'heatmap-radius': DENSITY_RADIUS,
       'heatmap-opacity': 0.8,
       // Sequential ramp, transparent where there is nothing
       'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], ...DENSITY_RAMP.flat()],

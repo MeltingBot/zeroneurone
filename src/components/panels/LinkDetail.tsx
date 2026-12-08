@@ -19,6 +19,7 @@ import { dateFromInputKeys, dateInputKeys } from '../../utils/dates';
 import { TimeZoneButton } from '../common/TimeZoneButton';
 import { SourceField } from '../common/SourceField';
 import { useDebounce } from '../../hooks/useDebounce';
+import { ORIGIN_KEYS, useKeptOriginKeys } from '../../hooks/useDataLakeOrigin';
 
 interface LinkDetailProps {
   link: Link;
@@ -67,6 +68,8 @@ export function LinkDetail({ link }: LinkDetailProps) {
   const updateLink = useDossierStore((s) => s.updateLink);
   const elements = useDossierStore((s) => s.elements);
   const currentDossier = useDossierStore((s) => s.currentDossier);
+  // A copy of DataLake links: its origin read only, kept while the DataLake holds links
+  const keptOriginKeys = useKeptOriginKeys(currentDossier?.id, link.properties, 'link');
   const addSuggestedProperty = useDossierStore((s) => s.addSuggestedProperty);
   const updateSuggestedPropertyChoices = useDossierStore((s) => s.updateSuggestedPropertyChoices);
   const addExistingTag = useDossierStore((s) => s.addExistingTag);
@@ -632,6 +635,8 @@ export function LinkDetail({ link }: LinkDetailProps) {
           onNewProperty={handleNewProperty}
           onUpdateChoices={updateSuggestedPropertyChoices}
           gradable
+          readOnlyKeys={ORIGIN_KEYS}
+          keptKeys={keptOriginKeys}
         />
       </AccordionSection>
 

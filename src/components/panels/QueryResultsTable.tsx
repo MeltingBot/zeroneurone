@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryStore } from '../../stores/queryStore';
+import { shareMatchText } from './shareMatchText';
 import { useDossierStore } from '../../stores/dossierStore';
 import { useSelectionStore } from '../../stores/selectionStore';
 import { revealElement, revealElements } from '../../utils/revealElement';
@@ -64,7 +65,7 @@ function sortKey(v: unknown, field: string): number | string | null {
 type SortDir = 'asc' | 'desc' | null;
 
 export function QueryResultsTable() {
-  const { t } = useTranslation('panels');
+  const { t, i18n } = useTranslation('panels');
   const results = useQueryStore((s) => s.results);
   const currentAst = useQueryStore((s) => s.currentAst);
   const elementsMap = useDossierStore((s) => s.elements);
@@ -319,7 +320,14 @@ export function QueryResultsTable() {
                         ? <Box size={12} className="text-text-tertiary" />
                         : <Link2 size={12} className="text-text-tertiary" />
                     ) : col === 'label' ? (
-                      <span className="font-medium">{row.label}</span>
+                      <>
+                        <span className="font-medium">{row.label}</span>
+                        {/* SHARES CONTACT: why it was found (the contact in common, the two dates, their gap) */}
+                        {results?.matches?.get(row.id) ? (() => {
+                          const text = shareMatchText(results.matches.get(row.id)!, row.label, (id) => maps.elMap.get(id)?.label ?? id, t, i18n.language);
+                          return <div className="text-[10px] text-text-tertiary truncate" title={text} data-testid="query-table-match">{text}</div>;
+                        })() : null}
+                      </>
                     ) : (() => {
                       const text = displayText(cellValue(row, col), col);
                       return text === null

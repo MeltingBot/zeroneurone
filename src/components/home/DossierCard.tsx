@@ -1,15 +1,14 @@
 import { useState, useEffect } from 'react';
-import { withExportProgress } from '../../services/exportProgress';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { MoreHorizontal, Trash2, Edit2, Upload, Star, Tag, Archive } from 'lucide-react';
+import { MoreHorizontal, Trash2, Edit2, Upload, Star, Tag, Archive, Database } from 'lucide-react';
 import { IconButton, DropdownMenu, DropdownItem } from '../common';
 import { formatRelativeTime } from '../../utils';
 import type { Dossier } from '../../types';
 import { dossierRepository } from '../../db/repositories';
-import { exportService } from '../../services/exportService';
-import { loadDossierSnapshot } from '../../services/dossierSnapshot';
+import { exportDossierZip } from '../../services/dossierZipExport';
 import { toast } from '../../stores';
+import { isStorageError, storageErrorText } from '../../utils/storageErrorText';
 
 interface DossierCardProps {
   dossier: Dossier;
@@ -30,16 +29,19 @@ export function DossierCard({
 }: DossierCardProps) {
   const { t, i18n } = useTranslation('pages');
   const navigate = useNavigate();
-  const [stats, setStats] = useState({ elementCount: 0, linkCount: 0 });
+  const [stats, setStats] = useState({ elementCount: 0, linkCount: 0, lakeCount: 0 });
 
   // Recount on every list reload (loadDossiers gives new objects), not only on
   // mount: the first count can run before the writes of the dossier just left,
   // or of an import into an existing dossier, reach Dexie.
   useEffect(() => {
     let cancelled = false;
-    dossierRepository.getStats(dossier.id).then((s) => {
-      if (!cancelled) setStats(s);
-    });
+    dossierRepository.getStats(dossier.id).then(
+      (s) => {
+        if (!cancelled) setStats(s);
+      },
+      (err) => console.warn('[DossierCard] Counts unavailable', dossier.id, err),
+    );
     return () => { cancelled = true; };
   }, [dossier]);
 
@@ -59,16 +61,13 @@ export function DossierCard({
   const handleExport = async () => {
     try {
       // Progress shown in a window while the archive is built
-      await withExportProgress(async () => {
-        const s = await loadDossierSnapshot(dossier.id);
-        await exportService.exportDossier(
-          'zip', dossier, s.elements, s.links, s.assets, s.report, s.tabs, s.views, s.queries, s.queryHistory, s.comments,
-        );
-      });
+      await exportDossierZip(dossier);
       toast.success(t('home.card.exportSuccess'));
     } catch (error) {
       console.error('[DossierCard] Export error:', error);
-      toast.error(t('home.card.exportError'));
+      // An error of the dossier's storage (open in another tab…) says why; another one stays generic
+      if (isStorageError(error)) toast.error(storageErrorText(error), 8000);
+      else toast.error(t('home.card.exportError'));
     }
   };
 
@@ -117,10 +116,19 @@ export function DossierCard({
                 </span>
               )}
             </div>
-            <p className="text-xs text-text-secondary mt-1">
-              {t('home.card.modified', { time: formatRelativeTime(dossier.updatedAt, i18n.language) })} •{' '}
-              {t('home.card.elementCount', { count: stats.elementCount })}
-              {stats.linkCount > 0 && ` • ${t('home.card.linkCount', { count: stats.linkCount })}`}
+            <p className="text-xs text-text-tertiary mt-1">
+              {t('home.card.modified', { time: formatRelativeTime(dossier.updatedAt, i18n.language) })}
+            </p>
+            {/* Counts on their own line, each one kept whole: a line breaks between two, never inside one */}
+            <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-secondary mt-0.5">
+              <span className="whitespace-nowrap">{t('home.card.elementCount', { count: stats.elementCount })}</span>
+              {stats.linkCount > 0 && <span className="whitespace-nowrap">{t('home.card.linkCount', { count: stats.linkCount })}</span>}
+              {stats.lakeCount > 0 && (
+                <span data-testid="card-datalake" className="inline-flex items-center gap-1 whitespace-nowrap" title={t('home.card.dataLakeExact', { count: stats.lakeCount, n: stats.lakeCount.toLocaleString(i18n.language) })}>
+                  <Database size={11} aria-label="DataLake" />
+                  {new Intl.NumberFormat(i18n.language, { notation: 'compact', maximumFractionDigits: 1 }).format(stats.lakeCount)}
+                </span>
+              )}
             </p>
           </div>
           <div onClick={handleMenuClick}>

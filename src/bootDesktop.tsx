@@ -5,6 +5,10 @@ import { loadExternalPlugins, type PluginLoadProgress } from './services/pluginL
 import { getRequiredPluginFailures } from './plugins/requiredPlugins'
 import { RequiredPluginsBlocked } from './components/common/RequiredPluginsBlocked'
 import { db } from './db/database'
+import { selectStorage } from './db/storageSelect'
+
+// Where elements and links live (Dexie, or NeuroneDB when asked for): before any read
+selectStorage()
 
 // In a fresh Chromium profile, a database created before ours slows every
 // write to ours about 2.5 times, for good. Plugins create theirs while

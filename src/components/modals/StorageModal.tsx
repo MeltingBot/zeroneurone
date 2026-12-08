@@ -127,7 +127,7 @@ export function StorageModal({ isOpen, onClose, onDataChanged }: StorageModalPro
       setBackupMessage(t('storage.backup.exportSuccess'));
     } catch (error) {
       console.error('Export failed:', error);
-      setBackupMessage(t('storage.backup.error'));
+      setBackupMessage(t('storageMove.backupFailed', { message: error instanceof Error ? error.message : String(error) }));
     } finally {
       setIsExporting(false);
     }

@@ -52,6 +52,9 @@ export interface FieldMapping {
   /** 'pivot' targets: field whose element the pivot links to (the link ends,
    *  the event's element or another pivot); absent = the record's element. */
   pivotOwner?: string;
+  /** 'pivot' targets, in a mass import: the property of the DataLake's elements the value is matched
+   *  against (one element: linked; none or several: no link); absent = by label, among the pivot's tag. */
+  pivotMatch?: string;
   /** Records as links: what takes the field, the link (absent) or one of its ends */
   holder?: 'link' | 'from' | 'to';
   /** A field put on a link end that also tells that end's elements apart:
@@ -509,6 +512,28 @@ export function isIdAlias(records: Record<string, unknown>[], fieldKey: string, 
   return both > 0 && equal / both >= 0.95;
 }
 
+/**
+ * Field names that say a record points to another of its table (a parent, a
+ * manager, a reference…), whatever the language of the export.
+ */
+const SELF_REF_NAME = /(parent|ref|r[eé]f[eé]rence|manager|boss|chef|owner|propri[eé]taire|responsable|sup[eé]rieur|superior|reports?_?to|p[eè]re|m[eè]re|father|mother|lien|link|linked|related|reli[eé])/i;
+
+/**
+ * Whether ids are row numbers: whole numbers filling most of their range
+ * (1, 2, 3…). Any column of small whole numbers (a height, a department, a
+ * code) then lands among them by chance.
+ */
+function rowNumbers(ids: ReadonlySet<string>): boolean {
+  let min = Infinity, max = -Infinity;
+  for (const id of ids) {
+    if (!/^-?\d+$/.test(id)) return false;
+    const n = Number(id);
+    if (n < min) min = n;
+    if (n > max) max = n;
+  }
+  return max - min + 1 <= 2 * ids.size;
+}
+
 export function detectReferenceFields(
   records: Record<string, unknown>[],
   fields: FieldInfo[],
@@ -522,8 +547,11 @@ export function detectReferenceFields(
     if (!isBlank(v)) idSet.add(idKey(v));
   }
   if (idSet.size === 0) return refs;
+  // Ids that are row numbers tell nothing by value: the field's name must say it points to a record
+  const byName = rowNumbers(idSet);
   for (const f of fields) {
     if (f.key === idFieldKey || f.kind !== 'scalar' || isIdAlias(records, f.key, idFieldKey)) continue;
+    if (byName && !SELF_REF_NAME.test(lastSegment(f.key))) continue;
     let total = 0, match = 0;
     for (const r of records) {
       const v = r[f.key];
@@ -697,6 +725,41 @@ export function guessTarget(key: string): MappingTarget {
   if (/^id$/i.test(key)) return 'id'; // top-level record id → key for reference links
   if (/(^_|(^|\.)(id|score|offset|file|salt|hash|hashed_password|uid|vin)$)/.test(k)) return 'ignore';
   return 'property';
+}
+
+/** Names of a field that may be the record's own reference (besides "id"). */
+const ID_NAMES = /^(ref|reference|référence|identifiant|identifier)$/i;
+
+/**
+ * A field named like a reference (reference, ref, identifiant…): mapped as
+ * the id, it stays on the element too (a plain "id" or a field chosen by hand
+ * is only the element's id).
+ */
+export function isReferenceName(key: string): boolean {
+  return ID_NAMES.test(lastSegment(key));
+}
+
+/**
+ * The record's id field: a top-level "id", else a top-level field named like
+ * a reference (reference, ref, identifiant…) set and different on every one
+ * of `records` (raw or flattened: only top-level fields are tried). The name
+ * decides, the values only confirm: a "commune" unique by chance is never one.
+ */
+export function guessIdField(records: readonly Record<string, unknown>[], scalarFields: readonly FieldInfo[]): string | undefined {
+  const named = scalarFields.find((f) => guessTarget(f.key) === 'id')?.key;
+  if (named || records.length === 0) return named;
+  for (const f of scalarFields) {
+    if (f.key.includes('.') || !isReferenceName(f.key)) continue;
+    const seen = new Set<string>();
+    let unique = true;
+    for (const r of records) {
+      const k = idKey(r[f.key]);
+      if (!k || seen.has(k)) { unique = false; break; }
+      seen.add(k);
+    }
+    if (unique) return f.key;
+  }
+  return undefined;
 }
 
 /** Apply a `{path}` template against a flattened record. */
@@ -880,8 +943,10 @@ export function autoFieldMappings(
   scalarFields: FieldInfo[],
   childArrayFields: FieldInfo[],
   crossRefs: Map<string, string> = new Map(),
+  /** The id field, when told on more records than these (guessIdField) */
+  idField: string | undefined = guessIdField(records, scalarFields),
 ): { mapping: Record<string, FieldMapping>; childMappings: Record<string, ChildMapping>; labelTemplate: string } {
-  const idFieldKey = scalarFields.find((f) => guessTarget(f.key) === 'id')?.key;
+  const idFieldKey = idField;
   const refSet = detectReferenceFields(records, scalarFields, idFieldKey);
   const polySet = detectPolygonFields(records, scalarFields);
   const latlngSet = detectLatLngFields(records, scalarFields);
@@ -890,7 +955,10 @@ export function autoFieldMappings(
   for (const f of scalarFields) {
     const g = guessTarget(f.key);
     const crossTarget = crossRefs.get(f.key);
-    if (polySet.has(f.key)) {
+    if (f.key === idFieldKey && g !== 'id') {
+      // A reference set and different on every record: the record's id (a second import finds it again)
+      mapping[f.key] = { enabled: true, target: 'id', propKey: lastSegment(f.key) };
+    } else if (polySet.has(f.key)) {
       mapping[f.key] = { enabled: true, target: 'polygon', propKey: lastSegment(f.key), coordOrder: guessCoordOrder(records, f.key) };
     } else if (latlngSet.has(f.key)) {
       // Single field holding "lat, lng" → geo point.

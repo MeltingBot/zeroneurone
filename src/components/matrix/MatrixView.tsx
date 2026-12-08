@@ -26,6 +26,8 @@ import { emitExport } from '../../plugins/pluginEventBus';
 import { downloadBlob } from '../../utils/download';
 import { escapeCsvField } from '../../utils/csv';
 import { useShallow } from 'zustand/react/shallow';
+import { DataLakeMatrix } from './DataLakeMatrix';
+import { lakeKey } from '../../utils/dataLakeTarget';
 
 interface SortState {
   column: string;
@@ -1457,6 +1459,9 @@ function MatrixTable({ kind, active, onKindChange, registerSheet, onWorkbook }: 
  */
 export function MatrixView() {
   const [kind, setKind] = useState<MatrixKind>('elements');
+  // In the DataLake: the imported mass, read from the base (the working graph's tables kept as they are, hidden)
+  const dataLake = useTabStore((s) => s.dataLake);
+  const dossierId = useDossierStore((s) => s.currentDossier?.id);
   const [linksMounted, setLinksMounted] = useState(false);
   const dossierName = useDossierStore((s) => s.currentDossier?.name ?? 'export');
   const sheets = useRef(new Map<MatrixKind, () => SheetData>());
@@ -1496,10 +1501,11 @@ export function MatrixView() {
 
   return (
     <>
-      <MatrixTable kind="elements" active={kind === 'elements'} onKindChange={showKind} registerSheet={registerSheet} onWorkbook={exportWorkbook} />
+      <MatrixTable kind="elements" active={!dataLake && kind === 'elements'} onKindChange={showKind} registerSheet={registerSheet} onWorkbook={exportWorkbook} />
       {linksMounted && (
-        <MatrixTable kind="links" active={kind === 'links'} onKindChange={showKind} registerSheet={registerSheet} onWorkbook={exportWorkbook} />
+        <MatrixTable kind="links" active={!dataLake && kind === 'links'} onKindChange={showKind} registerSheet={registerSheet} onWorkbook={exportWorkbook} />
       )}
+      {dataLake && dossierId ? <DataLakeMatrix key={lakeKey(dossierId, dataLake)} dossierId={lakeKey(dossierId, dataLake)} /> : null}
     </>
   );
 }

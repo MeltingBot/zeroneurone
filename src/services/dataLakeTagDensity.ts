@@ -1,0 +1,100 @@
+import { GEO_FIELDS, IMPORTED_ELEMENTS, IMPORTED_META, ISLANDS_LAYOUT_COLLECTION, LINKS_LAYOUT_COLLECTION, LINKS_LAYOUT_FIELDS } from '../db/importedData';
+import { TAGS_DOC } from './massImport';
+import type { NeuroneDBHandle } from '../db/neuronedbStorage';
+import { massKeys } from './query/ndb/importedRun';
+
+/**
+ * The colour of the tags in the DataLake's density cells (a far view): for
+ * each coloured tag present, an index of the positions of its elements alone
+ * (a point index filtered on `kind`, NeuroneDB format 10), counted per cell;
+ * a cell takes the colour of the tag that holds at least half of it, grey
+ * otherwise. One set of indexes per space: the canvas grid (positions), the
+ * coordinates (geographic layout and map) and the links layout.
+ */
+
+export type TagSpace = 'canvas' | 'geo' | 'links' | 'islands';
+export interface TagIndex {
+  tag: string;
+  /** Its colour (TagSet), null for none: an index kept for the tag filter alone */
+  color: string | null;
+  /** The point index of its elements in this space */
+  name: string;
+}
+
+/** Coloured tags indexed at most per space (each index is read again on every view of the density). */
+export const TAG_INDEX_MAX = 8;
+
+const PREFIX: Record<TagSpace, string> = { canvas: 'tag-canvas:', geo: 'tag-geo:', links: 'tag-links:', islands: 'tag-islands:' };
+const FIELDS: Record<TagSpace, { x: string; y: string }> = {
+  canvas: { x: 'position.x', y: 'position.y' },
+  geo: GEO_FIELDS,
+  links: LINKS_LAYOUT_FIELDS,
+  islands: LINKS_LAYOUT_FIELDS,
+};
+/** The collection a space's tag indexes are on: the links layout's places carry their element's tag. */
+const COLLECTION: Record<TagSpace, string> = { canvas: IMPORTED_ELEMENTS, geo: IMPORTED_ELEMENTS, links: LINKS_LAYOUT_COLLECTION, islands: ISLANDS_LAYOUT_COLLECTION };
+const nameOf = (space: TagSpace, tag: string) => (PREFIX[space] + tag).slice(0, 128);
+
+/**
+ * The tags of the DataLake: the list its imports recorded (TAGS_DOC), and
+ * those of a sample of it (a DataLake imported before that list).
+ */
+export async function dataLakeTags(base: Pick<NeuroneDBHandle, 'scan' | 'inBox' | 'getMany' | 'collections'>): Promise<string[]> {
+  const { sample } = await massKeys(base);
+  const tags = new Set<string>();
+  const [doc] = await base.getMany(IMPORTED_META, [TAGS_DOC]).catch(() => [null]);
+  const list = (doc as { list?: unknown } | null)?.list;
+  if (Array.isArray(list)) for (const t of list) if (typeof t === 'string' && t !== '') tags.add(t);
+  for (const d of sample) if (typeof d.kind === 'string' && d.kind !== '') tags.add(d.kind);
+  return [...tags];
+}
+
+/**
+ * The tag indexes of a space made to match `wanted` (coloured tags present,
+ * TAG_INDEX_MAX at most): the missing ones declared (each reads the whole
+ * DataLake once), those of tags no longer wanted dropped.
+ */
+export async function syncTagIndexes(
+  base: Pick<NeuroneDBHandle, 'collections' | 'ensurePointIndex' | 'dropIndex'>,
+  space: TagSpace,
+  wanted: readonly { tag: string; color: string | null }[],
+): Promise<TagIndex[]> {
+  const keep = wanted.slice(0, TAG_INDEX_MAX).map((w) => ({ ...w, name: nameOf(space, w.tag) }));
+  const collection = COLLECTION[space];
+  const info = (await base.collections()).find((c) => c.name === collection);
+  // The links layout not computed yet: no index to make
+  if (!info) return [];
+  const present = (info.indexes ?? []).filter((x): x is typeof x & { name: string } => x.kind === 'point' && typeof (x as { name?: unknown }).name === 'string' && (x as { name: string }).name.startsWith(PREFIX[space]));
+  for (const x of present) if (!keep.some((k) => k.name === x.name)) await base.dropIndex(collection, x.name, { kind: 'point' });
+  for (const k of keep) {
+    if (!present.some((x) => x.name === k.name)) await base.ensurePointIndex(collection, k.name, { ...FIELDS[space], where: { path: 'kind', equals: k.tag } });
+  }
+  return keep;
+}
+
+/**
+ * The colour of each density cell (`total`: the cells' counts, same rect and
+ * grid): the tag holding at least half of the cell, null otherwise.
+ */
+export async function dominantColors(
+  base: Pick<NeuroneDBHandle, 'gridCount'>,
+  tags: readonly TagIndex[],
+  rect: { minX: number; minY: number; maxX: number; maxY: number },
+  grid: { cols: number; rows: number },
+  total: Uint32Array,
+  collection: string = IMPORTED_ELEMENTS,
+): Promise<(string | null)[]> {
+  const best = new Uint32Array(total.length);
+  const color: (string | null)[] = new Array(total.length).fill(null);
+  for (const t of tags) {
+    const { counts } = await base.gridCount(collection, t.name, rect, grid);
+    for (let i = 0; i < counts.length; i++) {
+      const n = counts[i]!;
+      if (n > best[i]!) {
+        best[i] = n;
+        color[i] = 2 * n >= total[i]! ? t.color : null;
+      }
+    }
+  }
+  return color;
+}

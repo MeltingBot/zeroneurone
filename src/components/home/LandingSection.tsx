@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Download, Map, Clock, Network, Search, Shield, ShieldCheck, Zap, Info, BookOpen, Github, Coffee, ExternalLink, Settings, ChevronRight, HardDrive, Lock, GraduationCap, icons } from 'lucide-react';
+import { Plus, Download, Map, Clock, Network, Search, Shield, ShieldCheck, Zap, Info, BookOpen, Github, Coffee, ExternalLink, Settings, ChevronRight, HardDrive, Lock, GraduationCap, Library, icons } from 'lucide-react';
 import { Button, LanguageSwitcher } from '../common';
 import { WelcomeBanner } from '../onboarding/WelcomeBanner';
 import { usePlugins } from '../../plugins/usePlugins';
@@ -14,6 +14,8 @@ import { useThemeToggle } from '../common/useThemeToggle';
 interface LandingSectionProps {
   onNewDossier: () => void;
   onImport: () => void;
+  /** The referentials (DataLakes shared by the dossiers): listed, made, imported again */
+  onReferentials: () => void;
   onAbout: () => void;
   onStorage: () => void;
   onEncryption: () => void;
@@ -28,6 +30,7 @@ const EXPANDED_KEY = 'zeroneurone:extensions-expanded';
 export function LandingSection({
   onNewDossier,
   onImport,
+  onReferentials,
   onAbout,
   onStorage,
   onEncryption,
@@ -108,6 +111,10 @@ export function LandingSection({
             <Button variant="secondary" size="md" onClick={onImport} data-testid="import-button">
               <Download size={18} />
               {t('home.landing.importExisting')}
+            </Button>
+            <Button variant="secondary" size="md" onClick={onReferentials} data-testid="referentials-button">
+              <Library size={18} />
+              {t('home.referentials')}
             </Button>
           </div>
 

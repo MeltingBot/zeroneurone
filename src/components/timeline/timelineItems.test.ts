@@ -13,7 +13,7 @@ function input(overrides: Partial<TimelineItemsInput> = {}): TimelineItemsInput 
   return {
     elements: [], links: [], comments: [],
     viewHiddenIds: new Set(), dimmedElementIds: new Set(),
-    activeTabId: null, tabMemberSet: new Set(), tabGhostIds: new Set(),
+    activeTabId: null, tabMemberSet: new Set(),
     queryFilterActive: false, queryMatchLinkIds: new Set(),
     showCreatedAt: false,
     includedDateProperties: undefined, excludedDateProperties: undefined, dateRangeProperties: undefined,
@@ -34,6 +34,25 @@ describe('buildTimelineItems', () => {
       expect(item.start.getTime()).toBeGreaterThanOrEqual(timeBounds.min.getTime());
       expect(item.start.getTime()).toBeLessThanOrEqual(timeBounds.max.getTime());
     }
+  });
+
+  it('a link with a date alone is an instant; with a period, the period wins', () => {
+    const dated = { ...link, id: 'l2', dateRange: null, date: new Date(2024, 4, 2, 14, 30) } as unknown as Link;
+    const both = { ...link, id: 'l3', date: new Date(2020, 0, 1) } as unknown as Link;
+    const undated = { ...link, id: 'l4', dateRange: null, date: null } as unknown as Link;
+    const { items } = buildTimelineItems(input({ elements: [a, b], links: [dated, both, undated] }));
+    const byId = new Map(items.map((i) => [i.sourceId + ':' + i.type, i]));
+    expect(byId.get('l2:link')?.start).toEqual(new Date(2024, 4, 2, 14, 30));
+    expect(byId.get('l2:link')?.end).toBeUndefined();
+    expect(byId.get('l3:link')?.start).toEqual(new Date(2024, 3, 10));
+    expect(byId.has('l4:link')).toBe(false);
+  });
+
+  it('in a tab, links between members only', () => {
+    const c = element('c');
+    const out = { ...link, id: 'l5', toId: 'c' } as unknown as Link;
+    const { items } = buildTimelineItems(input({ elements: [a, b, c], links: [link, out], activeTabId: 't', tabMemberSet: new Set(['a', 'b']) }));
+    expect(items.filter((i) => i.type === 'link').map((i) => i.sourceId)).toEqual(['l1']);
   });
 
   it('leaves out hidden elements and what lies outside the open tab', () => {

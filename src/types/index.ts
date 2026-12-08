@@ -542,6 +542,11 @@ export interface SavedQuery {
   defaultOutput: 'canvas' | 'table' | 'both';
   /** Custom table columns (null = auto) */
   tableColumns: string[] | null;
+  /**
+   * The referential the query was saved on (docs/datalake-commun-v1.md §5.4); absent, it runs where the
+   * query panel aims (the graph or the dossier's DataLake), as before
+   */
+  target?: { kind: 'referential'; id: string };
   createdAt: Date;
   updatedAt: Date;
 }
