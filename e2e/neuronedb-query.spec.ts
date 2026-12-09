@@ -40,7 +40,7 @@ const QUERIES = [
   'type = "link"',
   'type = "element" AND NOT confidence EXISTS',
   'label MATCHES /^Jean/',
-  'label MATCHES /(/',
+  // An invalid pattern is a parse error, never run (parser.test.ts)
   '(tag = "tag-1" OR tag = "tag-2") AND confidence > 30',
   'NOT (ville = "ville 1" OR score < 0)',
   'label LIKE "martn"',
