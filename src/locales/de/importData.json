@@ -227,7 +227,8 @@
     "assetError": "Angehängte Datei übersprungen: {{name}} - {{message}}",
     "skippedElements": "{{count}} Element(e) übersprungen (ohne Position)",
     "skippedLinks": "{{count}} Verbindung(en) übersprungen (ungültige Elemente)",
-    "nodeNoId": "Knoten ohne ID übersprungen"
+    "nodeNoId": "Knoten ohne ID übersprungen",
+    "ambiguousDayMonth": "Daten als Tag/Monat gelesen, kein Wert legt die Reihenfolge fest: {{keys}}"
   },
   "archive": {
     "tooLarge": "Archiv zu groß. Maximale Größe: {{max}} MB",

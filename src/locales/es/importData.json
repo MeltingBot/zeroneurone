@@ -227,7 +227,8 @@
     "assetError": "Archivo adjunto omitido: {{name}} - {{message}}",
     "skippedElements": "{{count}} elemento(s) omitido(s) (sin posición)",
     "skippedLinks": "{{count}} enlace(s) omitido(s) (elementos no válidos)",
-    "nodeNoId": "Nodo sin ID omitido"
+    "nodeNoId": "Nodo sin ID omitido",
+    "ambiguousDayMonth": "Fechas leídas como día/mes, ningún valor indica el orden: {{keys}}"
   },
   "archive": {
     "tooLarge": "Archivo comprimido demasiado grande. Tamaño máx.: {{max}} MB",

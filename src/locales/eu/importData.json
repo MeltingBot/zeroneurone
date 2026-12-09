@@ -227,7 +227,8 @@
     "assetError": "Erantsitako fitxategia baztertua: {{name}} - {{message}}",
     "skippedElements": "Baztertutako elementuak (posiziorik gabe): {{count}}",
     "skippedLinks": "Baztertutako loturak (elementu baliogabeak): {{count}}",
-    "nodeNoId": "IDrik gabeko nodoa baztertua"
+    "nodeNoId": "IDrik gabeko nodoa baztertua",
+    "ambiguousDayMonth": "Datak egun/hilabete gisa irakurriak, ezein baliok ez du ordena adierazten: {{keys}}"
   },
   "archive": {
     "tooLarge": "Artxiboa handiegia da. Gehienezko tamaina: {{max}} MB",

@@ -227,7 +227,8 @@
     "assetError": "File allegato ignorato: {{name}} - {{message}}",
     "skippedElements": "{{count}} elemento/i ignorato/i (senza posizione)",
     "skippedLinks": "{{count}} collegamento/i ignorato/i (elementi non validi)",
-    "nodeNoId": "Nodo senza ID ignorato"
+    "nodeNoId": "Nodo senza ID ignorato",
+    "ambiguousDayMonth": "Date lette come giorno/mese, nessun valore indica l'ordine: {{keys}}"
   },
   "archive": {
     "tooLarge": "Archivio troppo grande. Dimensione max: {{max}} MB",

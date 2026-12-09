@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.98.5
+
+### Import
+
+- **Dates et liens reconnus** — une propriété importée dont toutes les
+  valeurs sont des dates devient une propriété date (date-heure si une
+  heure est écrite), une dont toutes les valeurs sont des URL une propriété
+  lien : CSV, GraphML, GEXF, Gephi Lite, GML, DOT et GeoJSON. Le mapping
+  JSON propose la cible Date d'après les valeurs, plus seulement d'après le
+  nom du champ. Une valeur qui contient une date parmi d'autres caractères,
+  une adresse IP ou un numéro de version reste du texte.
+- **Jour et mois** — l'ordre des dates `03/04/2024` se décide pour toute la
+  colonne d'après une valeur qui tranche (`15/03/2024` ou `12/25/2024`). Une
+  colonne qui tranche dans les deux sens reste du texte ; une colonne où
+  rien ne tranche est lue jour/mois, et l'import la nomme en avertissement.
+
 ## 2.98.4
 
 ### Collaboration

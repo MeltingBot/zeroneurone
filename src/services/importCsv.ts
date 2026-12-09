@@ -14,21 +14,36 @@ import { isValidLinkStyle, isValidShape } from './importValidators';
 import { importedDate, importedPrecision, importedTimeZone } from './importDates';
 import { errorText, importMessage } from './importMessages';
 import { emptyImportResult, importedElement, importedLink } from './importCommon';
+import { dayMonthWarning, textColumnType, typedTextValue } from './importPropertyTypes';
 
 /**
  * Properties of a CSV row from its free columns. A column whose every value
  * is a number gives number properties (phone numbers, postcodes and long ids
- * stay text); the others give text properties.
+ * stay text), one whose every value is a date or a URL date or link
+ * properties; the others give text properties. Columns whose dates were read
+ * day first by default are reported in `warnings`.
  */
-function csvPropertyReader(columns: { index: number; name: string }[], rows: string[][]): (values: string[]) => Property[] {
+function csvPropertyReader(
+  columns: { index: number; name: string }[],
+  rows: string[][],
+  warnings: string[],
+): (values: string[]) => Property[] {
   const numeric = new Set(columns.filter(({ index }) => isNumericColumn(rows.map((row) => row[index]))).map(({ index }) => index));
+  const textTypes = new Map(columns
+    .filter(({ index }) => !numeric.has(index))
+    .map(({ index }) => [index, textColumnType(rows.map((row) => row[index]))] as const));
+  const dayMonth = dayMonthWarning(columns.filter(({ index }) => textTypes.get(index)?.assumedOrder).map(({ name }) => name));
+  if (dayMonth) warnings.push(dayMonth);
   return (values) => {
     const props: Property[] = [];
     for (const { index, name } of columns) {
       const value = values[index]?.trim();
       if (!value) continue;
       const n = numeric.has(index) ? parseNumericText(value) : null;
-      props.push(n !== null ? { key: name, value: n, type: 'number' } : { key: name, value });
+      const textType = textTypes.get(index);
+      if (n !== null) props.push({ key: name, value: n, type: 'number' });
+      else if (textType) props.push({ key: name, ...typedTextValue(value, textType) });
+      else props.push({ key: name, value });
     }
     return props;
   };
@@ -136,6 +151,7 @@ export async function importFromCSV(
     const readProperties = csvPropertyReader(
       customPropertyIndices,
       dataLines.map((line) => parseCSVLine(line, opts.delimiter)),
+      result.warnings,
     );
     // "<X> (cotation)" columns carry the grading of the property X, in the dossier's model
     const evaluationModel = getEvaluationModel(await db.dossiers.get(targetDossierId));
@@ -544,7 +560,7 @@ async function importElementsFromCSV(
     const freeColumns = headers
       .map((name, index) => ({ index, name: name.trim() }))
       .filter(({ index, name }) => name && !used.has(index));
-    const customProperties = csvPropertyReader(freeColumns, dataLines.map((line) => parseCSVLine(line, opts.delimiter)));
+    const customProperties = csvPropertyReader(freeColumns, dataLines.map((line) => parseCSVLine(line, opts.delimiter)), result.warnings);
 
     // Process each row
     let rowNum = 2;

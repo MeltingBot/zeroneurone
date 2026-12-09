@@ -229,7 +229,8 @@
     "assetError": "Pominięto załącznik: {{name}} - {{message}}",
     "skippedElements": "Pominięte elementy (bez pozycji): {{count}}",
     "skippedLinks": "Pominięte połączenia (nieprawidłowe elementy): {{count}}",
-    "nodeNoId": "Pominięto węzeł bez ID"
+    "nodeNoId": "Pominięto węzeł bez ID",
+    "ambiguousDayMonth": "Daty odczytane jako dzień/miesiąc, żadna wartość nie wskazuje kolejności: {{keys}}"
   },
   "archive": {
     "tooLarge": "Archiwum jest zbyt duże. Maks. rozmiar: {{max}} MB",

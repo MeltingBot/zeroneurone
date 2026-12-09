@@ -7,6 +7,7 @@ import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
 import { isValidLinkStyle, isValidShape } from './importValidators';
 import { importedDate } from './importDates';
 import { emptyImportResult, importedElement, importedLink } from './importCommon';
+import { dayMonthWarning, typeTextProperties } from './importPropertyTypes';
 import type { ImportResult, ImportService } from './importService';
 import { errorText, importMessage } from './importMessages';
 
@@ -65,7 +66,8 @@ export async function importFromGraphML(
     const gridSpacing = 200;
     const gridCols = 10;
 
-    // Import nodes
+    // Import nodes (written once all are read: dates and URLs are typed per key)
+    const elements: Element[] = [];
     const nodes = graph.querySelectorAll('node');
     for (const node of Array.from(nodes)) {
       const graphmlId = node.getAttribute('id');
@@ -136,11 +138,16 @@ export async function importFromGraphML(
         },
       });
 
+      elements.push(element);
+    }
+    const dayMonthKeys = typeTextProperties(elements);
+    for (const element of elements) {
       await db.elements.add(element);
       result.elementsImported++;
     }
 
     // Import edges
+    const links: Link[] = [];
     const edges = graph.querySelectorAll('edge');
     for (const edge of Array.from(edges)) {
       const edgeId = edge.getAttribute('id');
@@ -227,6 +234,11 @@ export async function importFromGraphML(
         },
       });
 
+      links.push(link);
+    }
+    const dayMonth = dayMonthWarning([...dayMonthKeys, ...typeTextProperties(links)]);
+    if (dayMonth) result.warnings.push(dayMonth);
+    for (const link of links) {
       await db.links.add(link);
       result.linksImported++;
     }
