@@ -227,7 +227,8 @@
     "assetError": "Fichier joint ignoré : {{name}} - {{message}}",
     "skippedElements": "{{count}} élément(s) ignoré(s) (sans position)",
     "skippedLinks": "{{count}} lien(s) ignoré(s) (éléments invalides)",
-    "nodeNoId": "Nœud sans ID ignoré"
+    "nodeNoId": "Nœud sans ID ignoré",
+    "ambiguousDayMonth": "Dates lues jour/mois, aucune valeur ne permettant de trancher : {{keys}}"
   },
   "archive": {
     "tooLarge": "Archive trop volumineuse. Taille max : {{max}} Mo",

@@ -199,6 +199,10 @@ A CSV is imported directly when it follows the native format: a `type` column ho
 
 **Numbers:** a column whose every value is a number gives **number** properties (sorted and compared as numbers); a decimal comma is accepted (`12,5`). Values that only look like numbers stay text: a leading zero (phone numbers, postcodes, ids), spaces (`06 39 98 33 17`), more than 12 digits (IMEI, IMSI, account numbers). A column whose commas may separate thousands (`1,234`, `25,000`, or commas next to decimal points) also stays text rather than giving wrong numbers. In the mapping, the **Property (number)** target can be picked by hand.
 
+**Dates and links:** a column whose every value is a date gives **date** properties (or **date-time** when a time is written), a column whose every value is a URL **link** properties. The same goes for the attributes of GraphML, GEXF, Gephi Lite, GML, DOT and GeoJSON imports, and the JSON mapping offers the **Date** target for such a column. Whole dates are recognised: `2024-03-15`, `2024-03-15T10:30` (with or without a time zone) and `15/03/2024` (also with `.` or `-`, four-digit year); a value holding a date among other characters, an IP address or a version number stays text, and a single value of another kind leaves the whole column as text.
+
+The order of day and month is decided for the whole column: a value such as `15/03/2024` reads it day/month, a value such as `12/25/2024` month/day (American file). A column holding both stays text. When no value tells (`03/04/2024`, `05/06/2023`…), the column is read day/month and the import report names it: check where the file comes from, as a property's type cannot be changed afterwards.
+
 
 #### Required Columns
 

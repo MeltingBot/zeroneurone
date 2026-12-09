@@ -11,6 +11,7 @@ import { importedDate } from './importDates';
 import type { ImportResult } from './importService';
 import { errorText, importMessage } from './importMessages';
 import { emptyImportResult, importedElement } from './importCommon';
+import { dayMonthWarning, typeTextProperties } from './importPropertyTypes';
 
 /**
  * Properties of a GeoJSON FeatureCollection that hold a value in at least one
@@ -102,6 +103,8 @@ export async function importFromGeoJSON(
 
     let multiPolygonsReduced = 0;
     let outOfRange = 0;
+    // Written once all are read: dates and URLs are typed per key
+    const elements: Element[] = [];
 
     // GeoJSON is WGS 84 degrees, but French public data often ships in
     // Lambert 93 with a legacy `crs` member: convert it on the fly.
@@ -277,6 +280,11 @@ export async function importFromGeoJSON(
         },
       });
 
+      elements.push(element);
+    }
+    const dayMonth = dayMonthWarning(typeTextProperties(elements));
+    if (dayMonth) result.warnings.push(dayMonth);
+    for (const element of elements) {
       await db.elements.add(element);
       result.elementsImported++;
     }

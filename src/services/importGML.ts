@@ -19,6 +19,7 @@ import { generateUUID } from '../utils';
 import type { DossierId, Element, ElementId, ElementShape, Link, LinkDirection, Property } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
 import { emptyImportResult, importedElement, importedLink, importT } from './importCommon';
+import { dayMonthWarning, typeTextProperties } from './importPropertyTypes';
 import type { ImportResult } from './importService';
 import { darkenColor, inferPropertyType, scaleGephiSizes } from './importGephi';
 import { stripBom } from '../utils/csv';
@@ -352,6 +353,8 @@ export function buildGMLGraph(content: string, dossierId: DossierId): GMLGraph {
     }));
   }
 
+  const dayMonth = dayMonthWarning([...typeTextProperties(elements, ['gml_id']), ...typeTextProperties(links)]);
+  if (dayMonth) warnings.push(dayMonth);
   return { elements, links, warnings };
 }
 

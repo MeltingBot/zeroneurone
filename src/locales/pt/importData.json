@@ -227,7 +227,8 @@
     "assetError": "Ficheiro anexo ignorado: {{name}} - {{message}}",
     "skippedElements": "{{count}} elemento(s) ignorado(s) (sem posição)",
     "skippedLinks": "{{count}} ligação(ões) ignorada(s) (elementos inválidos)",
-    "nodeNoId": "Nó sem ID ignorado"
+    "nodeNoId": "Nó sem ID ignorado",
+    "ambiguousDayMonth": "Datas lidas como dia/mês, nenhum valor indica a ordem: {{keys}}"
   },
   "archive": {
     "tooLarge": "Arquivo demasiado grande. Tamanho máx.: {{max}} MB",

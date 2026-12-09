@@ -19,6 +19,8 @@ import {
   lastSegment,
   applyTemplate,
   coerceForTarget,
+  dateColumnsOf,
+  type DateColumn,
   isBlank,
   valueToString,
   flattenRecord,
@@ -62,6 +64,7 @@ import { TagCombobox } from './TagCombobox';
 import { TimeZoneButton } from '../common/TimeZoneButton';
 import { JsonTablesDiagram, type DiagramTable } from './JsonTablesDiagram';
 import { DialogFrame } from '../common/DialogFrame';
+import { dayMonthWarning } from '../../services/importPropertyTypes';
 import { useSpreadsheetToCsv } from '../../hooks/useSpreadsheetToCsv';
 import { csvToRecords, detectCSVDelimiter, stripBom, CSV_DELIMITERS } from '../../utils/csv';
 
@@ -978,7 +981,14 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         return standIn;
       };
 
-      const buildProps = (flat: Record<string, unknown>, fieldList: FieldInfo[], getMap: (k: string) => FieldMapping | undefined) => {
+      // 'date' fields whose NN/NN/YYYY dates were read day first by default
+      const assumedDayMonth: string[] = [];
+      const buildProps = (
+        flat: Record<string, unknown>,
+        fieldList: FieldInfo[],
+        getMap: (k: string) => FieldMapping | undefined,
+        columns: Map<string, DateColumn> = new Map(),
+      ) => {
         const properties: Property[] = [];
         let source = '';
         const notesParts: { key: string; text: string }[] = [];
@@ -989,7 +999,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
           const raw = flat[f.key];
           if (ignoreEmpty && isBlank(raw)) continue;
           const propKey = m.propKey.trim() || lastSegment(f.key);
-          const coerced = coerceForTarget(raw, m.target);
+          const dateColumn = m.target === 'date' ? columns.get(f.key) : undefined;
+          const coerced = coerceForTarget(raw, m.target, dateColumn?.dayOrder);
           if (coerced === null) {
             // A date that cannot be read stays as written rather than lost
             if (m.target === 'date' && !isBlank(raw)) {
@@ -1004,7 +1015,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
             case 'notes': notesParts.push({ key: propKey, text: String(coerced) }); break;
             case 'lat': lat = coerced as number; break;
             case 'lng': lng = coerced as number; break;
-            case 'date': properties.push({ key: propKey, value: coerced as Date, type: 'date' }); break;
+            case 'date': properties.push({ key: propKey, value: coerced as Date, type: dateColumn?.timed ? 'datetime' : 'date' }); break;
             case 'number': properties.push({ key: propKey, value: coerced, type: typeof coerced === 'number' ? 'number' : 'text' }); break;
             case 'country': properties.push({ key: propKey, value: coerced as string, type: 'country' }); break;
             case 'link': properties.push({ key: propKey, value: coerced as string, type: 'link' }); break;
@@ -1088,6 +1099,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         const byValue = new Map<string, Element>();
         const withTag = (el: Element, tag: string) => { if (tag && !el.tags.includes(tag)) el.tags.push(tag); return el; };
         const flats = plan.raw.map((r) => flattenRecord(r));
+        const dateColumns = dateColumnsOf(flats, mapping);
+        for (const [k, c] of dateColumns) if (c.assumed) assumedDayMonth.push(mapping[k].propKey.trim() || lastSegment(k));
         const { scalarFields: scalar, childArrayFields: childArrays } = fieldsOf(rawRecordsForSource(parsed, plan.src));
         const tn = cfg.tagName.trim();
         const parentVisual = await ensureVisual(tn);
@@ -1243,7 +1256,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         flats.forEach((flat, i) => {
           // A link record keeps on the link the fields its ends do not take
           const holderOf = (k: string) => mapping[k]?.holder ?? 'link';
-          const { properties, source, notes, lat, lng } = buildProps(flat, scalar, (k) => (lk && holderOf(k) !== 'link' ? undefined : mapping[k]));
+          const { properties, source, notes, lat, lng } = buildProps(flat, scalar, (k) => (lk && holderOf(k) !== 'link' ? undefined : mapping[k]), dateColumns);
           let geo: GeoData | null = null;
           if (polyFieldKey) {
             const coords = toLngLatCoords(flat[polyFieldKey], polyOrder);
@@ -1302,7 +1315,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
             const fromKey = endIdentityKey(fromVal, flat, fromIdFields);
             const toKey = endIdentityKey(toVal, flat, toIdFields);
             const identityOf = (fields: string[]) => (fields.length === 0 ? undefined
-              : buildProps(flat, scalar, (k) => (fields.includes(k) ? mapping[k] : undefined)).properties);
+              : buildProps(flat, scalar, (k) => (fields.includes(k) ? mapping[k] : undefined), dateColumns).properties);
             const fromEnd = () => endOf(fromVal, fromKey, identityOf(fromIdFields));
             const toEnd = () => endOf(toVal, toKey, identityOf(toIdFields));
             // The same element at both ends (a transfer to oneself): no link
@@ -1316,7 +1329,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
               if (!event) { skippedEvents++; return; }
               self.events.push(event);
               selfEvents++;
-              putOn(self, buildProps(flat, scalar, (k) => (holderOf(k) === 'from' || holderOf(k) === 'to' ? mapping[k] : undefined)));
+              putOn(self, buildProps(flat, scalar, (k) => (holderOf(k) === 'from' || holderOf(k) === 'to' ? mapping[k] : undefined), dateColumns));
               addPivots(flat, self, new Map([[lk.fromField, self], [lk.toField, self]]));
               addChildren(flat, self);
               return;
@@ -1337,8 +1350,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
               curveOffset: { x: 0, y: 0 },
               createdAt: now, updatedAt: now,
             });
-            putOn(fromEl, buildProps(flat, scalar, (k) => (holderOf(k) === 'from' ? mapping[k] : undefined)));
-            putOn(toEl, buildProps(flat, scalar, (k) => (holderOf(k) === 'to' ? mapping[k] : undefined)));
+            putOn(fromEl, buildProps(flat, scalar, (k) => (holderOf(k) === 'from' ? mapping[k] : undefined), dateColumns));
+            putOn(toEl, buildProps(flat, scalar, (k) => (holderOf(k) === 'to' ? mapping[k] : undefined), dateColumns));
             addPivots(flat, fromEl, new Map([[lk.fromField, fromEl], [lk.toField, toEl]]));
             addChildren(flat, fromEl);
             return;
@@ -1486,6 +1499,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       if (selfEvents > 0) toast.info(t('importJsonMapping.selfLinksAsEvents', { count: selfEvents }));
       if (unmatchedEnds.size > 0) toast.warning(t('importJsonMapping.linkEndsNotFound', { count: unmatchedEnds.size }));
       if (unreadDates > 0) toast.warning(t('importJsonMapping.datesKeptAsText', { count: unreadDates }));
+      const dayMonth = dayMonthWarning(assumedDayMonth);
+      if (dayMonth) toast.warning(dayMonth);
       handleClose();
     } catch (e) {
       console.error('JSON mapping import failed', e);

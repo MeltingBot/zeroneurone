@@ -28,6 +28,7 @@ import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
 import { generateUUID } from '../utils';
 import { computeElementDimensions } from '../utils/elementDimensions';
 import { emptyImportResult, importedElement, importedLink, importT } from './importCommon';
+import { dayMonthWarning, typeTextProperties } from './importPropertyTypes';
 import type { ImportResult } from './importService';
 import { darkenColor, inferPropertyType } from './importGephi';
 import { layoutMermaid, type MermaidDirection } from './importMermaid';
@@ -735,6 +736,8 @@ export function buildDOTGraph(content: string, dossierId: DossierId): DOTGraph {
     layoutMermaid(elements, links, rankdirOf(parsed.attrs));
   }
 
+  const dayMonth = dayMonthWarning([...typeTextProperties(elements, ['dot_id']), ...typeTextProperties(links)]);
+  if (dayMonth) warnings.push(dayMonth);
   return { elements, links, warnings };
 }
 

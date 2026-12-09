@@ -1,8 +1,11 @@
 import { parseFlexibleDate } from './index';
 import { parseLatLngPair } from './geo';
-import { fromZonedWallClock, parseDateWithPrecision, toLocalDateKey, toLocalTimeKey } from './dates';
+import { fromZonedWallClock, isDayOnly, parseDateWithPrecision, toLocalDateKey, toLocalTimeKey } from './dates';
 import type { DatePrecision, DateRange, ElementEvent, GeoData, Property } from '../types';
 import { isNumericColumn, parseNumericText } from './numericText';
+import { dateFromText, dayOrderOf, isNumericDate, isUrl, textColumnType, type DayOrder } from './textColumnType';
+
+export { isUrl };
 
 /**
  * Pure helpers for the "Import JSON (mapping)" feature: turn an arbitrary JSON
@@ -183,10 +186,6 @@ export function detectPolygonFields(records: Record<string, unknown>[], fields: 
   return out;
 }
 
-/** True when a string value looks like a URL. */
-export function isUrl(v: unknown): boolean {
-  return typeof v === 'string' && /^(https?:\/\/|www\.)\S+$/i.test(v.trim());
-}
 
 /** Generic value-ratio detector: fields where ≥50% of non-blank values satisfy `test`. */
 function detectByValue(records: Record<string, unknown>[], fields: FieldInfo[], test: (v: unknown) => boolean): Set<string> {
@@ -704,15 +703,21 @@ export function applyTemplate(template: string, flat: Record<string, unknown>): 
   return template.replace(/\{([^}]+)\}/g, (_, p) => valueToString(flat[p.trim()])).trim();
 }
 
-/** Coerce a raw value to the typed value expected by a target; null when unusable. */
+/**
+ * Coerce a raw value to the typed value expected by a target; null when unusable.
+ * `dayOrder` reads the `NN/NN/YYYY` dates of a 'date' column (see
+ * {@link dateColumnsOf}); null when its values tell both orders: they are not read.
+ */
 export function coerceForTarget(
   value: unknown,
   target: MappingTarget,
+  dayOrder?: DayOrder | null,
 ): string | number | Date | null {
   if (isBlank(value)) return null;
   switch (target) {
     case 'date': {
       const s = valueToString(value);
+      if (dayOrder !== undefined && isNumericDate(s)) return dayOrder ? dateFromText(s, dayOrder) : null;
       return parseFlexibleDate(s) ?? compactDate(s)?.date ?? null;
     }
     case 'country': {
@@ -730,6 +735,33 @@ export function coerceForTarget(
     default:
       return valueToString(value);
   }
+}
+
+/** How the values of a 'date' field are read, decided on the whole column. */
+export interface DateColumn {
+  /** Order of its `NN/NN/YYYY` dates; null when they tell both (left unread) */
+  dayOrder: DayOrder | null;
+  /** No value told the order: day first was assumed */
+  assumed: boolean;
+  /** A value has a time of day: every value is a date-time */
+  timed: boolean;
+}
+
+/** Enabled 'date' fields of a table and how their values are read. */
+export function dateColumnsOf(records: Record<string, unknown>[], mapping: Record<string, FieldMapping>): Map<string, DateColumn> {
+  const columns = new Map<string, DateColumn>();
+  for (const [key, m] of Object.entries(mapping)) {
+    if (!m.enabled || m.target !== 'date') continue;
+    const values = records.map((r) => r[key]);
+    const { order, assumed, conflict } = dayOrderOf(values.map((v) => (isBlank(v) ? v : valueToString(v))));
+    const dayOrder = conflict ? null : (order ?? 'dmy');
+    const timed = values.some((v) => {
+      const d = coerceForTarget(v, 'date', dayOrder);
+      return d instanceof Date && !isDayOnly(d);
+    });
+    columns.set(key, { dayOrder, assumed: !!assumed, timed });
+  }
+  return columns;
 }
 
 // ─── Several tables in one payload ─────────────────────────────────────────
@@ -890,6 +922,8 @@ export function autoFieldMappings(
   for (const f of scalarFields) {
     const g = guessTarget(f.key);
     const crossTarget = crossRefs.get(f.key);
+    // Every value a date, whatever the field's name: a date property
+    const textType = g === 'property' ? textColumnType(records.map((r) => r[f.key])) : null;
     if (polySet.has(f.key)) {
       mapping[f.key] = { enabled: true, target: 'polygon', propKey: lastSegment(f.key), coordOrder: guessCoordOrder(records, f.key) };
     } else if (latlngSet.has(f.key)) {
@@ -910,6 +944,8 @@ export function autoFieldMappings(
     } else if (g === 'property' && isNumericColumn(records.map((r) => r[f.key]))) {
       // Every value a number (phone numbers, postcodes and long ids excluded)
       mapping[f.key] = { enabled: true, target: 'number', propKey: lastSegment(f.key) };
+    } else if (textType && textType.type !== 'link') {
+      mapping[f.key] = { enabled: true, target: 'date', propKey: lastSegment(f.key) };
     } else {
       // Noise fields (id, hash, score…) and columns empty in every record
       // start disabled but keep a sane target if re-enabled.

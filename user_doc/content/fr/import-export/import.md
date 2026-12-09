@@ -199,6 +199,10 @@ Un CSV est importé directement s'il suit le format natif : une colonne `type` q
 
 **Nombres :** une colonne dont toutes les valeurs sont des nombres donne des propriétés de type **nombre** (triables et comparables comme des nombres) ; la virgule décimale est acceptée (`12,5`). Restent du texte les valeurs qui ressemblent seulement à des nombres : zéro en tête (téléphones, codes postaux, identifiants), espaces (`06 39 98 33 17`), plus de 12 chiffres (IMEI, IMSI, numéros de compte). Une colonne dont les virgules peuvent séparer des milliers (`1,234`, `25,000`, ou des virgules à côté de points décimaux) reste aussi du texte, plutôt que de donner des nombres faux. Dans le mapping, la cible **Propriété (nombre)** peut être choisie à la main.
 
+**Dates et liens :** une colonne dont toutes les valeurs sont des dates donne des propriétés de type **date** (ou **date-heure** si une heure est écrite), une colonne dont toutes les valeurs sont des URL des propriétés de type **lien**. Il en va de même pour les attributs des imports GraphML, GEXF, Gephi Lite, GML, DOT et GeoJSON, et le mapping JSON propose la cible **Date** pour une telle colonne. Sont reconnues les dates entières `2024-03-15`, `2024-03-15T10:30` (avec ou sans fuseau) et `15/03/2024` (aussi avec `.` ou `-`, année sur quatre chiffres) ; une valeur qui contient une date parmi d'autres caractères, une adresse IP ou un numéro de version reste du texte, et une seule valeur d'une autre nature laisse toute la colonne en texte.
+
+L'ordre du jour et du mois se décide pour toute la colonne : une valeur comme `15/03/2024` la lit jour/mois, une valeur comme `12/25/2024` mois/jour (fichier américain). Une colonne qui contient les deux reste du texte. Si aucune valeur ne tranche (`03/04/2024`, `05/06/2023`…), la colonne est lue jour/mois et le compte rendu de l'import la nomme : vérifiez l'origine du fichier, car le type d'une propriété ne se change pas ensuite.
+
 
 #### Colonnes requises
 

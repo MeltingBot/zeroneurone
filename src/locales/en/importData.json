@@ -227,7 +227,8 @@
     "assetError": "Attachment skipped: {{name}} - {{message}}",
     "skippedElements": "{{count}} element(s) skipped (no position)",
     "skippedLinks": "{{count}} link(s) skipped (invalid elements)",
-    "nodeNoId": "Node without ID skipped"
+    "nodeNoId": "Node without ID skipped",
+    "ambiguousDayMonth": "Dates read as day/month, no value telling the order: {{keys}}"
   },
   "archive": {
     "tooLarge": "Archive too large. Max size: {{max}} MB",

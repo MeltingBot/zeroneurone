@@ -227,7 +227,8 @@
     "assetError": "Fitxer adjunt omès: {{name}} - {{message}}",
     "skippedElements": "{{count}} element(s) omès(os) (sense posició)",
     "skippedLinks": "{{count}} enllaç(os) omès(os) (elements no vàlids)",
-    "nodeNoId": "Node sense ID omès"
+    "nodeNoId": "Node sense ID omès",
+    "ambiguousDayMonth": "Dates llegides com a dia/mes, cap valor no indica l'ordre: {{keys}}"
   },
   "archive": {
     "tooLarge": "Arxiu massa gran. Mida màx.: {{max}} MB",

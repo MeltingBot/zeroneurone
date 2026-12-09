@@ -227,7 +227,8 @@
     "assetError": "Bijlage overgeslagen: {{name}} - {{message}}",
     "skippedElements": "{{count}} element(en) overgeslagen (geen positie)",
     "skippedLinks": "{{count}} verbinding(en) overgeslagen (ongeldige elementen)",
-    "nodeNoId": "Knooppunt zonder ID overgeslagen"
+    "nodeNoId": "Knooppunt zonder ID overgeslagen",
+    "ambiguousDayMonth": "Datums gelezen als dag/maand, geen waarde geeft de volgorde aan: {{keys}}"
   },
   "archive": {
     "tooLarge": "Archief te groot. Max. grootte: {{max}} MB",
