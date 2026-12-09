@@ -22,6 +22,7 @@
 
 import type { QueryNode, QueryCondition, QueryWithin, QueryPath, QueryShares, QueryOperator, QueryValue, ParseResult, ParseError, HopDirection } from './types';
 import { PATH_DEFAULT_HOPS, PATH_MAX_HOPS } from './types';
+import { refusedMatches } from './matchesCheck';
 
 // ── Token types ──
 
@@ -761,7 +762,11 @@ class Parser {
   }
 
   private buildCondition(field: { value: string; position: number }, operator: QueryOperator): QueryCondition {
+    const at = this.peek().position;
     const value = this.parseValue();
+    // A pattern the engine cannot run is an error, not a query that quietly finds nothing
+    const refused = operator === 'matches' ? refusedMatches(value) : null;
+    if (refused) throw this.error(refused, at, 'regular expression');
     return { type: 'condition', field: field.value, operator, value };
   }
 

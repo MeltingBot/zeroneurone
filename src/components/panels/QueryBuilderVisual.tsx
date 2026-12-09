@@ -9,7 +9,7 @@ import { useMassSample } from '../../services/massQuery';
 import { useQueryOnMass } from '../../hooks/useQueryOnMass';
 import type { QueryCondition, QueryOperator, QueryNode, QueryAnd, QueryOr, QueryNot, QueryWithin, QueryPath, QueryShares } from '../../services/query/types';
 import { serializeQuery } from '../../services/query/serializer';
-import { Plus, X, ToggleLeft, ToggleRight, MapPin, Waypoints } from 'lucide-react';
+import { Plus, X, ToggleLeft, ToggleRight, MapPin, Waypoints, AlertCircle } from 'lucide-react';
 import { toLocalDateKey } from '../../utils/dates';
 // Also pulls in maplibre-gl; only needed once the user opens the picker.
 const GeoRadiusPicker = lazy(() => import('./GeoRadiusPicker').then(m => ({ default: m.GeoRadiusPicker })));
@@ -542,6 +542,7 @@ function VisualGroup({ node, onChange, onRemove, depth, availableFields, availab
 export function QueryBuilderVisual() {
   const { t } = useTranslation('panels');
   const currentAst = useQueryStore((s) => s.currentAst);
+  const parseError = useQueryStore((s) => s.parseError);
   // Built here: the filters' query, once changed, is taken over (filterQuerySync)
   const setAst = useCallback((ast: QueryNode | null) => editQuery(() => useQueryStore.getState().setAst(ast)), []);
   const elements = useDossierStore((s) => s.elements);
@@ -601,6 +602,14 @@ export function QueryBuilderVisual() {
         systemFields={systemFields}
         availableTags={availableTags}
       />
+
+      {/* Refused MATCHES pattern: the query is not run */}
+      {parseError && (
+        <div className="flex items-start gap-1.5 mt-1.5 text-error">
+          <AlertCircle size={12} className="mt-0.5 shrink-0" />
+          <span className="text-xs">{parseError.message}</span>
+        </div>
+      )}
 
       {/* Empty state */}
       {rootGroup.children.length === 0 && (

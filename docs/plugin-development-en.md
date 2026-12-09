@@ -793,7 +793,7 @@ In ZN, a `MATCHES` condition runs in the page, and `evaluateAsync` first tries e
 const r = await api.query.evaluateAsync(text, { within: candidateIds });
 ```
 
-- **Back references** and **lookahead or lookbehind** are not supported: such a pattern matches nothing, like an invalid one.
+- **Back references** and **lookahead or lookbehind** are not supported: such a pattern, like an invalid one, is a parse error. `parse`, `evaluate` and `evaluateAsync` return `{ error }`, positioned on the pattern.
 - A plugin written for ZN can keep `evaluateAsync`: it works as is.
 
 ## Dossier data (`api.storage`, NeuroneDB)

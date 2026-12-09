@@ -371,7 +371,7 @@ Tags, `in_group`, `country` and properties that appear several times (after a me
 | `LIKE` | Ignored | Ignored, with typo tolerance |
 | `MATCHES` | **Respected**, ignored with `/i` | Count |
 
-`MATCHES` uses JavaScript regular expressions. One flag only: `i`, right after the closing slash, ignores case (`/delmas/i` finds `Delmas` and `DELMAS`). To put a slash in the pattern, escape it with a backslash: `/a\/b/`. An invalid expression matches nothing and shows no error. Its time stays proportional to the length of the text: no pattern can freeze the page. **Back references** (`(a)\1`, `\k<name>`) and **lookahead or lookbehind** (`(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`) are not supported: such a pattern matches nothing, like an invalid one, without a message. The same rule applies to the graph and to the DataLake.
+`MATCHES` uses JavaScript regular expressions. One flag only: `i`, right after the closing slash, ignores case (`/delmas/i` finds `Delmas` and `DELMAS`). To put a slash in the pattern, escape it with a backslash: `/a\/b/`. Its time stays proportional to the length of the text: no pattern can freeze the page. **Back references** (`(a)\1`, `\k<name>`) and **lookahead or lookbehind** (`(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`) are not supported: such a pattern, like an invalid expression, shows an error under the query, which is not run. The same rule applies to the graph and to the DataLake.
 
 ### Dates
 

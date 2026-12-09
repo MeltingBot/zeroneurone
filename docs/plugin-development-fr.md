@@ -759,7 +759,7 @@ Dans ZN, une condition `MATCHES` s'execute dans la page, et `evaluateAsync` essa
 const r = await api.query.evaluateAsync(text, { within: candidateIds });
 ```
 
-- Les **references arriere** et les **assertions avant ou arriere** ne sont pas prises en charge : un tel motif ne trouve rien, comme un motif invalide.
+- Les **references arriere** et les **assertions avant ou arriere** ne sont pas prises en charge : un tel motif, comme un motif invalide, est une erreur d'analyse. `parse`, `evaluate` et `evaluateAsync` renvoient `{ error }`, positionnee sur le motif.
 - Un plugin ecrit pour ZN peut garder `evaluateAsync` : il marche tel quel.
 
 ## Données des dossiers (`api.storage`, NeuroneDB)

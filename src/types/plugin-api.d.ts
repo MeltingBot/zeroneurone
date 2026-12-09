@@ -491,7 +491,7 @@ export interface PluginFeatures {
   filterOutcome?: boolean;
   /** query.parse / evaluate / vocabulary (2.88.2+) */
   queryEngine?: boolean;
-  /** query.evaluateAsync (2.97+); with NeuroneDB, MATCHES runs in linear time and no regex is refused */
+  /** query.evaluateAsync (2.97+); with NeuroneDB, MATCHES runs in linear time: back references and lookaround are a parse error ({ error }) */
   queryRegexGuard?: boolean;
   /** collab.getLocalUser / getRemoteUsers / isShared / getPresence / onPresenceChange (2.90+) */
   presence?: boolean;
@@ -1014,7 +1014,8 @@ export interface QueryEngineAPI {
   /**
    * As evaluate (2.97+, `features.queryRegexGuard`). In ZN, the MATCHES regexes
    * are tried first off the page and one too slow gives an error; with
-   * NeuroneDB, MATCHES runs in linear time and the answer is evaluate's.
+   * NeuroneDB, MATCHES runs in linear time and the answer is evaluate's; a
+   * pattern with back references or lookaround, or an invalid one, gives { error }.
    */
   evaluateAsync?(
     text: string,

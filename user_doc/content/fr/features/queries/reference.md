@@ -371,7 +371,7 @@ Les tags, `in_group`, `country` et les propriétés qui apparaissent plusieurs f
 | `LIKE` | Ignorée | Ignorés, avec tolérance aux fautes de frappe |
 | `MATCHES` | **Respectée**, ignorée avec `/i` | Comptent |
 
-`MATCHES` utilise les expressions régulières de JavaScript. Une seule option : `i`, collé après la barre oblique finale, ignore la casse (`/delmas/i` trouve `Delmas` et `DELMAS`). Pour mettre une barre oblique dans le motif, faites-la précéder d'une barre inverse : `/a\/b/`. Une expression invalide ne trouve rien et n'affiche pas d'erreur. Son temps reste proportionnel à la longueur du texte : aucun motif ne peut bloquer la page. Ne sont pas pris en charge les **références arrière** (`(a)\1`, `\k<nom>`) et les **assertions avant ou arrière** (`(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`) : un tel motif ne trouve rien, comme un motif invalide, sans message. Même règle sur le graphe et sur le DataLake.
+`MATCHES` utilise les expressions régulières de JavaScript. Une seule option : `i`, collé après la barre oblique finale, ignore la casse (`/delmas/i` trouve `Delmas` et `DELMAS`). Pour mettre une barre oblique dans le motif, faites-la précéder d'une barre inverse : `/a\/b/`. Son temps reste proportionnel à la longueur du texte : aucun motif ne peut bloquer la page. Ne sont pas pris en charge les **références arrière** (`(a)\1`, `\k<nom>`) et les **assertions avant ou arrière** (`(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`) : un tel motif, comme une expression invalide, affiche une erreur sous la requête, qui n'est pas lancée. Même règle sur le graphe et sur le DataLake.
 
 ### Dates
 

@@ -473,7 +473,7 @@ describe('evaluator — free properties', () => {
     expect(r.elementIds.size).toBe(1);
   });
 
-  it('MATCHES in linear time: a backtracking pattern answers at once; back references and lookaround match nothing', () => {
+  it('MATCHES in linear time: a backtracking pattern answers at once; back references and lookaround are parse errors', () => {
     const els = Array.from({ length: 2000 }, () => makeElement({ properties: [{ key: 'txt', value: 'a'.repeat(60) + 'z' }] }));
     const t0 = performance.now();
     expect(query('txt MATCHES /(a+)+$/', els).elementIds.size).toBe(0);
@@ -481,8 +481,11 @@ describe('evaluator — free properties', () => {
     expect(query('txt MATCHES /a{60}z$/', els).elementIds.size).toBe(2000);
     const pair = [makeElement({ properties: [{ key: 'txt', value: 'aa' }] })];
     expect(query('txt MATCHES /(a)a/', pair).elementIds.size).toBe(1);
-    expect(query('txt MATCHES /(a)\\1/', pair).elementIds.size).toBe(0);
-    expect(query('txt MATCHES /a(?=a)/', pair).elementIds.size).toBe(0);
+    expect(parseQuery('txt MATCHES /(a)\\1/').error?.message).toContain('back references');
+    expect(parseQuery('txt MATCHES /a(?=a)/').error?.message).toContain('lookaround');
+    // Built without the parser (visual builder, saved query): still nothing found, never a throw
+    const backRef = { type: 'condition', field: 'txt', operator: 'matches', value: '/(a)\\1/' } as const;
+    expect(evaluateQuery(backRef, pair, []).elementIds.size).toBe(0);
   });
 
   it('MATCHES regex: case-sensitive, unless the i flag is set', () => {

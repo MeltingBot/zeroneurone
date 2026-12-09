@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { DossierId, SavedQuery } from '../types';
 import type { QueryNode, ParseError, QueryResult } from '../services/query/types';
 import { parseQuery } from '../services/query/parser';
+import { findRefusedMatches } from '../services/query/matchesCheck';
 import { serializeQuery } from '../services/query/serializer';
 import { evaluateQuery } from '../services/query/evaluator';
 import { queryRepository } from '../db/repositories/queryRepository';
@@ -353,11 +354,14 @@ export const useQueryStore = create<QueryState>((set, get) => ({
 
   setAst: (ast: QueryNode | null) => {
     const text = ast ? serializeQuery(ast) : '';
+    // Built without text (visual builder): a MATCHES pattern the engine cannot run is said, as when
+    // typed; the query is kept for editing, and execute() does not run it
+    const refused = ast ? findRefusedMatches(ast) : null;
     set({
       filterPart: null,
       currentAst: ast,
       currentText: text,
-      parseError: null,
+      parseError: refused ? { message: refused, position: 0, expected: 'regular expression' } : null,
     });
     if (ast) {
       // Auto-activate canvas filter when building visually
@@ -413,7 +417,8 @@ export const useQueryStore = create<QueryState>((set, get) => ({
   execute: () => {
     const { currentAst, currentText } = get();
     const seq = ++runSeq;
-    if (!currentAst) {
+    // A MATCHES pattern the engine cannot run (visual builder): said by parseError, nothing run
+    if (!currentAst || findRefusedMatches(currentAst)) {
       set({ results: null, matchingElementIds: new Set(), matchingLinkIds: new Set() });
       return;
     }

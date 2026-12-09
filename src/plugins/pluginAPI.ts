@@ -164,7 +164,7 @@ export const pluginAPI = {
     filterOutcome: true,
     /** query.parse / evaluate / vocabulary: ZNQuery without touching the query panel or the canvas */
     queryEngine: true,
-    /** query.evaluateAsync (ZN 2.97+); MATCHES runs in linear time here: no regex refused */
+    /** query.evaluateAsync (ZN 2.97+); MATCHES runs in linear time: a pattern with back references or lookaround is a parse error */
     queryRegexGuard: true,
     /** collab.*: who is in the shared dossier, read-only */
     presence: true,
@@ -200,7 +200,7 @@ export const pluginAPI = {
       const { elements, links } = _useDossierStore.getState();
       return evaluateQueryText(text, elements, links, options);
     },
-    /** As evaluate (MATCHES in linear time: nothing to try first) */
+    /** As evaluate (MATCHES in linear time; an unsupported pattern returns { error }) */
     evaluateAsync(text: string, options?: { within?: Iterable<string> }) {
       return evaluateQueryTextAsync(text, () => {
         const { elements, links, currentDossier } = _useDossierStore.getState();

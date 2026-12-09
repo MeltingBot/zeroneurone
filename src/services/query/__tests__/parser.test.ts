@@ -333,6 +333,21 @@ describe('parser — errors', () => {
     const err = parseError('tag = "a" "extra"');
     expect(err).toBeDefined();
   });
+
+  it('MATCHES: a pattern the linear engine refuses is an error on the pattern', () => {
+    const err = parseError('tag = "a" AND txt MATCHES /(a)\\1/');
+    expect(err.message).toContain('back references');
+    expect(err.position).toBe('tag = "a" AND txt MATCHES '.length);
+    expect(parseError('txt MATCHES /(?<!x)a/i').message).toContain('lookaround');
+  });
+
+  it('MATCHES: an invalid pattern is an error', () => {
+    expect(parseError('txt MATCHES /a(/').message).toContain('Invalid regular expression');
+  });
+
+  it('MATCHES: a supported pattern parses', () => {
+    expect(parseQuery('txt MATCHES /^[0-9]{9}$/i').error).toBeNull();
+  });
 });
 
 // ── NEAR operator ──
