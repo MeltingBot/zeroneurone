@@ -147,6 +147,19 @@ describe('storage before and after the agreement', () => {
     expect(await select.dossierBaseState('n' as DossierId)).toBe('new');
   });
 
+  it('an empty profile agreed at once, then a dossier written to Dexie in the same page: nothing resumed unasked', async () => {
+    const { db, element, select } = await page();
+    expect(await select.storageMoveState()).toBe('agreed');
+    await fromBefore(db, element);
+    // The page still takes the profile for empty (read once), but nothing is moved without the user
+    expect(await select.storageMoveState()).toBe('agreed');
+    expect(await select.dossiersToResume()).toEqual([]);
+    expect(kept.has('zn:storage:moveConsent')).toBe(false);
+    // Agreed by the user (recorded): an interrupted move resumes
+    kept.set('zn:storage:moveConsent', new Date().toISOString());
+    expect(await select.dossiersToResume()).toEqual(['old']);
+  });
+
   it('an empty profile agreed at once, then dossiers written to Dexie by an earlier ZN: asked, not moved', async () => {
     const first = await page();
     expect(await first.select.storageMoveState()).toBe('agreed');

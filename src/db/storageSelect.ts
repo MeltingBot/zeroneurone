@@ -396,6 +396,16 @@ export async function dossiersToMove(): Promise<DossierId[]> {
 }
 
 /**
+ * The dossiers a move interrupted leaves to move again, without asking: only
+ * once the user agreed (recorded). An agreement taken from an empty Dexie is
+ * not one for dossiers that appear there afterwards (written by an earlier ZN
+ * meanwhile): none, they are asked about at the next opening of the home page.
+ */
+export async function dossiersToResume(): Promise<DossierId[]> {
+  return flag(MOVE_CONSENT) ? dossiersToMove() : [];
+}
+
+/**
  * The dossiers served by Dexie: before the user agreed, every one without a
  * base (a new one too); after, those dossiersToMove lists.
  */

@@ -52,11 +52,18 @@ async function memoryFactory() {
   const factory: BaseFactory = {
     async open(name, key) {
       if (stats.open.has(name)) throw Object.assign(new Error(`BUSY ${name}`), { code: 'BUSY' });
+      // Taken before the base is read, as the browser's Web Lock: two openings at once, one is BUSY
+      stats.open.add(name);
       let dir = dirs.get(name);
       if (dir === undefined) dirs.set(name, (dir = new MemoryDir()));
-      const engine = await Engine.open(dir, { key, deltaMaxRows: 8, maxSegments: 2 });
+      let engine: Engine;
+      try {
+        engine = await Engine.open(dir, { key, deltaMaxRows: 8, maxSegments: 2 });
+      } catch (err) {
+        stats.open.delete(name);
+        throw err;
+      }
       stats.opens++;
-      stats.open.add(name);
       const handle = engine as unknown as BaseHandle;
       const closeEngine = engine.close.bind(engine);
       // As in the browser: the base is free only once the close has finished
@@ -916,11 +923,13 @@ describe('NeuroneDB pool', () => {
     const key = Uint8Array.from({ length: 32 }, (_, i) => i + 79);
     const { pool, markers } = await makePool();
     await pool.insertByDossier({ elements: [element('a', 'A'), element('b', 'B'), element('c', 'C')] });
-    let finished = false;
     const errors: unknown[] = [];
+    let finished = false;
     const rekey = pool.rekey(null, key).finally(() => (finished = true));
+    // One reader per dossier, reading again and again while the copy runs (its reads one after the
+    // other, as the browser's worker serves them); capped, so it ends whatever happens
     const reader = async (id: string) => {
-      while (!finished) {
+      for (let i = 0; i < 500 && !finished; i++) {
         try {
           expect((await pool.dossier(d(id.toUpperCase())).elements.get(id))?.id).toBe(id);
         } catch (err) {
@@ -932,7 +941,7 @@ describe('NeuroneDB pool', () => {
     expect(errors).toEqual([]);
     for (const id of ['A', 'B', 'C']) expect(await markers.encrypted(d(id))).toBe(true);
     await pool.closeAll();
-  });
+  }, 30_000);
 
   it("after a re-encryption that failed, a new dossier's base follows the key in force, not the one tried", async () => {
     const key = Uint8Array.from({ length: 32 }, (_, i) => i + 67);

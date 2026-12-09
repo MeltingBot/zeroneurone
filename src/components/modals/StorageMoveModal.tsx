@@ -8,7 +8,7 @@ import { exportDossierZip } from '../../services/dossierZipExport';
 import { syncService } from '../../services/syncService';
 import { downloadBlob } from '../../utils/download';
 import { db } from '../../db/database';
-import { dossiersInOldStorage, dossiersToMove, moveDossier, moveDossiers, moveLater, storageMoveState } from '../../db/storageSelect';
+import { dossiersInOldStorage, dossiersToResume, moveDossier, moveDossiers, moveLater, storageMoveState } from '../../db/storageSelect';
 import { storageErrorText } from '../../utils/storageErrorText';
 import { useDossierStore } from '../../stores';
 import type { DossierId } from '../../types';
@@ -96,7 +96,8 @@ export function StorageMoveModal() {
       useStorageMove.setState({ state });
       if (cancelled || asked) return;
       if (state === 'agreed') {
-        if ((await dossiersToMove()).length > 0 && !sessionFlag() && !cancelled) void moveAll();
+        // Resumed only on the user's recorded agreement: never a move (and an agreement recorded) unasked
+        if ((await dossiersToResume()).length > 0 && !sessionFlag() && !cancelled) void moveAll();
       } else if (state === 'ask') {
         const count = (await dossiersInOldStorage()).length;
         if (count > 0 && !cancelled) setStep({ kind: 'ask', target: { kind: 'all', count }, note: null });
