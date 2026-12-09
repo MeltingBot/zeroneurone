@@ -122,7 +122,7 @@
       "CONFLICT": "Les dades han canviat durant l'operació. Torneu-ho a provar.",
       "CLOSED": "L'expedient s'ha tancat durant l'operació. Torneu-lo a obrir.",
       "NO_BASE": "Aquest expedient encara no té DataLake.",
-      "NOT_MOVED": "Aquest expedient és a l'emmagatzematge anterior. Traslladeu-lo al nou emmagatzematge des de la seva targeta a la pàgina d'inici.",
+      "NOT_MOVED": "Aquest expedient és a l'emmagatzematge anterior. Migreu-lo a NeuroneDB des de la seva targeta a la pàgina d'inici.",
       "INTERNAL": "Error intern de l'emmagatzematge: {{message}}"
     }
   },

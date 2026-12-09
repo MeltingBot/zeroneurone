@@ -8,7 +8,7 @@
     "about": "O aplikacji",
     "documentation": "Dokumentacja",
     "storage": "Przechowywanie",
-    "storageMove": "Nowy magazyn",
+    "storageMove": "Migracja NeuroneDB",
     "referentials": "Współdzielone DataLake'i",
     "encryption": "Szyfrowanie",
     "darkMode": "Tryb ciemny",
@@ -44,7 +44,7 @@
       "archived": "Zarchiwizowane",
       "closed": "Zamknięta",
       "oldStorage": "Poprzedni magazyn, bez DataLake",
-      "moveStorage": "Przenieś do nowego magazynu"
+      "moveStorage": "Migruj do NeuroneDB"
     },
     "landing": {
       "subtitle": "Tablica dla analityków i śledczych",

@@ -122,7 +122,7 @@
       "CONFLICT": "Die Daten haben sich während des Vorgangs geändert. Versuchen Sie es erneut.",
       "CLOSED": "Das Dossier wurde während des Vorgangs geschlossen. Öffnen Sie es erneut.",
       "NO_BASE": "Dieses Dossier hat noch keinen DataLake.",
-      "NOT_MOVED": "Dieses Dossier liegt im bisherigen Speicher. Ziehen Sie es über seine Karte auf der Startseite in den neuen Speicher um.",
+      "NOT_MOVED": "Dieses Dossier liegt im bisherigen Speicher. Migrieren Sie es über seine Karte auf der Startseite zu NeuroneDB.",
       "INTERNAL": "Interner Speicherfehler: {{message}}"
     }
   },

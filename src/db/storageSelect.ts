@@ -277,24 +277,27 @@ async function anythingInDexie(): Promise<boolean> {
   return false;
 }
 
-/** Checked once per page, and again after a dossier moved: an installation with nothing in Dexie is agreed. */
-let freshChecked: Promise<void> | null = null;
+/** Whether the Dexie tables are empty: read once per page, and again after a dossier moved. */
+let dexieEmpty: Promise<boolean> | null = null;
 
 /**
- * Has the user agreed to the new storage? An installation with no row in the
- * Dexie tables (new, from before but empty, or every dossier moved one by one
- * after "Later") has nothing an earlier ZN would lose: agreed, without asking.
+ * Has the user agreed to the new storage? Recorded when the user agrees. An
+ * installation with no row in the Dexie tables (new, from before but empty, or
+ * every dossier moved one by one) has nothing an earlier ZN would lose: agreed
+ * too, without asking, but for as long as Dexie stays empty, never recorded:
+ * dossiers an earlier ZN writes there later (the same address used by both)
+ * are asked about, not moved unasked.
  */
 async function agreed(): Promise<boolean> {
-  freshChecked ??= (async () => {
-    if (flag(MOVE_CONSENT)) return;
-    if (!(await anythingInDexie())) {
-      setFlag(MOVE_CONSENT, true);
-      setFlag(MOVE_LATER, false);
-    }
-  })().catch((err) => console.warn('[ZN] Storage state not checked', err));
-  await freshChecked;
-  return flag(MOVE_CONSENT);
+  if (flag(MOVE_CONSENT)) return true;
+  dexieEmpty ??= anythingInDexie().then(
+    (any) => !any,
+    (err) => {
+      console.warn('[ZN] Storage state not checked', err);
+      return false;
+    },
+  );
+  return dexieEmpty;
 }
 
 /** Does this dossier still have rows in the Dexie tables (an installation from before)? */
@@ -436,7 +439,7 @@ export async function moveDossier(dossierId: DossierId): Promise<void> {
   } finally {
     routes.delete(dossierId);
     // The last one moved: nothing left in Dexie, agreed from now on (agreed)
-    freshChecked = null;
+    dexieEmpty = null;
   }
 }
 

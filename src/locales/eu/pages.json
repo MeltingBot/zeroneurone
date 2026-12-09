@@ -8,7 +8,7 @@
     "about": "Honi buruz",
     "documentation": "Dokumentazioa",
     "storage": "Biltegiratzea",
-    "storageMove": "Biltegiratze berria",
+    "storageMove": "NeuroneDB migrazioa",
     "referentials": "DataLake partekatuak",
     "encryption": "Enkriptazioa",
     "darkMode": "Modu iluna",
@@ -44,7 +44,7 @@
       "archived": "Artxibatuta",
       "closed": "Itxita",
       "oldStorage": "Biltegiratze zaharra, DataLakerik gabe",
-      "moveStorage": "Lekualdatu biltegiratze berrira"
+      "moveStorage": "Migratu NeuroneDB-ra"
     },
     "landing": {
       "subtitle": "Arbela analista eta ikertzaileentzat",

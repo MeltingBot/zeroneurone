@@ -8,7 +8,7 @@
     "about": "À propos",
     "documentation": "Documentation",
     "storage": "Stockage",
-    "storageMove": "Nouveau stockage",
+    "storageMove": "Migration NeuroneDB",
     "referentials": "DataLakes partagés",
     "encryption": "Chiffrement",
     "darkMode": "Mode sombre",
@@ -44,7 +44,7 @@
       "archived": "Archivé",
       "closed": "Clôturé",
       "oldStorage": "Ancien stockage, sans DataLake",
-      "moveStorage": "Passer au nouveau stockage"
+      "moveStorage": "Migrer vers NeuroneDB"
     },
     "landing": {
       "subtitle": "Tableau blanc pour analystes et enquêteurs",

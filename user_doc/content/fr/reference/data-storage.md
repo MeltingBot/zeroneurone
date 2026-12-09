@@ -22,10 +22,10 @@ Depuis la version 3, chaque dossier peut avoir sa propre base (NeuroneDB, dans O
 
 ### Installation existante
 
-- Au premier lancement, une fenêtre propose de passer tous les dossiers au nouveau stockage, après une sauvegarde complète (fichier ZIP).
-- **Plus tard** : rien ne change. Vos dossiers restent dans l'ancien stockage, et les nouveaux dossiers y vont aussi. La fenêtre ne revient pas d'elle-même : l'icône **Nouveau stockage** de l'accueil la rouvre.
-- **Un seul dossier** : menu de sa carte, **Passer au nouveau stockage**. Les autres dossiers ne changent pas.
-- Une icône marque, sur sa carte, un dossier de l'ancien stockage. Il n'a pas de DataLake : l'import en masse propose de le passer d'abord. Un ZIP qui contient un DataLake pose la même question à l'import ; sans passage, le graphe est importé sans le DataLake.
+- Au premier lancement, une fenêtre propose de migrer tous les dossiers vers NeuroneDB, après une sauvegarde complète (fichier ZIP).
+- **Plus tard** : rien ne change. Vos dossiers restent dans l'ancien stockage, et les nouveaux dossiers y vont aussi. La fenêtre ne revient pas d'elle-même : le bouton **Migration NeuroneDB** de l'accueil la rouvre.
+- **Un seul dossier** : menu de sa carte, **Migrer vers NeuroneDB**. Les autres dossiers ne changent pas.
+- Une icône marque, sur sa carte, un dossier de l'ancien stockage. Il n'a pas de DataLake : l'import en masse propose de le migrer d'abord. Un ZIP qui contient un DataLake pose la même question à l'import ; sans migration, le graphe est importé sans le DataLake.
 
 ### Nouvelle installation
 
@@ -33,7 +33,7 @@ Sans aucune donnée dans l'ancien stockage, tout va directement dans le nouveau,
 
 ### Retour à une version antérieure
 
-Le passage est définitif : un dossier passé ne revient pas dans l'ancien stockage. Une version 2 de ZeroNeurone ouvre encore son graphe, mais sans ses requêtes enregistrées ni son DataLake, et sa carte sur l'accueil affiche 0 élément. Pour revenir en arrière sans perte, gardez la sauvegarde faite avant le passage.
+La migration est définitive : un dossier migré ne revient pas dans l'ancien stockage. Une version 2 de ZeroNeurone ouvre encore son graphe, mais sans ses requêtes enregistrées ni son DataLake, et sa carte sur l'accueil affiche 0 élément. Pour revenir en arrière sans perte, gardez la sauvegarde faite avant la migration.
 
 
 ---

@@ -8,7 +8,7 @@
     "about": "Acerca de",
     "documentation": "Documentación",
     "storage": "Almacenamiento",
-    "storageMove": "Nuevo almacenamiento",
+    "storageMove": "Migración NeuroneDB",
     "referentials": "DataLakes compartidos",
     "encryption": "Cifrado",
     "darkMode": "Modo oscuro",
@@ -44,7 +44,7 @@
       "archived": "Archivado",
       "closed": "Cerrado",
       "oldStorage": "Almacenamiento anterior, sin DataLake",
-      "moveStorage": "Trasladar al nuevo almacenamiento"
+      "moveStorage": "Migrar a NeuroneDB"
     },
     "landing": {
       "subtitle": "Pizarra para analistas e investigadores",

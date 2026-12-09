@@ -78,9 +78,10 @@ describe('storage before and after the agreement', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
-  it('nothing in Dexie: agreed at once, a new dossier gets its base', async () => {
+  it('nothing in Dexie: agreed at once, not recorded; a new dossier gets its base', async () => {
     const { db, element, select, storage, storageDb } = await page();
     expect(await select.storageMoveState()).toBe('agreed');
+    expect(kept.has('zn:storage:moveConsent')).toBe(false);
     await newDossier(db, 'n');
     expect(await select.dossierBaseState('n' as DossierId)).toBe('new');
     await storage().dossier('n' as DossierId).elements.put([element('e1', 'n')]);
@@ -135,15 +136,31 @@ describe('storage before and after the agreement', () => {
     expect((await storageDb.storageBases.get('n'))?.base).toBe('zn-n');
   });
 
-  it('nothing left in Dexie, after "Later" and every dossier moved one by one: agreed, "Later" dropped', async () => {
+  it('nothing left in Dexie, after "Later" and every dossier moved one by one: agreed', async () => {
     const { db, select } = await page(fromBefore);
     select.moveLater();
     expect(await select.storageMoveState()).toBe('later');
     await select.moveDossier('old' as DossierId);
     expect(await db.elements.count()).toBe(0);
     expect(await select.storageMoveState()).toBe('agreed');
-    expect(kept.has('zn:storage:moveLater')).toBe(false);
     await newDossier(db, 'n');
     expect(await select.dossierBaseState('n' as DossierId)).toBe('new');
+  });
+
+  it('an empty profile agreed at once, then dossiers written to Dexie by an earlier ZN: asked, not moved', async () => {
+    const first = await page();
+    expect(await first.select.storageMoveState()).toBe('agreed');
+    await newDossier(first.db, 'n');
+    await first.storage().dossier('n' as DossierId).elements.put([first.element('e1', 'n')]);
+    // The same address used by an earlier ZN: a dossier and its rows in Dexie only, then ZN v3 again
+    await fromBefore(first.db, first.element);
+    vi.resetModules();
+    const { select, db } = await import('./storageSelect').then(async (select) => ({ select, db: (await import('./database')).db }));
+    opened.push(db);
+    select.selectStorage();
+    expect(await select.storageMoveState()).toBe('ask');
+    expect(await select.dossiersInOldStorage()).toEqual(['old']);
+    expect(await select.dossierBaseState('n' as DossierId)).toBe('base');
+    expect(await db.elements.where('dossierId').equals('old').count()).toBe(1);
   });
 });

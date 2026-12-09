@@ -8,7 +8,7 @@
     "about": "Informazioni",
     "documentation": "Documentazione",
     "storage": "Archiviazione",
-    "storageMove": "Nuova archiviazione",
+    "storageMove": "Migrazione NeuroneDB",
     "referentials": "DataLake condivisi",
     "encryption": "Crittografia",
     "darkMode": "Modalità scura",
@@ -44,7 +44,7 @@
       "archived": "Archiviato",
       "closed": "Chiuso",
       "oldStorage": "Archiviazione precedente, senza DataLake",
-      "moveStorage": "Trasferisci nella nuova archiviazione"
+      "moveStorage": "Migra a NeuroneDB"
     },
     "landing": {
       "subtitle": "Lavagna per analisti e investigatori",

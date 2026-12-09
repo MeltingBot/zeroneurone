@@ -8,7 +8,7 @@
     "about": "Quant a",
     "documentation": "Documentació",
     "storage": "Emmagatzematge",
-    "storageMove": "Nou emmagatzematge",
+    "storageMove": "Migració NeuroneDB",
     "referentials": "DataLakes compartits",
     "encryption": "Xifratge",
     "darkMode": "Mode fosc",
@@ -44,7 +44,7 @@
       "archived": "Arxivat",
       "closed": "Tancat",
       "oldStorage": "Emmagatzematge anterior, sense DataLake",
-      "moveStorage": "Traslladar al nou emmagatzematge"
+      "moveStorage": "Migrar a NeuroneDB"
     },
     "landing": {
       "subtitle": "Pissarra per a analistes i investigadors",

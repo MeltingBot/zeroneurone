@@ -122,7 +122,7 @@
       "CONFLICT": "Les données ont changé pendant l'opération. Réessayez.",
       "CLOSED": "Le dossier a été fermé pendant l'opération. Rouvrez-le.",
       "NO_BASE": "Ce dossier n'a pas encore de DataLake.",
-      "NOT_MOVED": "Ce dossier est dans l'ancien stockage. Passez-le au nouveau stockage depuis sa carte sur l'accueil.",
+      "NOT_MOVED": "Ce dossier est dans l'ancien stockage. Migrez-le vers NeuroneDB depuis sa carte sur l'accueil.",
       "INTERNAL": "Erreur interne du stockage : {{message}}"
     }
   },

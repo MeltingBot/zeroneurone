@@ -122,7 +122,7 @@
       "CONFLICT": "The data changed during the operation. Try again.",
       "CLOSED": "The dossier was closed during the operation. Open it again.",
       "NO_BASE": "This dossier has no DataLake yet.",
-      "NOT_MOVED": "This dossier is in the former storage. Move it to the new storage from its card on the home page.",
+      "NOT_MOVED": "This dossier is in the former storage. Migrate it to NeuroneDB from its card on the home page.",
       "INTERNAL": "Internal storage error: {{message}}"
     }
   },

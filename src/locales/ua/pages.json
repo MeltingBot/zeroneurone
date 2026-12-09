@@ -8,7 +8,7 @@
     "about": "Про застосунок",
     "documentation": "Документація",
     "storage": "Сховище",
-    "storageMove": "Нове сховище",
+    "storageMove": "Міграція NeuroneDB",
     "referentials": "Спільні DataLake",
     "encryption": "Шифрування",
     "darkMode": "Темний режим",
@@ -44,7 +44,7 @@
       "archived": "Архівований",
       "closed": "Закрита",
       "oldStorage": "Попереднє сховище, без DataLake",
-      "moveStorage": "Перенести до нового сховища"
+      "moveStorage": "Мігрувати до NeuroneDB"
     },
     "landing": {
       "subtitle": "Дошка для аналітиків та слідчих",

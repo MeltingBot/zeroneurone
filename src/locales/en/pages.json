@@ -8,7 +8,7 @@
     "about": "About",
     "documentation": "Documentation",
     "storage": "Storage",
-    "storageMove": "New storage",
+    "storageMove": "NeuroneDB migration",
     "referentials": "Shared DataLakes",
     "encryption": "Encryption",
     "darkMode": "Dark mode",
@@ -44,7 +44,7 @@
       "archived": "Archived",
       "closed": "Closed",
       "oldStorage": "Former storage, no DataLake",
-      "moveStorage": "Move to the new storage"
+      "moveStorage": "Migrate to NeuroneDB"
     },
     "landing": {
       "subtitle": "Whiteboard for analysts and investigators",

@@ -8,7 +8,7 @@
     "about": "Sobre",
     "documentation": "Documentação",
     "storage": "Armazenamento",
-    "storageMove": "Novo armazenamento",
+    "storageMove": "Migração NeuroneDB",
     "referentials": "DataLakes partilhados",
     "encryption": "Criptografia",
     "darkMode": "Modo escuro",
@@ -44,7 +44,7 @@
       "archived": "Arquivado",
       "closed": "Encerrado",
       "oldStorage": "Armazenamento anterior, sem DataLake",
-      "moveStorage": "Transferir para o novo armazenamento"
+      "moveStorage": "Migrar para o NeuroneDB"
     },
     "landing": {
       "subtitle": "Quadro branco para analistas e investigadores",
