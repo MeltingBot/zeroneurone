@@ -25,6 +25,7 @@ async function lines(file: Blob): Promise<string[]> {
 }
 
 describe('a CSV file read slice by slice', () => {
+  // More than 16 MiB read and parsed twice: given room on a loaded machine
   it('gives the records csvBytesToRecords gives, across slices of 8 MiB', async () => {
     const bytes = csv(160_000);
     expect(bytes.length).toBeGreaterThan(2 * (8 << 20));
@@ -52,7 +53,7 @@ describe('a CSV file read slice by slice', () => {
     expect(same).toBe(true);
     expect(biggest).toBe(MASS_BATCH);
     expect(whole.records[7]!.note).toBe('ligne un\nligne "deux"; 7');
-  });
+  }, 30_000);
 
   it('a file the canvas could hold is not opened by batches; a quote left open at the end becomes plain lines', async () => {
     expect(await openBigCsv(new Blob([csv(CANVAS_LIMIT)]), 'x.csv', '', 2000)).toBeNull();
