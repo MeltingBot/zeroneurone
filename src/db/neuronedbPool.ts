@@ -182,15 +182,17 @@ export interface NeuroneDBPool extends StorageAdapter {
    * is done). Refused before a copy that the storage left cannot hold (StorageFullError). Interrupted,
    * it leaves the dossiers copied under the new key and the others under the old one, all readable; a
    * new call resumes with the ones left. Referentials' bases are copied too, after the dossiers';
-   * refused before any copy if one of them is open in another tab (ReferentialBusyError).
+   * refused before any copy if one of them is open in another tab (ReferentialBusyError), and so is
+   * a dossier's base (DossierBusyError). `onProgress`: the bases copied, out of those to copy.
    */
-  rekey(oldKey: Uint8Array | null, newKey: Uint8Array | null): Promise<void>;
+  rekey(oldKey: Uint8Array | null, newKey: Uint8Array | null, onProgress?: (done: number, total: number) => void): Promise<void>;
   /**
    * The check `rekey` makes before any copy, alone: ReferentialBusyError when a referential to copy
-   * (to encrypt, or to decrypt with `oldKey`) is open in another tab; nothing written. Lets the
-   * encryption refuse before it migrates anything else, its new key not made yet.
+   * (to encrypt, or to decrypt with `oldKey`) is open in another tab, DossierBusyError for a dossier's
+   * base; nothing written. Lets the encryption refuse before it migrates anything else, its new key
+   * not made yet.
    */
-  checkReferentials(oldKey: Uint8Array | null, encrypt: boolean): Promise<void>;
+  checkFree(oldKey: Uint8Array | null, encrypt: boolean): Promise<void>;
   /** Closes every open base (tests, shutdown). */
   closeAll(): Promise<void>;
   /**
@@ -300,6 +302,24 @@ export class ReferentialBusyError extends Error {
   }
 }
 
+/** A dossier's base another tab holds: a re-encryption cannot copy it (nothing copied, or the copy stops there). */
+export class DossierBusyError extends Error {
+  readonly code = 'DOSSIER_BUSY';
+  readonly dossierId: DossierId;
+  constructor(dossierId: DossierId) {
+    super(`Dossier ${dossierId} is open in another tab: close the other ZeroNeurone tabs`);
+    this.dossierId = dossierId;
+  }
+}
+
+/** A base's copy that does not hold every row of the source: the copy is dropped, the source kept. */
+export class CopyIncompleteError extends Error {
+  readonly code = 'COPY_INCOMPLETE';
+  constructor(collection: string, copied: number, expected: number) {
+    super(`Copy incomplete: ${collection} ${copied}/${expected} rows; the base is kept as it was`);
+  }
+}
+
 const isBusy = (err: unknown) => (err as { code?: unknown } | null)?.code === 'BUSY';
 
 /** Room kept beyond a base's size for its copy (indexes rebuilt, manifests, the journal). */
@@ -311,6 +331,11 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
   const opening = new Map<DossierId, Promise<Entry>>();
   /** Bases being closed: a new opening of the same base waits for it (otherwise BUSY). */
   const closing = new Map<DossierId, Promise<void>>();
+  /**
+   * Dossiers whose base a re-encryption is checking or copying: no opening of this tab starts meanwhile
+   * (it waits, outside `opening`, so that closing the base for the copy never waits for it).
+   */
+  const copying = new Map<DossierId, Promise<void>>();
   type Listener = (table: TableName, rows: number) => void;
   const listeners = new Set<Listener>();
   /** The keys of the last re-encryption, for the rest of the session (the encryption state may lag). */
@@ -436,6 +461,11 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
   /** `onStep`: what the opening does, when this call is the one that opens the base. */
   async function acquire(dossierId: DossierId, onStep?: (step: OpeningStep) => void): Promise<Entry> {
     let entry = entries.get(dossierId);
+    // Checked or copied by a re-encryption: opened once it is done, from the base the record then names
+    while (entry === undefined && !opening.has(dossierId) && copying.has(dossierId)) {
+      await copying.get(dossierId);
+      entry = entries.get(dossierId);
+    }
     if (entry === undefined) {
       let pending = opening.get(dossierId);
       if (pending === undefined) {
@@ -490,15 +520,19 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
     const pending = opening.get(dossierId);
     if (pending) await pending.catch(() => {});
     const entry = entries.get(dossierId);
-    if (entry === undefined) return;
+    if (entry === undefined) {
+      // Closed already, or still closing (out of `entries` before its base is): free once that is done
+      await closing.get(dossierId);
+      return;
+    }
     entry.pinned = false;
     if (entry.users > 0) {
-      let setIdle!: () => void;
-      const idle = new Promise<void>((r) => (setIdle = r));
-      entry.setIdle = setIdle;
-      entry.idle = idle;
-      // release() closes it once the last user is done
-      await idle;
+      // release() closes it once the last user is done. Its own idle, made at its opening: every caller
+      // waiting for it is woken (a new promise per call left the earlier callers waiting for ever).
+      // Idle is said before the base is closed, so its closing is awaited too (a copy opening it right
+      // after would find it held)
+      await entry.idle;
+      await closing.get(dossierId);
       return;
     }
     await closeEntry(dossierId, entry);
@@ -510,6 +544,7 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
    * collection the target already has.
    */
   async function copyCollections(source: BaseHandle, target: BaseHandle, skip?: string): Promise<void> {
+    const copied: string[] = [];
     for (const info of await source.collections()) {
       if (info.name === skip) continue;
       await declareCollection(target, info);
@@ -521,6 +556,14 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
         await load.abort().catch(() => {});
         throw err;
       }
+      copied.push(info.name);
+    }
+    // Every row there before the source goes: a copy short of one throws, the caller drops it and keeps the source
+    const [from, to] = await Promise.all([source.stats(), target.stats()]);
+    for (const name of copied) {
+      const expected = from.collections[name]?.docs ?? 0;
+      const got = to.collections[name]?.docs ?? 0;
+      if (got !== expected) throw new CopyIncompleteError(name, got, expected);
     }
   }
 
@@ -816,11 +859,13 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
         if (!made) await opts.factory.delete(other).catch((e) => console.warn('[ZN] Empty base left', other, e));
       }
     },
-    async rekey(oldKey, newKey) {
-      await withReferentialsClosed(() => rekeyAll(oldKey, newKey));
+    async rekey(oldKey, newKey, onProgress) {
+      await withReferentialsClosed(() => rekeyAll(oldKey, newKey, onProgress));
     },
-    async checkReferentials(oldKey, encrypt) {
-      await withReferentialsClosed(async () => (await holdReferentials(encrypt, (e) => sourceKey(e, oldKey, null))).release());
+    async checkFree(oldKey, encrypt) {
+      const keyOf = (e: boolean | undefined) => sourceKey(e, oldKey, null);
+      await withReferentialsClosed(async () => (await holdReferentials(encrypt, keyOf)).release());
+      await checkDossiersFree(encrypt, keyOf);
     },
     async withReferential(id, fn) {
       return fn(await openReferential(id));
@@ -1036,65 +1081,135 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
     return { toCopy, held, release };
   }
 
-  async function rekeyAll(oldKey: Uint8Array | null, newKey: Uint8Array | null): Promise<void> {
+  /**
+   * Throws DossierBusyError when a dossier's base left to copy (to encrypt or to decrypt) is open in
+   * another tab: each one this tab does not hold is opened alone, with the key `keyOf` gives, then
+   * closed. Nothing written.
+   */
+  async function checkDossiersFree(encrypt: boolean, keyOf: (encrypted: boolean | undefined) => Uint8Array | null): Promise<void> {
+    for (const { dossierId, base, encrypted } of await opts.markers.all()) {
+      if (encrypted === encrypt) continue;
+      await whileCopying(dossierId, async () => {
+        // Open in this tab (closed by the copy itself), or being opened before the mark: this tab's
+        if (entries.has(dossierId) || opening.has(dossierId)) return;
+        await closing.get(dossierId);
+        const handle = await openDossierSource(dossierId, base, keyOf(encrypted));
+        await handle.close();
+      });
+    }
+  }
+
+  /** Runs `fn` with the dossier's base marked as checked or copied: this tab's new openings of it wait for the end. */
+  async function whileCopying<T>(dossierId: DossierId, fn: () => Promise<T>): Promise<T> {
+    let done!: () => void;
+    const mark = new Promise<void>((r) => (done = r));
+    copying.set(dossierId, mark);
+    try {
+      return await fn();
+    } finally {
+      if (copying.get(dossierId) === mark) copying.delete(dossierId);
+      done();
+    }
+  }
+
+
+
+  /** A dossier's base opened alone, for a copy or a check: DossierBusyError when another tab holds it. */
+  async function openDossierSource(dossierId: DossierId, base: string, key: Uint8Array | null): Promise<BaseHandle> {
+    try {
+      return await opts.factory.open(base, key);
+    } catch (err) {
+      throw isBusy(err) ? new DossierBusyError(dossierId) : err;
+    }
+  }
+
+  async function rekeyAll(oldKey: Uint8Array | null, newKey: Uint8Array | null, onProgress?: (done: number, total: number) => void): Promise<void> {
     const encrypt = newKey !== null;
+    const keyOf = (e: boolean | undefined) => sourceKey(e, oldKey, newKey);
     // Referentials left to copy: each must be free (no other tab) before anything is copied (D7). Held
     // open from here to its copy, so no tab takes it meanwhile.
-    const { toCopy, held, release: releaseHeld } = await holdReferentials(encrypt, (e) => sourceKey(e, oldKey, newKey));
+    const { toCopy, held, release: releaseHeld } = await holdReferentials(encrypt, keyOf);
+    // The keys before this run: back to them if it fails, so that the bases opened afterwards follow the
+    // encryption state again (a new dossier's base under the key in force, not under the one tried)
+    const before = rekeyed;
+    let done = false;
     try {
+      // Every dossier's base left to copy free as well: refused before any copy rather than stopped
+      // halfway (the tab holding one may also have been opened since the encryption's own check)
+      await checkDossiersFree(encrypt, keyOf);
       rekeyed = { key: newKey, old: oldKey };
-      for (const { dossierId, base, encrypted } of await opts.markers.all()) {
+      const all = await opts.markers.all();
+      const total = all.filter((m) => m.encrypted !== encrypt).length + toCopy.length;
+      let copies = 0;
+      if (total > 0) onProgress?.(0, total);
+      for (const { dossierId, base, encrypted } of all) {
         if (encrypted === encrypt) {
           // Copied already (a re-encryption resumed): its raw copies may be left by the interrupted run
           await dropBrokenCopies(dossierId);
           continue;
         }
         const wasPinned = entries.get(dossierId)?.pinned ?? false;
-        await shut(dossierId);
         const [first, second] = baseNames(dossierId);
         const to = base === first ? second : first;
-        await opts.factory.delete(to); // what an interrupted copy left there
-        let copied = false;
         try {
-          const source = await opts.factory.open(base, sourceKey(encrypted, oldKey, newKey));
-          try {
-            // The source in the current row format first (once, in place, its own room checked), so
-            // that the new base's mark holds; then room for a whole copy of it as it now is, since the
-            // old base stays until the copy is done
-            await prepareNeuroneDBStorage(source, { room: () => roomFor(base), dedicated: true });
-            await roomFor(base);
-            const target = await opts.factory.open(to, newKey);
+          // Marked as copied before its closing: no opening of this tab starts until the copy is done
+          // (then it opens the base the record names), so none takes the base from the copy
+          await whileCopying(dossierId, async () => {
+            await shut(dossierId);
+            // The counts kept at its closing: the copy holds the same rows
+            const kept = await opts.markers.counts(dossierId);
+            await opts.factory.delete(to); // what an interrupted copy left there
+            let copied = false;
             try {
-              // Every collection of the base (the working graph's tables and any other, such as
-              // imported mass data). The row format mark is the new base's own (META_COLLECTION,
-              // written by its preparation).
-              await prepareNeuroneDBStorage(target, { dedicated: true });
-              await copyCollections(source, target, META_COLLECTION);
+              const source = await openDossierSource(dossierId, base, keyOf(encrypted));
+              try {
+                // The source in the current row format first (once, in place, its own room checked), so
+                // that the new base's mark holds; then room for a whole copy of it as it now is, since the
+                // old base stays until the copy is done
+                await prepareNeuroneDBStorage(source, { room: () => roomFor(base), dedicated: true });
+                await roomFor(base);
+                const target = await opts.factory.open(to, newKey);
+                try {
+                  // Every collection of the base (the working graph's tables and any other, such as
+                  // imported mass data), each one checked complete. The row format mark is the new
+                  // base's own (META_COLLECTION, written by its preparation).
+                  await prepareNeuroneDBStorage(target, { dedicated: true });
+                  await copyCollections(source, target, META_COLLECTION);
+                } finally {
+                  await target.close();
+                }
+              } finally {
+                await source.close();
+              }
+              await opts.markers.set(dossierId, to, encrypt, base);
+              copied = true;
             } finally {
-              await target.close();
+              // Failed: the partial copy goes, the dossier stays in its base under its key
+              if (!copied) await opts.factory.delete(to).catch((err) => console.warn('[ZN] Partial copy left', to, err));
             }
-          } finally {
-            await source.close();
-          }
-          await opts.markers.set(dossierId, to, encrypt, base);
-          copied = true;
+            // The counts kept are a cache: failing to write them back decides nothing about the copy
+            if (kept) await opts.markers.setCounts(dossierId, kept).catch((err) => console.warn('[ZN] Counts not kept for', dossierId, err));
+          });
         } finally {
-          // Failed: the partial copy goes, the dossier stays in its base under its key
-          if (!copied) await opts.factory.delete(to).catch((err) => console.warn('[ZN] Partial copy left', to, err));
+          // Reopened once the copy is no longer marked (its opening would otherwise wait for itself)
           if (wasPinned) await pool.pin(dossierId).catch((err) => console.warn('[ZN] Dossier base not reopened', dossierId, err));
         }
         await opts.factory.delete(base);
         await opts.markers.clearStale?.(dossierId);
         await dropBrokenCopies(dossierId);
+        onProgress?.(++copies, total);
       }
       for (const ref of toCopy) {
         const source = held.get(ref.id)!;
         held.delete(ref.id);
         await rekeyReferential(ref, source, newKey);
+        onProgress?.(++copies, total);
       }
       // Raw copies of broken referential bases, under the old key: gone (a resumed run included)
       for (const ref of (await opts.referentials?.all()) ?? []) await dropReferentialCopies(ref.id);
+      done = true;
     } finally {
+      if (!done) rekeyed = before;
       await releaseHeld();
     }
   }

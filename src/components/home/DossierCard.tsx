@@ -34,7 +34,8 @@ export function DossierCard({
 }: DossierCardProps) {
   const { t, i18n } = useTranslation('pages');
   const navigate = useNavigate();
-  const [stats, setStats] = useState({ elementCount: 0, linkCount: 0, lakeCount: 0 });
+  // null: not counted yet; 'unknown': the count failed (a dash, never a made-up 0)
+  const [stats, setStats] = useState<{ elementCount: number; linkCount: number; lakeCount: number } | 'unknown' | null>(null);
 
   // Recount on every list reload (loadDossiers gives new objects), not only on
   // mount: the first count can run before the writes of the dossier just left,
@@ -45,7 +46,10 @@ export function DossierCard({
       (s) => {
         if (!cancelled) setStats(s);
       },
-      (err) => console.warn('[DossierCard] Counts unavailable', dossier.id, err),
+      (err) => {
+        console.warn('[DossierCard] Counts unavailable', dossier.id, err);
+        if (!cancelled) setStats('unknown');
+      },
     );
     return () => { cancelled = true; };
   }, [dossier]);
@@ -131,9 +135,16 @@ export function DossierCard({
             </p>
             {/* Counts on their own line, each one kept whole: a line breaks between two, never inside one */}
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-secondary mt-0.5">
-              <span className="whitespace-nowrap">{t('home.card.elementCount', { count: stats.elementCount })}</span>
-              {stats.linkCount > 0 && <span className="whitespace-nowrap">{t('home.card.linkCount', { count: stats.linkCount })}</span>}
-              {stats.lakeCount > 0 && (
+              {stats === null && <span aria-hidden="true">&nbsp;</span>}
+              {stats === 'unknown' && (
+                <span data-testid="card-counts-unknown" title={t('home.card.countsUnknown')}>
+                  <span aria-hidden="true">–</span>
+                  <span className="sr-only">{t('home.card.countsUnknown')}</span>
+                </span>
+              )}
+              {stats !== null && stats !== 'unknown' && <span className="whitespace-nowrap">{t('home.card.elementCount', { count: stats.elementCount })}</span>}
+              {stats !== null && stats !== 'unknown' && stats.linkCount > 0 && <span className="whitespace-nowrap">{t('home.card.linkCount', { count: stats.linkCount })}</span>}
+              {stats !== null && stats !== 'unknown' && stats.lakeCount > 0 && (
                 <span data-testid="card-datalake" className="inline-flex items-center gap-1 whitespace-nowrap" title={t('home.card.dataLakeExact', { count: stats.lakeCount, n: stats.lakeCount.toLocaleString(i18n.language) })}>
                   <Database size={11} aria-label="DataLake" />
                   {new Intl.NumberFormat(i18n.language, { notation: 'compact', maximumFractionDigits: 1 }).format(stats.lakeCount)}

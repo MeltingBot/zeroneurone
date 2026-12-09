@@ -29,6 +29,7 @@
     "card": {
       "modified": "Змінено {{time}}",
       "elementCount": "{{count}} елементів",
+      "countsUnknown": "Кількість недоступна",
       "linkCount": "{{count}} зв'язків",
       "dataLakeExact": "Елементів у DataLake: {{n}}",
       "rename": "Перейменувати",

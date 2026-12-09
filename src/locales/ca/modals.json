@@ -837,7 +837,8 @@
     "finishDone": "Tots els expedients estan xifrats.",
     "finishNoRoom": "Espai insuficient: calen uns {{needed}} MB, {{free}} MB lliures. No s'ha modificat res.",
     "finishFailed": "Xifratge no acabat: {{message}}. Els expedients continuen sent llegibles.",
-    "referentialBusy": "Un DataLake compartit està obert en una altra pestanya: tancar les altres pestanyes de ZeroNeurone. No s'ha modificat res."
+    "referentialBusy": "Un DataLake compartit està obert en una altra pestanya: tancar les altres pestanyes de ZeroNeurone. No s'ha modificat res.",
+    "dossierBusy": "Un expedient està obert en una altra pestanya: tancar les altres pestanyes de ZeroNeurone. No s'ha modificat res."
   },
   "passwordModal": {
     "title": "Base de dades xifrada",

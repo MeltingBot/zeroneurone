@@ -837,7 +837,8 @@
     "finishDone": "Espediente guztiak zifratuta daude.",
     "finishNoRoom": "Ez dago leku nahikorik: {{needed}} MB inguru behar dira, {{free}} MB libre. Ez da ezer aldatu.",
     "finishFailed": "Zifratzea ez da amaitu: {{message}}. Espedienteak irakurgarri jarraitzen dute.",
-    "referentialBusy": "DataLake partekatu bat beste fitxa batean irekita dago: itxi ZeroNeuroneren beste fitxak. Ez da ezer aldatu."
+    "referentialBusy": "DataLake partekatu bat beste fitxa batean irekita dago: itxi ZeroNeuroneren beste fitxak. Ez da ezer aldatu.",
+    "dossierBusy": "Espediente bat beste fitxa batean irekita dago: itxi ZeroNeuroneren beste fitxak. Ez da ezer aldatu."
   },
   "passwordModal": {
     "title": "Datu base enkriptatua",

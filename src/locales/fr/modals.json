@@ -837,7 +837,8 @@
     "finishDone": "Tous les dossiers sont chiffrés.",
     "finishNoRoom": "Place insuffisante : environ {{needed}} Mo nécessaires, {{free}} Mo libres. Rien n'a été modifié.",
     "finishFailed": "Chiffrement non terminé : {{message}}. Les dossiers restent lisibles.",
-    "referentialBusy": "Un DataLake partagé est ouvert dans un autre onglet : fermer les autres onglets de ZeroNeurone. Rien n'a été modifié."
+    "referentialBusy": "Un DataLake partagé est ouvert dans un autre onglet : fermer les autres onglets de ZeroNeurone. Rien n'a été modifié.",
+    "dossierBusy": "Un dossier est ouvert dans un autre onglet : fermer les autres onglets de ZeroNeurone. Rien n'a été modifié."
   },
   "passwordModal": {
     "title": "Base chiffrée",

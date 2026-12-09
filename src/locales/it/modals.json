@@ -837,7 +837,8 @@
     "finishDone": "Tutti i fascicoli sono cifrati.",
     "finishNoRoom": "Spazio insufficiente: servono circa {{needed}} MB, {{free}} MB liberi. Nulla è stato modificato.",
     "finishFailed": "Cifratura non completata: {{message}}. I fascicoli restano leggibili.",
-    "referentialBusy": "Un DataLake condiviso è aperto in un'altra scheda: chiudere le altre schede di ZeroNeurone. Nulla è stato modificato."
+    "referentialBusy": "Un DataLake condiviso è aperto in un'altra scheda: chiudere le altre schede di ZeroNeurone. Nulla è stato modificato.",
+    "dossierBusy": "Un fascicolo è aperto in un'altra scheda: chiudere le altre schede di ZeroNeurone. Nulla è stato modificato."
   },
   "passwordModal": {
     "title": "Database crittografato",

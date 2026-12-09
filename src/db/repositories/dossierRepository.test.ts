@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db } from '../database';
 import { dossierRepository } from './dossierRepository';
 import { setStorage } from '../storage';
@@ -105,5 +105,14 @@ describe('dossierRepository.getStats', () => {
     expect(await dossierRepository.getStats('held' as never)).toEqual({ elementCount: 7, linkCount: 3, assetCount: 0, lakeCount: 12 });
     // Never closed: nothing known, the error stays
     await expect(dossierRepository.getStats('other' as never)).rejects.toMatchObject({ code: 'BUSY' });
+  });
+
+  it('counts a dossier whose base did not open (another error) as it last closed, not as 0', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const broken = () => Promise.reject(new Error('Encrypted dossier base, and no key for it'));
+    setStorage({ dossier: () => ({ elements: { count: broken }, links: { count: broken } }) } as never);
+    await storageDb.storageBases.put({ dossierId: 'shut' as never, base: 'zn-shut', last: { elements: 4, links: 2 } });
+    expect(await dossierRepository.getStats('shut' as never)).toEqual({ elementCount: 4, linkCount: 2, assetCount: 0, lakeCount: 0 });
+    await expect(dossierRepository.getStats('other' as never)).rejects.toThrow('no key');
   });
 });

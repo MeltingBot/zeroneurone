@@ -859,7 +859,8 @@
     "finishDone": "Wszystkie teczki są zaszyfrowane.",
     "finishNoRoom": "Za mało miejsca: potrzeba około {{needed}} MB, wolne {{free}} MB. Nic nie zmieniono.",
     "finishFailed": "Szyfrowanie niedokończone: {{message}}. Teczki pozostają czytelne.",
-    "referentialBusy": "Współdzielony DataLake jest otwarty w innej karcie: zamknij pozostałe karty ZeroNeurone. Nic nie zostało zmienione."
+    "referentialBusy": "Współdzielony DataLake jest otwarty w innej karcie: zamknij pozostałe karty ZeroNeurone. Nic nie zostało zmienione.",
+    "dossierBusy": "Sprawa jest otwarta w innej karcie: zamknij pozostałe karty ZeroNeurone. Nic nie zostało zmienione."
   },
   "passwordModal": {
     "title": "Zaszyfrowana baza danych",

@@ -29,6 +29,7 @@
     "card": {
       "modified": "Aldatua {{time}}",
       "elementCount": "{{count}} elementu",
+      "countsUnknown": "Zenbaketa ez dago erabilgarri",
       "linkCount": "{{count}} lotura",
       "dataLakeExact": "{{n}} elementu DataLake-an",
       "rename": "Izena aldatu",

@@ -22,8 +22,16 @@ vi.mock('../../plugins/pluginAPI', () => ({
   runBeforeDisableHooks: vi.fn().mockResolvedValue(undefined),
 }));
 
+// The NeuroneDB bases' copy: what it throws is what the failure says
+const reencryptStorage = vi.fn();
+vi.mock('../../db/storageSelect', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../db/storageSelect')>()),
+  reencryptStorage: (...a: unknown[]) => reencryptStorage(...a),
+}));
+
 import { db } from '../../db/database';
 import { disableEncryption, PartialMigrationError } from './migrationService';
+import { DossierBusyError } from '../../db/neuronedbPool';
 
 const DEK = new Uint8Array(32).fill(7);
 
@@ -53,7 +61,24 @@ describe('disableEncryption', () => {
     vi.clearAllMocks();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     countUndecryptableUpdates.mockResolvedValue({ total: 1, undecryptable: 0 });
+    reencryptStorage.mockResolvedValue(undefined);
     await seed();
+  });
+
+  it('says a dossier open in another tab stopped the copy of the NeuroneDB bases, and keeps the key', async () => {
+    migrateToPlaintext.mockResolvedValue(undefined);
+    reencryptStorage.mockRejectedValue(new DossierBusyError('dossier-1' as never));
+    const err = await disableEncryption(DEK).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PartialMigrationError);
+    expect((err as PartialMigrationError).failures).toEqual(['éléments et liens (NeuroneDB) : dossier ouvert dans un autre onglet, fermer les autres onglets de ZeroNeurone']);
+    expect(await db._encryptionMeta.get('main')).toBeDefined();
+  });
+
+  it('gives the cause of any other failure of the NeuroneDB bases', async () => {
+    migrateToPlaintext.mockResolvedValue(undefined);
+    reencryptStorage.mockRejectedValue(new Error('QuotaExceededError'));
+    const err = await disableEncryption(DEK).catch((e: unknown) => e);
+    expect((err as PartialMigrationError).failures).toEqual(['éléments et liens (NeuroneDB) : QuotaExceededError']);
   });
 
   it('keeps _encryptionMeta when a dossier fails to decrypt', async () => {

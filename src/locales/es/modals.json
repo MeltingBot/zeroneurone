@@ -837,7 +837,8 @@
     "finishDone": "Todos los expedientes están cifrados.",
     "finishNoRoom": "Espacio insuficiente: se necesitan unos {{needed}} MB, {{free}} MB libres. No se ha modificado nada.",
     "finishFailed": "Cifrado no terminado: {{message}}. Los expedientes siguen siendo legibles.",
-    "referentialBusy": "Un DataLake compartido está abierto en otra pestaña: cerrar las demás pestañas de ZeroNeurone. No se ha modificado nada."
+    "referentialBusy": "Un DataLake compartido está abierto en otra pestaña: cerrar las demás pestañas de ZeroNeurone. No se ha modificado nada.",
+    "dossierBusy": "Un expediente está abierto en otra pestaña: cerrar las demás pestañas de ZeroNeurone. No se ha modificado nada."
   },
   "passwordModal": {
     "title": "Base de datos cifrada",

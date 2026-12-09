@@ -837,7 +837,8 @@
     "finishDone": "Alle Akten sind verschlüsselt.",
     "finishNoRoom": "Nicht genug Speicher: etwa {{needed}} MB nötig, {{free}} MB frei. Nichts wurde geändert.",
     "finishFailed": "Verschlüsselung nicht abgeschlossen: {{message}}. Die Akten bleiben lesbar.",
-    "referentialBusy": "Ein geteilter DataLake ist in einem anderen Tab geöffnet: die anderen ZeroNeurone-Tabs schließen. Nichts wurde geändert."
+    "referentialBusy": "Ein geteilter DataLake ist in einem anderen Tab geöffnet: die anderen ZeroNeurone-Tabs schließen. Nichts wurde geändert.",
+    "dossierBusy": "Ein Dossier ist in einem anderen Tab geöffnet: die anderen ZeroNeurone-Tabs schließen. Nichts wurde geändert."
   },
   "passwordModal": {
     "title": "Verschlüsselte Datenbank",

@@ -837,7 +837,8 @@
     "finishDone": "Alle dossiers zijn versleuteld.",
     "finishNoRoom": "Onvoldoende ruimte: ongeveer {{needed}} MB nodig, {{free}} MB vrij. Er is niets gewijzigd.",
     "finishFailed": "Versleuteling niet voltooid: {{message}}. De dossiers blijven leesbaar.",
-    "referentialBusy": "Een gedeelde DataLake is geopend in een ander tabblad: sluit de andere ZeroNeurone-tabbladen. Er is niets gewijzigd."
+    "referentialBusy": "Een gedeelde DataLake is geopend in een ander tabblad: sluit de andere ZeroNeurone-tabbladen. Er is niets gewijzigd.",
+    "dossierBusy": "Een dossier is geopend in een ander tabblad: sluit de andere ZeroNeurone-tabbladen. Er is niets gewijzigd."
   },
   "passwordModal": {
     "title": "Versleutelde database",

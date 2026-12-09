@@ -837,7 +837,8 @@
     "finishDone": "Every dossier is encrypted.",
     "finishNoRoom": "Not enough space: about {{needed}} MB needed, {{free}} MB free. Nothing was changed.",
     "finishFailed": "Encryption not finished: {{message}}. The dossiers remain readable.",
-    "referentialBusy": "A shared DataLake is open in another tab: close the other ZeroNeurone tabs. Nothing was changed."
+    "referentialBusy": "A shared DataLake is open in another tab: close the other ZeroNeurone tabs. Nothing was changed.",
+    "dossierBusy": "A dossier is open in another tab: close the other ZeroNeurone tabs. Nothing was changed."
   },
   "passwordModal": {
     "title": "Encrypted database",

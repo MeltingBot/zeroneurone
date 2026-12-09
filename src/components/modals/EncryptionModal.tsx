@@ -18,7 +18,7 @@ import type { WebAuthnCredentialEntry } from '../../services/encryption/encrypti
 import { isWebAuthnAvailable, registerWebAuthnCredential } from '../../services/encryption/webauthnService';
 import { db } from '../../db/database';
 import { finishEncryption, unfinishedEncryption } from '../../db/storageSelect';
-import { ReferentialBusyError, StorageFullError } from '../../db/neuronedbPool';
+import { DossierBusyError, ReferentialBusyError, StorageFullError } from '../../db/neuronedbPool';
 import { useShallow } from 'zustand/react/shallow';
 
 interface EncryptionModalProps {
@@ -80,7 +80,9 @@ export function EncryptionModal({ isOpen, onClose }: EncryptionModalProps) {
         ? t('encryption.finishNoRoom', { needed: Math.ceil(err.neededBytes / 2 ** 20), free: Math.floor(err.freeBytes / 2 ** 20) })
         : err instanceof ReferentialBusyError
           ? t('encryption.referentialBusy')
-          : t('encryption.finishFailed', { message: err instanceof Error ? err.message : String(err) }));
+          : err instanceof DossierBusyError
+            ? t('encryption.dossierBusy')
+            : t('encryption.finishFailed', { message: err instanceof Error ? err.message : String(err) }));
     } finally {
       setIsBusy(false);
       setChecked((n) => n + 1);
@@ -122,7 +124,7 @@ export function EncryptionModal({ isOpen, onClose }: EncryptionModalProps) {
         // No data was touched: ask for explicit consent.
         setPendingLoss({ undecryptable: err.undecryptable, total: err.total, password });
       } else {
-        setError(err instanceof ReferentialBusyError ? t('encryption.referentialBusy') : err instanceof Error ? err.message : t('encryption.errorDeactivation'));
+        setError(err instanceof ReferentialBusyError ? t('encryption.referentialBusy') : err instanceof DossierBusyError ? t('encryption.dossierBusy') : err instanceof Error ? err.message : t('encryption.errorDeactivation'));
       }
     } finally {
       setIsBusy(false);
@@ -187,7 +189,7 @@ export function EncryptionModal({ isOpen, onClose }: EncryptionModalProps) {
                 setEnabled(true);
                 setView('main');
               }
-              setError(err instanceof ReferentialBusyError ? t('encryption.referentialBusy') : err instanceof Error ? err.message : t('encryption.errorActivation'));
+              setError(err instanceof ReferentialBusyError ? t('encryption.referentialBusy') : err instanceof DossierBusyError ? t('encryption.dossierBusy') : err instanceof Error ? err.message : t('encryption.errorActivation'));
             } finally {
               setIsBusy(false);
               setMigration(null);

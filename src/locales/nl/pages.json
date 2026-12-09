@@ -29,6 +29,7 @@
     "card": {
       "modified": "Gewijzigd {{time}}",
       "elementCount": "{{count}} element(en)",
+      "countsUnknown": "Tellingen niet beschikbaar",
       "linkCount": "{{count}} verbinding(en)",
       "dataLakeExact": "{{n}} element(en) in het DataLake",
       "rename": "Hernoemen",

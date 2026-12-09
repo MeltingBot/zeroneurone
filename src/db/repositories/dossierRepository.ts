@@ -350,9 +350,11 @@ export const dossierRepository = {
       const lakeCount = (await storageDb.storageBases.get(id))?.lake ?? 0;
       return { elementCount, linkCount, assetCount, lakeCount };
     } catch (err) {
-      // Open in another tab (its base held there): its counts when it last closed
-      const last = (err as { code?: unknown } | null)?.code === 'BUSY' ? (await storageDb.storageBases.get(id))?.last : undefined;
+      // Its base not opened here (held by another tab, or an opening error the dossier itself will
+      // show): its counts when it last closed, never a made-up 0
+      const last = (await storageDb.storageBases.get(id))?.last;
       if (!last) throw err;
+      if ((err as { code?: unknown } | null)?.code !== 'BUSY') console.warn('[ZN] Last counts shown, base not opened', id, err);
       return { elementCount: last.elements, linkCount: last.links, assetCount, lakeCount: last.lake ?? 0 };
     }
   },

@@ -10,7 +10,7 @@ import type { DossierId } from '../types';
 import { element, link, storageContract } from './storage.contract';
 import type { RecoveryReport } from 'neuronedb';
 import { BROKEN_COPY } from './brokenCopy';
-import { baseNames, createNeuroneDBPool, DossierAbsentError, ReferentialAbsentError, referentialBaseNames, ReferentialBusyError, StorageFullError, type BaseFactory, type BaseHandle, type Markers, type ReferentialRecord, type ReferentialRegistry } from './neuronedbPool';
+import { baseNames, CopyIncompleteError, createNeuroneDBPool, DossierAbsentError, DossierBusyError, ReferentialAbsentError, referentialBaseNames, ReferentialBusyError, StorageFullError, type BaseFactory, type BaseHandle, type Markers, type ReferentialRecord, type ReferentialRegistry } from './neuronedbPool';
 
 const SOURCES = new URL('../../packages/neuronedb/src', import.meta.url).href;
 
@@ -119,6 +119,8 @@ function memoryMarkers(): Markers & { map: Map<DossierId, string> } {
     lastCounts: async (id) => last.get(id) ?? null,
     get: async (id) => map.get(id) ?? null,
     set: async (id, base, encrypted, replaced) => {
+      // As storageSelect's markers: the record is rewritten, the counts kept at the closing go with it
+      kept.delete(id);
       if (base === null) map.delete(id);
       else map.set(id, base);
       keyed.set(id, base === null ? undefined : encrypted);
@@ -777,18 +779,185 @@ describe('NeuroneDB pool', () => {
     await makeReferentialBase(factory, first, null, ['x', 'y']);
     // Opened in this tab: closed for the check, not taken for another tab's
     await pool.withReferential('r1', async (base) => base.stats());
-    await pool.checkReferentials(null, true);
+    await pool.checkFree(null, true);
     const other = await factory.open(first, null); // another tab holds it
-    const err = await pool.checkReferentials(null, true).catch((e: unknown) => e);
+    const err = await pool.checkFree(null, true).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ReferentialBusyError);
     // Decrypting: only the encrypted ones are checked
-    await pool.checkReferentials(key, false);
+    await pool.checkFree(key, false);
     await other.close();
     expect(referentials.map.get('r1')).toEqual({ id: 'r1', base: first, encrypted: false });
     expect([...dirs.keys()]).toEqual([first]);
     // Released: the encryption itself goes through
     await pool.rekey(null, key);
     expect(referentials.map.get('r1')?.encrypted).toBe(true);
+    await pool.closeAll();
+  });
+
+  it('a re-encryption is refused before any copy while a dossier is open in another tab', async () => {
+    const key = Uint8Array.from({ length: 32 }, (_, i) => i + 51);
+    const { pool, factory, dirs, markers } = await makePool();
+    await pool.insertByDossier({ elements: [element('a', 'A'), element('b', 'B')] });
+    const other = await factory.open(baseNames(d('B'))[0], null); // another tab holds B
+    const err = await pool.rekey(null, key).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DossierBusyError);
+    expect((err as DossierBusyError).dossierId).toBe('B');
+    // A, free, is not copied either: no dossier left halfway
+    expect(await markers.encrypted(d('A'))).toBe(false);
+    expect([...dirs.keys()].sort()).toEqual([baseNames(d('A'))[0], baseNames(d('B'))[0]].sort());
+    // The check alone, made before the encryption migrates anything else
+    expect(await pool.checkFree(null, true).catch((e: unknown) => e)).toBeInstanceOf(DossierBusyError);
+    // Decrypting: only the encrypted ones are checked
+    await pool.checkFree(key, false);
+    await other.close();
+    await pool.checkFree(null, true);
+    await pool.rekey(null, key);
+    expect(await markers.encrypted(d('A'))).toBe(true);
+    expect(await markers.encrypted(d('B'))).toBe(true);
+    await pool.closeAll();
+  });
+
+  it('a dossier open in this tab is not taken for another tab\'s by the check', async () => {
+    const key = Uint8Array.from({ length: 32 }, (_, i) => i + 57);
+    const { pool, markers } = await makePool();
+    await pool.insertByDossier({ elements: [element('a', 'A')] });
+    await pool.pin(d('A'));
+    await pool.checkFree(null, true);
+    await pool.rekey(null, key);
+    expect(await markers.encrypted(d('A'))).toBe(true);
+    expect((await pool.dossier(d('A')).elements.get('a'))?.id).toBe('a');
+    await pool.closeAll();
+  });
+
+  it('keeps the counts of the dossiers it copies, and says how far it is', async () => {
+    const key = Uint8Array.from({ length: 32 }, (_, i) => i + 61);
+    const { pool, stats } = await makePool();
+    await pool.insertByDossier({ elements: [element('a', 'A'), element('b', 'A'), element('c', 'B')] });
+    const seen: [number, number][] = [];
+    await pool.rekey(null, key, (done, total) => seen.push([done, total]));
+    expect(seen).toEqual([[0, 2], [1, 2], [2, 2]]);
+    // The home page's counts: answered from the counts kept, no base opened for them
+    const opens = stats.opens;
+    expect(await pool.dossier(d('A')).elements.count()).toBe(2);
+    expect(await pool.dossier(d('B')).elements.count()).toBe(1);
+    expect(stats.opens).toBe(opens);
+  });
+
+  it('keeps the source when its copy misses rows: the copy is dropped, nothing else changes', async () => {
+    const key = Uint8Array.from({ length: 32 }, (_, i) => i + 71);
+    const { factory, dirs } = await memoryFactory();
+    const markers = memoryMarkers();
+    // The export of B's base loses its last row
+    const lossy: BaseFactory = {
+      ...factory,
+      async open(name, k, ...rest) {
+        const handle = await factory.open(name, k, ...rest);
+        if (name === baseNames(d('B'))[0]) {
+          const all = handle.exportCollection.bind(handle);
+          handle.exportCollection = async function* (collection, o) {
+            const rows = [];
+            for await (const docs of all(collection, o)) rows.push(...docs);
+            if (rows.length > 0) yield rows.slice(0, collection === 'elements' ? -1 : undefined);
+          };
+        }
+        return handle;
+      },
+    };
+    const pool = createNeuroneDBPool({ factory: lossy, markers, key: async () => null });
+    await pool.insertByDossier({ elements: [element('a', 'A'), element('b', 'B'), element('c', 'B')] });
+    const err = await pool.rekey(null, key).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CopyIncompleteError);
+    expect(await markers.get(d('B'))).toBe(baseNames(d('B'))[0]);
+    expect(await markers.encrypted(d('B'))).toBe(false);
+    expect(dirs.has(baseNames(d('B'))[1])).toBe(false);
+    expect((await pool.dossier(d('B')).elements.getMany(['b', 'c'])).filter(Boolean)).toHaveLength(2);
+    await pool.closeAll();
+  });
+
+  it('a failure to write back the counts does not undo the copy', async () => {
+    const key = Uint8Array.from({ length: 32 }, (_, i) => i + 73);
+    const { factory, dirs } = await memoryFactory();
+    const base = memoryMarkers();
+    let copying = false;
+    const markers: Markers = {
+      ...base,
+      setCounts: async (id, c) => {
+        if (copying && c !== null) throw new Error('DatabaseClosedError');
+        return base.setCounts(id, c);
+      },
+    };
+    const pool = createNeuroneDBPool({ factory, markers, key: async () => (copying ? null : null) });
+    await pool.insertByDossier({ elements: [element('a', 'A')] });
+    copying = true;
+    await pool.rekey(null, key);
+    copying = false;
+    expect(await markers.get(d('A'))).toBe(baseNames(d('A'))[1]);
+    expect([...dirs.keys()]).toEqual([baseNames(d('A'))[1]]);
+    expect((await pool.dossier(d('A')).elements.get('a'))?.id).toBe('a');
+    await pool.closeAll();
+  });
+
+  it('two closings of a dossier in use both end once it is released (a re-encryption and the dossier closing)', async () => {
+    const key = Uint8Array.from({ length: 32 }, (_, i) => i + 83);
+    const { pool, markers } = await makePool();
+    await pool.insertByDossier({ elements: [element('a', 'A')] });
+    const release = await pool.hold(d('A'));
+    const rekey = pool.rekey(null, key);
+    await new Promise((r) => setTimeout(r, 20)); // the re-encryption waits for A
+    const closed = pool.unpin(d('A'));
+    await release();
+    await Promise.all([rekey, closed]);
+    expect(await markers.encrypted(d('A'))).toBe(true);
+    expect((await pool.dossier(d('A')).elements.get('a'))?.id).toBe('a');
+    await pool.closeAll();
+  });
+
+  it("this tab's reads during a re-encryption wait for the copy: no false 'other tab'", async () => {
+    const key = Uint8Array.from({ length: 32 }, (_, i) => i + 79);
+    const { pool, markers } = await makePool();
+    await pool.insertByDossier({ elements: [element('a', 'A'), element('b', 'B'), element('c', 'C')] });
+    let finished = false;
+    const errors: unknown[] = [];
+    const rekey = pool.rekey(null, key).finally(() => (finished = true));
+    const reader = async (id: string) => {
+      while (!finished) {
+        try {
+          expect((await pool.dossier(d(id.toUpperCase())).elements.get(id))?.id).toBe(id);
+        } catch (err) {
+          errors.push(err);
+        }
+      }
+    };
+    await Promise.all([rekey, reader('a'), reader('b'), reader('c')]);
+    expect(errors).toEqual([]);
+    for (const id of ['A', 'B', 'C']) expect(await markers.encrypted(d(id))).toBe(true);
+    await pool.closeAll();
+  });
+
+  it("after a re-encryption that failed, a new dossier's base follows the key in force, not the one tried", async () => {
+    const key = Uint8Array.from({ length: 32 }, (_, i) => i + 67);
+    const { factory } = await memoryFactory();
+    const markers = memoryMarkers();
+    // Encryption on; decrypting fails on the copy of B
+    const failing: BaseFactory = {
+      ...factory,
+      async open(name, k, ...rest) {
+        if (name === baseNames(d('B'))[1] && k === null) throw new Error('disk error');
+        return factory.open(name, k, ...rest);
+      },
+    };
+    const pool = createNeuroneDBPool({ factory: failing, markers, key: async () => key });
+    await pool.insertByDossier({ elements: [element('a', 'A'), element('b', 'B')] });
+    await expect(pool.rekey(key, null)).rejects.toThrow('disk error');
+    expect(await markers.encrypted(d('A'))).toBe(false); // copied before the failure
+    expect(await markers.encrypted(d('B'))).toBe(true);
+    // Encryption still on: a new dossier's base is made under the DEK
+    await pool.insertByDossier({ elements: [element('c', 'C')] });
+    expect(await markers.encrypted(d('C'))).toBe(true);
+    // Every dossier readable with the key its record says
+    expect((await pool.dossier(d('A')).elements.get('a'))?.id).toBe('a');
+    expect((await pool.dossier(d('B')).elements.get('b'))?.id).toBe('b');
+    expect((await pool.dossier(d('C')).elements.get('c'))?.id).toBe('c');
     await pool.closeAll();
   });
 

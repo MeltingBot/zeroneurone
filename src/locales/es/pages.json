@@ -29,6 +29,7 @@
     "card": {
       "modified": "Modificado {{time}}",
       "elementCount": "{{count}} elemento(s)",
+      "countsUnknown": "Recuento no disponible",
       "linkCount": "{{count}} enlace(s)",
       "dataLakeExact": "{{n}} elemento(s) en el DataLake",
       "rename": "Renombrar",

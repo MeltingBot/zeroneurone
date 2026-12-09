@@ -837,7 +837,8 @@
     "finishDone": "Todos os dossiês estão cifrados.",
     "finishNoRoom": "Espaço insuficiente: são precisos cerca de {{needed}} MB, {{free}} MB livres. Nada foi alterado.",
     "finishFailed": "Cifragem não concluída: {{message}}. Os dossiês continuam legíveis.",
-    "referentialBusy": "Um DataLake partilhado está aberto noutro separador: fechar os outros separadores do ZeroNeurone. Nada foi alterado."
+    "referentialBusy": "Um DataLake partilhado está aberto noutro separador: fechar os outros separadores do ZeroNeurone. Nada foi alterado.",
+    "dossierBusy": "Um dossiê está aberto noutro separador: fechar os outros separadores do ZeroNeurone. Nada foi alterado."
   },
   "passwordModal": {
     "title": "Base de dados encriptada",

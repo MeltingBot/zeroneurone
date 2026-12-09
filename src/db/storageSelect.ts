@@ -571,7 +571,7 @@ export async function unfinishedEncryption(): Promise<{ dossiers: number; refere
  * encryption itself; interrupted again, it leaves every base readable, as
  * before.
  */
-export async function finishEncryption(): Promise<void> {
+export async function finishEncryption(onProgress?: (done: number, total: number) => void): Promise<void> {
   const { isEnabled, dek } = useEncryptionStore.getState();
   if (!isEnabled || !dek) throw new Error('Encryption is off or the session locked');
   const left = (await markers.all()).find((m) => m.encrypted === false);
@@ -580,32 +580,34 @@ export async function finishEncryption(): Promise<void> {
   if (left) await storage().using(left.dossierId, async () => {}); // the store started
   else if (opening) await opening.catch(() => {});
   const target = pool ?? (await createPool());
-  await target.rekey(null, dek);
+  await target.rekey(null, dek, onProgress);
 }
 
 /**
  * Turning encryption on or off: every dossier's and referential's base moves
  * to a new base under the new key (NeuroneDB cannot change a base's key).
  * Does nothing for the dossiers kept in Dexie. `oldKey` opens the bases.
- * Refused before any copy while a referential is open in another tab
- * (ReferentialBusyError).
+ * Refused before any copy while a referential or a dossier's base is open in
+ * another tab (ReferentialBusyError, DossierBusyError). `onProgress`: the
+ * bases copied, out of those to copy.
  */
-export async function reencryptStorage(oldKey: Uint8Array | null, newKey: Uint8Array | null): Promise<void> {
+export async function reencryptStorage(oldKey: Uint8Array | null, newKey: Uint8Array | null, onProgress?: (done: number, total: number) => void): Promise<void> {
   if ((await markers.all()).length === 0 && (await referentialRegistry.all()).length === 0) return;
   if (opening) await opening.catch(() => {});
   const target = pool ?? (await createPool());
-  await target.rekey(oldKey, newKey);
+  await target.rekey(oldKey, newKey, onProgress);
 }
 
 /**
- * Refused (ReferentialBusyError) when a referential to encrypt (`encrypt`) or to decrypt with `oldKey`
- * is open in another tab: the encryption checks it before it migrates anything (D7). Nothing written.
+ * Refused when a referential (ReferentialBusyError) or a dossier's base (DossierBusyError) to encrypt
+ * (`encrypt`) or to decrypt with `oldKey` is open in another tab: the encryption checks it before it
+ * migrates anything (D7). Nothing written.
  */
-export async function checkReferentialsFree(oldKey: Uint8Array | null, encrypt: boolean): Promise<void> {
-  if ((await referentialRegistry.all()).length === 0) return;
+export async function checkBasesFree(oldKey: Uint8Array | null, encrypt: boolean): Promise<void> {
+  if ((await markers.all()).length === 0 && (await referentialRegistry.all()).length === 0) return;
   if (opening) await opening.catch(() => {});
   const target = pool ?? (await createPool());
-  await target.checkReferentials(oldKey, encrypt);
+  await target.checkFree(oldKey, encrypt);
 }
 
 let opening: Promise<StorageAdapter> | null = null;
