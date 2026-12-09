@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.98.6
+
+### Export
+
+- **Cotation des propriétés et des événements** — l'export Obsidian écrit
+  après une propriété cotée une propriété « Téléphone (cotation) » (`B2`,
+  `70%`), la cotation et les propriétés de chaque événement, et les
+  propriétés des liens dans la section Relations. L'export GeoJSON ajoute un
+  champ « prop_Téléphone (cotation) » et un point par événement géolocalisé ;
+  à l'import d'un GeoJSON ZeroNeurone, la cotation revient sur sa propriété
+  et les points d'événement sont ignorés.
+
 ## 2.98.5
 
 ### Import

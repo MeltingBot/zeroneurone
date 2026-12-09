@@ -12,6 +12,7 @@ import type { ImportResult } from './importService';
 import { errorText, importMessage } from './importMessages';
 import { emptyImportResult, importedElement } from './importCommon';
 import { dayMonthWarning, typeTextProperties } from './importPropertyTypes';
+import { getEvaluationModel, sanitizeEvaluation, withGradingColumns } from '../utils/evaluation';
 
 /**
  * Properties of a GeoJSON FeatureCollection that hold a value in at least one
@@ -85,6 +86,9 @@ export async function importFromGeoJSON(
       return result;
     }
 
+    // "<key> (cotation)" fields of a ZN export carry the grading of <key>
+    const evaluationModel = getEvaluationModel(await db.dossiers.get(targetDossierId));
+
     const features = data.features as Array<{
       type: string;
       id?: string;
@@ -119,6 +123,9 @@ export async function importFromGeoJSON(
         result.warnings.push(importMessage('geojson.noGeometry'));
         continue;
       }
+
+      // Located events of a ZN export: they belong to their element, they are not elements
+      if (feature.properties?.type === 'event' && feature.properties?.elementId) continue;
 
       const props = keptFields
         ? Object.fromEntries(Object.entries(feature.properties || {})
@@ -171,14 +178,18 @@ export async function importFromGeoJSON(
         'color', 'couleur', 'shape', 'forme',
         'type', 'date',
       ]);
-      const properties: Property[] = [];
+      // A ZN grading object; any other "evaluation" field stays a property
+      const evaluation = sanitizeEvaluation(props.evaluation);
+      if (evaluation) knownProps.add('evaluation');
+      const rawProperties: Property[] = [];
       for (const [key, value] of Object.entries(props)) {
         if (!knownProps.has(key) && key !== labelField && value !== null && value !== undefined) {
           // Handle prop_ prefixed keys from ZN geojson export
           const propKey = key.startsWith('prop_') ? key.slice(5) : key;
-          properties.push({ key: propKey, value: String(value), type: 'text' });
+          rawProperties.push({ key: propKey, value: String(value), type: 'text' });
         }
       }
+      const properties = withGradingColumns(rawProperties, evaluationModel);
 
       let date: Date | null = null;
       if (props.date) {
@@ -268,6 +279,7 @@ export async function importFromGeoJSON(
         tags,
         properties,
         confidence,
+        ...(evaluation ? { evaluation } : {}),
         source,
         date,
         position,

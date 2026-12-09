@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { reportExportProgress, yieldForPaint } from './exportProgress';
-import type { Dossier, Element, Link, Asset, Report, CanvasTab, View, SavedQuery, Comment, TagSetDefaultVisual, SuggestedProperty, Property, Evaluation, EvaluationModel } from '../types';
+import type { Dossier, Element, Link, Asset, Report, CanvasTab, View, SavedQuery, Comment, TagSetDefaultVisual, SuggestedProperty, Property, Evaluation, EvaluationModel, GeoData } from '../types';
 import { isCustomIconName, customIconIdFromName } from '../types';
 import { useTagSetStore, useCustomIconStore } from '../stores';
 import { getPlugins } from '../plugins/pluginRegistry';
@@ -731,6 +731,8 @@ ${edges}
    * Export to GeoJSON format for GIS tools
    * Only includes elements with valid geo coordinates
    * Links are exported as LineStrings if both endpoints have geo
+   * Located events are exported as features of type "event", tied to their element
+   * A graded property gets a "prop_<key> (cotation)" field, as the CSV columns
    */
   exportToGeoJSON(
     dossier: Dossier,
@@ -738,28 +740,36 @@ ${edges}
     links: Link[]
   ): string {
     const elementMap = new Map(elements.map(el => [el.id, el]));
-
-    const geoElements = elements.filter(el => {
-      if (!el.geo) return false;
-      const c = getGeoCenter(el.geo);
+    const model = getEvaluationModel(dossier);
+    const hasGeo = (geo: GeoData | null | undefined): geo is GeoData => {
+      if (!geo) return false;
+      const c = getGeoCenter(geo);
       return c.lat !== 0 || c.lng !== 0;
-    });
+    };
+    const toGeometry = (geo: GeoData): GeoJSON.Geometry => {
+      if (isGeoPolygon(geo)) {
+        return { type: 'Polygon', coordinates: [[...geo.coordinates, geo.coordinates[0]]] };
+      }
+      const c = getGeoCenter(geo);
+      return { type: 'Point', coordinates: [c.lng, c.lat] };
+    };
+    const customProperties = (props: Property[] | undefined): Record<string, unknown> => {
+      const out: Record<string, unknown> = {};
+      // A repeated key keeps its last value, and that value's grading only
+      for (const p of props ?? []) {
+        const gradingKey = `prop_${p.key}${GRADING_COLUMN_SUFFIX}`;
+        out[`prop_${p.key}`] = p.value;
+        const grading = gradingCode(p, model);
+        if (grading) out[gradingKey] = grading;
+        else delete out[gradingKey];
+      }
+      return out;
+    };
+
+    const geoElements = elements.filter(el => hasGeo(el.geo));
 
     const elementFeatures = geoElements.map(el => {
-      const geo = el.geo!;
-      let geometry: GeoJSON.Geometry;
-      if (isGeoPolygon(geo)) {
-        geometry = {
-          type: 'Polygon',
-          coordinates: [[...geo.coordinates, geo.coordinates[0]]],
-        };
-      } else {
-        const c = getGeoCenter(geo);
-        geometry = {
-          type: 'Point',
-          coordinates: [c.lng, c.lat],
-        };
-      }
+      const geometry = toGeometry(el.geo!);
       return {
         type: 'Feature' as const,
         id: el.id,
@@ -775,12 +785,33 @@ ${edges}
           date: el.date ? new Date(el.date).toISOString() : null,
           color: el.visual.color,
           shape: el.visual.shape,
-          ...Object.fromEntries(
-            el.properties?.map(p => [`prop_${p.key}`, p.value]) ?? []
-          ),
+          ...customProperties(el.properties),
         },
       };
     });
+
+    const eventFeatures = elements.flatMap(el => (el.events ?? [])
+      .filter(ev => hasGeo(ev.geo))
+      .map(ev => ({
+        type: 'Feature' as const,
+        id: ev.id,
+        geometry: toGeometry(ev.geo!),
+        properties: {
+          name: ev.label,
+          type: 'event',
+          element: el.label,
+          elementId: el.id,
+          notes: ev.description || null,
+          confidence: ev.confidence ?? null,
+          evaluation: ev.evaluation ?? null,
+          source: ev.source || null,
+          date: ev.date ? new Date(ev.date).toISOString() : null,
+          dateEnd: ev.dateEnd ? new Date(ev.dateEnd).toISOString() : null,
+          // Zone the hours were given in at the source (IANA), if any
+          timeZone: ev.timeZone ?? null,
+          ...customProperties(ev.properties),
+        },
+      })));
 
     // Build features from links (as LineStrings if both endpoints have geo)
     const linkFeatures = links
@@ -825,9 +856,7 @@ ${edges}
             color: link.visual.color,
             style: link.visual.style,
             // Include custom properties
-            ...Object.fromEntries(
-              link.properties?.map(p => [`prop_${p.key}`, p.value]) ?? []
-            ),
+            ...customProperties(link.properties),
           },
         };
       })
@@ -848,11 +877,12 @@ ${edges}
         stats: {
           totalElements: elements.length,
           elementsWithGeo: geoElements.length,
+          eventsWithGeo: eventFeatures.length,
           totalLinks: links.length,
           linksWithGeo: linkFeatures.length,
         },
       },
-      features: [...elementFeatures, ...linkFeatures],
+      features: [...elementFeatures, ...eventFeatures, ...linkFeatures],
     };
 
     return JSON.stringify(geojson, null, 2);
