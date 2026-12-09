@@ -110,6 +110,37 @@ describe('buildObsidianVault', () => {
     expect(a).toContain('source (relation):\n  - "[[B]]"');
   });
 
+  it('writes the grading of properties and events, and link and event properties', () => {
+    const graded = { ...dossier, evaluationModel: 'admiralty' } as Dossier;
+    const B2 = { scale: 'admiralty' as const, source: 'B', info: '2' };
+    const out = buildObsidianVault({
+      dossier: graded, labels,
+      elements: [
+        el('a', 'A', {
+          properties: [
+            { key: 'tel', value: '0601', evaluation: B2 },
+            { key: 'tel', value: '0602' },
+            { key: 'ville', value: 'Lyon' },
+            { key: 'nom', value: 'X', confidence: 70 },
+          ],
+          events: [{
+            id: 'e1', date: new Date(2022, 0, 1), label: 'Arrivée', evaluation: B2,
+            properties: [{ key: 'lieu', value: 'Gare' }],
+          }],
+        }),
+        el('b', 'B'),
+      ],
+      links: [link('l1', 'a', 'b', { label: 'appelle', properties: [{ key: 'durée', value: 12, evaluation: B2 }] })],
+    });
+    const a = file(out, 'Elements/A.md');
+    expect(a).toContain('tel:\n  - "0601"\n  - "0602"\ntel (cotation):\n  - "B2"\n  - ""\nville: "Lyon"\nnom: "X"\n');
+    expect(a).not.toContain('ville (cotation)');
+    // Confidence is not the dossier model: not written, as in the app
+    expect(a).not.toContain('nom (cotation)');
+    expect(a).toContain('- **2022-01-01 — Arrivée** · B2\n  - lieu: Gare\n');
+    expect(a).toContain('- → appelle [[B]]\n  - durée: 12 · B2');
+  });
+
   it('writes metadata, events, members and attachments', () => {
     const assets = [
       { id: 'as1', filename: 'photo.JPG' }, { id: 'as2', filename: 'photo.jpg' }, { id: 'as3', filename: 'rapport.pdf' },

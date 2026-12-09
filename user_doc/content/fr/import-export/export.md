@@ -272,13 +272,13 @@ Au moment de l'export, choisissez le classement des fiches :
 - **Un dossier par tag principal** : les fiches sont rangées par **tag principal** (le premier tag de l'élément), un sous-dossier par type d'entité. Les éléments sans tag restent à la racine du dossier des éléments. Pour changer le classement d'un élément, réordonnez ses tags dans le panneau de détail (voir [Tags et propriétés]({{< relref "features/tags-properties" >}})).
 - **Dossier à plat** : toutes les fiches dans le même dossier.
 
-Chaque fiche porte en propriétés (frontmatter) les tags, la confiance, l'évaluation, la source, les dates, la position géographique (`location`, compatible avec le plugin Map View), le groupe parent et les propriétés de l'élément. Les notes de l'élément forment le corps de la fiche, suivies de ses événements et de ses fichiers joints.
+Chaque fiche porte en propriétés (frontmatter) les tags, la confiance, l'évaluation, la source, les dates, la position géographique (`location`, compatible avec le plugin Map View), le groupe parent et les propriétés de l'élément ; une propriété cotée est suivie d'une propriété « Téléphone (cotation) » (`B2`, `70%`). Les notes de l'élément forment le corps de la fiche, suivies de ses événements (avec leur cotation et leurs propriétés) et de ses fichiers joints.
 
 Dans les sources (propriété `source`, relations, événements), un lien vers un fichier joint du dossier devient un lien vers sa copie dans `attachments/`. Cela vaut pour les liens `asset:` et pour les liens d'extension qui désignent un fichier, comme les passages surlignés : ces liens ouvrent le PDF à la bonne page (`[[attachments/PV.pdf#page=3|PV.pdf p.3]]`). La propriété `source` est une liste, une entrée par source.
 
 Obsidian ne connaît pas les liens typés. Les relations sont donc écrites de trois façons :
 
-- une section **Relations** dans chaque fiche, avec le libellé, le sens (→, ←, ↔), les dates, la confiance, la source et les notes du lien. Les relations apparaissent dans la vue graphe et dans les rétroliens ;
+- une section **Relations** dans chaque fiche, avec le libellé, le sens (→, ←, ↔), les dates, la confiance, la source, les propriétés et les notes du lien. Les relations apparaissent dans la vue graphe et dans les rétroliens ;
 - une propriété par libellé de relation dans la fiche d'origine (`employé de: [[ACME]]`), interrogeable avec Dataview ou Bases. Une relation sans sens est écrite des deux côtés ;
 - un fichier **Canvas** par onglet, qui reproduit la disposition du canvas avec les libellés, les couleurs et le sens des liens. Les groupes deviennent des groupes Canvas, les annotations des cartes de texte.
 
@@ -302,10 +302,13 @@ Les fichiers `.canvas` désignent les fiches par leur chemin depuis la racine du
 Contenu :
 
 - **Éléments géolocalisés** → Point
+- **Événements géolocalisés** → Point de type `event`, rattaché à son élément (`element`, `elementId`)
 - **Liens entre éléments géolocalisés** → LineString
 
+Une propriété cotée est suivie d'un champ « prop_Téléphone (cotation) ». À l'import d'un GeoJSON exporté par ZeroNeurone, cette cotation revient sur la propriété ; les points d'événement sont ignorés.
+
 {{< hint warning >}}
-Seuls les éléments avec coordonnées sont exportés.
+Seuls les éléments et événements avec coordonnées sont exportés.
 {{< /hint >}}
 
 
