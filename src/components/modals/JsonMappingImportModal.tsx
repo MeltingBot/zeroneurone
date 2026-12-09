@@ -1,7 +1,9 @@
 import { useState, useMemo, useEffect, useCallback, useRef, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from '../../utils/formatBytes';
-import { X, FileJson, AlertCircle, Save, FolderOpen, Check } from 'lucide-react';
+import { X, FileJson, AlertCircle, Save, FolderOpen, Check, HardDrive } from 'lucide-react';
+import { useMoveOpenDossier } from '../../hooks/useMoveOpenDossier';
+import { dossierBaseState } from '../../db/storageSelect';
 import { useDossierStore, useTagSetStore, useJsonMappingStore, useTabStore, toast } from '../../stores';
 import { useUIStore } from '../../stores/uiStore';
 import { useViewStore } from '../../stores/viewStore';
@@ -329,6 +331,20 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   }, []);
 
   const handleClose = useCallback(() => { reset(); onClose(); }, [reset, onClose]);
+  // The open dossier still in the former storage (not a base that failed to open): moved from the home
+  // page (closed), then reopened
+  const moveOpen = useMoveOpenDossier();
+  const [notMoved, setNotMoved] = useState<{ dossierId: string; notMoved: boolean } | null>(null);
+  useEffect(() => {
+    if (!isOpen || referential || !openDossierId) return;
+    let cancelled = false;
+    dossierBaseState(openDossierId).then(
+      (state) => { if (!cancelled) setNotMoved({ dossierId: openDossierId, notMoved: state === 'not-moved' }); },
+      () => {},
+    );
+    return () => { cancelled = true; };
+  }, [isOpen, referential, openDossierId]);
+  const inOldStorage = !referential && notMoved?.dossierId === openDossierId && notMoved?.notMoved === true;
 
   // Possible record sources (arrays of objects + whole-object-as-single-record)
   // A CSV is one table: the object wrapping it is no record of its own
@@ -2671,9 +2687,26 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                       : t('importJsonMapping.massSuggest', { limit: MASS_SUGGEST.toLocaleString() })}
                   </p>
                   </>)}
-                  {massActive && massAvailable === false && (
+                  {massActive && massAvailable === false && (!inOldStorage ? (
                     <p className="text-[10px] text-error" data-testid="json-mapping-mass-unavailable">{t('importJsonMapping.massUnavailable')}</p>
-                  )}
+                  ) : (
+                    <div className="flex items-center gap-2 text-[10px] text-text-secondary" data-testid="json-mapping-mass-unavailable">
+                      <span className="inline-flex items-center gap-1" title={t('importJsonMapping.massUnavailable')}>
+                        <HardDrive size={12} aria-hidden />
+                        {t('importJsonMapping.oldStorage')}
+                      </span>
+                      {moveOpen.available && (
+                        <button
+                          type="button"
+                          onClick={() => moveOpen.move(handleClose)}
+                          data-testid="json-mapping-move-storage"
+                          className="text-accent hover:underline"
+                        >
+                          {t('importJsonMapping.moveDossier')}
+                        </button>
+                      )}
+                    </div>
+                  ))}
                   {massActive && massIssues && massIssues.events.length > 0 && (
                     <p className="text-[10px] text-error">{t('importJsonMapping.massNoEvents', { tables: massIssues.events.join(', ') })}</p>
                   )}

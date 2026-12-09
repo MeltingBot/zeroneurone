@@ -208,6 +208,11 @@ export class ImportService {
     selection?: ZipTabSelection,
     /** Stops the import between two media files, before the graph is written, or while loading the DataLake */
     signal?: AbortSignal,
+    /**
+     * The archive has a DataLake and the dossier is in the former storage (needsMove): true moves the
+     * dossier (closed: a new one) to the new storage first. Without it, or false, the DataLake is left out.
+     */
+    askMove?: () => Promise<boolean>,
   ): Promise<ImportResult> {
     const result: ImportResult = emptyImportResult();
 
@@ -233,7 +238,7 @@ export class ImportService {
 
       // A DataLake on its own (dataLakeArchive.ts): into the dossier's base, no graph
       const { isDataLakeZip } = await import('./dataLakeArchive');
-      if (isDataLakeZip(zip)) return this.importDataLakeZip(zip, file.size, targetDossierId, result, signal);
+      if (isDataLakeZip(zip)) return this.importDataLakeZip(zip, file.size, targetDossierId, result, signal, askMove);
 
       // Read the JSON metadata (or legacy investigation.json)
       const jsonFile = zip.file('dossier.json') || zip.file('investigation.json');
@@ -434,7 +439,7 @@ export class ImportService {
         }
       }
 
-      await this.importMass(zip, targetDossierId, result, ZIP_LIMITS.MAX_DECOMPRESSED_SIZE_WITH_MASS - totalDecompressedSize, file.size, selection !== undefined || positionOffset !== undefined, signal);
+      await this.importMass(zip, targetDossierId, result, ZIP_LIMITS.MAX_DECOMPRESSED_SIZE_WITH_MASS - totalDecompressedSize, file.size, selection !== undefined || positionOffset !== undefined, signal, askMove);
 
       result.success = true;
       if (result.linksImported > 0) {
@@ -451,12 +456,28 @@ export class ImportService {
     return result;
   }
 
+  /**
+   * Can the dossier's base take a DataLake? In the former storage (needsMove), only once moved, when
+   * askMove says so; otherwise false, the DataLake left out.
+   */
+  private async baseReady(dossierId: DossierId, askMove?: () => Promise<boolean>): Promise<boolean> {
+    const { needsMove, moveDossier } = await import('../db/storageSelect');
+    if (!(await needsMove(dossierId))) return true;
+    if (askMove === undefined || !(await askMove())) return false;
+    await moveDossier(dossierId);
+    return true;
+  }
+
   /** A DataLake archive into the dossier's base: refused when the dossier already has a DataLake. */
-  async importDataLakeZip(zip: JSZip, zipBytes: number, dossierId: DossierId, result: ImportResult, signal?: AbortSignal): Promise<ImportResult> {
+  async importDataLakeZip(zip: JSZip, zipBytes: number, dossierId: DossierId, result: ImportResult, signal?: AbortSignal, askMove?: () => Promise<boolean>): Promise<ImportResult> {
     const [{ restoreDataLake, DataLakePresentError, ReferentialArchiveError }, { withDossierBase }, { dossierMassChanged }] = await Promise.all([
       import('./dataLakeArchive'), import('../db/storageSelect'), import('../hooks/useDossierMass'),
     ]);
     try {
+      if (!(await this.baseReady(dossierId, askMove))) {
+        result.errors.push(importMessage('archive.massNotMoved'));
+        return result;
+      }
       result.massImported = await withDossierBase(dossierId, (base) => restoreDataLake(zip, zipBytes, base, reportDataLakeProgress, signal));
       dossierMassChanged(dossierId);
       result.success = true;
@@ -477,13 +498,17 @@ export class ImportService {
    * an open dossier (chosen tabs, placement). A mass that cannot be read is a
    * warning: the working graph is imported all the same.
    */
-  private async importMass(zip: JSZip, dossierId: DossierId, result: ImportResult, bytesLeft: number, zipBytes: number, merging: boolean, signal?: AbortSignal): Promise<void> {
+  private async importMass(zip: JSZip, dossierId: DossierId, result: ImportResult, bytesLeft: number, zipBytes: number, merging: boolean, signal?: AbortSignal, askMove?: () => Promise<boolean>): Promise<void> {
     const { readMassManifest, restoreMassFromZip, massTotal } = await import('./massArchive');
     try {
       const manifest = await readMassManifest(zip);
       if (manifest === null || manifest.collections.length === 0) return;
       if (merging) {
         result.warnings.push(importMessage('archive.massNotMerged'));
+        return;
+      }
+      if (!(await this.baseReady(dossierId, askMove))) {
+        result.warnings.push(importMessage('archive.massNotMoved'));
         return;
       }
       const { withDossierBase } = await import('../db/storageSelect');

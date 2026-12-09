@@ -122,6 +122,7 @@
       "CONFLICT": "Datuak aldatu egin dira eragiketan zehar. Saiatu berriro.",
       "CLOSED": "Espedientea itxi egin da eragiketan zehar. Ireki berriro.",
       "NO_BASE": "Espediente honek ez du DataLake-rik oraindik.",
+      "NOT_MOVED": "Espediente hau biltegiratze zaharrean dago. Lekualdatu biltegiratze berrira hasierako orriko bere txarteletik.",
       "INTERNAL": "Biltegiratzearen barne-errorea: {{message}}"
     }
   },

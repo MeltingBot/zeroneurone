@@ -117,7 +117,10 @@
       "rows_other": "{{count}} wierszy",
       "empty": "Żaden arkusz nie zawiera danych.",
       "unreadable": "Nieczytelny skoroszyt (oczekiwano XLSX lub ODS)."
-    }
+    },
+    "moveAsk": "To archiwum zawiera DataLake, który wymaga nowego magazynu. Przenieść tam tę sprawę?",
+    "moveYes": "Przenieś i zaimportuj",
+    "moveNo": "Bez DataLake"
   },
   "export": {
     "progress": {
@@ -1034,6 +1037,8 @@
     "massSuggest": "Ponad {{limit}} rekordów: zalecany import do DataLake.",
     "massRequired": "Ponad {{limit}} rekordów: tylko import do DataLake.",
     "massUnavailable": "Niedostępne: sprawa w starym magazynie",
+    "oldStorage": "Poprzedni magazyn",
+    "moveDossier": "Przenieś tę sprawę",
     "massNoEvents": "Zdarzenia nieobsługiwane ({{tables}}): odznacz je.",
     "massNotHandled": "Pomijane w DataLake:",
     "massItemAsset": "załączniki ({{fields}})",
@@ -1087,8 +1092,12 @@
     "intro_few": "Ta wersja przechowuje każdą sprawę we własnej bazie danych, zaszyfrowanej Twoim kluczem, gdy szyfrowanie jest włączone. {{count}} sprawy są jeszcze w poprzednim magazynie.",
     "intro_many": "Ta wersja przechowuje każdą sprawę we własnej bazie danych, zaszyfrowanej Twoim kluczem, gdy szyfrowanie jest włączone. {{count}} spraw jest jeszcze w poprzednim magazynie.",
     "intro_other": "Ta wersja przechowuje każdą sprawę we własnej bazie danych, zaszyfrowanej Twoim kluczem, gdy szyfrowanie jest włączone. {{count}} spraw jest jeszcze w poprzednim magazynie.",
-    "oneWay": "Przeniesienie jest ostateczne. Wcześniejsza wersja ZeroNeurone nadal otworzy te sprawy, ale nie pokaże już liczby ich elementów na stronie głównej. „Później” niczego nie zmienia w Twoich danych.",
+    "introNone": "Ta wersja przechowuje każdą sprawę we własnej bazie danych, zaszyfrowanej Twoim kluczem, gdy szyfrowanie jest włączone. Nowe sprawy trafią do tego magazynu.",
+    "introOne": "Sprawa „{{name}}” zostanie przeniesiona do własnej bazy danych, zaszyfrowanej Twoim kluczem, gdy szyfrowanie jest włączone. DataLake jej potrzebuje.",
+    "oneWay": "Przeniesienie jest ostateczne. Wcześniejsza wersja ZeroNeurone nadal otworzy graf tych spraw, ale bez ich zapisanych zapytań i ich DataLake, a ich karta na stronie głównej pokaże 0 elementów. Przy „Później” nic się nie zmienia: nowe sprawy także zostają w poprzednim magazynie, bez DataLake.",
+    "oneWayOne": "Przeniesienie jest ostateczne. Wcześniejsza wersja ZeroNeurone nadal otworzy jej graf, ale bez jej zapisanych zapytań i jej DataLake. Pozostałe sprawy się nie zmieniają.",
     "backupHint": "Najpierw wykonaj pełną kopię zapasową (plik ZIP): pozwala odzyskać sprawy w dzisiejszym stanie.",
+    "backupHintOne": "Najpierw ją wyeksportuj (plik ZIP): eksport pozwala odzyskać ją w obecnym stanie.",
     "backup": "Najpierw kopia zapasowa",
     "saving": "Tworzenie kopii…",
     "backupDone": "Kopia zapisana w pobranych plikach.",
@@ -1097,7 +1106,10 @@
     "move": "Przenieś teraz",
     "moving": "Przenoszenie spraw: {{done}} z {{total}}",
     "done": "Wszystkie sprawy są w nowym magazynie.",
-    "failed": "Przenoszenie zostało przerwane: {{message}}. Zostanie wznowione przy następnym otwarciu strony głównej."
+    "doneOne": "Sprawa jest w nowym magazynie.",
+    "failed": "Przenoszenie zostało przerwane: {{message}}. Zostanie wznowione przy następnym otwarciu strony głównej.",
+    "failedOne": "Przeniesienie zostało przerwane: {{message}}. Sprawa zostaje w poprzednim magazynie.",
+    "open": "Otwórz sprawę"
   },
   "referentials": {
     "title": "Współdzielone DataLake'i",

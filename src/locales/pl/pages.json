@@ -8,6 +8,7 @@
     "about": "O aplikacji",
     "documentation": "Dokumentacja",
     "storage": "Przechowywanie",
+    "storageMove": "Nowy magazyn",
     "referentials": "Współdzielone DataLake'i",
     "encryption": "Szyfrowanie",
     "darkMode": "Tryb ciemny",
@@ -41,7 +42,9 @@
       "archive": "Archiwizuj",
       "unarchive": "Przywróć",
       "archived": "Zarchiwizowane",
-      "closed": "Zamknięta"
+      "closed": "Zamknięta",
+      "oldStorage": "Poprzedni magazyn, bez DataLake",
+      "moveStorage": "Przenieś do nowego magazynu"
     },
     "landing": {
       "subtitle": "Tablica dla analityków i śledczych",

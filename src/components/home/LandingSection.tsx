@@ -10,6 +10,7 @@ import { useTutorialStore } from '../../stores/tutorialStore';
 import type { HomeCardRegistration } from '../../types/plugins';
 import { appPath } from '../../utils/basePath';
 import { useThemeToggle } from '../common/useThemeToggle';
+import { StorageMoveButton } from '../modals/StorageMoveModal';
 
 interface LandingSectionProps {
   onNewDossier: () => void;
@@ -289,6 +290,7 @@ export function LandingSection({
             <HardDrive size={14} />
             {t('home.storage')}
           </button>
+          <StorageMoveButton footer />
           <button
             onClick={toggleTheme}
             className="inline-flex items-center text-text-tertiary hover:text-text-secondary transition-colors"

@@ -615,7 +615,10 @@ export type DataLakeAvailability =
   | 'ready'
   /** Rows can be written, none is there yet (the base is made at the first write). */
   | 'empty'
-  /** The dossier is still in the former storage: ZN proposes the move, a plugin never forces it (a write is refused). */
+  /**
+   * The dossier is still in the former storage (an installation from before; until the user agrees to the new
+   * storage, a new dossier too): ZN proposes the move, a plugin never forces it (a write is refused).
+   */
   | 'not-moved'
   /** Reserved: this ZN has no DataLake (then `api.datalake` is absent anyway). */
   | 'unsupported';

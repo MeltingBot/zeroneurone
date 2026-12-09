@@ -113,7 +113,10 @@
       "rows_other": "{{count}} righe",
       "empty": "Nessun foglio contiene dati.",
       "unreadable": "Cartella di lavoro illeggibile (atteso XLSX o ODS)."
-    }
+    },
+    "moveAsk": "Questo archivio contiene un DataLake, che richiede la nuova archiviazione. Trasferire questo fascicolo?",
+    "moveYes": "Trasferisci e importa",
+    "moveNo": "Senza il DataLake"
   },
   "export": {
     "progress": {
@@ -1012,6 +1015,8 @@
     "massSuggest": "Oltre {{limit}} record: importazione nel DataLake consigliata.",
     "massRequired": "Oltre {{limit}} record: solo importazione nel DataLake.",
     "massUnavailable": "Non disponibile: dossier nel vecchio archivio",
+    "oldStorage": "Archiviazione precedente",
+    "moveDossier": "Trasferisci questo fascicolo",
     "massNoEvents": "Eventi non supportati ({{tables}}): deselezionali.",
     "massNotHandled": "Ignorato nel DataLake:",
     "massItemAsset": "allegati ({{fields}})",
@@ -1063,8 +1068,12 @@
     "title": "Nuova archiviazione dei fascicoli",
     "intro_one": "Questa versione conserva ogni fascicolo nel proprio database, cifrato con la tua chiave quando la cifratura è attiva. {{count}} fascicolo è ancora nell'archiviazione precedente.",
     "intro_other": "Questa versione conserva ogni fascicolo nel proprio database, cifrato con la tua chiave quando la cifratura è attiva. {{count}} fascicoli sono ancora nell'archiviazione precedente.",
-    "oneWay": "Il trasferimento è definitivo. Una versione precedente di ZeroNeurone aprirà ancora questi fascicoli, ma non mostrerà più il loro numero di elementi nella pagina iniziale. «Più tardi» non cambia nulla nei tuoi dati.",
+    "introNone": "Questa versione conserva ogni fascicolo nel proprio database, cifrato con la tua chiave quando la cifratura è attiva. I nuovi fascicoli andranno in questa archiviazione.",
+    "introOne": "Il fascicolo «{{name}}» passerà nel proprio database, cifrato con la tua chiave quando la cifratura è attiva. Il DataLake ne ha bisogno.",
+    "oneWay": "Il trasferimento è definitivo. Una versione precedente di ZeroNeurone aprirà ancora il grafo di questi fascicoli, ma senza le loro query salvate né il loro DataLake, e la loro scheda nella pagina iniziale mostrerà 0 elementi. Con «Più tardi» non cambia nulla: anche i nuovi fascicoli restano nell'archiviazione precedente, senza DataLake.",
+    "oneWayOne": "Il trasferimento è definitivo. Una versione precedente di ZeroNeurone aprirà ancora il suo grafo, ma senza le sue query salvate né il suo DataLake. Gli altri fascicoli non cambiano.",
     "backupHint": "Fai prima un backup completo (file ZIP): permette di ritrovare i fascicoli così come sono oggi.",
+    "backupHintOne": "Esportalo prima (file ZIP): l'esportazione permette di ritrovarlo com'è oggi.",
     "backup": "Prima un backup",
     "saving": "Backup in corso…",
     "backupDone": "Backup salvato nei tuoi download.",
@@ -1073,7 +1082,10 @@
     "move": "Trasferisci ora",
     "moving": "Trasferimento dei fascicoli: {{done}} su {{total}}",
     "done": "Tutti i fascicoli sono nella nuova archiviazione.",
-    "failed": "Il trasferimento si è interrotto: {{message}}. Riprenderà alla prossima apertura della pagina iniziale."
+    "doneOne": "Il fascicolo è nella nuova archiviazione.",
+    "failed": "Il trasferimento si è interrotto: {{message}}. Riprenderà alla prossima apertura della pagina iniziale.",
+    "failedOne": "Il trasferimento si è interrotto: {{message}}. Il fascicolo resta nell'archiviazione precedente.",
+    "open": "Apri il fascicolo"
   },
   "referentials": {
     "title": "DataLake condivisi",

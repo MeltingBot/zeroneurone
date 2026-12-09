@@ -84,8 +84,10 @@ async function openDossier(page: Page) {
 
 test('a dossier of an installation from before stays in Dexie until the user agrees, then moves to its own base for good', async ({ page }) => {
   await setupCleanEnvironment(page);
-  // An installation from before: the dossier and its rows only in the Dexie tables
+  // An installation from before: the dossier and its rows only in the Dexie tables, never asked (the empty
+  // profile of the first load was agreed at once)
   const dossierId = await page.evaluate(async () => {
+    localStorage.removeItem('zn:storage:moveConsent');
     const { db } = await import('/src/db/database.ts');
     const id = crypto.randomUUID();
     const now = new Date();
@@ -116,9 +118,13 @@ test('a dossier of an installation from before stays in Dexie until the user agr
   expect(await holder(page)).toBeNull();
   expect(await dexieElements(page)).toBe(3);
 
-  // Back home: asked again; "Move now": the rows move, the Dexie tables keep none
+  // Back home: "Later" kept, not asked again on its own; asked from the home page's button. "Move now": the
+  // rows move, the Dexie tables keep none
   await page.goto('/');
   await waitForAppLoad(page);
+  await page.waitForTimeout(1000);
+  await expect(modal).toHaveCount(0);
+  await page.getByTestId('storage-move-button').click();
   await expect(modal).toBeVisible();
   await page.getByTestId('storage-move-confirm').click();
   await expect(page.getByTestId('storage-move-done')).toBeVisible({ timeout: 30_000 });
@@ -127,11 +133,12 @@ test('a dossier of an installation from before stays in Dexie until the user agr
   expect(await dexieElements(page)).toBe(0);
   await cardShows(page, 3);
 
-  // Not asked any more, and the dossier reads from its base after a reload
+  // Not asked any more, no button, and the dossier reads from its base after a reload
   await page.reload();
   await waitForAppLoad(page);
   await page.waitForTimeout(1000);
   await expect(modal).toHaveCount(0);
+  await expect(page.getByTestId('storage-move-button')).toHaveCount(0);
   await openDossier(page);
   expect(await page.locator('.react-flow__node').count()).toBe(3);
   expect((await bases(page)).names).toEqual([`zn-${dossierId}`]);
@@ -287,4 +294,53 @@ test('an encryption stopped halfway (storage full) is said, and finished from th
   await cardShows(page, 2);
   await openDossier(page);
   await expect.poll(() => page.evaluate(async () => (await import('/src/stores/dossierStore.ts')).useDossierStore.getState().elements.length)).toBe(2);
+});
+
+test('before the agreement a new dossier stays in Dexie; one dossier moves from its card, the others stay', async ({ page }) => {
+  await setupCleanEnvironment(page);
+  await page.evaluate(async () => {
+    localStorage.removeItem('zn:storage:moveConsent');
+    const { db } = await import('/src/db/database.ts');
+    const id = crypto.randomUUID();
+    const now = new Date();
+    await db.dossiers.add({ id, name: 'Ancien', description: '', createdAt: now, updatedAt: now } as never);
+    await db.elements.add({
+      id: crypto.randomUUID(), dossierId: id, label: 'Élément', notes: '', tags: [], properties: [], confidence: null,
+      source: '', date: null, dateRange: null, position: { x: 0, y: 0 }, isPositionLocked: false, geo: null, events: [],
+      visual: { color: '#ffffff', borderColor: '#333333', shape: 'rectangle', size: 'medium', icon: null, image: null },
+      assetIds: [], parentGroupId: null, isGroup: false, isAnnotation: false, childIds: [], createdAt: now, updatedAt: now,
+    } as never);
+  });
+  await page.reload();
+  await waitForAppLoad(page);
+  await page.getByTestId('storage-move-later').click();
+
+  // A new dossier: in Dexie, marked on its card
+  await createTestDossier(page, 'Neuf');
+  const newId = new URL(page.url()).pathname.split('/dossier/')[1];
+  await createElementOnCanvas(page, 400, 450);
+  await page.waitForTimeout(1500);
+  expect(await holder(page)).toBeNull();
+  expect(await dexieElements(page)).toBe(2);
+  await page.goto('/');
+  await waitForAppLoad(page);
+  const list = page.locator('[data-testid="view-dossiers-link"]');
+  if (await list.isVisible().catch(() => false)) await list.click();
+  const card = page.getByTestId(`dossier-card-${newId}`);
+  await expect(card.getByTestId('card-old-storage')).toBeVisible();
+
+  // Moved from its card: its base made, the other dossier still in Dexie, the button still there
+  await card.getByTestId('card-menu').click();
+  await page.getByTestId('move-storage-action').click();
+  await expect(page.getByTestId('storage-move')).toContainText('Neuf');
+  await page.getByTestId('storage-move-confirm').click();
+  await expect(page.getByTestId('storage-move-done')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('storage-move-close').click();
+  expect(await holder(page)).toBe(`zn-${newId}`);
+  expect(await dexieElements(page)).toBe(1);
+  await expect(card.getByTestId('card-old-storage')).toHaveCount(0);
+  await expect(page.getByTestId('storage-move-button')).toBeVisible();
+  await card.click();
+  await page.locator('.react-flow__pane').waitFor({ state: 'visible' });
+  expect(await page.locator('.react-flow__node').count()).toBe(1);
 });

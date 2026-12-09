@@ -113,7 +113,10 @@
       "rows_other": "{{count}} files",
       "empty": "Cap full no conté dades.",
       "unreadable": "Llibre il·legible (s'espera XLSX o ODS)."
-    }
+    },
+    "moveAsk": "Aquest arxiu conté un DataLake, que necessita el nou emmagatzematge. Hi voleu traslladar aquest expedient?",
+    "moveYes": "Traslladar i importar",
+    "moveNo": "Sense el DataLake"
   },
   "export": {
     "progress": {
@@ -1012,6 +1015,8 @@
     "massSuggest": "Més de {{limit}} registres: es recomana importar al DataLake.",
     "massRequired": "Més de {{limit}} registres: només importació al DataLake.",
     "massUnavailable": "No disponible: dossier a l'emmagatzematge antic",
+    "oldStorage": "Emmagatzematge anterior",
+    "moveDossier": "Traslladar aquest expedient",
     "massNoEvents": "Esdeveniments no admesos ({{tables}}): desmarqueu-los.",
     "massNotHandled": "Ignorat al DataLake:",
     "massItemAsset": "adjunts ({{fields}})",
@@ -1063,8 +1068,12 @@
     "title": "Nou emmagatzematge dels expedients",
     "intro_one": "Aquesta versió desa cada expedient en la seva pròpia base de dades, xifrada amb la vostra clau quan el xifratge és actiu. {{count}} expedient encara és a l'emmagatzematge anterior.",
     "intro_other": "Aquesta versió desa cada expedient en la seva pròpia base de dades, xifrada amb la vostra clau quan el xifratge és actiu. {{count}} expedients encara són a l'emmagatzematge anterior.",
-    "oneWay": "El trasllat és definitiu. Una versió anterior de ZeroNeurone continuarà obrint aquests expedients, però ja no en mostrarà el nombre d'elements a la pàgina d'inici. «Més tard» no canvia res de les vostres dades.",
+    "introNone": "Aquesta versió desa cada expedient en la seva pròpia base de dades, xifrada amb la vostra clau quan el xifratge és actiu. Els expedients nous aniran a aquest emmagatzematge.",
+    "introOne": "L'expedient «{{name}}» passarà a la seva pròpia base de dades, xifrada amb la vostra clau quan el xifratge és actiu. El DataLake la necessita.",
+    "oneWay": "El trasllat és definitiu. Una versió anterior de ZeroNeurone continuarà obrint el graf d'aquests expedients, però sense les seves consultes desades ni el seu DataLake, i la seva targeta a la pàgina d'inici mostrarà 0 elements. Amb «Més tard», no canvia res: els expedients nous també es queden a l'emmagatzematge anterior, sense DataLake.",
+    "oneWayOne": "El trasllat és definitiu. Una versió anterior de ZeroNeurone continuarà obrint el seu graf, però sense les seves consultes desades ni el seu DataLake. Els altres expedients no canvien.",
     "backupHint": "Feu primer una còpia de seguretat completa (fitxer ZIP): permet recuperar els expedients tal com són avui.",
+    "backupHintOne": "Exporteu-lo primer (fitxer ZIP): l'exportació permet recuperar-lo tal com és avui.",
     "backup": "Fer primer una còpia",
     "saving": "Còpia en curs…",
     "backupDone": "Còpia desada a les vostres baixades.",
@@ -1073,7 +1082,10 @@
     "move": "Traslladar ara",
     "moving": "Trasllat dels expedients: {{done}} de {{total}}",
     "done": "Tots els expedients són al nou emmagatzematge.",
-    "failed": "El trasllat s'ha aturat: {{message}}. Es reprendrà la propera vegada que s'obri la pàgina d'inici."
+    "doneOne": "L'expedient és al nou emmagatzematge.",
+    "failed": "El trasllat s'ha aturat: {{message}}. Es reprendrà la propera vegada que s'obri la pàgina d'inici.",
+    "failedOne": "El trasllat s'ha aturat: {{message}}. L'expedient es queda a l'emmagatzematge anterior.",
+    "open": "Obrir l'expedient"
   },
   "referentials": {
     "title": "DataLakes compartits",

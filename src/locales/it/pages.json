@@ -8,6 +8,7 @@
     "about": "Informazioni",
     "documentation": "Documentazione",
     "storage": "Archiviazione",
+    "storageMove": "Nuova archiviazione",
     "referentials": "DataLake condivisi",
     "encryption": "Crittografia",
     "darkMode": "Modalità scura",
@@ -41,7 +42,9 @@
       "archive": "Archivia",
       "unarchive": "Ripristina",
       "archived": "Archiviato",
-      "closed": "Chiuso"
+      "closed": "Chiuso",
+      "oldStorage": "Archiviazione precedente, senza DataLake",
+      "moveStorage": "Trasferisci nella nuova archiviazione"
     },
     "landing": {
       "subtitle": "Lavagna per analisti e investigatori",

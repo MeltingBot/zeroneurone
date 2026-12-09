@@ -8,6 +8,7 @@
     "about": "Acerca de",
     "documentation": "Documentación",
     "storage": "Almacenamiento",
+    "storageMove": "Nuevo almacenamiento",
     "referentials": "DataLakes compartidos",
     "encryption": "Cifrado",
     "darkMode": "Modo oscuro",
@@ -41,7 +42,9 @@
       "archive": "Archivar",
       "unarchive": "Desarchivar",
       "archived": "Archivado",
-      "closed": "Cerrado"
+      "closed": "Cerrado",
+      "oldStorage": "Almacenamiento anterior, sin DataLake",
+      "moveStorage": "Trasladar al nuevo almacenamiento"
     },
     "landing": {
       "subtitle": "Pizarra para analistas e investigadores",

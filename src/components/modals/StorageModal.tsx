@@ -151,6 +151,8 @@ export function StorageModal({ isOpen, onClose, onDataChanged }: StorageModalPro
               links: result.links,
             }),
             ...result.errors,
+            // A DataLake left out (dossier in the former storage) is said too
+            ...result.warnings,
           ].join('\n')
         );
         await loadStorageInfo();

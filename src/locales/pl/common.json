@@ -122,6 +122,7 @@
       "CONFLICT": "Dane zmieniły się w trakcie operacji. Spróbuj ponownie.",
       "CLOSED": "Sprawa została zamknięta w trakcie operacji. Otwórz ją ponownie.",
       "NO_BASE": "Ta sprawa nie ma jeszcze DataLake.",
+      "NOT_MOVED": "Ta sprawa jest w poprzednim magazynie. Przenieś ją do nowego magazynu z jej karty na stronie głównej.",
       "INTERNAL": "Wewnętrzny błąd pamięci: {{message}}"
     }
   },

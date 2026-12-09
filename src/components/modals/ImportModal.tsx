@@ -35,6 +35,15 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
   const { t, i18n } = useTranslation('modals');
   const navigate = useNavigate();
   const [isProcessing, setIsProcessing] = useState(false);
+  // The archive has a DataLake and the new dossier is in the former storage: answered here
+  const moveAnswer = useRef<((yes: boolean) => void) | null>(null);
+  const [moveAsking, setMoveAsking] = useState(false);
+  const answerMove = useCallback((yes: boolean) => {
+    const answer = moveAnswer.current;
+    moveAnswer.current = null;
+    setMoveAsking(false);
+    answer?.(yes);
+  }, []);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [targetDossierId, setTargetDossierId] = useState<string>('new');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -117,7 +126,11 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
       let result: ImportResult;
 
       if (file.name.endsWith('.zip')) {
-        result = await importService.importFromZip(file, dossierId, undefined, undefined, controller.signal);
+        const askMove = () => new Promise<boolean>((resolve) => {
+          moveAnswer.current = resolve;
+          setMoveAsking(true);
+        });
+        result = await importService.importFromZip(file, dossierId, undefined, undefined, controller.signal, askMove);
       } else if (file.name.endsWith('.osintracker')) {
         const content = await importService.readFileAsText(file);
         result = await importService.importFromOsintracker(content, dossierId);
@@ -408,7 +421,8 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
   const handleCancelImport = useCallback(() => {
     abortRef.current?.abort();
     setIsCancelling(true);
-  }, []);
+    answerMove(false);
+  }, [answerMove]);
 
   const handleClose = useCallback(() => {
     // While importing, only Cancel can close the modal
@@ -486,6 +500,29 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
             className="hidden"
             data-testid="import-file-input"
           />
+
+          {/* An archive with a DataLake, the new dossier in the former storage */}
+          {moveAsking && (
+            <div className="space-y-2" data-testid="import-move-ask">
+              <p className="text-xs text-text-primary">{t('import.moveAsk')}</p>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => answerMove(false)}
+                  data-testid="import-move-no"
+                  className="flex-1 text-xs text-text-secondary border border-border-default rounded py-1.5 hover:bg-bg-tertiary"
+                >
+                  {t('import.moveNo')}
+                </button>
+                <button
+                  onClick={() => answerMove(true)}
+                  data-testid="import-move-yes"
+                  className="flex-1 text-xs font-medium bg-accent text-white rounded py-1.5 hover:bg-accent-hover"
+                >
+                  {t('import.moveYes')}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* FEC options step */}
           {pendingFEC && (

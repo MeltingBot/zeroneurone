@@ -8,6 +8,7 @@
     "about": "About",
     "documentation": "Documentation",
     "storage": "Storage",
+    "storageMove": "New storage",
     "referentials": "Shared DataLakes",
     "encryption": "Encryption",
     "darkMode": "Dark mode",
@@ -41,7 +42,9 @@
       "archive": "Archive",
       "unarchive": "Unarchive",
       "archived": "Archived",
-      "closed": "Closed"
+      "closed": "Closed",
+      "oldStorage": "Former storage, no DataLake",
+      "moveStorage": "Move to the new storage"
     },
     "landing": {
       "subtitle": "Whiteboard for analysts and investigators",

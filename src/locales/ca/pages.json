@@ -8,6 +8,7 @@
     "about": "Quant a",
     "documentation": "Documentació",
     "storage": "Emmagatzematge",
+    "storageMove": "Nou emmagatzematge",
     "referentials": "DataLakes compartits",
     "encryption": "Xifratge",
     "darkMode": "Mode fosc",
@@ -41,7 +42,9 @@
       "archive": "Arxivar",
       "unarchive": "Desarxivar",
       "archived": "Arxivat",
-      "closed": "Tancat"
+      "closed": "Tancat",
+      "oldStorage": "Emmagatzematge anterior, sense DataLake",
+      "moveStorage": "Traslladar al nou emmagatzematge"
     },
     "landing": {
       "subtitle": "Pissarra per a analistes i investigadors",

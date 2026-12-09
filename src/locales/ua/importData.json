@@ -247,6 +247,7 @@
     "massNotMerged": "DataLake не об'єднано",
     "massSkipped": "DataLake уже наявний: {{names}}",
     "massFailed": "DataLake не відновлено: {{message}}",
+    "massNotMoved": "DataLake не імпортовано: справа в попередньому сховищі",
     "dataLakePresent": "Це досьє вже має DataLake",
     "referentialArchive": "Архів спільного DataLake («{{name}}»): імпортуйте його з вікна «Спільні DataLake» на головній сторінці.",
     "referentialsMissing_one": "У цьому браузері немає спільного DataLake: {{names}}. Його копії збережено; імпортуйте його архів з вікна «Спільні DataLake».",

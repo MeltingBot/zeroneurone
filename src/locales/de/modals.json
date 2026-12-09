@@ -113,7 +113,10 @@
       "rows_other": "{{count}} Zeilen",
       "empty": "Kein Blatt enthält Daten.",
       "unreadable": "Arbeitsmappe nicht lesbar (XLSX oder ODS erwartet)."
-    }
+    },
+    "moveAsk": "Dieses Archiv enthält einen DataLake, der den neuen Speicher braucht. Dieses Dossier dorthin umziehen?",
+    "moveYes": "Umziehen und importieren",
+    "moveNo": "Ohne DataLake"
   },
   "export": {
     "progress": {
@@ -1012,6 +1015,8 @@
     "massSuggest": "Mehr als {{limit}} Datensätze: Import in den DataLake empfohlen.",
     "massRequired": "Mehr als {{limit}} Datensätze: nur Import in den DataLake.",
     "massUnavailable": "Nicht verfügbar: Dossier im alten Speicher",
+    "oldStorage": "Bisheriger Speicher",
+    "moveDossier": "Dieses Dossier umziehen",
     "massNoEvents": "Ereignisse nicht unterstützt ({{tables}}): Auswahl aufheben.",
     "massNotHandled": "Im DataLake ignoriert:",
     "massItemAsset": "Anhänge ({{fields}})",
@@ -1063,8 +1068,12 @@
     "title": "Neue Speicherung der Dossiers",
     "intro_one": "Diese Version speichert jedes Dossier in einer eigenen Datenbank, bei aktiver Verschlüsselung mit Ihrem Schlüssel verschlüsselt. {{count}} Dossier liegt noch im bisherigen Speicher.",
     "intro_other": "Diese Version speichert jedes Dossier in einer eigenen Datenbank, bei aktiver Verschlüsselung mit Ihrem Schlüssel verschlüsselt. {{count}} Dossiers liegen noch im bisherigen Speicher.",
-    "oneWay": "Der Umzug ist endgültig. Eine frühere Version von ZeroNeurone öffnet diese Dossiers weiterhin, zeigt aber auf der Startseite ihre Elementanzahl nicht mehr an. „Später“ ändert nichts an Ihren Daten.",
+    "introNone": "Diese Version speichert jedes Dossier in einer eigenen Datenbank, bei aktiver Verschlüsselung mit Ihrem Schlüssel verschlüsselt. Neue Dossiers kommen in diesen Speicher.",
+    "introOne": "Das Dossier „{{name}}“ zieht in eine eigene Datenbank um, bei aktiver Verschlüsselung mit Ihrem Schlüssel verschlüsselt. Der DataLake braucht sie.",
+    "oneWay": "Der Umzug ist endgültig. Eine frühere Version von ZeroNeurone öffnet den Graphen dieser Dossiers weiterhin, aber ohne ihre gespeicherten Abfragen und ihren DataLake, und ihre Karte auf der Startseite zeigt 0 Elemente. Mit „Später“ ändert sich nichts: Auch neue Dossiers bleiben im bisherigen Speicher, ohne DataLake.",
+    "oneWayOne": "Der Umzug ist endgültig. Eine frühere Version von ZeroNeurone öffnet seinen Graphen weiterhin, aber ohne seine gespeicherten Abfragen und seinen DataLake. Die anderen Dossiers bleiben unverändert.",
     "backupHint": "Erstellen Sie zuerst eine vollständige Sicherung (ZIP-Datei): Damit erhalten Sie die Dossiers im heutigen Zustand zurück.",
+    "backupHintOne": "Exportieren Sie es zuerst (ZIP-Datei): Mit dem Export erhalten Sie es so zurück, wie es heute ist.",
     "backup": "Zuerst sichern",
     "saving": "Sicherung läuft…",
     "backupDone": "Sicherung in Ihren Downloads gespeichert.",
@@ -1073,7 +1082,10 @@
     "move": "Jetzt umziehen",
     "moving": "Umzug der Dossiers: {{done}} von {{total}}",
     "done": "Alle Dossiers liegen im neuen Speicher.",
-    "failed": "Der Umzug wurde unterbrochen: {{message}}. Er wird beim nächsten Öffnen der Startseite fortgesetzt."
+    "doneOne": "Das Dossier liegt im neuen Speicher.",
+    "failed": "Der Umzug wurde unterbrochen: {{message}}. Er wird beim nächsten Öffnen der Startseite fortgesetzt.",
+    "failedOne": "Der Umzug wurde abgebrochen: {{message}}. Das Dossier bleibt im bisherigen Speicher.",
+    "open": "Dossier öffnen"
   },
   "referentials": {
     "title": "Geteilte DataLakes",

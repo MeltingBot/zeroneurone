@@ -16,6 +16,25 @@ ZeroNeurone uses two browser storage technologies:
 | **IndexedDB** | Database | Metadata (elements, links, dossiers) |
 | **OPFS** | File system | Attached files (images, PDFs) |
 
+## New dossier storage
+
+Since version 3, each dossier can have its own database (NeuroneDB, in OPFS), encrypted with your key when encryption is on. The DataLake (mass-imported data) exists only in this storage.
+
+### Existing installation
+
+- At the first start, a window offers to move every dossier to the new storage, after a full backup (ZIP file).
+- **Later**: nothing changes. Your dossiers stay in the former storage, and new dossiers go there too. The window does not come back on its own: the **New storage** icon on the home page opens it again.
+- **One dossier only**: its card's menu, **Move to the new storage**. The other dossiers do not change.
+- An icon on its card marks a dossier of the former storage. It has no DataLake: the mass import offers to move it first. A ZIP that holds a DataLake asks the same question when imported; without the move, the graph is imported without the DataLake.
+
+### New installation
+
+With no data at all in the former storage, everything goes straight to the new one, without a question.
+
+### Going back to an earlier version
+
+The move is final: a moved dossier does not go back to the former storage. A version 2 of ZeroNeurone still opens its graph, but without its saved queries or its DataLake, and its card on the home page shows 0 elements. To go back without loss, keep the backup made before the move.
+
 
 ---
 

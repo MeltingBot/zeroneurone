@@ -8,6 +8,7 @@
     "about": "À propos",
     "documentation": "Documentation",
     "storage": "Stockage",
+    "storageMove": "Nouveau stockage",
     "referentials": "DataLakes partagés",
     "encryption": "Chiffrement",
     "darkMode": "Mode sombre",
@@ -41,7 +42,9 @@
       "archive": "Archiver",
       "unarchive": "Désarchiver",
       "archived": "Archivé",
-      "closed": "Clôturé"
+      "closed": "Clôturé",
+      "oldStorage": "Ancien stockage, sans DataLake",
+      "moveStorage": "Passer au nouveau stockage"
     },
     "landing": {
       "subtitle": "Tableau blanc pour analystes et enquêteurs",

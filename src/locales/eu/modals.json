@@ -113,7 +113,10 @@
       "rows_other": "{{count}} errenkada",
       "empty": "Ez dago daturik duen orririk.",
       "unreadable": "Liburu irakurtezina (XLSX edo ODS espero da)."
-    }
+    },
+    "moveAsk": "Artxibo honek DataLake bat du, eta biltegiratze berria behar du. Espediente hau hara lekualdatu?",
+    "moveYes": "Lekualdatu eta inportatu",
+    "moveNo": "DataLakerik gabe"
   },
   "export": {
     "progress": {
@@ -1012,6 +1015,8 @@
     "massSuggest": "{{limit}} erregistro baino gehiago: DataLakera inportatzea gomendatzen da.",
     "massRequired": "{{limit}} erregistro baino gehiago: DataLakera bakarrik inporta daiteke.",
     "massUnavailable": "Ez dago erabilgarri: espedientea biltegiratze zaharrean",
+    "oldStorage": "Biltegiratze zaharra",
+    "moveDossier": "Lekualdatu espediente hau",
     "massNoEvents": "Gertaerak ez dira onartzen ({{tables}}): desmarkatu.",
     "massNotHandled": "DataLakean ez da kontuan hartzen:",
     "massItemAsset": "eranskinak ({{fields}})",
@@ -1063,8 +1068,12 @@
     "title": "Espedienteen biltegiratze berria",
     "intro_one": "Bertsio honek espediente bakoitza bere datu-basean gordetzen du, zure gakoarekin zifratuta zifratzea aktibo dagoenean. {{count}} espediente biltegiratze zaharrean dago oraindik.",
     "intro_other": "Bertsio honek espediente bakoitza bere datu-basean gordetzen du, zure gakoarekin zifratuta zifratzea aktibo dagoenean. {{count}} espediente biltegiratze zaharrean daude oraindik.",
-    "oneWay": "Lekualdatzea behin betikoa da. ZeroNeuroneren aurreko bertsio batek espediente hauek irekiko ditu oraindik, baina ez du haien elementu kopurua erakutsiko hasierako orrian. «Geroago» aukerak ez du zure daturik aldatzen.",
+    "introNone": "Bertsio honek espediente bakoitza bere datu-basean gordetzen du, zure gakoarekin zifratuta zifratzea aktibo dagoenean. Espediente berriak biltegiratze honetara joango dira.",
+    "introOne": "«{{name}}» espedientea bere datu-basera lekualdatuko da, zure gakoarekin zifratuta zifratzea aktibo dagoenean. DataLakeak behar du.",
+    "oneWay": "Lekualdatzea behin betikoa da. ZeroNeuroneren aurreko bertsio batek espediente hauen grafoa irekiko du oraindik, baina gordetako kontsultarik eta DataLakerik gabe, eta hasierako orriko txartelak 0 elementu erakutsiko ditu. «Geroago» aukerarekin ez da ezer aldatzen: espediente berriak ere biltegiratze zaharrean geratzen dira, DataLakerik gabe.",
+    "oneWayOne": "Lekualdatzea behin betikoa da. ZeroNeuroneren aurreko bertsio batek bere grafoa irekiko du oraindik, baina gordetako kontsultarik eta DataLakerik gabe. Beste espedienteak ez dira aldatzen.",
     "backupHint": "Egin lehenik babeskopia osoa (ZIP fitxategia): gaur dauden bezala berreskuratu ahal izango dituzu espedienteak.",
+    "backupHintOne": "Esportatu lehenik (ZIP fitxategia): esportazioari esker gaur dagoen bezala berreskura dezakezu.",
     "backup": "Lehenik babeskopia",
     "saving": "Babeskopia egiten…",
     "backupDone": "Babeskopia zure deskargetan gorde da.",
@@ -1073,7 +1082,10 @@
     "move": "Lekualdatu orain",
     "moving": "Espedienteen lekualdatzea: {{done}} / {{total}}",
     "done": "Espediente guztiak biltegiratze berrian daude.",
-    "failed": "Lekualdatzea gelditu da: {{message}}. Hasierako orria berriro irekitzean jarraituko du."
+    "doneOne": "Espedientea biltegiratze berrian dago.",
+    "failed": "Lekualdatzea gelditu da: {{message}}. Hasierako orria berriro irekitzean jarraituko du.",
+    "failedOne": "Lekualdatzea gelditu da: {{message}}. Espedientea biltegiratze zaharrean geratzen da.",
+    "open": "Ireki espedientea"
   },
   "referentials": {
     "title": "DataLake partekatuak",

@@ -37,7 +37,8 @@ import { refuseWrite } from '../utils/dossierLock';
  * knows nothing of the plugin's own notions. Contract in
  * src/types/plugin-api.d.ts (DataLakeAPI), guide in docs/plugin-development-fr.md.
  *
- * A dossier still in the former storage (Dexie) is never moved by a plugin:
+ * A dossier still in the former storage (Dexie: from before, or any dossier
+ * until the user agrees to the new storage) is never moved by a plugin:
  * `available` says `not-moved`, and a write is refused. Every write and
  * removal tells the DataLake's views (dossierMassChanged), and `onChange`.
  */

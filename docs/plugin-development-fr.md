@@ -874,8 +874,9 @@ if ((api.features?.datalake ?? 0) >= 1 && dl) {
 - **Annulation** : `signal` est lu entre deux lots, et l'écriture rejette avec une `AbortError`. Dans un DataLake
   vide, l'écriture est un chargement en masse : annulée, elle ne laisse rien. Sinon, les lots déjà écrits
   restent.
-- **Refus** : un dossier `not-moved` (encore dans l'ancien stockage) est refusé. ZN propose le déplacement,
-  un plugin ne le force jamais. Un dossier clos est refusé aussi.
+- **Refus** : un dossier `not-moved` (encore dans l'ancien stockage : celui d'une installation antérieure, et
+  tout dossier, même neuf, tant que l'utilisateur n'a pas accepté le nouveau stockage) est refusé. ZN propose le
+  déplacement, un plugin ne le force jamais. Un dossier clos est refusé aussi.
 
 ### Ré-analyse et suppression
 

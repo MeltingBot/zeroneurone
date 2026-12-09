@@ -8,6 +8,7 @@
     "about": "Sobre",
     "documentation": "Documentação",
     "storage": "Armazenamento",
+    "storageMove": "Novo armazenamento",
     "referentials": "DataLakes partilhados",
     "encryption": "Criptografia",
     "darkMode": "Modo escuro",
@@ -41,7 +42,9 @@
       "archive": "Arquivar",
       "unarchive": "Desarquivar",
       "archived": "Arquivado",
-      "closed": "Encerrado"
+      "closed": "Encerrado",
+      "oldStorage": "Armazenamento anterior, sem DataLake",
+      "moveStorage": "Transferir para o novo armazenamento"
     },
     "landing": {
       "subtitle": "Quadro branco para analistas e investigadores",

@@ -8,6 +8,7 @@
     "about": "Про застосунок",
     "documentation": "Документація",
     "storage": "Сховище",
+    "storageMove": "Нове сховище",
     "referentials": "Спільні DataLake",
     "encryption": "Шифрування",
     "darkMode": "Темний режим",
@@ -41,7 +42,9 @@
       "archive": "Архівувати",
       "unarchive": "Розархівувати",
       "archived": "Архівований",
-      "closed": "Закрита"
+      "closed": "Закрита",
+      "oldStorage": "Попереднє сховище, без DataLake",
+      "moveStorage": "Перенести до нового сховища"
     },
     "landing": {
       "subtitle": "Дошка для аналітиків та слідчих",

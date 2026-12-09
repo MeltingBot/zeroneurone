@@ -113,7 +113,10 @@
       "rows_other": "{{count}} filas",
       "empty": "Ninguna hoja contiene datos.",
       "unreadable": "Libro ilegible (se espera XLSX u ODS)."
-    }
+    },
+    "moveAsk": "Este archivo contiene un DataLake, que necesita el nuevo almacenamiento. ¿Trasladar este expediente?",
+    "moveYes": "Trasladar e importar",
+    "moveNo": "Sin el DataLake"
   },
   "export": {
     "progress": {
@@ -1012,6 +1015,8 @@
     "massSuggest": "Más de {{limit}} registros: se recomienda importar al DataLake.",
     "massRequired": "Más de {{limit}} registros: solo importación al DataLake.",
     "massUnavailable": "No disponible: dossier en el almacenamiento antiguo",
+    "oldStorage": "Almacenamiento anterior",
+    "moveDossier": "Trasladar este expediente",
     "massNoEvents": "Eventos no admitidos ({{tables}}): desmárquelos.",
     "massNotHandled": "Ignorado en el DataLake:",
     "massItemAsset": "adjuntos ({{fields}})",
@@ -1063,8 +1068,12 @@
     "title": "Nuevo almacenamiento de los expedientes",
     "intro_one": "Esta versión guarda cada expediente en su propia base de datos, cifrada con su clave cuando el cifrado está activo. {{count}} expediente sigue en el almacenamiento anterior.",
     "intro_other": "Esta versión guarda cada expediente en su propia base de datos, cifrada con su clave cuando el cifrado está activo. {{count}} expedientes siguen en el almacenamiento anterior.",
-    "oneWay": "El traslado es definitivo. Una versión anterior de ZeroNeurone seguirá abriendo estos expedientes, pero ya no mostrará su número de elementos en la página de inicio. «Más tarde» no cambia nada en sus datos.",
+    "introNone": "Esta versión guarda cada expediente en su propia base de datos, cifrada con su clave cuando el cifrado está activo. Los nuevos expedientes irán a este almacenamiento.",
+    "introOne": "El expediente «{{name}}» pasará a su propia base de datos, cifrada con su clave cuando el cifrado está activo. El DataLake la necesita.",
+    "oneWay": "El traslado es definitivo. Una versión anterior de ZeroNeurone seguirá abriendo el grafo de estos expedientes, pero sin sus consultas guardadas ni su DataLake, y su tarjeta en la página de inicio mostrará 0 elementos. Con «Más tarde», nada cambia: los nuevos expedientes también se quedan en el almacenamiento anterior, sin DataLake.",
+    "oneWayOne": "El traslado es definitivo. Una versión anterior de ZeroNeurone seguirá abriendo su grafo, pero sin sus consultas guardadas ni su DataLake. Los demás expedientes no cambian.",
     "backupHint": "Haga primero una copia de seguridad completa (archivo ZIP): permite recuperar los expedientes tal como están hoy.",
+    "backupHintOne": "Expórtelo primero (archivo ZIP): la exportación permite recuperarlo tal como está hoy.",
     "backup": "Hacer primero una copia",
     "saving": "Copia en curso…",
     "backupDone": "Copia guardada en sus descargas.",
@@ -1073,7 +1082,10 @@
     "move": "Trasladar ahora",
     "moving": "Traslado de los expedientes: {{done}} de {{total}}",
     "done": "Todos los expedientes están en el nuevo almacenamiento.",
-    "failed": "El traslado se ha detenido: {{message}}. Se reanudará la próxima vez que se abra la página de inicio."
+    "doneOne": "El expediente está en el nuevo almacenamiento.",
+    "failed": "El traslado se ha detenido: {{message}}. Se reanudará la próxima vez que se abra la página de inicio.",
+    "failedOne": "El traslado se ha detenido: {{message}}. El expediente sigue en el almacenamiento anterior.",
+    "open": "Abrir el expediente"
   },
   "referentials": {
     "title": "DataLakes compartidos",

@@ -8,6 +8,7 @@
     "about": "Honi buruz",
     "documentation": "Dokumentazioa",
     "storage": "Biltegiratzea",
+    "storageMove": "Biltegiratze berria",
     "referentials": "DataLake partekatuak",
     "encryption": "Enkriptazioa",
     "darkMode": "Modu iluna",
@@ -41,7 +42,9 @@
       "archive": "Artxibatu",
       "unarchive": "Desartxibatu",
       "archived": "Artxibatuta",
-      "closed": "Itxita"
+      "closed": "Itxita",
+      "oldStorage": "Biltegiratze zaharra, DataLakerik gabe",
+      "moveStorage": "Lekualdatu biltegiratze berrira"
     },
     "landing": {
       "subtitle": "Arbela analista eta ikertzaileentzat",

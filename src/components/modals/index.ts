@@ -10,7 +10,7 @@ export { TagSetManagerModal } from './TagSetManagerModal';
 export { TagSetEditorModal } from './TagSetEditorModal';
 export { AboutModal } from './AboutModal';
 export { StorageModal } from './StorageModal';
-export { StorageMoveModal } from './StorageMoveModal';
+export { StorageMoveModal, StorageMoveButton } from './StorageMoveModal';
 export { LocalStorageDisclaimerModal, hasAcknowledgedLocalStorage } from './LocalStorageDisclaimerModal';
 export { MetadataImportModal } from './MetadataImportModal';
 export { ImportIntoCurrentModal } from './ImportIntoCurrentModal';

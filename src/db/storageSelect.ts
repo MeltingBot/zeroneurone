@@ -15,13 +15,16 @@ import { referentialOfLake } from '../utils/dataLakeTarget';
 import { storageErrorText } from '../utils/storageErrorText';
 
 /**
- * The data of each dossier lives in its own NeuroneDB base. A dossier of an
- * installation from before (its rows in the Dexie tables) stays served by
- * Dexie until the user agrees to the move (StorageMoveModal, moveDossiers);
- * then each one is copied into a new base, recorded in `storageBases`, and its
- * Dexie rows removed. One way: nothing goes back to Dexie. Each step is copy,
- * then marker, then cleanup, so an interruption starts over without loss. A
- * new dossier goes to NeuroneDB at once.
+ * The data of each dossier lives in its own NeuroneDB base, once the user
+ * agreed. Until then (an installation from before: rows in the Dexie tables),
+ * every dossier without a base is served by Dexie, a new one too, as an earlier
+ * ZN reads it (StorageMoveModal asks). The user moves them all (moveDossiers,
+ * which records the agreement) or one at a time (moveDossier, which does not):
+ * each one is copied into a new base, recorded in `storageBases`, and its Dexie
+ * rows removed. One way: nothing goes back to Dexie. Each step is copy, then
+ * marker, then cleanup, so an interruption starts over without loss. An
+ * installation with nothing in Dexie has nothing to keep readable: agreed at
+ * once (agreed), its dossiers go to NeuroneDB.
  *
  * Turning encryption on or off copies every base under the new key
  * (reencryptStorage, called by the encryption migration). A base that cannot
@@ -248,13 +251,50 @@ async function dropOldSingleBase(): Promise<void> {
 
 /** Recorded when the user agrees to move the dossiers of an installation from before. */
 const MOVE_CONSENT = 'zn:storage:moveConsent';
+/** Recorded when the user answers "Later": not asked again on its own (a button on the home page asks). */
+const MOVE_LATER = 'zn:storage:moveLater';
 
-function moveAgreed(): boolean {
+function flag(key: string): boolean {
   try {
-    return localStorage.getItem(MOVE_CONSENT) !== null;
+    return localStorage.getItem(key) !== null;
   } catch {
     return false;
   }
+}
+
+function setFlag(key: string, on: boolean): void {
+  try {
+    if (on) localStorage.setItem(key, new Date().toISOString());
+    else localStorage.removeItem(key);
+  } catch {
+    // No localStorage: asked again at the next opening
+  }
+}
+
+/** Is there anything at all in the Dexie tables (an installation from before)? */
+async function anythingInDexie(): Promise<boolean> {
+  for (const name of TABLE_NAMES) if ((await dexieTable(name).count()) > 0) return true;
+  return false;
+}
+
+/** Checked once per page, and again after a dossier moved: an installation with nothing in Dexie is agreed. */
+let freshChecked: Promise<void> | null = null;
+
+/**
+ * Has the user agreed to the new storage? An installation with no row in the
+ * Dexie tables (new, from before but empty, or every dossier moved one by one
+ * after "Later") has nothing an earlier ZN would lose: agreed, without asking.
+ */
+async function agreed(): Promise<boolean> {
+  freshChecked ??= (async () => {
+    if (flag(MOVE_CONSENT)) return;
+    if (!(await anythingInDexie())) {
+      setFlag(MOVE_CONSENT, true);
+      setFlag(MOVE_LATER, false);
+    }
+  })().catch((err) => console.warn('[ZN] Storage state not checked', err));
+  await freshChecked;
+  return flag(MOVE_CONSENT);
 }
 
 /** Does this dossier still have rows in the Dexie tables (an installation from before)? */
@@ -263,21 +303,31 @@ async function inDexie(dossierId: DossierId): Promise<boolean> {
   return false;
 }
 
+/**
+ * Is this dossier served by Dexie? Without its base: always before the user
+ * agreed (a new dossier too); after, while it still has rows there (its move
+ * failed, or not done yet).
+ */
+async function servedByDexie(dossierId: DossierId): Promise<boolean> {
+  if ((await markers.get(dossierId)) !== null) return false;
+  return !(await agreed()) || (await inDexie(dossierId));
+}
+
 /** Where each dossier is served from, decided once per dossier until the next move. */
 const routes = new Map<DossierId, Promise<StorageAdapter>>();
 
 /**
  * A store that sends each dossier to its engine: its NeuroneDB base once it
- * has one; until then, a dossier from before stays in the Dexie tables, served
- * as before, even once the user agreed to the move (moveDossiers moves it): one
- * whose move failed stays readable. A dossier with nothing in Dexie (a new one)
- * goes to NeuroneDB.
+ * has one; until then, Dexie (servedByDexie): every dossier before the user
+ * agreed, a new one too; after, a dossier from before until moveDossiers moves
+ * it (one whose move failed stays readable). A dossier with nothing in Dexie (a
+ * new one) then goes to NeuroneDB.
  */
 function routed(target: NeuroneDBPool, dexie: StorageAdapter): StorageAdapter {
   const route = (dossierId: DossierId): Promise<StorageAdapter> => {
     let found = routes.get(dossierId);
     if (found === undefined) {
-      found = (async () => ((await markers.get(dossierId)) !== null || !(await inDexie(dossierId)) ? target : dexie))();
+      found = (async () => ((await servedByDexie(dossierId)) ? dexie : target))();
       routes.set(dossierId, found);
     }
     return found;
@@ -342,9 +392,52 @@ export async function dossiersToMove(): Promise<DossierId[]> {
   return out;
 }
 
-/** True once the user agreed (a move interrupted then resumes without asking again). */
-export function moveAlreadyAgreed(): boolean {
-  return moveAgreed();
+/**
+ * The dossiers served by Dexie: before the user agreed, every one without a
+ * base (a new one too); after, those dossiersToMove lists.
+ */
+export async function dossiersInOldStorage(): Promise<DossierId[]> {
+  if (await agreed()) return dossiersToMove();
+  const moved = new Set((await markers.all()).map((m) => m.dossierId));
+  return ((await db.dossiers.toCollection().primaryKeys()) as DossierId[]).filter((id) => !moved.has(id));
+}
+
+/**
+ * Where the user stands: `agreed`, the new storage for every dossier (a move
+ * interrupted then resumes without asking again); `later`, not now, not asked
+ * again on its own; `ask`, never answered.
+ */
+export async function storageMoveState(): Promise<'agreed' | 'later' | 'ask'> {
+  if (await agreed()) return 'agreed';
+  return flag(MOVE_LATER) ? 'later' : 'ask';
+}
+
+/** The user answered "Later": kept until the user agrees. */
+export function moveLater(): void {
+  setFlag(MOVE_LATER, true);
+}
+
+/**
+ * One dossier moves to its own base, without the user's agreement for the
+ * others (they stay in Dexie, new ones too). The dossier must be closed: the
+ * rows written to Dexie during the copy would be lost. One way.
+ */
+export async function moveDossier(dossierId: DossierId): Promise<void> {
+  if ((await markers.get(dossierId)) !== null) return;
+  await storage().using(dossierId, async () => {}); // the store started (the dossier itself still in Dexie)
+  const target = pool;
+  if (target === null) throw new Error('NeuroneDB storage not started');
+  routes.delete(dossierId);
+  try {
+    // Its first use in its base moves it (pool: adopt, marker, Dexie rows removed)
+    await target.using(dossierId, async () => {
+      await target.dossier(dossierId).elements.count();
+    });
+  } finally {
+    routes.delete(dossierId);
+    // The last one moved: nothing left in Dexie, agreed from now on (agreed)
+    freshChecked = null;
+  }
 }
 
 /**
@@ -355,7 +448,8 @@ export function moveAlreadyAgreed(): boolean {
  * the end, each named, and tried again at the next move.
  */
 export async function moveDossiers(onProgress: (done: number, total: number) => void = () => {}): Promise<void> {
-  localStorage.setItem(MOVE_CONSENT, new Date().toISOString());
+  setFlag(MOVE_CONSENT, true);
+  setFlag(MOVE_LATER, false);
   routes.clear();
   const list = await dossiersToMove();
   onProgress(0, list.length);
@@ -395,12 +489,29 @@ async function startNeuroneDB(): Promise<StorageAdapter> {
   return routed(pool, createDexieStorage());
 }
 
+/** A dossier that is served by Dexie before the user agreed: it has no base, and none is made unasked. */
+export class DossierNotMovedError extends Error {
+  readonly code = 'NOT_MOVED';
+  readonly dossierId: DossierId;
+  constructor(dossierId: DossierId) {
+    super(`Dossier ${dossierId} is in the former storage`);
+    this.dossierId = dossierId;
+  }
+}
+
+/** Does this dossier need moving (moveDossier) before its base can be used (withDossierBase)? */
+export async function needsMove(dossierId: DossierId): Promise<boolean> {
+  return (await markers.get(dossierId)) === null && !(await agreed());
+}
+
 /**
  * Runs `fn` with a dossier's NeuroneDB base itself, for what the
- * StorageAdapter does not carry (imported mass data, importedData.ts). A
- * dossier still in Dexie moves to its base here (the pool adopts its rows).
+ * StorageAdapter does not carry (imported mass data, importedData.ts). Once
+ * the user agreed, a dossier still in Dexie moves to its base here (the pool
+ * adopts its rows); before, DossierNotMovedError (needsMove, moveDossier).
  */
 export async function withDossierBase<T>(dossierId: DossierId, fn: (base: BaseHandle) => Promise<T>): Promise<T> {
+  if (await needsMove(dossierId)) throw new DossierNotMovedError(dossierId);
   await storage().using(dossierId, async () => {}); // the store started
   if (pool === null) throw new Error('NeuroneDB storage not started');
   return pool.withBase(dossierId, fn);
@@ -421,14 +532,14 @@ export async function withExistingDossierBase<T>(dossierId: DossierId, fn: (base
 /**
  * Where a dossier's data stands, without creating or moving anything:
  * `base`, it has its NeuroneDB base; `new`, none yet, and one is made at its
- * first use (a new dossier); `not-moved`, still in the Dexie tables until
- * moveDossiers moves it (the user not agreed yet, or its move failed); `none`,
+ * first use (a new dossier, once the user agreed); `not-moved`, served by
+ * Dexie (servedByDexie: the user not agreed yet, or its move failed); `none`,
  * no such dossier.
  */
 export async function dossierBaseState(dossierId: DossierId): Promise<'base' | 'new' | 'not-moved' | 'none'> {
   if ((await db.dossiers.get(dossierId)) === undefined) return 'none';
   if ((await markers.get(dossierId)) !== null) return 'base';
-  return (await inDexie(dossierId)) ? 'not-moved' : 'new';
+  return (await servedByDexie(dossierId)) ? 'not-moved' : 'new';
 }
 
 /**

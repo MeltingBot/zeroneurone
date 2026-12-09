@@ -247,6 +247,7 @@
     "massNotMerged": "DataLake nie scalony",
     "massSkipped": "DataLake już obecny: {{names}}",
     "massFailed": "DataLake nie przywrócony: {{message}}",
+    "massNotMoved": "DataLake nie został zaimportowany: sprawa jest w poprzednim magazynie",
     "dataLakePresent": "To dossier ma już DataLake",
     "referentialArchive": "Archiwum współdzielonego DataLake'a („{{name}}”): zaimportuj je z okna Współdzielone DataLake'i na stronie głównej.",
     "referentialsMissing_one": "Brak współdzielonego DataLake'a w tej przeglądarce: {{names}}. Jego kopie są zachowane; zaimportuj jego archiwum z okna Współdzielone DataLake'i.",

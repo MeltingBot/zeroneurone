@@ -245,6 +245,7 @@
     "massNotMerged": "DataLake non fusionné",
     "massSkipped": "DataLake déjà présent : {{names}}",
     "massFailed": "DataLake non restauré : {{message}}",
+    "massNotMoved": "DataLake non importé : le dossier est dans l'ancien stockage",
     "dataLakePresent": "Ce dossier a déjà un DataLake",
     "referentialArchive": "Archive d'un DataLake partagé (« {{name}} ») : l'importer depuis la fenêtre DataLakes partagés de l'accueil.",
     "referentialsMissing_one": "DataLake partagé absent de ce navigateur : {{names}}. Ses copies sont gardées ; importer son archive depuis la fenêtre DataLakes partagés.",

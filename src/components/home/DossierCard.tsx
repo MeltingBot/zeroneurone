@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { MoreHorizontal, Trash2, Edit2, Upload, Star, Tag, Archive, Database } from 'lucide-react';
+import { MoreHorizontal, Trash2, Edit2, Upload, Star, Tag, Archive, Database, HardDrive, HardDriveUpload } from 'lucide-react';
 import { IconButton, DropdownMenu, DropdownItem } from '../common';
 import { formatRelativeTime } from '../../utils';
 import type { Dossier } from '../../types';
@@ -17,6 +17,9 @@ interface DossierCardProps {
   onToggleFavorite: (id: string) => void;
   onEditTags: (id: string) => void;
   onToggleArchive: (id: string) => void;
+  /** Still in the former storage (no DataLake): marked, and its move offered */
+  inOldStorage?: boolean;
+  onMoveStorage?: (id: string) => void;
 }
 
 export function DossierCard({
@@ -26,6 +29,8 @@ export function DossierCard({
   onToggleFavorite,
   onEditTags,
   onToggleArchive,
+  inOldStorage = false,
+  onMoveStorage,
 }: DossierCardProps) {
   const { t, i18n } = useTranslation('pages');
   const navigate = useNavigate();
@@ -115,6 +120,11 @@ export function DossierCard({
                   {t('home.card.archived')}
                 </span>
               )}
+              {inOldStorage && (
+                <span className="shrink-0 text-text-tertiary" title={t('home.card.oldStorage')} data-testid="card-old-storage">
+                  <HardDrive size={11} aria-label={t('home.card.oldStorage')} />
+                </span>
+              )}
             </div>
             <p className="text-xs text-text-tertiary mt-1">
               {t('home.card.modified', { time: formatRelativeTime(dossier.updatedAt, i18n.language) })}
@@ -157,6 +167,14 @@ export function DossierCard({
                   {t('home.card.exportZip')}
                 </span>
               </DropdownItem>
+              {inOldStorage && onMoveStorage && (
+                <DropdownItem onClick={() => onMoveStorage(dossier.id)} data-testid="move-storage-action">
+                  <span className="flex items-center gap-2">
+                    <HardDriveUpload size={14} />
+                    {t('home.card.moveStorage')}
+                  </span>
+                </DropdownItem>
+              )}
               <DropdownItem onClick={() => onToggleArchive(dossier.id)} data-testid="archive-action">
                 <span className="flex items-center gap-2">
                   <Archive size={14} />

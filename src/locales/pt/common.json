@@ -122,6 +122,7 @@
       "CONFLICT": "Os dados mudaram durante a operação. Tente novamente.",
       "CLOSED": "O dossiê foi fechado durante a operação. Abra-o novamente.",
       "NO_BASE": "Este dossiê ainda não tem DataLake.",
+      "NOT_MOVED": "Este dossiê está no armazenamento anterior. Transfira-o para o novo armazenamento a partir do seu cartão na página inicial.",
       "INTERNAL": "Erro interno do armazenamento: {{message}}"
     }
   },

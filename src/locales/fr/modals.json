@@ -113,7 +113,10 @@
       "rows_other": "{{count}} lignes",
       "empty": "Aucune feuille ne contient de données.",
       "unreadable": "Classeur illisible (XLSX ou ODS attendu)."
-    }
+    },
+    "moveAsk": "Cette archive contient un DataLake, qui demande le nouveau stockage. Y passer ce dossier ?",
+    "moveYes": "Passer et importer",
+    "moveNo": "Sans le DataLake"
   },
   "export": {
     "progress": {
@@ -1012,6 +1015,8 @@
     "massSuggest": "Plus de {{limit}} enregistrements : import dans le DataLake conseillé.",
     "massRequired": "Plus de {{limit}} enregistrements : import dans le DataLake uniquement.",
     "massUnavailable": "Indisponible : dossier dans l'ancien stockage",
+    "oldStorage": "Ancien stockage",
+    "moveDossier": "Passer ce dossier",
     "massNoEvents": "Événements non pris en charge ({{tables}}) : décochez-les.",
     "massNotHandled": "Ignoré dans le DataLake :",
     "massItemAsset": "pièces jointes ({{fields}})",
@@ -1063,8 +1068,12 @@
     "title": "Nouveau stockage des dossiers",
     "intro_one": "Cette version range chaque dossier dans sa propre base, chiffrée avec votre clé quand le chiffrement est actif. {{count}} dossier est encore dans l'ancien stockage.",
     "intro_other": "Cette version range chaque dossier dans sa propre base, chiffrée avec votre clé quand le chiffrement est actif. {{count}} dossiers sont encore dans l'ancien stockage.",
-    "oneWay": "Le passage est définitif. Une version antérieure de ZeroNeurone ouvrira encore ces dossiers, mais n'affichera plus leur nombre d'éléments sur l'accueil. « Plus tard » ne change rien à vos données.",
+    "introNone": "Cette version range chaque dossier dans sa propre base, chiffrée avec votre clé quand le chiffrement est actif. Les nouveaux dossiers iront dans ce stockage.",
+    "introOne": "Le dossier « {{name}} » passera dans sa propre base, chiffrée avec votre clé quand le chiffrement est actif. Le DataLake en a besoin.",
+    "oneWay": "Le passage est définitif. Une version antérieure de ZeroNeurone ouvrira encore le graphe de ces dossiers, mais sans leurs requêtes enregistrées ni leur DataLake, et leur carte sur l'accueil affichera 0 élément. Avec « Plus tard », rien ne change : les nouveaux dossiers restent aussi dans l'ancien stockage, sans DataLake.",
+    "oneWayOne": "Le passage est définitif. Une version antérieure de ZeroNeurone ouvrira encore son graphe, mais sans ses requêtes enregistrées ni son DataLake. Les autres dossiers ne changent pas.",
     "backupHint": "Faites d'abord une sauvegarde complète (fichier ZIP) : elle permet de retrouver les dossiers tels qu'ils sont aujourd'hui.",
+    "backupHintOne": "Exportez-le d'abord (fichier ZIP) : l'export permet de le retrouver tel qu'il est aujourd'hui.",
     "backup": "Faire une sauvegarde d'abord",
     "saving": "Sauvegarde en cours…",
     "backupDone": "Sauvegarde enregistrée dans vos téléchargements.",
@@ -1073,7 +1082,10 @@
     "move": "Passer maintenant",
     "moving": "Passage des dossiers : {{done}} sur {{total}}",
     "done": "Tous les dossiers sont dans le nouveau stockage.",
-    "failed": "Le passage s'est arrêté : {{message}}. Il reprendra à la prochaine ouverture de l'accueil."
+    "doneOne": "Le dossier est dans le nouveau stockage.",
+    "failed": "Le passage s'est arrêté : {{message}}. Il reprendra à la prochaine ouverture de l'accueil.",
+    "failedOne": "Le passage s'est arrêté : {{message}}. Le dossier reste dans l'ancien stockage.",
+    "open": "Ouvrir le dossier"
   },
   "referentials": {
     "title": "DataLakes partagés",

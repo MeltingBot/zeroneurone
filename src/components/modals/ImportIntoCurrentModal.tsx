@@ -21,6 +21,8 @@ import { splitCSVRecords, isNativeCSV, isNativeCSVHeader } from '../../utils/csv
 import { isMassGeoJSON } from '../../services/geoJSONRecords';
 import { isParquetName } from '../../services/parquetTable';
 import { DOSSIER_LAKE } from '../../utils/dataLakeTarget';
+import { useMoveOpenDossier } from '../../hooks/useMoveOpenDossier';
+import { needsMove } from '../../db/storageSelect';
 
 /** Bytes read from the start of a CSV to decide on its header line. */
 const HEADER_BYTES = 64 * 1024;
@@ -126,6 +128,9 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
   const { t, i18n } = useTranslation('modals');
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A DataLake refused because the dossier is in the former storage: its move offered with the error
+  const [moveOffered, setMoveOffered] = useState(false);
+  const moveOpen = useMoveOpenDossier();
   // The file being processed: Cancel drops its reading (nothing is written
   // before placement), or stops the DataLake being loaded, which leaves none
   const runRef = useRef<AbortController | null>(null);
@@ -160,6 +165,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
 
     setIsProcessing(true);
     setError(null);
+    setMoveOffered(false);
     const run = new AbortController();
     runRef.current = run;
     const stopped = () => run.signal.aborted;
@@ -228,6 +234,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
           }
           if (!res.success) {
             setError(res.errors.join(' ; '));
+            setMoveOffered(await needsMove(dossierId).catch(() => false));
             return;
           }
           useTabStore.getState().setDataLake(DOSSIER_LAKE);
@@ -711,6 +718,16 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
                 <AlertCircle size={16} className="text-error" />
                 <span className="text-sm text-error">{error}</span>
               </div>
+              {moveOffered && moveOpen.available && (
+                <button
+                  type="button"
+                  onClick={() => moveOpen.move(onClose)}
+                  data-testid="import-current-move-storage"
+                  className="mt-2 text-xs text-accent hover:underline"
+                >
+                  {t('importJsonMapping.moveDossier')}
+                </button>
+              )}
             </div>
           )}
         </div>

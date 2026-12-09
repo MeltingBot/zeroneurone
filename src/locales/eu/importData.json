@@ -245,6 +245,7 @@
     "massNotMerged": "DataLakea ez da batu",
     "massSkipped": "DataLakea badago jada: {{names}}",
     "massFailed": "DataLakea ez da leheneratu: {{message}}",
+    "massNotMoved": "DataLakea ez da inportatu: espedientea biltegiratze zaharrean dago",
     "dataLakePresent": "Dosier honek badu DataLake bat",
     "referentialArchive": "DataLake partekatu baten artxiboa («{{name}}»): inportatu hasierako orriko DataLake partekatuak leihotik.",
     "referentialsMissing_one": "DataLake partekatua falta da nabigatzaile honetan: {{names}}. Bere kopiak gordetzen dira; inportatu bere artxiboa DataLake partekatuak leihotik.",

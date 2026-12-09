@@ -8,6 +8,7 @@
     "about": "Over",
     "documentation": "Documentatie",
     "storage": "Opslag",
+    "storageMove": "Nieuwe opslag",
     "referentials": "Gedeelde DataLakes",
     "encryption": "Versleuteling",
     "darkMode": "Donkere modus",
@@ -41,7 +42,9 @@
       "archive": "Archiveren",
       "unarchive": "Dearchiveren",
       "archived": "Gearchiveerd",
-      "closed": "Afgesloten"
+      "closed": "Afgesloten",
+      "oldStorage": "Vorige opslag, zonder DataLake",
+      "moveStorage": "Naar de nieuwe opslag verhuizen"
     },
     "landing": {
       "subtitle": "Whiteboard voor analisten en dossierers",

@@ -113,7 +113,10 @@
       "rows_other": "{{count}} rijen",
       "empty": "Geen enkel blad bevat gegevens.",
       "unreadable": "Werkmap onleesbaar (XLSX of ODS verwacht)."
-    }
+    },
+    "moveAsk": "Dit archief bevat een DataLake, die de nieuwe opslag nodig heeft. Dit dossier daarheen verhuizen?",
+    "moveYes": "Verhuizen en importeren",
+    "moveNo": "Zonder de DataLake"
   },
   "export": {
     "progress": {
@@ -1012,6 +1015,8 @@
     "massSuggest": "Meer dan {{limit}} records: import in het DataLake aanbevolen.",
     "massRequired": "Meer dan {{limit}} records: alleen import in het DataLake.",
     "massUnavailable": "Niet beschikbaar: dossier in de oude opslag",
+    "oldStorage": "Vorige opslag",
+    "moveDossier": "Dit dossier verhuizen",
     "massNoEvents": "Gebeurtenissen niet ondersteund ({{tables}}): vink ze uit.",
     "massNotHandled": "Genegeerd in het DataLake:",
     "massItemAsset": "bijlagen ({{fields}})",
@@ -1063,8 +1068,12 @@
     "title": "Nieuwe opslag van de dossiers",
     "intro_one": "Deze versie bewaart elk dossier in een eigen database, versleuteld met uw sleutel wanneer versleuteling aan staat. {{count}} dossier staat nog in de vorige opslag.",
     "intro_other": "Deze versie bewaart elk dossier in een eigen database, versleuteld met uw sleutel wanneer versleuteling aan staat. {{count}} dossiers staan nog in de vorige opslag.",
-    "oneWay": "De verhuizing is definitief. Een eerdere versie van ZeroNeurone opent deze dossiers nog, maar toont hun aantal elementen niet meer op de startpagina. „Later” verandert niets aan uw gegevens.",
+    "introNone": "Deze versie bewaart elk dossier in een eigen database, versleuteld met uw sleutel wanneer versleuteling aan staat. Nieuwe dossiers gaan naar deze opslag.",
+    "introOne": "Het dossier „{{name}}” verhuist naar een eigen database, versleuteld met uw sleutel wanneer versleuteling aan staat. De DataLake heeft die nodig.",
+    "oneWay": "De verhuizing is definitief. Een eerdere versie van ZeroNeurone opent de graaf van deze dossiers nog, maar zonder hun opgeslagen query's en hun DataLake, en hun kaart op de startpagina toont 0 elementen. Met „Later” verandert er niets: ook nieuwe dossiers blijven in de vorige opslag, zonder DataLake.",
+    "oneWayOne": "De verhuizing is definitief. Een eerdere versie van ZeroNeurone opent de graaf nog, maar zonder de opgeslagen query's en de DataLake. De andere dossiers veranderen niet.",
     "backupHint": "Maak eerst een volledige back-up (ZIP-bestand): daarmee krijgt u de dossiers terug zoals ze vandaag zijn.",
+    "backupHintOne": "Exporteer het eerst (ZIP-bestand): met de export krijgt u het terug zoals het vandaag is.",
     "backup": "Eerst een back-up",
     "saving": "Back-up bezig…",
     "backupDone": "Back-up opgeslagen in uw downloads.",
@@ -1073,7 +1082,10 @@
     "move": "Nu verhuizen",
     "moving": "Verhuizing van de dossiers: {{done}} van {{total}}",
     "done": "Alle dossiers staan in de nieuwe opslag.",
-    "failed": "De verhuizing is gestopt: {{message}}. Ze wordt hervat wanneer de startpagina opnieuw opent."
+    "doneOne": "Het dossier staat in de nieuwe opslag.",
+    "failed": "De verhuizing is gestopt: {{message}}. Ze wordt hervat wanneer de startpagina opnieuw opent.",
+    "failedOne": "De verhuizing is gestopt: {{message}}. Het dossier blijft in de vorige opslag.",
+    "open": "Dossier openen"
   },
   "referentials": {
     "title": "Gedeelde DataLakes",

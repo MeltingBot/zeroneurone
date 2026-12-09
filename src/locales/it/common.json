@@ -122,6 +122,7 @@
       "CONFLICT": "I dati sono cambiati durante l'operazione. Riprovare.",
       "CLOSED": "Il fascicolo è stato chiuso durante l'operazione. Riaprirlo.",
       "NO_BASE": "Questo fascicolo non ha ancora un DataLake.",
+      "NOT_MOVED": "Questo fascicolo è nell'archiviazione precedente. Trasferiscilo nella nuova archiviazione dalla sua scheda nella pagina iniziale.",
       "INTERNAL": "Errore interno dell'archiviazione: {{message}}"
     }
   },

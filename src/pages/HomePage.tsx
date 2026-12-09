@@ -13,6 +13,7 @@ import {
   AboutModal,
   StorageModal,
   StorageMoveModal,
+  StorageMoveButton,
   LocalStorageDisclaimerModal,
   hasAcknowledgedLocalStorage,
   DossierTagsModal,
@@ -25,6 +26,9 @@ import { useDossierStore, useViewStore, useTutorialStore, useSyncStore, toast } 
 import { syncService } from '../services/syncService';
 import { storageErrorText } from '../utils/storageErrorText';
 import { dossierRepository } from '../db/repositories';
+import { dossiersInOldStorage } from '../db/storageSelect';
+import { useStorageMove } from '../stores/storageMoveStore';
+import type { DossierId } from '../types';
 import { usePlugins } from '../plugins/usePlugins';
 import { importService } from '../services/importService';
 import { buildSampleZipFile } from '../components/onboarding/sampleDossier';
@@ -53,6 +57,20 @@ export function HomePage() {
     updateDossier,
     deleteDossier,
   } = useDossierStore(useShallow((s) => ({ dossiers: s.dossiers, isLoading: s.isLoading, loadDossiers: s.loadDossiers, createDossier: s.createDossier, updateDossier: s.updateDossier, deleteDossier: s.deleteDossier })));
+
+  // Dossiers still in the former storage: a marker and a move on their cards
+  const storageVersion = useStorageMove((s) => s.version);
+  const askStorageMove = useStorageMove((s) => s.ask);
+  const [oldStorage, setOldStorage] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    let cancelled = false;
+    dossiersInOldStorage().then(
+      (ids) => { if (!cancelled) setOldStorage(new Set(ids)); },
+      (err) => console.warn('[HomePage] Former storage not read', err),
+    );
+    return () => { cancelled = true; };
+  }, [dossiers, storageVersion]);
+  const moveStorage = useCallback((id: string) => askStorageMove({ dossierId: id as DossierId }), [askStorageMove]);
 
   const { Icon: ThemeIcon, labelKey: themeLabelKey, toggle: toggleThemeMode } = useThemeToggle();
   const tutorialActive = useTutorialStore((s) => s.active);
@@ -403,6 +421,7 @@ export function HomePage() {
             >
               <Library size={16} />
             </Button>
+            <StorageMoveButton />
             <Button
               variant="ghost"
               size="sm"
@@ -630,6 +649,8 @@ export function HomePage() {
                       onToggleFavorite={handleToggleFavorite}
                       onEditTags={setTagsTarget}
                       onToggleArchive={handleToggleArchive}
+                      inOldStorage={oldStorage.has(dossier.id)}
+                      onMoveStorage={moveStorage}
                     />
                   ))}
                 </div>

@@ -113,7 +113,10 @@
       "rows_other": "{{count}} linhas",
       "empty": "Nenhuma folha contém dados.",
       "unreadable": "Livro ilegível (esperado XLSX ou ODS)."
-    }
+    },
+    "moveAsk": "Este arquivo contém um DataLake, que precisa do novo armazenamento. Transferir este dossiê?",
+    "moveYes": "Transferir e importar",
+    "moveNo": "Sem o DataLake"
   },
   "export": {
     "progress": {
@@ -1012,6 +1015,8 @@
     "massSuggest": "Mais de {{limit}} registos: importação no DataLake recomendada.",
     "massRequired": "Mais de {{limit}} registos: apenas importação no DataLake.",
     "massUnavailable": "Indisponível: dossier no armazenamento antigo",
+    "oldStorage": "Armazenamento anterior",
+    "moveDossier": "Transferir este dossiê",
     "massNoEvents": "Eventos não suportados ({{tables}}): desmarque-os.",
     "massNotHandled": "Ignorado no DataLake:",
     "massItemAsset": "anexos ({{fields}})",
@@ -1063,8 +1068,12 @@
     "title": "Novo armazenamento dos dossiês",
     "intro_one": "Esta versão guarda cada dossiê na sua própria base de dados, cifrada com a sua chave quando a cifragem está ativa. {{count}} dossiê ainda está no armazenamento anterior.",
     "intro_other": "Esta versão guarda cada dossiê na sua própria base de dados, cifrada com a sua chave quando a cifragem está ativa. {{count}} dossiês ainda estão no armazenamento anterior.",
-    "oneWay": "A transferência é definitiva. Uma versão anterior do ZeroNeurone continuará a abrir estes dossiês, mas deixará de mostrar o seu número de elementos na página inicial. «Mais tarde» não altera nada nos seus dados.",
+    "introNone": "Esta versão guarda cada dossiê na sua própria base de dados, cifrada com a sua chave quando a cifragem está ativa. Os novos dossiês irão para este armazenamento.",
+    "introOne": "O dossiê «{{name}}» passará para a sua própria base de dados, cifrada com a sua chave quando a cifragem está ativa. O DataLake precisa dela.",
+    "oneWay": "A transferência é definitiva. Uma versão anterior do ZeroNeurone continuará a abrir o grafo destes dossiês, mas sem as suas consultas guardadas nem o seu DataLake, e o seu cartão na página inicial mostrará 0 elementos. Com «Mais tarde», nada muda: os novos dossiês também ficam no armazenamento anterior, sem DataLake.",
+    "oneWayOne": "A transferência é definitiva. Uma versão anterior do ZeroNeurone continuará a abrir o seu grafo, mas sem as suas consultas guardadas nem o seu DataLake. Os outros dossiês não mudam.",
     "backupHint": "Faça primeiro uma cópia de segurança completa (ficheiro ZIP): permite recuperar os dossiês tal como estão hoje.",
+    "backupHintOne": "Exporte-o primeiro (ficheiro ZIP): a exportação permite recuperá-lo tal como está hoje.",
     "backup": "Fazer primeiro uma cópia",
     "saving": "Cópia em curso…",
     "backupDone": "Cópia guardada nas suas transferências.",
@@ -1073,7 +1082,10 @@
     "move": "Transferir agora",
     "moving": "Transferência dos dossiês: {{done}} de {{total}}",
     "done": "Todos os dossiês estão no novo armazenamento.",
-    "failed": "A transferência parou: {{message}}. Será retomada na próxima abertura da página inicial."
+    "doneOne": "O dossiê está no novo armazenamento.",
+    "failed": "A transferência parou: {{message}}. Será retomada na próxima abertura da página inicial.",
+    "failedOne": "A transferência parou: {{message}}. O dossiê fica no armazenamento anterior.",
+    "open": "Abrir o dossiê"
   },
   "referentials": {
     "title": "DataLakes partilhados",
