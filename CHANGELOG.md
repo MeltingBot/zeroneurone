@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.98.7
+
+### Import
+
+- **Dates d'origine conservées** — à l'import d'une archive ZeroNeurone (ZIP
+  ou JSON), les éléments et les liens gardent leurs dates de création et de
+  modification ; ils n'étaient plus datés que du jour de l'import.
+
 ## 2.98.6
 
 ### Export
