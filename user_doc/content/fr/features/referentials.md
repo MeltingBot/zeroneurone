@@ -13,7 +13,7 @@ Un dossier ne contient pas les lignes du DataLake partagé. Il en garde des **co
 
 ## Créer un DataLake partagé
 
-1. Sur l'accueil, ouvrez l'onglet **DataLakes**.
+1. Sur l'accueil, ouvrez l'onglet **DataLakes** (ou le bouton **DataLakes partagés** de la présentation).
 2. Cliquez sur **Nouveau DataLake**, saisissez le nom, puis cliquez sur **Fichier…**.
 3. Choisissez le fichier (CSV, TSV, JSON, XLSX, ODS, Parquet) et réglez le mapping comme pour un import dans le DataLake.
 
@@ -31,7 +31,8 @@ Un clic sur une carte ouvre la page du DataLake partagé. Elle contient :
 
 - le titre, qui se modifie sur place (**Entrée** ou sortie du champ pour valider, **Échap** pour annuler) ;
 - les actions Ré-importer, Exporter, Fusionner et Supprimer, en icônes ;
-- le tableau de ses lignes, sur toute la largeur : libellé, tag, puis toutes les propriétés (les valeurs longues sont coupées, le texte entier s'affiche au survol). Il se lit cent lignes à la fois, avec les flèches précédent et suivant ; un grand DataLake partagé n'est jamais chargé en entier ;
+- le tableau de ses lignes, sur toute la largeur : libellé, tag, puis toutes les propriétés (les valeurs longues sont coupées, le texte entier s'affiche au survol). Il défile sans interruption : les lignes se lisent par tranches (50, 100, 250 ou 500, au choix) quand on approche du bas, seules les lignes à l'écran sont dessinées, et les tranches éloignées sont libérées puis relues au retour, si bien qu'un grand DataLake partagé n'est jamais chargé en entier. Un repère indique la page et les lignes à l'écran (« Page 2 / 5 · lignes 101–130 ») ; le nombre de pages n'apparaît que s'il est connu (aucune recherche en cours, ou fin du tableau atteinte). Le bouton en haut ramène au début ;
+- les colonnes se règlent depuis le tableau : le bouton **Colonnes** coche celles qui s'affichent (le libellé reste toujours), glisser un en-tête déplace la colonne (au clavier : Alt + flèches sur l'en-tête, ou les flèches haut/bas du menu), glisser son bord droit la redimensionne (au clavier : flèches sur le bord, Entrée pour la largeur automatique ; double-clic : largeur automatique). Ces réglages et la taille des tranches sont gardés pour chaque DataLake partagé, dans sa base (chiffrés avec elle) ; une propriété qui apparaît plus tard s'ajoute à la fin. Une date ISO avec fuseau (`1987-11-18T23:00:00.000Z`) s'affiche à l'heure locale (la date seule à minuit local) ; une date sans heure (`1987-11-19`) s'affiche telle quelle. À l'import en masse, une date sans heure (`19/11/1987`) est gardée comme un jour calendaire (`1987-11-19`), identique dans tous les fuseaux, et date la ligne à minuit UTC de ce jour, avec un repère à côté indiquant que c'est un jour ; une date avec heure reste un instant, enregistré tel quel. Un DataLake importé avant cette version garde ses valeurs et n'a pas de repères : les dates de ses lignes se lisent comme des instants (ses dates sans heure sont des instants à minuit local de l'importateur), à réimporter pour les corriger. La valeur brute reste dans l'infobulle de la cellule ;
 - une zone de recherche au-dessus du tableau : elle lit les mêmes champs que la recherche des dossiers, les lignes les plus pertinentes d'abord ;
 - à droite, une colonne étroite : les compteurs, les informations de la base, les tags, les propriétés, et les dossiers qui en ont des copies (avec le nombre de copies ; un clic ouvre le dossier).
 

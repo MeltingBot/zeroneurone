@@ -1,3 +1,4 @@
+import { dateOfTime, LINK_DAY_FIELD } from '../../../utils/dayStamp';
 import { GEO_INDEX, IMPORTED_ELEMENTS, IMPORTED_LINKS, LINK_GEO_INDEX, TIME_INDEX } from '../../../db/importedData';
 import type { NeuroneDBHandle } from '../../../db/neuronedbStorage';
 import type { Element, Link, Property } from '../../../types';
@@ -188,7 +189,7 @@ export function queryLinkOf(doc: Doc): Link {
     direction: 'forward',
     confidence: null,
     source: typeof doc.source === 'string' ? doc.source : '',
-    date: typeof doc.at === 'number' ? new Date(doc.at) : null,
+    date: typeof doc.at === 'number' ? dateOfTime(doc.at, doc[LINK_DAY_FIELD] === true) : null,
     dateRange: null,
     visual: { color: '', style: 'solid', thickness: 1 },
     curveOffset: { x: 0, y: 0 },

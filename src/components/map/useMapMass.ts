@@ -20,6 +20,7 @@ import { useGuidedQuery } from '../../services/guidedQuery';
 import { gapText } from '../../utils/dates';
 import { LINK_OUTLINE_LAYER } from './mapLayers';
 import type { MapRef } from './mapHookTypes';
+import { formatTime } from '../../utils/dayStamp';
 
 /**
  * The dossier's imported mass on the map (importedData.ts), read only: the
@@ -96,7 +97,7 @@ export function massFeatures(frame: MassFrame): GeoJSON.FeatureCollection {
       if (!Number.isFinite(frame.x[i]!) || !Number.isFinite(frame.y[i]!)) continue;
       const color = tagColorOf(frame.tags[i]);
       const t = frame.times[i];
-      features.push({ type: 'Feature', properties: { id: frame.ids[i], label: frame.labels[i], ...(t !== null && t !== undefined ? { t } : {}), ...(color ? { color } : {}) }, geometry: { type: 'Point', coordinates: [frame.x[i]!, frame.y[i]!] } });
+      features.push({ type: 'Feature', properties: { id: frame.ids[i], label: frame.labels[i], ...(t !== null && t !== undefined ? { t, ...(frame.days?.[i] ? { day: true } : {}) } : {}), ...(color ? { color } : {}) }, geometry: { type: 'Point', coordinates: [frame.x[i]!, frame.y[i]!] } });
     }
   }
   return { type: 'FeatureCollection', features };
@@ -430,7 +431,7 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
       delete map.getContainer().dataset.massCurrentLink;
       delete map.getContainer().dataset.massCurrentLinkArea;
       if (!link?.place) return;
-      const when = link.at !== null ? new Date(link.at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'medium' }) : '';
+      const when = link.at !== null ? formatTime(link.at, link.atDay) : '';
       tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 8, className: 'imported-mass-popup' })
         .setLngLat([link.place.lng, link.place.lat])
         .setText([link.label, when, link.area && link.gapMs !== null ? `GPS ${gapText(link.gapMs)}` : ''].filter(Boolean).join(' · '))
@@ -534,8 +535,9 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
       const hit = label(e);
       const more = new Set((e.features ?? []).map((f) => f.properties?.id)).size - 1;
       // A dated point: its date and hour to the second, in ZN's time (as the links' list), to read them together
-      const t = e.features?.[0]?.properties?.t;
-      const when = typeof t === 'number' ? ` · ${new Date(t).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'medium' })}` : '';
+      const props = e.features?.[0]?.properties;
+      const t = props?.t;
+      const when = typeof t === 'number' ? ` · ${formatTime(t, props?.day === true)}` : '';
       if (hit) popup.setLngLat(e.lngLat).setText(`${hit.label}${when}${more > 0 ? ` (+${more})` : ''}`).addTo(map);
     };
     const onLeave = () => {

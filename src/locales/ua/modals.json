@@ -937,6 +937,7 @@
     "childAsEvents": "Як події елемента",
     "importSource": "Джерело",
     "importSourcePlaceholder": "Назва файлу або текст",
+    "timeZone": "Часовий пояс",
     "attachExisting": "Додати до наявних елементів",
     "eventOnPivots": "Подія також на елементах-півотах",
     "midnightIsDayBefore": "Рівно опівночі = кінець попереднього дня",
@@ -1213,8 +1214,6 @@
     "search": "Пошук",
     "clear": "Очистити",
     "removeTag": "Прибрати фільтр тегу",
-    "previous": "Попередня сторінка",
-    "next": "Наступна сторінка",
     "tags": "Теги",
     "properties": "Властивості",
     "info": "Інформація",
@@ -1238,6 +1237,15 @@
     "statsAt": "Статистика",
     "statsStale": "Застаріла",
     "recompute": "Перерахувати",
-    "computing": "Обчислення"
+    "computing": "Обчислення",
+    "marker": "Сторінка {{page}} / {{pages}} · рядки {{from}}–{{to}}",
+    "markerOpen": "Сторінка {{page}} · рядки {{from}}–{{to}}",
+    "toTop": "Нагору",
+    "pageSize": "Рядків на сторінці",
+    "columns": "Стовпці",
+    "resizeColumn": "Змінити ширину стовпця",
+    "retry": "Прочитати знову",
+    "moveUp": "Вгору",
+    "moveDown": "Вниз"
   }
 }

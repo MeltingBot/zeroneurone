@@ -39,9 +39,13 @@ export function DataLakePage() {
   const { id = '' } = useParams<{ id: string }>();
   const { t } = useTranslation(['modals', 'pages']);
   const navigate = useNavigate();
+  // The DataLake of this page is gone and the page already goes elsewhere (its target): the list must not take over
+  const leaving = useRef<string | null>(null);
   const actions = useDataLakeActions({
     onGone: (gone, into) => {
-      if (gone === id) navigate(into ? `/datalake/${into}` : LIST, { replace: true });
+      if (gone !== id) return;
+      leaving.current = id;
+      navigate(into ? `/datalake/${into}` : LIST, { replace: true });
     },
   });
   const { rows, reload } = useReferentials();
@@ -67,8 +71,8 @@ export function DataLakePage() {
   // Gone: deleted in another tab, or its id never existed
   const absent = rows !== null && lake === null;
   useEffect(() => {
-    if (absent) navigate(LIST, { replace: true });
-  }, [absent, navigate]);
+    if (absent && leaving.current !== id) navigate(LIST, { replace: true });
+  }, [absent, navigate, id]);
 
   // The dossiers using it: read again when the list changes (Dexie only: no base opened)
   const usesVersion = rows === null ? null : `${lake?.dossiers ?? ''}:${rows.length}`;
@@ -162,7 +166,7 @@ export function DataLakePage() {
               />
             </div>
           ) : (
-            <DataLakeTable id={id} version={version} tag={tag} onTag={setTag} total={lake.elements} onCorrupt={onCorrupt} />
+            <DataLakeTable id={id} version={version} tag={tag} onTag={setTag} total={lake.elements} tagTotal={tag === null ? undefined : statistics.stats?.tags?.find((x) => x.tag === tag)?.count} onCorrupt={onCorrupt} />
           )}
         </div>
         <aside className="w-64 shrink-0 min-h-0 overflow-auto border-l border-border-default bg-bg-primary" data-testid="datalake-side">

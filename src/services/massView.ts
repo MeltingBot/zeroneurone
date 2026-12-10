@@ -1,4 +1,5 @@
 import { GEO_INDEX, IMPORTED_ELEMENTS, IMPORTED_LINKS } from '../db/importedData';
+import { ELEMENT_DAY_FIELD, isDayRow } from '../utils/dayStamp';
 import { PLANES, planeOf, pointIn, type CanvasPlane, type DataLakeLayout } from './dataLakePlanes';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import { canvasToGeo, geoToCanvas, MAX_LAT, project } from './massGeoLayout';
@@ -42,6 +43,8 @@ export interface MassDetail {
   tags: (string | null)[];
   /** Their date (ms), null for none: shown with them, in ZN's time */
   times: (number | null)[];
+  /** Whether each date is a calendar day (marked on the row), not an instant */
+  days?: boolean[];
   x: Float64Array;
   y: Float64Array;
   /** Links between elements shown, as index pairs (each pair once); null when there were too many elements. */
@@ -258,7 +261,7 @@ async function queryMassIn(base: Base, index: string, at: (d: Record<string, unk
     const els = await base.getMany(IMPORTED_ELEMENTS, docs.map((d) => d.id));
     docs = docs.flatMap((d, i) => {
       const el = els[i] as Record<string, unknown> | null;
-      return el ? [{ ...d, label: el.label, kind: el.kind, t: el.t }] : [];
+      return el ? [{ ...d, label: el.label, kind: el.kind, t: el.t, ...(el[ELEMENT_DAY_FIELD] === true ? { [ELEMENT_DAY_FIELD]: true } : {}) }] : [];
     });
   }
   const n = docs.length;
@@ -266,6 +269,7 @@ async function queryMassIn(base: Base, index: string, at: (d: Record<string, unk
   const labels = new Array<string>(n);
   const tags = new Array<string | null>(n);
   const times = new Array<number | null>(n);
+  const days = new Array<boolean>(n);
   const x = new Float64Array(n);
   const y = new Float64Array(n);
   docs.forEach((d, i) => {
@@ -274,11 +278,12 @@ async function queryMassIn(base: Base, index: string, at: (d: Record<string, unk
     labels[i] = typeof d.label === 'string' ? d.label : d.id;
     tags[i] = typeof d.kind === 'string' && d.kind !== '' ? d.kind : null;
     times[i] = typeof d.t === 'number' && Number.isFinite(d.t) ? d.t : null;
+    days[i] = isDayRow(d);
     x[i] = p.x;
     y[i] = p.y;
   });
   const links = withLinks && n > 0 && n <= LINK_NODE_LIMIT ? await linksAmong(base, ids) : null;
-  return { kind: 'detail', rect, ids, labels, tags, times, x, y, links };
+  return { kind: 'detail', rect, ids, labels, tags, times, days, x, y, links };
 }
 
 /** The whole map, in degrees: longitude as x, latitude as y. */

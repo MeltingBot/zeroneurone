@@ -15,6 +15,8 @@ export interface ShownLink {
   fromId: string;
   toId: string;
   at: number | null;
+  /** `at` is a calendar day, not an instant */
+  atDay: boolean;
   label: string | null;
   place: { lat: number; lng: number } | null;
   /** Its place estimated (no place of its own): where its device was around it, a closed ring of [lng, lat]; null for a place recorded */

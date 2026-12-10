@@ -915,6 +915,7 @@
     "childAsEvents": "Elementuaren gertaera gisa",
     "importSource": "Iturria",
     "importSourcePlaceholder": "Fitxategiaren izena edo testua",
+    "timeZone": "Ordu-zona",
     "attachExisting": "Gehitu dauden elementuei",
     "eventOnPivots": "Gertaera elementu pibotetan ere",
     "midnightIsDayBefore": "Gauerdi zehatza = aurreko egunaren amaiera",
@@ -1177,8 +1178,6 @@
     "search": "Bilatu",
     "clear": "Garbitu",
     "removeTag": "Kendu tag iragazkia",
-    "previous": "Aurreko orria",
-    "next": "Hurrengo orria",
     "tags": "Tagak",
     "properties": "Propietateak",
     "info": "Informazioa",
@@ -1200,6 +1199,15 @@
     "statsAt": "Estatistikak",
     "statsStale": "Zaharkituta",
     "recompute": "Birkalkulatu",
-    "computing": "Kalkulatzen"
+    "computing": "Kalkulatzen",
+    "marker": "{{page}}. orria / {{pages}} · {{from}}–{{to}} lerroak",
+    "markerOpen": "{{page}}. orria · {{from}}–{{to}} lerroak",
+    "toTop": "Gora itzuli",
+    "pageSize": "Lerro orrialdeko",
+    "columns": "Zutabeak",
+    "resizeColumn": "Zutabearen zabalera aldatu",
+    "retry": "Berriro irakurri",
+    "moveUp": "Igo",
+    "moveDown": "Jaitsi"
   }
 }

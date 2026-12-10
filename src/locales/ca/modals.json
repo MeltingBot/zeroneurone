@@ -915,6 +915,7 @@
     "childAsEvents": "Com a esdeveniments de l'element",
     "importSource": "Font",
     "importSourcePlaceholder": "Nom del fitxer o text",
+    "timeZone": "Fus horari",
     "attachExisting": "Afegeix als elements existents",
     "eventOnPivots": "Esdeveniment també als elements pivot",
     "midnightIsDayBefore": "Mitjanit exacta = fi del dia anterior",
@@ -1177,8 +1178,6 @@
     "search": "Cerca",
     "clear": "Esborra",
     "removeTag": "Treu el filtre de tag",
-    "previous": "Pàgina anterior",
-    "next": "Pàgina següent",
     "tags": "Tags",
     "properties": "Propietats",
     "info": "Informació",
@@ -1200,6 +1199,15 @@
     "statsAt": "Estadístiques",
     "statsStale": "Obsoletes",
     "recompute": "Recalcula",
-    "computing": "Calculant"
+    "computing": "Calculant",
+    "marker": "Pàgina {{page}} / {{pages}} · files {{from}}–{{to}}",
+    "markerOpen": "Pàgina {{page}} · files {{from}}–{{to}}",
+    "toTop": "Torna a dalt",
+    "pageSize": "Files per pàgina",
+    "columns": "Columnes",
+    "resizeColumn": "Canvia la mida de la columna",
+    "retry": "Torna a llegir",
+    "moveUp": "Puja",
+    "moveDown": "Baixa"
   }
 }

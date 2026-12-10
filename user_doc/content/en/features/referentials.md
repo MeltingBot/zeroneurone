@@ -13,7 +13,7 @@ A dossier does not contain the rows of the shared DataLake. It keeps **copies** 
 
 ## Creating a shared DataLake
 
-1. On the home page, open the **DataLakes** tab.
+1. On the home page, open the **DataLakes** tab (or the **Shared DataLakes** button of the presentation).
 2. Click **New DataLake**, type the name, then click **File…**.
 3. Choose the file (CSV, TSV, JSON, XLSX, ODS, Parquet) and set the mapping as for an import into the DataLake.
 
@@ -31,7 +31,8 @@ A click on a card opens the shared DataLake's page. It holds:
 
 - the title, edited in place (**Enter** or leaving the field confirms, **Esc** cancels);
 - the Re-import, Export, Merge and Delete actions, as icons;
-- the table of its rows, over the full width: label, tag, then every property (long values are cut, the full text shows on hover). It is read a hundred rows at a time, with the previous and next arrows; a large shared DataLake is never loaded whole;
+- the table of its rows, over the full width: label, tag, then every property (long values are cut, the full text shows on hover). It scrolls continuously: rows are read in chunks (50, 100, 250 or 500, your choice) as you near the bottom, only the rows on screen are drawn, and far chunks are released and read again when you come back, so a large shared DataLake is never loaded whole. A marker gives the page and the rows on screen ("Page 2 / 5 · rows 101–130"); the number of pages only shows when it is known (no search running, or the end of the table reached). The button at the top returns to the start;
+- the columns are set from the table: the **Columns** button ticks those shown (the label always stays), dragging a header moves the column (keyboard: Alt + arrows on the header, or the up/down arrows in the menu), dragging its right edge resizes it (keyboard: arrows on the edge, Enter for the automatic width; double-click: automatic width). These settings and the chunk size are kept for each shared DataLake, in its database (encrypted with it); a property that appears later is added at the end. An ISO date with a time zone (`1987-11-18T23:00:00.000Z`) is shown in local time (the date alone at local midnight); a date without a time (`1987-11-19`) is shown as it is. In a mass import, a date without a time (`19/11/1987`) is kept as a calendar day (`1987-11-19`), the same in every time zone, and dates its row at the UTC midnight of that day, with a marker beside it saying it is a day; a date with a time stays an instant, stored as given. A DataLake imported before this version keeps its values and has no markers: the dates of its rows read as instants (its dates without a time are instants at the importer's local midnight), to be imported again to fix them. The raw value stays in the cell tooltip;
 - a search box above the table: it reads the same fields as the search of the dossiers, most relevant rows first;
 - on the right, a narrow column: the counts, the facts of the database, the tags, the properties, and the dossiers holding copies of it (with the number of copies; a click opens the dossier).
 

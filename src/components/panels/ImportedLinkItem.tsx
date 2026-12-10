@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import type { ImportedLinkDoc } from '../../services/importedPromotion';
+import { linkDateText, type ImportedLinkDoc } from '../../services/importedPromotion';
 
 /** A property's value as shown under a link: text as it is, an object as indented JSON. */
 function valueOf(v: unknown): { text: string; block: boolean } {
@@ -42,7 +42,7 @@ export function ImportedLinkItem({ link, originId, names, focused = false, actio
   const name = link.label ?? link.type ?? '';
   const entries = Object.entries(link.properties ?? {});
   const foldable = entries.length > 0 || link.source !== null || link.notes !== null;
-  const when = link.at ? link.at.toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'medium' }) : t('imported.undated');
+  const when = linkDateText(link, i18n.language) ?? t('imported.undated');
   const nameOf = (id: string) => names[id] ?? id;
   // The first fields with a short value, read without unfolding
   const preview = entries

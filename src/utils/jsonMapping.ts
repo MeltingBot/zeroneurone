@@ -1,4 +1,5 @@
 import { parseFlexibleDate } from './index';
+import { dayStampOf } from './dayStamp';
 import { parseLatLngPair } from './geo';
 import { fromZonedWallClock, parseDateWithPrecision, toLocalDateKey, toLocalTimeKey } from './dates';
 import type { DatePrecision, DateRange, ElementEvent, GeoData, Property } from '../types';
@@ -143,6 +144,8 @@ export interface MappingConfig extends TableConfig {
   format?: 'json' | 'csv';
   /** Elements named like one of the dossier take its events and links instead of a copy */
   attachExisting?: boolean;
+  /** Zone (IANA) the hours of the file's dates are written in; absent = the browser's (older templates) */
+  timeZone?: string;
 }
 
 /** A saved, named mapping template, matched to incoming JSON by field signature. */
@@ -771,12 +774,15 @@ export function applyTemplate(template: string, flat: Record<string, unknown>): 
 export function coerceForTarget(
   value: unknown,
   target: MappingTarget,
+  /** Zone the hours of a date without zone are written in (see {@link inTimeZone}); absent = the system one */
+  timeZone?: string,
 ): string | number | Date | null {
   if (isBlank(value)) return null;
   switch (target) {
     case 'date': {
       const s = valueToString(value);
-      return parseFlexibleDate(s) ?? compactDate(s)?.date ?? null;
+      const d = parseFlexibleDate(s) ?? compactDate(s)?.date ?? null;
+      return d && timeZone ? inTimeZone({ date: d, approximate: false }, s, timeZone).date : d;
     }
     case 'country': {
       const s = valueToString(value).trim();
@@ -1072,6 +1078,33 @@ export function compactDate(v: unknown): { date: Date; precision: DatePrecision;
 /** Date of a column chosen as a date: as {@link recordDate}, compact dates too */
 export function mappedDate(v: unknown): RecordDate | null {
   return recordDate(v) ?? compactDate(v);
+}
+
+/**
+ * A date of a DataLake column: a calendar day when the value has no time
+ * ("19/11/1987": `day`, "YYYY-MM-DD", no zone to apply), else an instant (a
+ * zone-less hour is read in `timeZone`, see {@link inTimeZone}). Null when
+ * the value is no date.
+ */
+export type LakeDate = { day: string } | { instant: Date };
+
+export function lakeDate(value: unknown, timeZone?: string): LakeDate | null {
+  if (isBlank(value)) return null;
+  const s = valueToString(value);
+  const d = coerceForTarget(s, 'date', timeZone);
+  if (!(d instanceof Date) || !Number.isFinite(d.getTime())) return null;
+  if (value instanceof Date || HAS_TIME_RE.test(s)) return { instant: d };
+  return { day: toLocalDateKey(d) };
+}
+
+/** The text a date is stored as in a row's properties: the day alone, or the ISO instant. */
+export function lakeDateText(d: LakeDate): string {
+  return 'day' in d ? d.day : d.instant.toISOString();
+}
+
+/** The time field (ms) of a date: the UTC midnight of a day (its day stamp, marked as a day beside it), the instant itself, exactly as given. */
+export function lakeDateTime(d: LakeDate): number {
+  return 'day' in d ? (dayStampOf(d.day) ?? NaN) : d.instant.getTime();
 }
 
 /** A record date; `zoned` when its hour was read in the file's time zone */

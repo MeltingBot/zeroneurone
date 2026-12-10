@@ -1,4 +1,5 @@
 import { GEO_INDEX, IMPORTED_ELEMENTS, IMPORTED_LINKS, IMPORTED_TEXT, SCOPE_FIELD, SHARED_FIELD, TIME_ORDER_FIELDS, TIME_ORDER_INDEX } from '../db/importedData';
+import { ELEMENT_DAY_FIELD, LINK_DAY_FIELD } from '../utils/dayStamp';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import { importedHistogram, searchPage } from './importedPromotion';
 import type { LakeElementRow, LakeLinkRow } from './dataLakeWrite';
@@ -30,7 +31,10 @@ export function elementRowOf(d: Doc): LakeElementRow {
   if (kind) row.kind = kind;
   const g = d.geo as { lat?: unknown; lng?: unknown } | undefined;
   if (g && typeof g.lat === 'number' && typeof g.lng === 'number') row.geo = { lat: g.lat, lng: g.lng };
-  if (typeof d.t === 'number') row.t = d.t;
+  if (typeof d.t === 'number') {
+    row.t = d.t;
+    if (d[ELEMENT_DAY_FIELD] === true) row.tDay = true;
+  }
   const source = str(d.source);
   if (source) row.source = source;
   const notes = str(d.notes);
@@ -47,7 +51,10 @@ export function elementRowOf(d: Doc): LakeElementRow {
 
 export function linkRowOf(d: Doc): LakeLinkRow {
   const row: LakeLinkRow = { id: d.id, fromId: String(d.fromId), toId: String(d.toId) };
-  if (typeof d.at === 'number') row.at = d.at;
+  if (typeof d.at === 'number') {
+    row.at = d.at;
+    if (d[LINK_DAY_FIELD] === true) row.atDay = true;
+  }
   const type = str(d.type);
   if (type) row.type = type;
   const label = str(d.label);

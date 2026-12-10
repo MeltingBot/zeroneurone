@@ -72,6 +72,7 @@ test('the DataLake navigator: the elements active over its window, on the canvas
   await page.locator('button[title="DataLake"]').first().click();
   await page.getByTestId('imported-search').fill('GPS 1');
   await page.getByTestId('imported-hit').filter({ hasText: /^GPS 1$/ }).first().click();
+  // Written without a day marker, a date at UTC midnight sharp is an instant: shown with its time, in the viewer's zone
   const when = new Date(T0 + DAY).toLocaleString('en', { dateStyle: 'short', timeStyle: 'medium' });
   const quand = new Date(T0 + DAY).toLocaleString('fr', { dateStyle: 'short', timeStyle: 'medium' });
   await expect(page.getByTestId('imported-date')).toHaveText(new RegExp(`^(${when.replace(/[/:]/g, '.')}|${quand.replace(/[/:]/g, '.')})$`));

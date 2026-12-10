@@ -47,6 +47,7 @@ import { IMPORTED_ELEMENTS } from '../../../db/importedData';
 import { segmentDistance2, setMassLinkPicker, type MassLinkPick } from '../../../services/massLinkPick';
 import { useDataLakePick } from '../../../services/dataLakePick';
 import { useDataLakeOverlay, type DataLakeOverlay } from '../../../services/dataLakeOverlay';
+import { formatTime } from '../../../utils/dayStamp';
 import { withIdSet } from '../../../services/dataLakeIdSet';
 
 /** A selection rectangle narrower or lower than this, in screen pixels, selects nothing (a Shift + click that moved). */
@@ -885,7 +886,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot }: MassLayerProp
         const a = placed.find((e) => e.id === currentLink.fromId);
         const b = placed.find((e) => e.id === currentLink.toId);
         if (!a || !b) return;
-        const when = currentLink.at !== null ? new Date(currentLink.at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'medium' }) : '';
+        const when = currentLink.at !== null ? formatTime(currentLink.at, currentLink.atDay) : '';
         linkShownRef.current = { id: currentLink.id, a: a.p, b: b.p, text: [currentLink.label, when].filter(Boolean).join(' · ') };
         redrawRef.current();
         // The view framed on both ends (the message between them), with a margin

@@ -1,6 +1,7 @@
 import { IMPORTED_ELEMENTS, TIME_FIELDS, TIME_INDEX, REV_FIELD } from '../db/importedData';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
-import { coerceForTarget } from '../utils/jsonMapping';
+import { lakeDate, lakeDateTime } from '../utils/jsonMapping';
+import { ELEMENT_DAY_FIELD } from '../utils/dayStamp';
 import { massKeys } from './query/ndb/importedRun';
 
 /**
@@ -13,9 +14,11 @@ import { massKeys } from './query/ndb/importedRun';
 /** Documents read and written again at once. */
 const PAGE = 5_000;
 
-const timeOf = (v: unknown): number | null => {
-  const d = coerceForTarget(v, 'date');
-  return d instanceof Date && Number.isFinite(d.getTime()) ? d.getTime() : null;
+/** The time field of a property value, and whether it is a calendar day: as the import dates a row (a day alone is its UTC midnight, marked; an instant is itself). */
+const timeOf = (v: unknown): { t: number; day: boolean } | null => {
+  const d = lakeDate(v);
+  const t = d ? lakeDateTime(d) : NaN;
+  return d && Number.isFinite(t) ? { t, day: 'day' in d } : null;
 };
 
 /**
@@ -35,7 +38,7 @@ export async function dateCandidates(base: Pick<NeuroneDBHandle, 'scan' | 'inBox
       if (typeof v === 'number') continue;
       const s = stats.get(k) ?? { values: 0, dates: 0, distinct: new Set<number>() };
       s.values++;
-      const t = timeOf(v);
+      const t = timeOf(v)?.t ?? null;
       if (t !== null) {
         s.dates++;
         if (s.distinct.size < 3) s.distinct.add(t);
@@ -69,10 +72,14 @@ export async function dateDataLake(
     const changed: Record<string, unknown>[] = [];
     for (const d of page.docs) {
       const props = d.properties as Record<string, unknown> | undefined;
-      const t = props ? timeOf(props[key]) : null;
-      if (t === null || d.t === t) continue;
+      const when = props ? timeOf(props[key]) : null;
+      // The same date and the same kind (day or instant): nothing to write; a row of before the markers gets its marker
+      if (when === null || (d.t === when.t && (d[ELEMENT_DAY_FIELD] === true) === when.day)) continue;
       // Written now (REV_FIELD): a referential's copies are checked again (§7)
-      changed.push({ ...d, t, [REV_FIELD]: Date.now() });
+      const row: Record<string, unknown> = { ...d, t: when.t, [REV_FIELD]: Date.now() };
+      if (when.day) row[ELEMENT_DAY_FIELD] = true;
+      else delete row[ELEMENT_DAY_FIELD];
+      changed.push(row);
     }
     if (changed.length > 0) await base.putMany(IMPORTED_ELEMENTS, changed as never);
     dated += changed.length;

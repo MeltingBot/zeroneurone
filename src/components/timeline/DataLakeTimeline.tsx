@@ -14,6 +14,7 @@ import { ViewToolbar } from '../common/ViewToolbar';
 import { IMPORTED_ELEMENTS } from '../../db/importedData';
 import { ADD_LIMIT, addedNote, rowOf } from '../../services/dataLakeRows';
 import { addImportedRows } from '../panels/ImportedRowList';
+import { formatTime } from '../../utils/dayStamp';
 
 /**
  * The DataLake's timeline: the imported mass over time, read by query from
@@ -389,7 +390,7 @@ export function DataLakeTimeline() {
                         aria-label={listed === 'elements' ? item.label : `${item.from?.label ?? ''} → ${item.to?.label ?? ''}`}
                         data-testid="datalake-time-check"
                       />
-                      <span className="text-xs text-text-tertiary shrink-0 w-36">{format(item.t)}</span>
+                      <span className="text-xs text-text-tertiary shrink-0 w-36">{item.day ? formatTime(item.t, true, i18n.language) : format(item.t)}</span>
                       {listed === 'elements' ? (
                         <button className="text-text-primary hover:underline truncate text-left" onClick={() => open(item.id, item.label)}>{item.label}</button>
                       ) : (

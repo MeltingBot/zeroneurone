@@ -1,3 +1,4 @@
+import { isDayRow } from '../utils/dayStamp';
 import { IMPORTED_ELEMENTS, IMPORTED_LINKS, TIME_INDEX } from '../db/importedData';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import { elementRowOf, linkRowOf } from './dataLakeReads';
@@ -70,6 +71,8 @@ export async function timeHistogram(base: Pick<NeuroneDBHandle, 'gridCount'>, so
 export interface TimeItem {
   id: string;
   t: number;
+  /** `t` is a calendar day (marked on the row), not an instant */
+  day: boolean;
   /** An element's label; for a link, its type */
   label: string;
   /** A link's ends (ids and labels) */
@@ -90,6 +93,7 @@ export async function timeItems(base: Base, source: TimeSource, span: Span, limi
     .map((d) => ({
       id: d.id,
       t: d.t as number,
+      day: isDayRow(d),
       label: typeof d.label === 'string' ? d.label : typeof d.type === 'string' ? d.type : '',
       row: source === 'links' ? linkRowOf(d) : elementRowOf(d),
     }));

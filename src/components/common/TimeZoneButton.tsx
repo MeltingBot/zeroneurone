@@ -7,12 +7,14 @@ interface TimeZoneButtonProps {
   /** IANA zone the hours are typed in; undefined = system zone */
   value: string | undefined;
   onChange: (timeZone: string | undefined) => void;
+  /** Picking the system zone reports it by name instead of undefined (to tell it from "no choice" under another default zone) */
+  keepSystem?: boolean;
 }
 
 const MAX_RESULTS = 60;
 
 /** Discreet zone picker shown next to a time input: "Paris ▾" → searchable list. */
-export function TimeZoneButton({ value, onChange }: TimeZoneButtonProps) {
+export function TimeZoneButton({ value, onChange, keepSystem }: TimeZoneButtonProps) {
   const { t } = useTranslation('panels');
   const anchorRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -27,7 +29,7 @@ export function TimeZoneButton({ value, onChange }: TimeZoneButtonProps) {
   }, [zones, query]);
 
   const pick = (zone: string | undefined) => {
-    onChange(zone === system ? undefined : zone);
+    onChange(zone === system && !keepSystem ? undefined : zone);
     setIsOpen(false);
     setQuery('');
   };
@@ -56,8 +58,8 @@ export function TimeZoneButton({ value, onChange }: TimeZoneButtonProps) {
         <div className="max-h-56 overflow-y-auto py-1">
           <button
             type="button"
-            onClick={() => pick(undefined)}
-            className={`w-full px-2 py-1 text-left text-xs hover:bg-bg-secondary ${!value ? 'text-accent' : 'text-text-primary'}`}
+            onClick={() => pick(keepSystem ? system : undefined)}
+            className={`w-full px-2 py-1 text-left text-xs hover:bg-bg-secondary ${!value || (keepSystem && value === system) ? 'text-accent' : 'text-text-primary'}`}
           >
             {t('detail.timeZone.system', { city: timeZoneCity(system) })}
           </button>

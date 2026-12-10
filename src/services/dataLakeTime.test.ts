@@ -3,7 +3,7 @@
 // import itself. The engine runs in-process on a memory directory, from the
 // NeuroneDB checkout next to this copy (test only).
 import { describe, expect, it } from 'vitest';
-import { coerceForTarget, type FieldMapping } from '../utils/jsonMapping';
+import { type FieldMapping } from '../utils/jsonMapping';
 import { writeMass, timeFieldOf, type MassBase, type MassTable } from './massImport';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import { datedSources, timeExtent, timeHistogram, timeItems } from './dataLakeTime';
@@ -20,8 +20,8 @@ async function memoryBase(): Promise<MassBase & Pick<NeuroneDBHandle, 'inBox' | 
 
 const on = (target: FieldMapping['target'], extra: Partial<FieldMapping> = {}): FieldMapping => ({ enabled: true, target, propKey: '', ...extra });
 const day = (d: number) => Date.UTC(2024, 0, 1 + d);
-/** A date without hour, as the import reads it (local midnight) */
-const local = (d: number) => (coerceForTarget(new Date(day(d)).toISOString().slice(0, 10), 'date') as Date).getTime();
+/** A date without hour, as the import stores it: its day stamp (UTC midnight, the same in every zone) */
+const local = (d: number) => day(d);
 
 describe('the DataLake over time', () => {
   // Sites put into service on various days, with an export date the same on every row

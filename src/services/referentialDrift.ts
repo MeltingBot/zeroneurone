@@ -1,3 +1,4 @@
+import { localMidnightOf } from '../utils/dayStamp';
 import type { Element, Property } from '../types';
 import { copyUpdate, propertyField, tracesOf, type Doc, type EditField } from './dataLakeEdit';
 import { toProperties } from './importedPromotion';
@@ -28,6 +29,11 @@ function valueOf(p: Pick<Property, 'value' | 'type'> | undefined): string {
   if (!p) return '';
   const v = p.value;
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? '' : v.toISOString();
+  // A day alone is that calendar day at local midnight (as toProperties makes it), not UTC midnight
+  if (typeof v === 'string') {
+    const day = localMidnightOf(v);
+    if (day) return day.toISOString();
+  }
   if (p.type === 'date' && typeof v === 'string') {
     const d = new Date(v);
     return Number.isNaN(d.getTime()) ? v : d.toISOString();

@@ -118,6 +118,22 @@ describe('a referential copy against its row', () => {
     ]);
   });
 
+  it('a day alone in a row ("1987-11-19") is a date in its copy, the same day at local midnight: no drift, whatever the zone', () => {
+    const row: Doc = { id: 'n', label: 'N', properties: { naissance: '1987-11-19' } };
+    const store: RowsStore = { elements: [], currentDossier: { id: 'd1' }, pasteElements: (els) => { store.elements = [...store.elements, ...els]; } };
+    const [el] = addRowsToGraph(store, REF, [rowOf(row)], { x: 0, y: 0 });
+    const p = el!.properties.find((x) => x.key === 'naissance')!;
+    expect(p.type).toBe('date');
+    expect((p.value as Date).getDate()).toBe(19);
+    expect((p.value as Date).getMonth()).toBe(10);
+    expect(driftOf(el!, row)).toEqual([]);
+    // An older copy kept it as text: still no drift
+    const text = { ...el!, properties: el!.properties.map((x) => ({ ...x, value: '1987-11-19', type: 'text' as const })) };
+    expect(driftOf(text, row)).toEqual([]);
+    // Another day is found
+    expect(driftOf(el!, { ...row, properties: { naissance: '1987-11-20' } }).map((d) => d.field)).toEqual([propertyField('naissance')]);
+  });
+
   it('never compares nor touches the properties naming a copy\'s origin, even when the row has them', () => {
     const store: RowsStore = { elements: [], currentDossier: { id: 'd1' }, pasteElements: (els) => { store.elements = [...store.elements, ...els]; } };
     const doc: Doc = { id: 'd', label: 'Delta', properties: { DataLake: 'ailleurs', DataLakeRef: 'r9', ville: 'Lille' } };

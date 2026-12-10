@@ -1,6 +1,7 @@
 import { GEO_FIELDS, IMPORTED_EDGES, IMPORTED_ELEMENTS, IMPORTED_LINKS, IMPORTED_TEXT, LINK_GEO_INDEX, SCOPE_FIELD, SHARED_FIELD, REV_FIELD } from '../db/importedData';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import { isValidLngLat } from '../utils/geo';
+import { ELEMENT_DAY_FIELD, LINK_DAY_FIELD } from '../utils/dayStamp';
 import { deleteByScope } from './dataLakeEmpty';
 import { keepCorrections, rewriteElements, type Doc } from './dataLakeEdit';
 import {
@@ -30,6 +31,8 @@ export interface LakeElementRow {
   geo?: { lat: number; lng: number };
   /** Date in ms (timeline). */
   t?: number;
+  /** `true`: `t` is a calendar day, given as its UTC midnight (the date of a day written without a time); absent: `t` is an instant, stored as given. */
+  tDay?: true;
   source?: string;
   notes?: string;
   properties?: Record<string, unknown>;
@@ -49,6 +52,8 @@ export interface LakeLinkRow {
   toId: string;
   /** Date in ms (whole ms; rounded otherwise). */
   at?: number;
+  /** `true`: `at` is a calendar day, given as its UTC midnight; absent: an instant, stored as given. */
+  atDay?: true;
   type?: string;
   /** Short text the writer chose to name this link (contract 2), shown in place of its type. */
   label?: string;
@@ -219,7 +224,10 @@ function elementDoc(row: LakeElementRow, scope: string | undefined): Record<stri
   if (typeof row.kind === 'string' && row.kind !== '') doc.kind = row.kind;
   if (row.geo && isValidLngLat(row.geo.lng, row.geo.lat)) doc.geo = { lat: row.geo.lat, lng: row.geo.lng };
   const t = msOf(row.t);
-  if (t !== undefined) doc.t = t;
+  if (t !== undefined) {
+    doc.t = t;
+    if (row.tDay === true) doc[ELEMENT_DAY_FIELD] = true;
+  }
   if (typeof row.source === 'string' && row.source !== '') doc.source = row.source;
   if (typeof row.notes === 'string' && row.notes !== '') doc.notes = row.notes;
   if (row.properties && typeof row.properties === 'object') doc.properties = propertiesOf(row.properties, row.id);
@@ -233,7 +241,10 @@ function linkDoc(row: LakeLinkRow, scope: string | undefined): Record<string, un
   const doc: Record<string, unknown> = { id: row.id, fromId: row.fromId, toId: row.toId };
   const at = msOf(row.at);
   // `t`: the same date for the time index (TIME_INDEX), as the mass import writes it
-  if (at !== undefined) doc.at = doc.t = at;
+  if (at !== undefined) {
+    doc.at = doc.t = at;
+    if (row.atDay === true) doc[LINK_DAY_FIELD] = true;
+  }
   if (typeof row.type === 'string' && row.type !== '') doc.type = row.type;
   if (typeof row.label === 'string' && row.label.trim() !== '') doc.label = row.label;
   if (row.geo && isValidLngLat(row.geo.lng, row.geo.lat)) doc.geo = { lat: row.geo.lat, lng: row.geo.lng };
@@ -249,6 +260,9 @@ const ELEMENT_FILLED = ['kind', 'geo', 't', 'source', 'notes', 'of'] as const;
 /** The same for a link row: its ends never change. */
 const LINK_FILLED = ['at', 't', 'type', 'label', 'geo', 'source', 'notes'] as const;
 
+/** The day markers (dayStamp.ts) that go with a time field: filled together with it. */
+const DAY_MARKERS: Record<string, readonly string[]> = { t: [ELEMENT_DAY_FIELD, LINK_DAY_FIELD], at: [LINK_DAY_FIELD] };
+
 /**
  * The row already there `old` with the fields and properties of `written` it lacks, or null when it
  * lacks none (left as it is).
@@ -260,6 +274,11 @@ export function completed(old: Record<string, unknown>, written: Record<string, 
     if (written[f] !== undefined && (old[f] === undefined || old[f] === null || old[f] === '')) {
       doc[f] = written[f];
       added = true;
+      // A date filled brings its day marker with it, and never a marker alone
+      for (const m of DAY_MARKERS[f] ?? []) {
+        if (written[m] === true) doc[m] = true;
+        else delete doc[m];
+      }
     }
   }
   const had = old.properties && typeof old.properties === 'object' ? (old.properties as Record<string, unknown>) : {};

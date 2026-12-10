@@ -258,6 +258,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   const [importSource, setImportSource] = useState('');
   // Elements of the dossier named like a value take its events and links
   const [attachExisting, setAttachExisting] = useState(false);
+  // Zone (IANA) the hours of the file's dates are written in; undefined = the browser's
+  const [importTimeZone, setImportTimeZone] = useState<string | undefined>(undefined);
   const [srcKey, setSrcKey] = useState('');
   // Several tables: each keeps its own config, the checked ones are imported together
   const [configs, setConfigs] = useState<Record<string, SourceConfig>>({});
@@ -323,7 +325,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
 
   const reset = useCallback(() => {
     setText(''); setParsed(null); setError(null); setLoadedInfo(null); setRawHidden(false); setContentFile(undefined); setFromCsv(false); setImportSource('');
-    rawRef.current = ''; bigFileRef.current = null; setStreamed(null); setDelimChoice('auto'); setCustomDelim(''); setAttachExisting(false); setSrcKey(''); setConfigs({}); setIncluded(new Set());
+    rawRef.current = ''; bigFileRef.current = null; setStreamed(null); setDelimChoice('auto'); setCustomDelim(''); setAttachExisting(false); setImportTimeZone(undefined); setSrcKey(''); setConfigs({}); setIncluded(new Set());
     setMapping({}); setChildMappings({}); setLabelTemplate(''); setTagName(''); setMergeField(undefined); setEventMapping(undefined); setLinkMapping(undefined); setIgnoreEmpty(true); setLayout('force'); setCreating(false);
     setSavingName(null); setSuggestionDismissed(false); setSelectedTemplateId('');
     setFilters([]); setFilterMode('all'); setMaxImport(2000);
@@ -573,6 +575,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     const own = cfg.tables?.[activeKey] ?? (!cfg.tables || tableSources.length === 1 ? cfg : null);
     setIgnoreEmpty(cfg.ignoreEmpty);
     setAttachExisting(cfg.attachExisting ?? false);
+    setImportTimeZone(cfg.timeZone);
     setLayout((LAYOUTS.includes(cfg.layout as LayoutType) ? cfg.layout : 'force') as LayoutType);
     if (own) {
       setLabelTemplate(own.labelTemplate);
@@ -640,6 +643,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       filters, filterMode, maxImport, mergeField, events: eventMapping, links: linkMapping,
       format: fromCsv ? 'csv' : 'json',
       attachExisting,
+      ...(importTimeZone ? { timeZone: importTimeZone } : {}),
       tables: { ...Object.fromEntries(kept), ...tables }, included: [...included],
     };
     try {
@@ -661,7 +665,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [labelTemplate, tagName, ignoreEmpty, layout, mapping, childMappings, signature, saveTemplate, t,
     configs, activeKey, included, autoConfigFor, fieldSig, filters, filterMode, maxImport, mergeField, eventMapping, linkMapping, fromCsv,
-    attachExisting,
+    attachExisting, importTimeZone,
     templates, selectedTemplateId, sources, updateTemplate]);
 
   /** delimiter: the CSV delimiter to use, detected when empty */
@@ -1189,6 +1193,18 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   const dateBy = (key: string) =>
     setMapping((prev) => ({ ...prev, [key]: { ...(prev[key] ?? { propKey: key }), enabled: true, target: 'date' } as FieldMapping }));
 
+  // Whether any checked table reads a date: the import zone then matters (and shows)
+  const readsDates = useMemo(() => {
+    for (const key of new Set([activeKey, ...included])) {
+      const cfg = key === activeKey
+        ? { mapping, events: eventMapping, links: linkMapping }
+        : configs[key] ?? autoConfigFor(key);
+      if (!cfg) continue;
+      if (cfg.events?.dateField || cfg.links?.dateField) return true;
+      if (Object.values(cfg.mapping).some((m) => m?.enabled && m.target === 'date')) return true;
+    }
+    return false;
+  }, [activeKey, included, mapping, eventMapping, linkMapping, configs, autoConfigFor]);
   // The checked tables and their references, for the diagram
   const diagramTables = useMemo((): DiagramTable[] => tableSources
     .filter((src) => included.has(sourceKey(src)))
@@ -1264,7 +1280,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       const result = await inBase((base) => writeMass(
         base,
         tables,
-        { noLabel: t('importJsonMapping.noLabel'), included, source: importSource.trim() || undefined, avoid, replace: massReplace, signal: abort.signal, stats: dossierId === null },
+        { noLabel: t('importJsonMapping.noLabel'), included, source: importSource.trim() || undefined, avoid, replace: massReplace, signal: abort.signal, stats: dossierId === null, timeZone: importTimeZone },
         (phase, done, total, detail) => {
           // A few repaints a second at most (the engine sends the finishing's steps as often)
           const now = performance.now();
@@ -1331,7 +1347,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       setCreating(false);
       setMassProgress(null);
     }
-  }, [t, included, importSource, massReplace, handleClose, referential, onImported]);
+  }, [t, included, importSource, massReplace, handleClose, referential, onImported, importTimeZone]);
 
   const handleImport = useCallback(async () => {
     const dossier = useDossierStore.getState().currentDossier;
@@ -1457,7 +1473,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
           const raw = flat[f.key];
           if (ignoreEmpty && isBlank(raw)) continue;
           const propKey = m.propKey.trim() || lastSegment(f.key);
-          const coerced = coerceForTarget(raw, m.target);
+          const coerced = coerceForTarget(raw, m.target, importTimeZone);
           if (coerced === null) {
             // A date that cannot be read stays as written rather than lost
             if (m.target === 'date' && !isBlank(raw)) {
@@ -1665,7 +1681,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                 if (!dateKey) { skippedEvents++; continue; }
                 const others = subFields.filter((sf) => lastSegment(sf.key) !== dateKey && sf.key !== dateKey);
                 const ep = buildProps(childFlat, others, (k) => ({ enabled: true, target: 'property', propKey: lastSegment(k) }));
-                const event = buildEvent(childFlat, applyTemplate(cm.labelTemplate, childFlat) || lastSegment(f.key), { dateField: dateKey },
+                const event = buildEvent(childFlat, applyTemplate(cm.labelTemplate, childFlat) || lastSegment(f.key), { dateField: dateKey, timeZone: importTimeZone },
                   { properties: ep.properties.filter((pr) => pr.key !== dateKey), source: ep.source, notes: ep.notes, geo: null });
                 if (event) parent.events.push(event); else skippedEvents++;
                 continue;
@@ -1729,7 +1745,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
           if (ev) {
             const hostVal = valueToString(flat[ev.hostField]).trim();
             const label = applyTemplate(cfg.labelTemplate, flat) || tn || hostVal;
-            const event = hostVal ? buildEvent(flat, label, ev, { properties, source, notes, geo }) : null;
+            const event = hostVal ? buildEvent(flat, label, { ...ev, timeZone: ev.timeZone ?? importTimeZone }, { properties, source, notes, geo }) : null;
             if (!event) { skippedEvents++; return; }
             let eventHost = hostRefIds ? elementById.get(hostRefIds.get(idKey(flat[ev.hostField])) ?? '') : undefined;
             if (!eventHost) {
@@ -1781,7 +1797,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
               const self = fromRef ?? fromEnd();
               const label = applyTemplate(cfg.labelTemplate, flat) || tn || fromVal;
               const event = lk.dateField
-                ? buildEvent(flat, label, { dateField: lk.dateField, timeField: lk.timeField, endField: lk.endField, endTimeField: lk.endTimeField, timeZone: lk.timeZone }, { properties, source, notes, geo: null })
+                ? buildEvent(flat, label, { dateField: lk.dateField, timeField: lk.timeField, endField: lk.endField, endTimeField: lk.endTimeField, timeZone: lk.timeZone ?? importTimeZone }, { properties, source, notes, geo: null })
                 : null;
               if (!event) { skippedEvents++; return; }
               self.events.push(event);
@@ -1793,7 +1809,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
             }
             const fromEl = fromRef ?? fromEnd();
             const toEl = toRef ?? toEnd();
-            const { range, unread } = linkDates(flat, lk);
+            const { range, unread } = linkDates(flat, lk.timeZone || !importTimeZone ? lk : { ...lk, timeZone: importTimeZone });
             if (unread && lk.dateField) {
               properties.push({ key: lastSegment(lk.dateField), value: valueToString(flat[lk.dateField]), type: 'text' });
               unreadDates++;
@@ -1968,7 +1984,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [totalImportCount, activeKey, configs, sources, included, autoConfigFor, planFor, parsed, ignoreEmpty, layout, t, handleClose,
     fieldSig, mapping, childMappings, labelTemplate, tagName, filters, filterMode, maxImport, mergeField, eventMapping, linkMapping, importSource,
-    attachExisting, massActive, importInMass, referential]);
+    attachExisting, massActive, importInMass, referential, importTimeZone]);
 
   const titleId = useId();
   // A mass import writing cannot be left halfway from the form: it closes once done
@@ -2159,6 +2175,14 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                 </button>
               </div>
 
+              {/* One zone for the hours of the file's dates (a date without hour is a day, whatever the zone) */}
+              {readsDates && (
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.timeZone')}</label>
+                  <span data-testid="json-mapping-timezone" className="inline-flex"><TimeZoneButton value={importTimeZone} onChange={setImportTimeZone} /></span>
+                </div>
+              )}
+
               {/* Suggestion banner */}
               {suggestion && (
                 <div className="flex items-center gap-2 p-2 rounded bg-accent/10 border border-accent/30">
@@ -2236,7 +2260,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                     {datePair(<>
                       {fieldSelect(eventMapping, setEventMapping, 'dateField', 'json-mapping-dateField', 'eventDate', false)}
                       {fieldSelect(eventMapping, setEventMapping, 'timeField', 'json-mapping-timeField', 'fieldTime', true, true)}
-                      <TimeZoneButton value={eventMapping.timeZone} onChange={(timeZone) => setEventMapping({ ...eventMapping, timeZone })} />
+                      <TimeZoneButton keepSystem={importTimeZone !== undefined} value={eventMapping.timeZone} onChange={(timeZone) => setEventMapping({ ...eventMapping, timeZone })} />
                     </>)}
                     {datePair(<>
                       {fieldSelect(eventMapping, setEventMapping, 'endField', 'json-mapping-endField', 'eventEnd', true)}
@@ -2251,7 +2275,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                     {datePair(<>
                       {fieldSelect(linkMapping, setLinkMapping, 'dateField', 'json-mapping-link-dateField', 'eventDate', true)}
                       {linkMapping.dateField && fieldSelect(linkMapping, setLinkMapping, 'timeField', 'json-mapping-link-timeField', 'fieldTime', true, true)}
-                      {linkMapping.dateField && <TimeZoneButton value={linkMapping.timeZone} onChange={(timeZone) => setLinkMapping({ ...linkMapping, timeZone })} />}
+                      {linkMapping.dateField && <TimeZoneButton keepSystem={importTimeZone !== undefined} value={linkMapping.timeZone} onChange={(timeZone) => setLinkMapping({ ...linkMapping, timeZone })} />}
                     </>)}
                     {linkMapping.dateField && datePair(<>
                       {fieldSelect(linkMapping, setLinkMapping, 'endField', 'json-mapping-link-endField', 'eventEnd', true)}

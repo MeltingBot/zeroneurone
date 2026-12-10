@@ -4,9 +4,13 @@ import { isValidLngLat, parseLatLngPair } from '../utils/geo';
 import type { FinishStep, NeuroneDBHandle } from '../db/neuronedbStorage';
 import { requestPersistence } from '../utils/persistentStorage';
 import { keepCorrections, type Doc } from './dataLakeEdit';
+import { ELEMENT_DAY_FIELD, LINK_DAY_FIELD } from '../utils/dayStamp';
 import {
   applyTemplate,
   coerceForTarget,
+  lakeDate,
+  lakeDateText,
+  lakeDateTime,
   endIdentityFields,
   endIdentityKey,
   flattenRecord,
@@ -157,6 +161,11 @@ export interface MassOptions {
    */
   endPrefixes?: readonly string[];
   newId?: () => string;
+  /**
+   * Zone (IANA) the hours of the file's dates are written in, for those with a time and no zone of
+   * their own; absent = the system one. A date without a time is a calendar day, whatever the zone.
+   */
+  timeZone?: string;
 }
 
 /** Ids among these that are already in the mass. */
@@ -422,8 +431,8 @@ export function massProperties(flat: Record<string, unknown>, rules: readonly Ru
       case 'source': case 'notes': break; // metadata (massMeta), not properties
       case 'pivot': break; // an element of its own, linked (elementBatches)
       case 'date': {
-        const d = coerceForTarget(raw, 'date');
-        if (d instanceof Date && Number.isFinite(d.getTime())) put(props, r.propKey, d.toISOString());
+        const d = lakeDate(raw, ctx.opts.timeZone);
+        if (d) put(props, r.propKey, lakeDateText(d));
         else {
           put(props, r.propKey, valueToString(raw));
           ctx.counts.unreadDates++;
@@ -713,8 +722,12 @@ export async function* elementBatches(tables: readonly MassTable[], ctx: MassCon
           ctx.counts.geo++;
         }
         if (timeField !== undefined && !isBlank(flat[timeField])) {
-          const d = coerceForTarget(flat[timeField], 'date');
-          if (d instanceof Date && Number.isFinite(d.getTime())) el.t = d.getTime();
+          const d = lakeDate(flat[timeField], ctx.opts.timeZone);
+          if (d) {
+            el.t = lakeDateTime(d);
+            // A date written without a time: marked as a day beside its time field
+            if ('day' in d) el[ELEMENT_DAY_FIELD] = true;
+          }
         }
         if (kind) el.kind = kind;
         recordIds[i] = id!;
@@ -882,8 +895,16 @@ export async function* linkBatches(tables: readonly MassTable[], ctx: MassContex
         const fromId = f.byValue ? byValue(f.id, fromVal, kind, ctx, elements, endData(flat, 'from'), to.id, bothNew) : f.id;
         const toId = to.byValue ? byValue(to.id, toVal, kind, ctx, elements, endData(flat, 'to'), fromId) : to.id;
         const link: ImportedLink = { id: ctx.newId(), fromId, toId };
-        const { range, unread } = linkDates(flat, lk);
-        if (range?.start) link.at = link.t = Math.round(range.start.getTime());
+        const { range, unread } = linkDates(flat, lk.timeZone || !ctx.opts.timeZone ? lk : { ...lk, timeZone: ctx.opts.timeZone });
+        if (range?.start) {
+          // A date written without a time is a calendar day (its day stamp), whatever the zone
+          const day = !lk.timeField && !lk.endField ? lakeDate(flat[lk.dateField!], ctx.opts.timeZone) : null;
+          const stamp = day && 'day' in day ? lakeDateTime(day) : NaN;
+          if (Number.isFinite(stamp)) {
+            link.at = link.t = stamp;
+            link[LINK_DAY_FIELD] = true;
+          } else link.at = link.t = Math.round(range.start.getTime());
+        }
         const type = applyTemplate(table.labelTemplate, flat) || kind;
         if (type) link.type = type;
         Object.assign(link, massMeta(flat, rules, ctx));

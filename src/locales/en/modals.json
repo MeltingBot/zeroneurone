@@ -915,6 +915,7 @@
     "childAsEvents": "As events of the element",
     "importSource": "Source",
     "importSourcePlaceholder": "File name or text",
+    "timeZone": "Time zone",
     "attachExisting": "Add to existing elements",
     "eventOnPivots": "Event on the pivot elements too",
     "midnightIsDayBefore": "Midnight sharp = end of the day before",
@@ -1177,8 +1178,6 @@
     "search": "Search",
     "clear": "Clear",
     "removeTag": "Remove tag filter",
-    "previous": "Previous page",
-    "next": "Next page",
     "tags": "Tags",
     "properties": "Properties",
     "info": "Info",
@@ -1200,6 +1199,15 @@
     "statsAt": "Statistics",
     "statsStale": "Out of date",
     "recompute": "Recompute",
-    "computing": "Computing"
+    "computing": "Computing",
+    "marker": "Page {{page}} / {{pages}} · rows {{from}}–{{to}}",
+    "markerOpen": "Page {{page}} · rows {{from}}–{{to}}",
+    "toTop": "Back to top",
+    "pageSize": "Rows per page",
+    "columns": "Columns",
+    "resizeColumn": "Resize column",
+    "retry": "Retry",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
   }
 }

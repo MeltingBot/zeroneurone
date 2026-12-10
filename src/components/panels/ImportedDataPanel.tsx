@@ -33,6 +33,7 @@ import { DataLakeDeleteModal } from './DataLakeDeleteModal';
 import { ADD_LIMIT, addedNote, rowOf } from '../../services/dataLakeRows';
 import { IMPORTED_ELEMENTS } from '../../db/importedData';
 import { DOSSIER_LAKE } from '../../utils/dataLakeTarget';
+import { formatTime, ELEMENT_DAY_FIELD } from '../../utils/dayStamp';
 
 /**
  * The dossier's imported mass, worked on by hand, whatever it holds (calls,
@@ -528,7 +529,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
 
   // One element and the elements linked to it
   if (origin) {
-    const when = (ms: number) => new Date(ms).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'medium' });
+    const when = (ms: number, day = false) => formatTime(ms, day, i18n.language);
     /** Under a field corrected by hand: its value of origin and the date of its correction */
     const traceOf = (field: string) => {
       const tr = props && props.id === origin.id ? props.d.edited[field] : undefined;
@@ -538,7 +539,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
       const value = tr.absent
         ? t('imported.traceAbsent')
         : field === 't' && typeof b === 'number'
-          ? when(b)
+          ? when(b, props?.d.edited[ELEMENT_DAY_FIELD]?.before === true)
           : field === 'geo' && typeof g?.lat === 'number' && typeof g.lng === 'number'
             ? `${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}`
             : typeof b === 'object' && b !== null ? JSON.stringify(b) : String(b);
@@ -683,7 +684,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
               <div className="contents">
                 <dt className="text-text-tertiary truncate">{t('imported.date')}</dt>
                 {/* To the second, in ZN's time: as the links' dates, to read them together */}
-                <dd className="text-text-primary tabular-nums" data-testid="imported-date">{props.d.t !== null ? when(props.d.t) : ''}{traceOf('t')}</dd>
+                <dd className="text-text-primary tabular-nums" data-testid="imported-date">{props.d.t !== null ? when(props.d.t, props.d.tDay) : ''}{traceOf('t')}</dd>
               </div>
             ) : null}
             {props.d.geo || props.d.edited.geo ? (

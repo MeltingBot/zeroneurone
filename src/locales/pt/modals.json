@@ -915,6 +915,7 @@
     "childAsEvents": "Como eventos do elemento",
     "importSource": "Fonte",
     "importSourcePlaceholder": "Nome do ficheiro ou texto",
+    "timeZone": "Fuso horário",
     "attachExisting": "Adicionar aos elementos existentes",
     "eventOnPivots": "Evento também nos elementos pivô",
     "midnightIsDayBefore": "Meia-noite exata = fim do dia anterior",
@@ -1177,8 +1178,6 @@
     "search": "Pesquisar",
     "clear": "Limpar",
     "removeTag": "Remover o filtro de tag",
-    "previous": "Página anterior",
-    "next": "Página seguinte",
     "tags": "Tags",
     "properties": "Propriedades",
     "info": "Informações",
@@ -1200,6 +1199,15 @@
     "statsAt": "Estatísticas",
     "statsStale": "Desatualizadas",
     "recompute": "Recalcular",
-    "computing": "A calcular"
+    "computing": "A calcular",
+    "marker": "Página {{page}} / {{pages}} · linhas {{from}}–{{to}}",
+    "markerOpen": "Página {{page}} · linhas {{from}}–{{to}}",
+    "toTop": "Voltar ao topo",
+    "pageSize": "Linhas por página",
+    "columns": "Colunas",
+    "resizeColumn": "Redimensionar a coluna",
+    "retry": "Ler novamente",
+    "moveUp": "Subir",
+    "moveDown": "Descer"
   }
 }

@@ -1,6 +1,7 @@
 import { EDITED_FIELD, IMPORTED_ELEMENTS, REV_FIELD } from '../db/importedData';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import type { Element, GeoData } from '../types';
+import { ELEMENT_DAY_FIELD } from '../utils/dayStamp';
 import { toProperties } from './importedPromotion';
 
 /**
@@ -171,6 +172,11 @@ export function keepCorrections(old: Doc, written: Doc, next: Doc, merged: boole
     if (incoming === undefined && merged && field.startsWith('properties.')) kept[field] = trace;
     else if (incoming === undefined ? value === undefined : same(incoming, value)) continue;
     else kept[field] = lastCorrection(incoming === undefined ? { before: null, absent: true } : { before: incoming }, trace.at, trace.dossierId);
+  }
+  // A date kept as corrected keeps its own day marker, never the writer's (dayStamp.ts)
+  if (traces.t) {
+    if (old[ELEMENT_DAY_FIELD] === true) out[ELEMENT_DAY_FIELD] = true;
+    else delete out[ELEMENT_DAY_FIELD];
   }
   setTraces(out, kept);
   return out;

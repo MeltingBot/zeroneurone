@@ -1,3 +1,4 @@
+import { dateOfTime, ELEMENT_DAY_FIELD } from '../../../utils/dayStamp';
 import type { QueryCondition, QueryNode } from '../types';
 import { evaluateQuery, parseNearValue } from '../evaluator';
 import type { Element, Property } from '../../../types';
@@ -95,7 +96,7 @@ export function queryElementOf(doc: ImportedDoc): Element {
     properties,
     confidence: null,
     source: typeof doc.source === 'string' ? doc.source : '',
-    date: typeof doc.t === 'number' && Number.isFinite(doc.t) ? new Date(doc.t) : null,
+    date: typeof doc.t === 'number' && Number.isFinite(doc.t) ? dateOfTime(doc.t, doc[ELEMENT_DAY_FIELD] === true) : null,
     dateRange: null,
     position: { x: 0, y: 0 },
     isPositionLocked: false,

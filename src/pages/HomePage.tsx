@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, FolderOpen, Download, Tags, Home, Info, HardDrive, BookOpen, Search, X, ChevronDown, Lock, Archive, GraduationCap, Check, Library } from 'lucide-react';
+import { Plus, FolderOpen, Download, Tags, Home, Info, HardDrive, BookOpen, Search, X, ChevronDown, Lock, Archive, GraduationCap, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Layout, Button, EmptyState, LanguageSwitcher, DropdownPortal } from '../components/common';
 import { DossierCard, LandingSection } from '../components/home';
@@ -454,15 +454,6 @@ export function HomePage() {
               data-testid="encryption-settings-button"
             >
               <Lock size={16} className={isEncryptionEnabled ? 'text-success' : undefined} />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={openDataLakes}
-              title={t('home.referentials')}
-              data-testid="referentials-button"
-            >
-              <Library size={16} />
             </Button>
             <StorageMoveButton />
             <Button

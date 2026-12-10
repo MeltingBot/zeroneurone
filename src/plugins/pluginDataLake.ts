@@ -1,5 +1,6 @@
 import { db } from '../db/database';
 import { IMPORTED_ELEMENTS, IMPORTED_ID_PROPERTY, IMPORTED_LINKS, TIME_INDEX } from '../db/importedData';
+import { LINK_DAY_FIELD } from '../utils/dayStamp';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import { circleRing, convexHull } from '../utils/geo';
 import { haversineKm } from '../services/query/evaluator';
@@ -465,7 +466,7 @@ export const pluginDataLake = {
       // Its own place when recorded; else where its device was around it (an area, not a point)
       const own = g && typeof g.lat === 'number' && typeof g.lng === 'number' ? { lat: g.lat, lng: g.lng } : null;
       const estimated = !own && at !== null ? await estimatedPlace(base, [l.fromId, l.toId], at) : null;
-      useImportedFocus.getState().setCurrentLink({ id: target.link, fromId: l.fromId, toId: l.toId, at, label, place: own ?? estimated?.place ?? null, area: estimated?.area ?? null, gapMs: estimated?.gapMs ?? null, fixes: estimated?.fixes ?? [] });
+      useImportedFocus.getState().setCurrentLink({ id: target.link, fromId: l.fromId, toId: l.toId, at, atDay: l[LINK_DAY_FIELD] === true, label, place: own ?? estimated?.place ?? null, area: estimated?.area ?? null, gapMs: estimated?.gapMs ?? null, fixes: estimated?.fixes ?? [] });
       return true;
     }).catch(() => null);
     return shown === true;

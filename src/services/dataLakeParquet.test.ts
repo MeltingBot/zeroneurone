@@ -50,6 +50,44 @@ describe('dataLakeToParquet', () => {
     expect(lk.rows).toEqual([expect.objectContaining({ id: 'l1', from: 'a', to: 'b', type: 'appel', durée: 42 })]);
   });
 
+  it('a column of days is a timestamp column at their UTC midnight, mixed with instants too; a day text with other text stays text', async () => {
+    const elements: Doc[] = [
+      { id: 'a', label: 'A', t: Date.UTC(1987, 10, 19), properties: { naissance: '1987-11-19', vu: '2024-01-02T03:04:05.000Z', note: '2020-01-01' } },
+      { id: 'b', label: 'B', properties: { naissance: '1990-02-03', vu: '2020-05-06', note: 'x' } },
+    ];
+    const out = await dataLakeToParquet(baseOf({ [IMPORTED_ELEMENTS]: elements }));
+    const el = await read(out.elements!);
+    expect(el.types).toMatchObject({ naissance: 'TIMESTAMP_MILLIS', vu: 'TIMESTAMP_MILLIS', note: 'UTF8' });
+    expect((el.rows[0]!.naissance as Date).toISOString()).toBe('1987-11-19T00:00:00.000Z');
+    expect((el.rows[1]!.vu as Date).toISOString()).toBe('2020-05-06T00:00:00.000Z');
+    expect((el.rows[0]!.date as Date).toISOString()).toBe('1987-11-19T00:00:00.000Z');
+    expect(el.rows[0]!.note).toBe('2020-01-01');
+  });
+
+  it('a date column says by its `date_only` column whether it is a day (marked) or an instant, even at 00:00:00.000 UTC', async () => {
+    const elements: Doc[] = [
+      { id: 'a', label: 'A', t: Date.UTC(1987, 10, 19), tDay: true },
+      { id: 'b', label: 'B', t: Date.UTC(1987, 10, 19) },
+      { id: 'c', label: 'C' },
+    ];
+    const links: Doc[] = [
+      { id: 'l1', fromId: 'a', toId: 'b', at: Date.UTC(1987, 10, 19), atDay: true },
+      { id: 'l2', fromId: 'a', toId: 'b', at: Date.UTC(1987, 10, 19) },
+    ];
+    const out = await dataLakeToParquet(baseOf({ [IMPORTED_ELEMENTS]: elements, [IMPORTED_LINKS]: links }));
+    const el = await read(out.elements!);
+    expect(el.rows.map((r) => [(r.date as Date | null)?.toISOString() ?? null, r.date_only ?? null])).toEqual([
+      ['1987-11-19T00:00:00.000Z', true],
+      ['1987-11-19T00:00:00.000Z', null],
+      [null, null],
+    ]);
+    const lk = await read(out.links!);
+    expect(lk.rows.map((r) => [(r.date as Date).toISOString(), r.date_only ?? null])).toEqual([
+      ['1987-11-19T00:00:00.000Z', true],
+      ['1987-11-19T00:00:00.000Z', null],
+    ]);
+  });
+
   it('writes by row groups, and gives no file for a collection absent or empty', async () => {
     const elements = Array.from({ length: 120_000 }, (_, i) => ({ id: `e${i}`, label: `E${i}`, properties: { n: i } }));
     const seen: [number, number][] = [];

@@ -37,7 +37,7 @@ describe('dating a DataLake after its import', () => {
       const [one] = await b.getMany(IMPORTED_ELEMENTS, ['r00000']);
       // Written now: stamped with the time of the write (docs/datalake-commun-v1.md §3.1)
       expect((one as { rev?: number }).rev).toBeGreaterThanOrEqual(t0);
-      expect(new Date((one as unknown as { t: number }).t).getFullYear()).toBe(2010);
+      expect(new Date((one as unknown as { t: number }).t).getUTCFullYear()).toBe(2010);
       // Again: nothing to write
       expect(await dateDataLake(b, 'mise_en_service')).toBe(0);
     } finally {

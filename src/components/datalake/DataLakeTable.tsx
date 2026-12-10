@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight, Search, TriangleAlert, X } from 'lucide-react';
+import { ArrowUpToLine, RotateCw, Search, TriangleAlert, X } from 'lucide-react';
 import { IconButton } from '../common';
-import { browseRows, type BrowseRow } from '../../services/referentialBrowse';
-import { isCorrupt } from './isCorrupt';
+import { KIND_COLUMN, LABEL_COLUMN, MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH, PAGE_SIZES, clampWidth, type LakeTableSettings } from '../../db/lakeTableDoc';
+import { DataLakeColumnsMenu } from './DataLakeColumnsMenu';
+import { useLakeRows } from './useLakeRows';
+import { useLakeTableSettings } from './useLakeTableSettings';
+import { formatCellValue } from './cellFormat';
+import {
+  DEFAULT_KIND_WIDTH, DEFAULT_LABEL_WIDTH, HEADER_HEIGHT, ROW_HEIGHT, availableColumns, moveColumn, orderColumns, pageCount, pageOf, rowWindow, visibleRows,
+} from './tableWindow';
 
 interface DataLakeTableProps {
   id: string;
@@ -14,29 +20,21 @@ interface DataLakeTableProps {
   onTag: (tag: string | null) => void;
   /** Rows of the whole DataLake, shown when nothing narrows them */
   total?: number;
+  /** Rows of the tag, when the statistics tell */
+  tagTotal?: number;
   onCorrupt: () => void;
 }
 
-interface Shown {
-  key: string;
-  rows: BrowseRow[];
-  columns: string[];
-  next: string | null;
-  capped: boolean;
-  /** Cursor position of the page, rank of its first row */
-  at: number;
-  from: number;
-}
-
-/** Pages of the engine read in a row when a filter leaves a page empty but the end is not reached. */
-const EMPTY_HOPS = 30;
 const DEBOUNCE_MS = 300;
 
 /**
- * The rows of a DataLake, a page at a time (cursor of the engine, no row kept beyond the page shown): all of
- * them, those a text search finds, those of a tag. Each page is read through the pool and releases the base.
+ * The rows of a DataLake in one continuous list: they are read by chunks (the page size) when the view nears
+ * the bottom (cursor of the engine), only the rows in view are drawn, and the far chunks are dropped from memory
+ * and read again when scrolled back to. All of them, those a text search finds, those of a tag. Each read goes
+ * through the pool and releases the base. Columns shown, their order and widths, and the page size are kept in
+ * the DataLake's own base.
  */
-export function DataLakeTable({ id, version, tag, onTag, total, onCorrupt }: DataLakeTableProps) {
+export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorrupt }: DataLakeTableProps) {
   const { t, i18n } = useTranslation('modals');
   const num = (n: number) => n.toLocaleString(i18n.language);
   const [typed, setTyped] = useState('');
@@ -46,70 +44,99 @@ export function DataLakeTable({ id, version, tag, onTag, total, onCorrupt }: Dat
     return () => clearTimeout(timer);
   }, [typed]);
 
-  const key = `${id}\u0000${version}\u0000${text}\u0000${tag ?? ''}`;
-  // The pages already reached: the cursor that starts each, and the rank of its first row ([0] starts the query)
-  const [cursors, setCursors] = useState<{ key: string; list: Array<string | null>; starts: number[]; at: number }>({ key, list: [null], starts: [1], at: 0 });
-  const position = cursors.key === key ? cursors : { key, list: [null], starts: [1], at: 0 };
-  const [shown, setShown] = useState<Shown | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  // Property names seen by the pages of this query: a page may bring new ones, the order of the first stays
-  const seen = useRef<{ key: string; columns: string[] }>({ key, columns: [] });
-  const shownAt = useRef<{ key: string; at: number }>({ key: '', at: 0 });
+  const { settings, update } = useLakeTableSettings(id, onCorrupt);
+  const pageSize = settings?.pageSize ?? 100;
+  const key = `${id}\u0000${version}\u0000${text}\u0000${tag ?? ''}\u0000${pageSize}`;
+  const lang = i18n.language;
+  const format = useCallback((v: string) => formatCellValue(v, lang), [lang]);
+  const rows = useLakeRows({ id, key, text, tag, pageSize, enabled: settings !== null, format, onCorrupt });
+
+  // Scroll state of the viewport
   const scroller = useRef<HTMLDivElement>(null);
-
-  const after = position.list[position.at] ?? null;
-  const at = position.at;
-  const start = position.starts[at] ?? 1;
+  const [scroll, setScroll] = useState({ top: 0, height: 600 });
+  const frame = useRef<number | null>(null);
+  const measure = useCallback(() => {
+    frame.current = null;
+    const el = scroller.current;
+    if (!el) return;
+    setScroll((s) => (s.top === el.scrollTop && s.height === el.clientHeight ? s : { top: el.scrollTop, height: el.clientHeight }));
+  }, []);
+  const onScroll = useCallback(() => {
+    if (frame.current === null) frame.current = requestAnimationFrame(measure);
+  }, [measure]);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    };
+  }, [measure]);
+  // A new query starts from the top
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      let cursor = after;
-      let page = await browseRows(id, { text, tag, after: cursor });
-      for (let hop = 0; hop < EMPTY_HOPS && alive && page.rows.length === 0 && page.next !== null; hop++) {
-        cursor = page.next;
-        page = await browseRows(id, { text, tag, after: cursor });
-      }
-      if (!alive) return;
-      if (seen.current.key !== key) seen.current = { key, columns: [] };
-      const known = new Set(seen.current.columns);
-      for (const c of page.columns) if (!known.has(c)) seen.current.columns.push(c);
-      setShown({ key, rows: page.rows, columns: seen.current.columns.slice(), next: page.next, capped: page.capped, at, from: start });
-      shownAt.current = { key, at };
-      setFailed(null);
-      scroller.current?.scrollTo({ top: 0 });
-    })().catch((err: unknown) => {
-      if (!alive) return;
-      if (isCorrupt(err)) onCorrupt();
-      else {
-        console.warn('[ZN] DataLake rows not read', err);
-        setFailed(key);
-        // Back to the page still shown, so that the next click reads the page after it and not twice the same
-        const back = shownAt.current;
-        if (back.key === key) setCursors((c) => (c.key === key && c.at !== back.at ? { ...c, at: back.at } : c));
-      }
+    scroller.current?.scrollTo({ top: 0 });
+  }, [key]);
+
+  const known = rows.known;
+  const view = visibleRows(scroll.top, scroll.height, known);
+  const { setView } = rows;
+  const first = view?.first ?? 0;
+  const last = view?.last ?? 0;
+  useEffect(() => {
+    // The view of a query that was left stays out: the table starts from the top
+    setView(first, last);
+  }, [first, last, setView, key]);
+  const win = rowWindow(scroll.top, scroll.height, known);
+
+  // Columns: kind and the properties met, in the order kept; the hidden ones are not drawn
+  const config: LakeTableSettings | null = settings;
+  const shownKeys = useMemo(() => orderColumns(availableColumns(rows.columns), config?.order ?? []), [rows.columns, config?.order]);
+  const hidden = useMemo(() => new Set(config?.hidden ?? []), [config?.hidden]);
+  const visible = useMemo(() => shownKeys.filter((k) => !hidden.has(k)), [shownKeys, hidden]);
+  const nameOf = useCallback((k: string) => (k === KIND_COLUMN ? t('dataLakePage.kind') : k === LABEL_COLUMN ? t('dataLakePage.label') : k), [t]);
+
+  // Width of a column: the one chosen, else the one that fit its first rows (fixed, so that it does not move as the rows scroll)
+  const widthOf = (k: string): number => config?.widths[k] ?? (k === LABEL_COLUMN ? DEFAULT_LABEL_WIDTH : k === KIND_COLUMN ? DEFAULT_KIND_WIDTH : rows.fit.get(k) ?? 160);
+  const labelWidth = widthOf(LABEL_COLUMN);
+  const widths = visible.map(widthOf);
+  const tableWidth = labelWidth + widths.reduce((a, b) => a + b, 0);
+
+  const change = (fn: (s: LakeTableSettings) => LakeTableSettings) => update(fn);
+  const toggle = (k: string) => change((s) => ({ ...s, hidden: s.hidden.includes(k) ? s.hidden.filter((x) => x !== k) : [...s.hidden, k] }));
+  const setWidth = (k: string, w: number | null) =>
+    change((s) => {
+      const next = { ...s.widths };
+      if (w === null) delete next[k];
+      else next[k] = clampWidth(w);
+      return { ...s, widths: next };
     });
-    return () => { alive = false; };
-  }, [id, text, tag, key, after, at, start, onCorrupt]);
-
-  // The page shown stays, dimmed, while the next is read
-  const current = shown;
-  const loading = failed !== key && !(shown?.key === key && shown.at === at);
-  const go = (delta: 1 | -1) => {
-    if (delta === 1) {
-      if (!current || loading || current.next === null) return;
-      const next = current.next;
-      setCursors({ key, list: [...position.list.slice(0, at + 1), next], starts: [...position.starts.slice(0, at + 1), start + current.rows.length], at: at + 1 });
-    } else if (at > 0) setCursors({ ...position, at: at - 1 });
+  const reorder = (from: string, to: string) => change((s) => ({ ...s, order: moveColumn(shownKeys, s.order, from, to) }));
+  const shift = (list: string[], k: string, dir: -1 | 1) => {
+    const to = list[list.indexOf(k) + dir];
+    if (to !== undefined) reorder(k, to);
   };
+  const setPageSize = (size: number) => change((s) => ({ ...s, pageSize: size }));
 
-  const rows = current?.rows ?? [];
-  const columns = current?.columns ?? [];
-  const from = current?.from ?? 1;
-  const to = rows.length > 0 ? from + rows.length - 1 : 0;
-  const unfiltered = text === '' && tag === null;
+  // Marker: the page and the rows the view shows
+  const filtered = text !== '' ? undefined : tag === null ? total : tagTotal;
+  const count = rows.end ? known : filtered;
+  const pages = pageCount(count, pageSize);
+  const marker = view
+    ? pages === null
+      ? t('dataLakePage.markerOpen', { page: num(pageOf(view.first, pageSize)), from: num(view.first + 1), to: num(view.last + 1) })
+      : t('dataLakePage.marker', { page: num(pageOf(view.first, pageSize)), pages: num(pages), from: num(view.first + 1), to: num(view.last + 1) })
+    : '';
+
+  const dateOf = format;
+  const rowsDrawn = [];
+  for (let i = win.start; i < win.end; i++) rowsDrawn.push(i);
+  const colSpan = 1 + visible.length;
 
   return (
-    <div className="flex flex-col min-h-0 min-w-0 h-full bg-bg-primary" data-testid="datalake-table">
+    <div className="flex flex-col min-h-0 min-w-0 h-full bg-bg-primary" data-testid="datalake-table" data-known={known} data-loaded={rows.loaded}>
       <div className="flex items-center gap-2 px-2 h-9 border-b border-border-default shrink-0">
         <label className="flex items-center gap-1.5 flex-1 min-w-0 max-w-sm px-1.5 h-6 border border-border-default rounded text-text-secondary focus-within:border-accent">
           <Search size={14} aria-hidden="true" className="shrink-0" />
@@ -138,39 +165,74 @@ export function DataLakeTable({ id, version, tag, onTag, total, onCorrupt }: Dat
           </span>
         ) : null}
         <div className="ml-auto flex items-center gap-1 shrink-0 text-xs text-text-secondary">
-          {current?.capped && current.key === key ? (
+          {rows.failed ? (
+            <IconButton size="sm" onClick={rows.retry} aria-label={t('dataLakePage.retry')} title={t('dataLakePage.retry')} data-testid="datalake-retry">
+              <RotateCw size={16} className="text-error" />
+            </IconButton>
+          ) : null}
+          {rows.capped ? (
             <span className="text-warning" title={t('dataLakePage.capped')} data-testid="datalake-capped">
               <TriangleAlert size={16} aria-label={t('dataLakePage.capped')} />
             </span>
           ) : null}
-          <span className="tabular-nums whitespace-nowrap" data-testid="datalake-range">
-            {rows.length > 0 ? `${num(from)}–${num(to)}${unfiltered && total !== undefined ? ` / ${num(total)}` : ''}` : ''}
-          </span>
-          <IconButton onClick={() => go(-1)} disabled={at === 0 || loading} aria-label={t('dataLakePage.previous')} title={t('dataLakePage.previous')} data-testid="datalake-prev">
-            <ChevronLeft size={16} />
+          <span className="tabular-nums whitespace-nowrap" data-testid="datalake-range">{marker}</span>
+          <IconButton size="sm" onClick={() => scroller.current?.scrollTo({ top: 0 })} disabled={scroll.top === 0} aria-label={t('dataLakePage.toTop')} title={t('dataLakePage.toTop')} data-testid="datalake-top">
+            <ArrowUpToLine size={16} />
           </IconButton>
-          <IconButton onClick={() => go(1)} disabled={!current || current.next === null || loading} aria-label={t('dataLakePage.next')} title={t('dataLakePage.next')} data-testid="datalake-next">
-            <ChevronRight size={16} />
-          </IconButton>
+          <select
+            value={pageSize}
+            onChange={(e) => setPageSize(Number(e.target.value))}
+            disabled={settings === null}
+            aria-label={t('dataLakePage.pageSize')}
+            title={t('dataLakePage.pageSize')}
+            className="h-6 px-1 bg-bg-primary border border-border-default rounded text-xs text-text-primary"
+            data-testid="datalake-page-size"
+          >
+            {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+          <DataLakeColumnsMenu columns={shownKeys} hidden={hidden} name={nameOf} onToggle={toggle} onShift={(k, dir) => shift(shownKeys, k, dir)} />
         </div>
       </div>
-      <div ref={scroller} tabIndex={0} role="region" aria-label={t('dataLakePage.tableLabel')} className={`flex-1 min-h-0 overflow-auto ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
-        <table aria-label={t('dataLakePage.tableLabel')} className="text-xs border-separate border-spacing-0 min-w-full" data-testid="datalake-rows">
+      <div
+        ref={scroller}
+        onScroll={onScroll}
+        tabIndex={0}
+        role="region"
+        aria-label={t('dataLakePage.tableLabel')}
+        className={`flex-1 min-h-0 overflow-auto ${rows.busy && known === 0 ? 'opacity-60' : ''}`}
+        aria-busy={rows.busy}
+        data-testid="datalake-scroller"
+      >
+        <table aria-label={t('dataLakePage.tableLabel')} aria-rowcount={rows.end ? known : count ?? -1} className="text-xs border-separate border-spacing-0 table-fixed" style={{ width: tableWidth }} data-testid="datalake-rows">
+          <colgroup>
+            <col style={{ width: labelWidth }} />
+            {visible.map((k, i) => <col key={k} style={{ width: widths[i] }} />)}
+          </colgroup>
           <thead>
-            <tr className="text-text-secondary">
-              <Th>{t('dataLakePage.label')}</Th>
-              <Th>{t('dataLakePage.kind')}</Th>
-              {columns.map((c) => <Th key={c} title={c}>{c}</Th>)}
+            <tr className="text-text-secondary" style={{ height: HEADER_HEIGHT }}>
+              <HeadCell k={LABEL_COLUMN} name={nameOf(LABEL_COLUMN)} width={labelWidth} onWidth={setWidth} resizeLabel={t('dataLakePage.resizeColumn')} />
+              {visible.map((k, i) => (
+                <HeadCell key={k} k={k} name={nameOf(k)} width={widths[i]} onWidth={setWidth} onMove={reorder} onShift={(dir) => shift(visible, k, dir)} resizeLabel={t('dataLakePage.resizeColumn')} />
+              ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className="text-text-primary hover:bg-bg-secondary" data-testid="datalake-row">
-                <Td title={row.label} strong>{row.label}</Td>
-                <Td title={row.kind ?? undefined} muted>{row.kind ?? ''}</Td>
-                {columns.map((c) => <Td key={c} title={row.properties[c]}>{row.properties[c] ?? ''}</Td>)}
-              </tr>
-            ))}
+            {win.before > 0 ? <tr aria-hidden="true" style={{ height: win.before }}><td colSpan={colSpan} /></tr> : null}
+            {rowsDrawn.map((i) => {
+              const row = rows.rowAt(i);
+              if (!row) return <tr key={`g${i}`} aria-hidden="true" style={{ height: ROW_HEIGHT }}><td colSpan={colSpan} /></tr>;
+              return (
+                <tr key={row.id} aria-rowindex={i + 2} className="text-text-primary hover:bg-bg-secondary" style={{ height: ROW_HEIGHT }} data-testid="datalake-row" data-rank={i}>
+                  <Td title={row.label} strong>{row.label}</Td>
+                  {visible.map((k) => {
+                    if (k === KIND_COLUMN) return <Td key={k} title={row.kind ?? undefined} muted>{row.kind ?? ''}</Td>;
+                    const raw = row.properties[k];
+                    return <Td key={k} title={raw}>{raw === undefined ? '' : dateOf(raw)}</Td>;
+                  })}
+                </tr>
+              );
+            })}
+            {win.after > 0 ? <tr aria-hidden="true" style={{ height: win.after }}><td colSpan={colSpan} /></tr> : null}
           </tbody>
         </table>
       </div>
@@ -178,17 +240,88 @@ export function DataLakeTable({ id, version, tag, onTag, total, onCorrupt }: Dat
   );
 }
 
-function Th({ children, title }: { children: React.ReactNode; title?: string }) {
+interface HeadCellProps {
+  k: string;
+  name: string;
+  width: number;
+  onWidth: (key: string, width: number | null) => void;
+  /** Absent on the label, which stays first */
+  onMove?: (from: string, to: string) => void;
+  /** Alt + arrows on the focused header */
+  onShift?: (dir: -1 | 1) => void;
+  resizeLabel: string;
+}
+
+/** A column header: dragged to move the column, its right edge dragged to resize it (double-click: fit again). */
+function HeadCell({ k, name, width, onWidth, onMove, onShift, resizeLabel }: HeadCellProps) {
+  const [over, setOver] = useState(false);
+  const live = useRef<{ x: number; width: number } | null>(null);
+  const movable = onMove !== undefined;
   return (
-    <th scope="col" title={title} className="sticky top-0 z-10 bg-bg-secondary text-left font-medium px-2 py-1 border-b border-border-default whitespace-nowrap max-w-56 truncate">
-      {children}
+    <th
+      scope="col"
+      title={name}
+      onDragOver={movable ? (e) => { if (e.dataTransfer.types.includes('application/x-zn-column')) { e.preventDefault(); setOver(true); } } : undefined}
+      onDragLeave={movable ? () => setOver(false) : undefined}
+      onDrop={movable ? (e) => {
+        setOver(false);
+        const from = e.dataTransfer.getData('application/x-zn-column');
+        if (from !== '') { e.preventDefault(); onMove(from, k); }
+      } : undefined}
+      style={{ height: HEADER_HEIGHT }}
+      className={`sticky top-0 z-10 bg-bg-secondary text-left font-medium p-0 border-b border-border-default ${over ? 'border-l-2 border-l-accent' : ''}`}
+      data-testid="datalake-head"
+    >
+      <div
+        draggable={movable}
+        tabIndex={movable ? 0 : undefined}
+        onKeyDown={movable && onShift ? (e) => {
+          if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); onShift(e.key === 'ArrowLeft' ? -1 : 1); }
+        } : undefined}
+        onDragStart={movable ? (e) => { e.dataTransfer.setData('application/x-zn-column', k); e.dataTransfer.effectAllowed = 'move'; } : undefined}
+        className={`px-2 py-1 whitespace-nowrap overflow-hidden text-ellipsis ${movable ? 'cursor-grab' : ''}`}
+      >
+        {name}
+      </div>
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-valuenow={Math.round(width)}
+        aria-valuemin={MIN_COLUMN_WIDTH}
+        aria-valuemax={MAX_COLUMN_WIDTH}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          const step = e.shiftKey ? 50 : 10;
+          if (e.key === 'ArrowLeft') { e.preventDefault(); onWidth(k, width - step); }
+          else if (e.key === 'ArrowRight') { e.preventDefault(); onWidth(k, width + step); }
+          else if (e.key === 'Enter') { e.preventDefault(); onWidth(k, null); }
+        }}
+        aria-label={resizeLabel}
+        title={resizeLabel}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          live.current = { x: e.clientX, width };
+        }}
+        onPointerMove={(e) => {
+          const s = live.current;
+          if (s && e.clientX !== s.x) onWidth(k, s.width + e.clientX - s.x);
+        }}
+        onPointerUp={(e) => {
+          live.current = null;
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+        }}
+        onDoubleClick={() => onWidth(k, null)}
+        className="absolute top-0 right-0 h-full w-1.5 cursor-col-resize hover:bg-accent focus:bg-accent"
+        data-testid="datalake-resize"
+      />
     </th>
   );
 }
 
 function Td({ children, title, strong, muted }: { children: React.ReactNode; title?: string; strong?: boolean; muted?: boolean }) {
   return (
-    <td title={title} className={`px-2 py-0.5 border-b border-border-default whitespace-nowrap max-w-56 truncate ${strong ? 'font-medium' : ''} ${muted ? 'text-text-secondary' : ''}`}>
+    <td title={title} className={`px-2 py-0 border-b border-border-default whitespace-nowrap overflow-hidden text-ellipsis ${strong ? 'font-medium' : ''} ${muted ? 'text-text-secondary' : ''}`}>
       {children}
     </td>
   );

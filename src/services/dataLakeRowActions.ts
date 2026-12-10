@@ -12,7 +12,10 @@ import type { DataLakeActionRow, DataLakeRowAction, DataLakeRowActionContext } f
 /** A link of the panel as api.datalake reads it back (its date in ms). */
 export function actionRowOfLink(l: ImportedLinkDoc): DataLakeActionRow {
   const row: DataLakeActionRow = { id: l.id, fromId: l.fromId, toId: l.toId };
-  if (l.at) row.at = l.at.getTime();
+  if (l.at) {
+    row.at = l.atRaw ?? l.at.getTime();
+    if (l.atDay) (row as { atDay?: true }).atDay = true;
+  }
   if (l.type) row.type = l.type;
   if (l.label) row.label = l.label;
   if (l.source) row.source = l.source;

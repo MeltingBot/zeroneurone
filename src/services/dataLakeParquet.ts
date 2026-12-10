@@ -3,6 +3,7 @@ import type { MassBase } from './massArchive';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import { IMPORTED_ELEMENTS, IMPORTED_LINKS } from '../db/importedData';
 import { ISO_INSTANT } from './importedPromotion';
+import { dayStampOf, ELEMENT_DAY_FIELD, LINK_DAY_FIELD } from '../utils/dayStamp';
 
 /**
  * The DataLake as Parquet files, for a tool that reads them (DuckDB, pandas,
@@ -47,6 +48,8 @@ const ELEMENT_COLUMNS: Column[] = [
   { name: 'lat', type: 'DOUBLE', read: (d) => num(geoOf(d)?.lat) },
   { name: 'lng', type: 'DOUBLE', read: (d) => num(geoOf(d)?.lng) },
   { name: 'date', type: 'TIMESTAMP', read: (d) => num(d.t) },
+  // True when `date` is a calendar day (its UTC midnight), not an instant: only the marker tells the two apart
+  { name: 'date_only', type: 'BOOLEAN', read: (d) => (d[ELEMENT_DAY_FIELD] === true ? true : null) },
   { name: 'source', type: 'STRING', read: (d) => str(d.source) },
   { name: 'notes', type: 'STRING', read: (d) => str(d.notes) },
   { name: 'scope', type: 'STRING', read: (d) => str(d.scope) },
@@ -58,6 +61,7 @@ const LINK_COLUMNS: Column[] = [
   { name: 'to', type: 'STRING', read: (d) => str(d.toId) },
   { name: 'type', type: 'STRING', read: (d) => str(d.type) },
   { name: 'date', type: 'TIMESTAMP', read: (d) => num(d.at) ?? num(d.t) },
+  { name: 'date_only', type: 'BOOLEAN', read: (d) => (d[LINK_DAY_FIELD] === true ? true : null) },
   { name: 'lat', type: 'DOUBLE', read: (d) => num(geoOf(d)?.lat) },
   { name: 'lng', type: 'DOUBLE', read: (d) => num(geoOf(d)?.lng) },
   { name: 'source', type: 'STRING', read: (d) => str(d.source) },
@@ -103,6 +107,8 @@ function fit(type: ColumnType, v: unknown): unknown {
     case 'TIMESTAMP':
       if (typeof v === 'number') return Number.isFinite(v) ? v : null;
       if (typeof v === 'string' && ISO_INSTANT.test(v)) return Date.parse(v);
+      // A day alone (its form is the source text): its UTC midnight, the same in every zone
+      if (typeof v === 'string') return dayStampOf(v);
       return null;
   }
 }
@@ -134,7 +140,7 @@ async function propertyColumns(base: Base, collection: string, fixed: readonly C
         s.any = true;
         if (num(v) === null) s.number = false;
         if (typeof v !== 'boolean') s.boolean = false;
-        if (!(typeof v === 'string' && ISO_INSTANT.test(v))) s.instant = false;
+        if (!(typeof v === 'string' && (ISO_INSTANT.test(v) || dayStampOf(v) !== null))) s.instant = false;
       }
     }
   }

@@ -4,7 +4,7 @@ import { withLakeBase } from '../../db/storageSelect';
 import { IMPORTED_ELEMENTS } from '../../db/importedData';
 import { ADD_LIMIT, addedNote, rowOf } from '../../services/dataLakeRows';
 import { useImportedFocus } from '../../services/importedFocus';
-import type { ImportedLinkHit } from '../../services/importedPromotion';
+import { linkDateText, type ImportedLinkHit } from '../../services/importedPromotion';
 import { useUIStore } from '../../stores';
 import { addImportedRows } from './ImportedRowList';
 
@@ -59,7 +59,7 @@ export function QueryMassLinks({ dossierId, listKey, links, inGraph }: { dossier
     useImportedFocus.getState().open(h.from, h.to.id, { id: h.link.id, otherLabel: h.to.label }, 'query');
     useUIStore.getState().setSidePanelTab('imported');
   };
-  const date = (d: Date | null) => (d ? d.toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'medium' }) : null);
+  const date = (l: ImportedLinkHit['link']) => linkDateText(l, i18n.language);
 
   return (
     <>
@@ -103,7 +103,7 @@ export function QueryMassLinks({ dossierId, listKey, links, inGraph }: { dossier
                 {h.from.label} {'→'} {h.to.label}
               </span>
               <span className="block text-xs text-text-tertiary break-words">
-                {[date(h.link.at), h.link.label ?? h.link.type].filter(Boolean).join(' · ')}
+                {[date(h.link), h.link.label ?? h.link.type].filter(Boolean).join(' · ')}
               </span>
             </button>
           </li>

@@ -80,6 +80,13 @@ export const IMPORTED_META = 'importedMeta';
 export const STATS_DOC = 'stats';
 
 /**
+ * The document (IMPORTED_META) holding how a referential's table is shown (visible columns, their order and
+ * widths, the page size: lakeTableDoc.ts). Kept in the base itself, encrypted with it: column names are data.
+ * Not a write to the elements: it never marks the statistics stale.
+ */
+export const TABLE_DOC = 'table';
+
+/**
  * The document (IMPORTED_META) that makes a referential's base known without the registry (export,
  * repair): `{ id: REFERENTIAL_DOC, referentialId, name, format: 1 }` (docs/datalake-commun-v1.md §3.1).
  */
@@ -151,6 +158,8 @@ export interface ImportedElement {
   geo?: { lat: number; lng: number };
   /** Date in ms, from the table's time field (timeFieldOf), for the timeline. */
   t?: number;
+  /** `t` is a calendar day (its UTC midnight), not an instant (dayStamp.ts). */
+  tDay?: true;
   /** Metadata of the element, as the canvas import fills them: the fields mapped as source (or the import's source), as notes. */
   source?: string;
   notes?: string;
@@ -172,6 +181,8 @@ export interface ImportedLink {
   at?: number;
   /** The same date, read by the time index (TIME_INDEX). */
   t?: number;
+  /** `at` and `t` are a calendar day (their UTC midnight), not an instant (dayStamp.ts). */
+  atDay?: true;
   source?: string;
   notes?: string;
   type?: string;

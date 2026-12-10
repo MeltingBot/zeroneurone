@@ -505,7 +505,8 @@ describe('NeuroneDB pool', () => {
     for (const x of ['A', 'B', 'C']) expect((await next.dossier(d(x)).elements.get(x.toLowerCase()))?.id).toBe(x.toLowerCase());
     await next.closeAll();
     expect(dirs.size).toBe(3);
-  });
+  // About 0.5 s alone, ten times that when the whole suite loads every core: CPU-bound, not waiting on a clock
+  }, 30_000);
 
   it('a re-encryption is refused before a copy the storage left cannot hold, with nothing written', async () => {
     const key = Uint8Array.from({ length: 32 }, (_, i) => i + 9);
@@ -1454,6 +1455,9 @@ describe('NeuroneDB pool', () => {
   });
 });
 
+// The real timer, taken before any test fakes the clock
+const realSetTimeout = globalThis.setTimeout;
+
 describe('NeuroneDB pool: referential bases released when idle', () => {
   const IDLE = 1000;
   afterEach(() => {
@@ -1478,6 +1482,36 @@ describe('NeuroneDB pool: referential bases released when idle', () => {
     return watched;
   }
   const read = (pool: NeuroneDBPool) => run(pool.withReferential('r1', async (base) => (await base.get('rows', 'x'))?.id));
+  /**
+   * Waits for `p` without moving the fake clock on: opening a base takes real I/O turns, and a wait that
+   * advanced the clock meanwhile would let the idle delay run out under load (a slow machine, a full suite).
+   */
+  async function reached(p: Promise<void>): Promise<void> {
+    let done = false;
+    void p.then(() => void (done = true));
+    while (!done) {
+      await vi.advanceTimersByTimeAsync(0);
+      await new Promise<void>((r) => realSetTimeout(r, 1));
+    }
+  }
+  /**
+   * A read of `id` held open: `entered` settles once its callback runs (the base is open: opening it takes
+   * real I/O turns, a count of fake-clock steps cannot tell when), `release` lets it end, `done` is its result.
+   * Wait for `entered` with `run`, never by a fixed number of timer steps.
+   */
+  function held<T = void>(pool: NeuroneDBPool, id = 'r1', use: (base: { get(c: string, id: string): Promise<{ id: string } | null> }) => Promise<T> | T = () => undefined as T) {
+    let release!: () => void;
+    let enter!: () => void;
+    const entered = new Promise<void>((r) => (enter = r));
+    const gate = new Promise<void>((r) => (release = r));
+    const done = pool.withReferential(id, async (base) => {
+      enter();
+      await gate;
+      return use(base as never);
+    });
+    done.catch(() => {});
+    return { entered, release, done };
+  }
 
   it('closes the base after the idle delay without a read, and a read opens it again', async () => {
     const { pool, stats } = await idlePool();
@@ -1498,18 +1532,14 @@ describe('NeuroneDB pool: referential bases released when idle', () => {
 
   it('does not close a base under a read that runs past the delay, closes it after the read', async () => {
     const { pool, stats } = await idlePool();
-    let end!: () => void;
-    const gate = new Promise<void>((r) => (end = r));
-    const running = pool.withReferential('r1', async (base) => {
-      await gate;
-      return (await base.get('rows', 'y'))?.id;
-    });
+    const running = held(pool, 'r1', async (base) => (await base.get('rows', 'y'))?.id);
+    await reached(running.entered);
     await vi.advanceTimersByTimeAsync(IDLE * 3);
     expect(stats.open.size).toBe(1);
     await run(pool.closeIdleReferentials()); // in use: left
     expect(stats.open.size).toBe(1);
-    end();
-    expect(await running).toBe('y');
+    running.release();
+    expect(await running.done).toBe('y');
     await vi.advanceTimersByTimeAsync(IDLE - 100);
     expect(stats.open.size).toBe(1);
     await vi.advanceTimersByTimeAsync(200);
@@ -1518,13 +1548,13 @@ describe('NeuroneDB pool: referential bases released when idle', () => {
 
   it('counts overlapping reads: the base stays open until the last one ends', async () => {
     const { pool, stats } = await idlePool();
-    let endA!: () => void;
-    const a = pool.withReferential('r1', () => new Promise<void>((r) => (endA = r)));
+    const a = held(pool);
+    await reached(a.entered);
     await read(pool);
     await vi.advanceTimersByTimeAsync(IDLE * 2);
     expect(stats.open.size).toBe(1);
-    endA();
-    await a;
+    a.release();
+    await a.done;
     await vi.advanceTimersByTimeAsync(IDLE + 10);
     expect(stats.open.size).toBe(0);
   });
@@ -1552,16 +1582,15 @@ describe('NeuroneDB pool: referential bases released when idle', () => {
     await makeReferentialBase(factory, first2, null, ['a', 'b']);
     vi.useFakeTimers();
     await read(pool);
-    let end!: () => void;
-    const busy = pool.withReferential('r2', () => new Promise<void>((r) => (end = r)));
-    await vi.advanceTimersByTimeAsync(10);
+    const busy = held(pool, 'r2');
+    await reached(busy.entered);
     expect(stats.open.size).toBe(2);
     const closing = pool.closeIdleReferentials();
     await vi.advanceTimersByTimeAsync(50);
     await closing;
     expect([...stats.open]).toEqual([first2]);
-    end();
-    await busy;
+    busy.release();
+    await busy.done;
     await run(pool.closeAll());
   });
 
@@ -1580,13 +1609,12 @@ describe('NeuroneDB pool: referential bases released when idle', () => {
 
   it('a read ending in a hidden tab releases the base at once, not after the delay', async () => {
     const { pool, stats } = await idlePool();
-    let end!: () => void;
-    const running = pool.withReferential('r1', () => new Promise<void>((r) => (end = r)));
-    for (let i = 0; i < 50 && !end; i++) await vi.advanceTimersByTimeAsync(5);
+    const running = held(pool);
+    await reached(running.entered);
     vi.stubGlobal('document', { visibilityState: 'hidden' });
     try {
-      end();
-      await running;
+      running.release();
+      await running.done;
       await vi.advanceTimersByTimeAsync(50);
       expect(stats.open.size).toBe(0);
     } finally {

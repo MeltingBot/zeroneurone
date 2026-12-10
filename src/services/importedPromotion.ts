@@ -1,5 +1,6 @@
 import { EDITED_FIELD, FACETS_DOC, IMPORTED_ELEMENTS, IMPORTED_ID_PROPERTY, IMPORTED_LINKS, IMPORTED_META, IMPORTED_TEXT, REFERENTIAL_ID_PROPERTY, type ImportedFacets } from '../db/importedData';
 import type { DataLakeTarget } from '../utils/dataLakeTarget';
+import { formatTime, dateOfTime, localMidnightOf, ELEMENT_DAY_FIELD, LINK_DAY_FIELD } from '../utils/dayStamp';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import type { Element, ElementId, GeoPoint, Link, LinkId, Position, Property } from '../types';
 
@@ -52,11 +53,37 @@ export interface ImportedContact extends LinkSide {
   in: LinkSide;
 }
 
-const sideOf = (s: { count: number; first: number | null; last: number | null }): LinkSide => ({
+const sideOf = (s: { count: number; first: number | null; last: number | null }, dayAt: (t: number) => boolean): LinkSide => ({
   count: s.count,
-  first: s.first === null ? null : new Date(s.first),
-  last: s.last === null ? null : new Date(s.last),
+  first: s.first === null ? null : dateOfTime(s.first, dayAt(s.first)),
+  last: s.last === null ? null : dateOfTime(s.last, dayAt(s.last)),
 });
+
+/** Time-field values (ms) of a calendar day's UTC midnight: only these can be marked as a day, so only these are looked up. */
+const DAY_MS = 86_400_000;
+
+/**
+ * Which of the dates bounding a contact's links are calendar days. The engine aggregates the links' `at`
+ * (ms) without their rows; the marker (dayStamp.ts) lives on the link row, so the links of the pair at that
+ * very date are read and the date is a day when all of them are marked. A date that is no whole day cannot
+ * be a marked one (a day is stored as its UTC midnight): that only spares the lookup, it decides nothing.
+ */
+async function dayDates(base: Pick<Base, 'edgesAmong' | 'getMany'>, id: string, contacts: { id: string; first: number | null; last: number | null }[]): Promise<Map<string, boolean>> {
+  const days = new Map<string, boolean>();
+  const asked = new Map<string, { c: string; t: number }>();
+  for (const c of contacts) {
+    for (const t of [c.first, c.last]) if (t !== null && t % DAY_MS === 0) asked.set(`${c.id}|${t}`, { c: c.id, t });
+  }
+  const todo = [...asked.values()];
+  // One at a time: the engine reads one request at a time
+  for (const { c, t } of todo) {
+    const ids = await base.edgesAmong(IMPORTED_LINKS, [id, c], { window: [t, t] });
+    const docs = ids.length > 0 ? ((await base.getMany(IMPORTED_LINKS, ids)) as ({ [k: string]: unknown } | null)[]) : [];
+    const at = docs.filter((d): d is { [k: string]: unknown } => d !== null && d.at === t);
+    days.set(`${c}|${t}`, at.length > 0 && at.every((d) => d[LINK_DAY_FIELD] === true));
+  }
+  return days;
+}
 
 const hitOf = (d: { id: string; [k: string]: unknown }): ImportedHit => ({
   id: d.id,
@@ -270,15 +297,20 @@ export async function importedContacts(base: Base, id: string, limit = 200, peri
   if (!(await hasLinks(base))) return { contacts: [], total: 0 };
   const { contacts, total } = await base.contacts(IMPORTED_LINKS, id, { limit, ...(period ? { window: period } : {}) });
   const docs = await base.getMany(IMPORTED_ELEMENTS, contacts.map((c) => c.id));
+  // The ends of each side, whole sides together: out and in bound the same dates as the contact does
+  const days = await dayDates(base, id, contacts.flatMap((c) => [c, c.out, c.in].map((s) => ({ id: c.id, first: s.first, last: s.last }))));
   return {
     total,
-    contacts: contacts.map((c, i) => ({
-      id: c.id,
-      label: docs[i] ? hitOf(docs[i]!).label : c.id,
-      ...sideOf(c),
-      out: sideOf(c.out),
-      in: sideOf(c.in),
-    })),
+    contacts: contacts.map((c, i) => {
+      const dayAt = (t: number) => days.get(`${c.id}|${t}`) === true;
+      return {
+        id: c.id,
+        label: docs[i] ? hitOf(docs[i]!).label : c.id,
+        ...sideOf(c, dayAt),
+        out: sideOf(c.out, dayAt),
+        in: sideOf(c.in, dayAt),
+      };
+    }),
   };
 }
 
@@ -293,6 +325,8 @@ export interface ImportedDetails {
   kind: string | null;
   /** Its date (ms), null for none */
   t: number | null;
+  /** `t` is a calendar day (its UTC midnight), not an instant */
+  tDay: boolean;
   /** Its fields corrected by hand (dataLakeEdit.ts): their value of origin and date of correction, by field */
   edited: Record<string, { before: unknown; absent?: true; at: number }>;
 }
@@ -307,6 +341,7 @@ function detailsOf(doc: Record<string, unknown> | null | undefined): ImportedDet
     notes: typeof doc?.notes === 'string' && doc.notes !== '' ? doc.notes : null,
     kind: typeof doc?.kind === 'string' && doc.kind !== '' ? doc.kind : null,
     t: typeof doc?.t === 'number' && Number.isFinite(doc.t) ? doc.t : null,
+    tDay: doc?.[ELEMENT_DAY_FIELD] === true,
     edited: doc?.[EDITED_FIELD] && typeof doc[EDITED_FIELD] === 'object' ? (doc[EDITED_FIELD] as ImportedDetails['edited']) : {},
   };
 }
@@ -326,6 +361,10 @@ export interface ImportedLinkDoc {
   /** The writer's short text for this link (contract 2), shown in place of its type; null for none */
   label: string | null;
   at: Date | null;
+  /** The date as stored (ms: a day stamp for a day alone, marked by `atDay`, see utils/dayStamp.ts), for what reads rows back as they are */
+  atRaw?: number;
+  /** `atRaw` is a calendar day (its UTC midnight), not an instant */
+  atDay?: true;
   properties: Record<string, unknown> | null;
   source: string | null;
   notes: string | null;
@@ -341,7 +380,8 @@ export const linkDocOf = (d: Record<string, unknown>): ImportedLinkDoc => {
     toId: String(d.toId),
     type: typeof d.type === 'string' && d.type.trim() !== '' ? d.type : null,
     label: typeof d.label === 'string' && d.label.trim() !== '' ? d.label : null,
-    at: typeof d.at === 'number' && Number.isFinite(d.at) ? new Date(d.at) : null,
+    at: typeof d.at === 'number' && Number.isFinite(d.at) ? dateOfTime(d.at, d[LINK_DAY_FIELD] === true) : null,
+    ...(typeof d.at === 'number' && Number.isFinite(d.at) ? { atRaw: d.at, ...(d[LINK_DAY_FIELD] === true ? { atDay: true as const } : {}) } : {}),
     properties: p && typeof p === 'object' && Object.keys(p).length > 0 ? (p as Record<string, unknown>) : null,
     source: typeof d.source === 'string' && d.source !== '' ? d.source : null,
     notes: typeof d.notes === 'string' && d.notes !== '' ? d.notes : null,
@@ -437,6 +477,11 @@ export function toProperties(p: Record<string, unknown> | null): Property[] {
     if (typeof v === 'number' && Number.isFinite(v)) return [{ key, value: v, type: 'number' }];
     // A date of the DataLake (written as an ISO instant by the mass import): a date, as the canvas import makes it
     if (typeof v === 'string' && ISO_INSTANT.test(v)) return [{ key, value: new Date(v), type: 'date' }];
+    // A day alone ("1987-11-19"): that calendar day at local midnight, whatever the zone
+    if (typeof v === 'string') {
+      const day = localMidnightOf(v);
+      if (day) return [{ key, value: day, type: 'date' }];
+    }
     const text = Array.isArray(v) ? v.map(String).join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v);
     return text === '' ? [] : [{ key, value: text, type: 'text' }];
   });
@@ -599,7 +644,13 @@ export function groupLabel(g: LinkGroup): string {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 /** A date as a line of the notes: local day and minute, the same in every language. */
-const stamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const stamp = (d: Date, dayOnly = false) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}${dayOnly ? '' : ` ${pad(d.getHours())}:${pad(d.getMinutes())}`}`;
+
+/** A link's date for a list, in `locale`: a day marked as its day alone, an instant with its time; null for none. */
+export function linkDateText(l: Pick<ImportedLinkDoc, 'at' | 'atRaw' | 'atDay'>, locale?: string): string | null {
+  if (!l.at) return null;
+  return l.atDay && l.atRaw !== undefined ? formatTime(l.atRaw, true, locale) : l.at.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'medium' });
+}
 
 /**
  * What a group's graph link carries: its label, its period (first to last
@@ -610,7 +661,7 @@ const stamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.
  */
 export function groupLinkFields(g: LinkGroup, from: DataLakeTarget): Partial<Link> {
   const dated = g.rows.filter((r) => r.at !== null);
-  const range = dated.length > 0 ? { dateRange: { start: dated[0]!.at!, end: dated[dated.length - 1]!.at!, precision: 'minute' as const } } : { dateRange: null };
+  const range = dated.length > 0 ? { dateRange: { start: dated[0]!.at!, end: dated[dated.length - 1]!.at!, precision: (dated.every((r) => r.atDay) ? 'day' : 'minute') as 'day' | 'minute' } } : { dateRange: null };
   if (g.rows.length === 1) {
     const l = g.rows[0]!;
     return {
@@ -622,7 +673,7 @@ export function groupLinkFields(g: LinkGroup, from: DataLakeTarget): Partial<Lin
     };
   }
   const source = g.rows[0]!.source;
-  const lines = g.rows.slice(0, LINK_NOTE_LINES).map((r) => [r.at ? stamp(r.at) : '—', r.label ?? r.type ?? ''].filter(Boolean).join(' · '));
+  const lines = g.rows.slice(0, LINK_NOTE_LINES).map((r) => [r.at ? stamp(r.at, r.atDay === true) : '—', r.label ?? r.type ?? ''].filter(Boolean).join(' · '));
   if (g.rows.length > LINK_NOTE_LINES) lines.push(`… +${g.rows.length - LINK_NOTE_LINES}`);
   return {
     label: groupLabel(g),

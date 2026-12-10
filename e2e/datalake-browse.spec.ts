@@ -42,23 +42,26 @@ test('the table pages, searches and filters by tag; the side shows tags, profile
   await page.goto(`/datalake/${id}`);
   const rows = page.getByTestId('datalake-row');
   const range = page.getByTestId('datalake-range');
+  const scroller = page.getByTestId('datalake-scroller');
+  const toBottom = () => scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
 
-  // Paging: 250 rows, a page of 100
-  await expect(rows).toHaveCount(100);
-  await expect(range).toHaveText(/1–100 \/ 250/);
-  await expect(page.getByTestId('datalake-prev')).toBeDisabled();
-  await page.getByTestId('datalake-next').click();
-  await expect(range).toHaveText(/101–200/);
-  await page.getByTestId('datalake-next').click();
-  await expect(range).toHaveText(/201–250/);
-  await expect(rows).toHaveCount(50);
-  await expect(page.getByTestId('datalake-next')).toBeDisabled();
-  await page.getByTestId('datalake-prev').click();
-  await expect(range).toHaveText(/101–200/);
+  // Continuous scroll: 250 rows, chunks of 100 read as the view nears the bottom; the marker follows the view
+  await expect(rows.first()).toBeVisible();
+  await expect(range).toHaveText(/^Page 1 \/ 3 · rows 1–\d+$/);
+  await expect(page.getByTestId('datalake-top')).toBeDisabled();
+  await expect.poll(async () => { await toBottom(); return range.textContent(); }).toMatch(/^Page 3 \/ 3 · rows \d+–250$/);
+  await expect(page.getByTestId('datalake-top')).toBeEnabled();
+  await page.getByTestId('datalake-top').click();
+  await expect(range).toHaveText(/^Page 1 \/ 3 · rows 1–\d+$/);
+  // Only the rows in view are drawn
+  expect(await rows.count()).toBeLessThan(80);
   // All the property columns
   const heads = page.locator('[data-testid="datalake-rows"] thead th');
   await expect(heads).toContainText(['Label', 'Tag']);
   await expect(heads.filter({ hasText: 'exploitant' })).toHaveCount(1);
+
+  // A tall view draws all the rows of the small lists below
+  await page.setViewportSize({ width: 1280, height: 3200 });
 
   // Tag bars
   const bars = page.getByTestId('datalake-tag-bar');
@@ -70,7 +73,7 @@ test('the table pages, searches and filters by tag; the side shows tags, profile
   // A second click lifts the filter
   await bars.filter({ hasText: 'Mairie' }).click();
   await expect(page.getByTestId('datalake-tag-chip')).toHaveCount(0);
-  await expect(rows).toHaveCount(100);
+  await expect(range).toHaveText(/^Page 1 \/ 3 /);
 
   // Search: narrows the rows (a fifth of them are in Faye)
   await page.getByTestId('datalake-search').fill('Faye');
@@ -81,7 +84,7 @@ test('the table pages, searches and filters by tag; the side shows tags, profile
   await expect(rows).toHaveCount(8);
   await page.getByTestId('datalake-tag-chip-clear').click();
   await page.getByTestId('datalake-search-clear').click();
-  await expect(rows).toHaveCount(100);
+  await expect(range).toHaveText(/^Page 1 \/ 3 /);
 
   // Profile: figures over the whole lake for every property (computed as the page opened: written by writeRows, no import), the searched field marked
   const field = (name: string) => page.locator(`[data-testid="datalake-profile-field"][data-field="${name}"]`);

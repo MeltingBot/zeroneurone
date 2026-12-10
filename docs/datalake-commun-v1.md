@@ -56,6 +56,7 @@ Hors périmètre v1 :
   - C'est l'instant de la dernière écriture de la ligne : import, ré-import, correction ou annulation.
   - Il sert à la détection du §7. Pas d'index : on lit les lignes par id.
   - Le DataLake d'un dossier peut l'avoir aussi, sans s'en servir.
+- **Repère de jour** : `tDay: true` sur un élément, `atDay: true` sur un lien (les lignes que lisent et écrivent les plugins le portent aussi). Il dit que la date de la ligne (`t`, `at`) est un jour calendaire donné par son minuit UTC (une date écrite sans heure), non un instant. Sans repère, la date est un instant, enregistré tel que la source le donne, même à minuit UTC pile ; la valeur ne sert jamais à reconnaître un jour. Les lignes écrites avant ce repère n'en ont pas et se lisent comme des instants ; un nouvel import le pose. Dans l'export Parquet, la colonne booléenne `date_only` le porte.
 - **Trace de correction** : `edited.<champ>` passe de `{before, absent?, at}` à `{before, absent?, at, dossierId?}`.
   - `dossierId` dit depuis quel dossier la correction a été faite. Il est absent pour une correction faite hors dossier.
   - `corrected()` et `keepCorrections()` (`dataLakeEdit.ts:115,145`) le reportent sans rien changer d'autre. `restoredField()` (annulation) rend aussi le dossier de la correction d'avant.

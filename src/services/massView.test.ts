@@ -70,6 +70,22 @@ describe('imported mass on the canvas', () => {
     b.close();
   });
 
+  it('gives each element\'s date with whether it is a calendar day (the marker, not the value)', async () => {
+    const b = await massBase();
+    await b.putMany(IMPORTED_ELEMENTS, [
+      { id: 'n0', label: 'jour', position: { x: 0, y: 0 }, t: Date.UTC(2024, 0, 1), tDay: true },
+      { id: 'n1', label: 'instant', position: { x: STEP, y: 0 }, t: Date.UTC(2024, 0, 1) },
+    ] as never);
+    const frame = await queryMass(b, rect(0, 0, 195, 195), 2);
+    expect(frame.kind).toBe('detail');
+    if (frame.kind !== 'detail') return;
+    const i0 = frame.ids.indexOf('n0');
+    const i1 = frame.ids.indexOf('n1');
+    expect([frame.times[i0], frame.days![i0]]).toEqual([Date.UTC(2024, 0, 1), true]);
+    expect([frame.times[i1], frame.days![i1]]).toEqual([Date.UTC(2024, 0, 1), false]);
+    b.close();
+  });
+
   it('an emptied mass is no mass (no DataLake to show)', async () => {
     const b = await massBase();
     const ids = Array.from({ length: SIDE * SIDE }, (_, i) => `n${i}`);

@@ -4,7 +4,7 @@
 // (NeuroneDB checkout next to this copy, test only).
 import { DOSSIER_LAKE } from '../utils/dataLakeTarget';
 import { describe, it, expect } from 'vitest';
-import { copyImportedLinks, importedContacts, toProperties, importedNear, importedHistogram, importedDetails, importedIdOf, importedLinksBetween, promoteImported, ringPositions, searchImported, searchImportedLinks, labelWidth, linkGroupId, LINK_COUNT_PROPERTY, LINK_NOTE_LINES, type PromotionStore } from './importedPromotion';
+import { groupLinkFields, linkDateText, copyImportedLinks, linkDocOf, importedContacts, toProperties, importedNear, importedHistogram, importedDetails, importedIdOf, importedLinksBetween, promoteImported, ringPositions, searchImported, searchImportedLinks, labelWidth, linkGroupId, LINK_COUNT_PROPERTY, LINK_NOTE_LINES, type PromotionStore } from './importedPromotion';
 import { IMPORTED_EDGES, IMPORTED_ELEMENTS, IMPORTED_LINKS, IMPORTED_TEXT } from '../db/importedData';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import type { Element, Link } from '../types';
@@ -24,12 +24,12 @@ async function base(): Promise<NeuroneDBHandle & { close(): void }> {
   // +33611 calls +33622 three times (out of order), +33633 once, undated;
   // +33622 and +33633 call each other twice (a triangle)
   await ln.add([
-    { id: 'c1', fromId: '+33611', toId: '+33622', at: Date.UTC(2024, 0, 3) },
-    { id: 'c2', fromId: '+33622', toId: '+33611', at: Date.UTC(2024, 0, 1) },
-    { id: 'c3', fromId: '+33611', toId: '+33622', at: Date.UTC(2024, 0, 2) },
+    { id: 'c1', fromId: '+33611', toId: '+33622', at: Date.UTC(2024, 0, 3), atDay: true },
+    { id: 'c2', fromId: '+33622', toId: '+33611', at: Date.UTC(2024, 0, 1), atDay: true },
+    { id: 'c3', fromId: '+33611', toId: '+33622', at: Date.UTC(2024, 0, 2), atDay: true },
     { id: 'c4', fromId: '+33611', toId: '+33633' },
-    { id: 'c5', fromId: '+33622', toId: '+33633', at: Date.UTC(2024, 2, 1) },
-    { id: 'c6', fromId: '+33633', toId: '+33622', at: Date.UTC(2024, 2, 5) },
+    { id: 'c5', fromId: '+33622', toId: '+33633', at: Date.UTC(2024, 2, 1), atDay: true },
+    { id: 'c6', fromId: '+33633', toId: '+33622', at: Date.UTC(2024, 2, 5), atDay: true },
   ]);
   await ln.commit();
   return b;
@@ -67,10 +67,10 @@ describe('imported rows into the working graph', () => {
     const { contacts, total } = await importedContacts(b, '+33611');
     expect(total).toBe(2);
     expect(contacts.map((c) => [c.id, c.count, c.out.count, c.in.count])).toEqual([['+33622', 3, 2, 1], ['+33633', 1, 1, 0]]);
-    expect(contacts[0]!.in.first?.toISOString()).toBe('2024-01-01T00:00:00.000Z');
-    expect(contacts[0]!.out.first?.toISOString()).toBe('2024-01-02T00:00:00.000Z');
-    expect(contacts[0]!.first?.toISOString()).toBe('2024-01-01T00:00:00.000Z');
-    expect(contacts[0]!.last?.toISOString()).toBe('2024-01-03T00:00:00.000Z');
+    expect(contacts[0]!.in.first?.toISOString()).toBe(new Date(2024, 0, 1).toISOString());
+    expect(contacts[0]!.out.first?.toISOString()).toBe(new Date(2024, 0, 2).toISOString());
+    expect(contacts[0]!.first?.toISOString()).toBe(new Date(2024, 0, 1).toISOString());
+    expect(contacts[0]!.last?.toISOString()).toBe(new Date(2024, 0, 3).toISOString());
     expect(contacts[1]!.first).toBeNull();
     b.close();
   });
@@ -98,8 +98,8 @@ describe('imported rows into the working graph', () => {
     // c3 and c1 together: their number, their period, a line each in the notes
     const two = first.links[1]!;
     expect(two.label).toBe('(2)');
-    expect(two.dateRange?.start?.toISOString()).toBe('2024-01-02T00:00:00.000Z');
-    expect(two.dateRange?.end?.toISOString()).toBe('2024-01-03T00:00:00.000Z');
+    expect(two.dateRange?.start?.toISOString()).toBe(new Date(2024, 0, 2).toISOString());
+    expect(two.dateRange?.end?.toISOString()).toBe(new Date(2024, 0, 3).toISOString());
     expect(two.notes.split('\n')).toHaveLength(2);
     // Undated: no period
     expect(first.links[4]!.dateRange).toBeNull();
@@ -138,7 +138,7 @@ describe('imported rows into the working graph', () => {
 
   it('one link between two elements: copied with its type, date and fields, never twice; the panel reads them', async () => {
     const b = await base();
-    await b.putMany(IMPORTED_LINKS, [{ id: 'm1', fromId: '+44700', toId: '+33611', at: Date.UTC(2020, 2, 15), type: 'Maire', properties: { Fonction: 'Maire', Rang: 1 }, source: 'RNE', notes: 'mandat' }]);
+    await b.putMany(IMPORTED_LINKS, [{ id: 'm1', fromId: '+44700', toId: '+33611', at: Date.UTC(2020, 2, 15), atDay: true, type: 'Maire', properties: { Fonction: 'Maire', Rang: 1 }, source: 'RNE', notes: 'mandat' }]);
     // Between two elements, oldest first, either direction
     const between = await importedLinksBetween(b, '+33611', '+33622');
     expect(between.map((l) => [l.id, l.fromId])).toEqual([['c2', '+33622'], ['c3', '+33611'], ['c1', '+33611']]);
@@ -155,8 +155,8 @@ describe('imported rows into the working graph', () => {
       { key: 'Fonction', value: 'Maire', type: 'text' },
       { key: 'Rang', value: 1, type: 'number' },
     ]);
-    expect(l.dateRange?.start?.toISOString()).toBe('2020-03-15T00:00:00.000Z');
-    expect(l.dateRange?.end?.toISOString()).toBe('2020-03-15T00:00:00.000Z');
+    expect(l.dateRange?.start?.toISOString()).toBe(new Date(2020, 2, 15).toISOString());
+    expect(l.dateRange?.end?.toISOString()).toBe(new Date(2020, 2, 15).toISOString());
     expect(l.source).toBe('RNE');
     expect(l.notes).toBe('mandat');
     // Contract 2: the writer's label, in place of the type
@@ -214,7 +214,7 @@ describe('imported rows into the working graph', () => {
 
   it('37 messages between two elements: one link « message (37) », dated first to last, a line each in its notes', async () => {
     const b = await base();
-    const T = Date.UTC(2025, 5, 1);
+    const T = Date.UTC(2025, 5, 1, 12, 30);
     await b.putMany(IMPORTED_LINKS, Array.from({ length: 37 }, (_, i) => ({
       id: `w${i}`, fromId: '+33611', toId: '+44700', at: T + i * 3_600_000, type: 'message', label: `Canal · envoyé · « mot ${i} »`, properties: { texte: `mot ${i}` }, source: 'Extraction A',
     })));
@@ -286,8 +286,8 @@ describe('imported rows into the working graph', () => {
     const out = links.find((l) => importedIdOf(l, DOSSIER_LAKE) === g('+33611', '+33622'))!;
     // c3 only: c1 is already in the graph on its own
     expect(out.label).toBe('');
-    expect(out.dateRange?.start?.toISOString()).toBe('2024-01-02T00:00:00.000Z');
-    expect(out.dateRange?.end?.toISOString()).toBe('2024-01-02T00:00:00.000Z');
+    expect(out.dateRange?.start?.toISOString()).toBe(new Date(2024, 0, 2).toISOString());
+    expect(out.dateRange?.end?.toISOString()).toBe(new Date(2024, 0, 2).toISOString());
     b.close();
   });
 
@@ -319,8 +319,8 @@ describe('imported rows into the working graph', () => {
     await b.putMany(IMPORTED_ELEMENTS, [{ id: 's1', label: 'Site 1', kind: 'Relais', position: { x: 0, y: 0 }, geo: { lat: 48.1, lng: -1.68 }, properties: { commune: 'Rennes', sup: '23444', n: 3 } }, { id: 's2', label: 'Site 2', position: { x: 60, y: 0 } }]);
     expect(await importedContacts(b, 's1')).toEqual({ contacts: [], total: 0 });
     expect(await importedHistogram(b, 's1', 12)).toBeNull();
-    expect(await importedDetails(b, 's1')).toEqual({ properties: { commune: 'Rennes', sup: '23444', n: 3 }, geo: { lat: 48.1, lng: -1.68 }, source: null, notes: null, kind: 'Relais', t: null, edited: {} });
-    expect(await importedDetails(b, 's2')).toEqual({ properties: null, geo: null, source: null, notes: null, kind: null, t: null, edited: {} });
+    expect(await importedDetails(b, 's1')).toEqual({ properties: { commune: 'Rennes', sup: '23444', n: 3 }, geo: { lat: 48.1, lng: -1.68 }, source: null, notes: null, kind: 'Relais', t: null, tDay: false, edited: {} });
+    expect(await importedDetails(b, 's2')).toEqual({ properties: null, geo: null, source: null, notes: null, kind: null, t: null, tDay: false, edited: {} });
     const store = memoryStore();
     const made = await promoteImported(store, DOSSIER_LAKE, b, { id: 's1', label: 'Site 1', kind: null }, [], { x: 0, y: 0 });
     expect(made.elements.map((e) => e.label)).toEqual(['Site 1']);
@@ -372,7 +372,7 @@ describe('imported rows into the working graph', () => {
       { key: 'Né le', value: new Date('1960-01-01T23:00:00.000Z'), type: 'date' },
       { key: 'n', value: 3, type: 'number' },
       { key: 'ville', value: 'Brest', type: 'text' },
-      { key: 'jour', value: '2024-03-15', type: 'text' },
+      { key: 'jour', value: new Date(2024, 2, 15), type: 'date' },
     ]);
   });
 
@@ -431,6 +431,64 @@ describe('the search of the DataLake panel over its links', () => {
     expect(asked.filter((l) => l.id === 'n119')).toHaveLength(1);
     // A link of another pair is not slipped in
     expect((await importedLinksBetween(b, '+33611', '+44700', 50, 'c1')).some((l) => l.id === 'c1')).toBe(false);
+    b.close();
+  });
+});
+
+describe('days and instants read by their marker, in any time zone', () => {
+  it('contacts: a bound is a day at local midnight when the link is marked, the instant itself when it is not, even at 00:00:00.000 UTC', async () => {
+    const b = await base();
+    await b.putMany(IMPORTED_LINKS, [
+      { id: 'x1', fromId: '+44700', toId: '+33633', at: Date.UTC(2021, 0, 5), t: Date.UTC(2021, 0, 5), atDay: true },
+      { id: 'x2', fromId: '+44700', toId: '+33633', at: Date.UTC(2021, 0, 9), t: Date.UTC(2021, 0, 9) },
+      { id: 'x3', fromId: '+44700', toId: '+33633', at: Date.UTC(2021, 0, 7, 8, 30), t: Date.UTC(2021, 0, 7, 8, 30) },
+    ]);
+    const [c] = (await importedContacts(b, '+44700')).contacts.filter((x) => x.id === '+33633');
+    expect(c!.count).toBe(3);
+    // First: marked, the day at local midnight
+    expect(c!.first!.getTime()).toBe(new Date(2021, 0, 5).getTime());
+    // Last: an instant at exactly UTC midnight, no marker: itself
+    expect(c!.last!.getTime()).toBe(Date.UTC(2021, 0, 9));
+    expect(c!.out.first!.getTime()).toBe(new Date(2021, 0, 5).getTime());
+    expect(c!.out.last!.getTime()).toBe(Date.UTC(2021, 0, 9));
+    b.close();
+  });
+
+  it('a link row: its date is a day only when marked', async () => {
+    const day = linkDocOf({ id: 'l', fromId: 'a', toId: 'b', at: Date.UTC(2021, 0, 5), atDay: true });
+    expect(day.at!.getTime()).toBe(new Date(2021, 0, 5).getTime());
+    expect(day.atDay).toBe(true);
+    const instant = linkDocOf({ id: 'l', fromId: 'a', toId: 'b', at: Date.UTC(2021, 0, 5) });
+    expect(instant.at!.getTime()).toBe(Date.UTC(2021, 0, 5));
+    expect(instant.atDay).toBeUndefined();
+  });
+
+  it('a link list date: a day without time, an instant with its time', () => {
+    const day = linkDocOf({ id: 'l', fromId: 'a', toId: 'b', at: Date.UTC(1987, 10, 19), atDay: true });
+    const instant = linkDocOf({ id: 'l', fromId: 'a', toId: 'b', at: Date.UTC(1987, 10, 19) });
+    expect(linkDateText(day, 'en-GB')).toBe('19/11/1987');
+    expect(linkDateText(instant, 'en-GB')).toContain(':');
+    expect(linkDateText({ at: null }, 'en-GB')).toBeNull();
+  });
+
+  it('a promoted group of day links: day precision and a date without time in the notes', () => {
+    const mk = (id: string, at: number, atDay?: true) => linkDocOf({ id, fromId: 'a', toId: 'b', at, ...(atDay ? { atDay } : {}) });
+    const days = groupLinkFields({ id: 'g', fromId: 'a', toId: 'b', type: 't', rows: [mk('1', Date.UTC(1987, 10, 19), true), mk('2', Date.UTC(1987, 10, 20), true)] }, DOSSIER_LAKE);
+    expect(days.dateRange?.precision).toBe('day');
+    expect(days.notes).toBe('1987-11-19\n1987-11-20');
+    expect(days.notes).not.toContain('00:00');
+    const mixed = groupLinkFields({ id: 'g', fromId: 'a', toId: 'b', type: 't', rows: [mk('1', Date.UTC(1987, 10, 19), true), mk('2', Date.UTC(1987, 10, 20))] }, DOSSIER_LAKE);
+    expect(mixed.dateRange?.precision).toBe('minute');
+  });
+
+  it('an element: its date and its marker', async () => {
+    const b = await base();
+    await b.putMany(IMPORTED_ELEMENTS, [
+      { id: 'dj', label: 'Jour', position: { x: 0, y: 0 }, t: Date.UTC(1987, 10, 19), tDay: true },
+      { id: 'in', label: 'Instant', position: { x: 0, y: 0 }, t: Date.UTC(1987, 10, 19) },
+    ]);
+    expect(await importedDetails(b, 'dj')).toMatchObject({ t: Date.UTC(1987, 10, 19), tDay: true });
+    expect(await importedDetails(b, 'in')).toMatchObject({ t: Date.UTC(1987, 10, 19), tDay: false });
     b.close();
   });
 });

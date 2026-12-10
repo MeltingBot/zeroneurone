@@ -58,10 +58,10 @@ async function filled(): Promise<Engine & MassBase> {
   await b.ensureCollection(IMPORTED_ELEMENTS);
   await b.ensurePointIndex(IMPORTED_ELEMENTS, CANVAS_INDEX, { x: 'position.x', y: 'position.y' });
   const el = await b.bulkLoad(IMPORTED_ELEMENTS);
-  await el.add(Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, label: `+33 6 ${i}`, position: { x: (i % 6) * 120, y: Math.floor(i / 6) * 120 } })));
+  await el.add(Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, label: `+33 6 ${i}`, position: { x: (i % 6) * 120, y: Math.floor(i / 6) * 120 }, ...(i === 3 ? { t: Date.UTC(1987, 10, 19), tDay: true } : {}) })));
   await el.commit();
   const ln = await b.bulkLoad(IMPORTED_LINKS, { edges: IMPORTED_EDGES });
-  await ln.add(Array.from({ length: 100 }, (_, i) => ({ id: `c${i}`, fromId: `n${i % 30}`, toId: `n${(i * 7 + 1) % 30}`, at: Date.UTC(1965, 0, 1) + i * 60_000, properties: { duration: i } })));
+  await ln.add(Array.from({ length: 100 }, (_, i) => ({ id: `c${i}`, fromId: `n${i % 30}`, toId: `n${(i * 7 + 1) % 30}`, at: Date.UTC(1965, 0, 1) + i * 60_000, properties: { duration: i }, ...(i === 3 ? { atDay: true } : {}) })));
   await ln.commit();
   return b;
 }
@@ -79,6 +79,10 @@ describe('imported mass in the dossier ZIP', () => {
     const restored = await restoreMassFromZip(zip, manifest!, target, { left: 1e9 });
     expect(restored).toEqual({ collections: 2, docs: 130, skipped: [] });
     expect(await target.get(IMPORTED_LINKS, 'c3')).toEqual(await source.get(IMPORTED_LINKS, 'c3'));
+    // The day markers travel with their rows, and a row without one has none
+    expect(await target.get(IMPORTED_LINKS, 'c3')).toMatchObject({ atDay: true });
+    expect(await target.get(IMPORTED_LINKS, 'c4')).not.toHaveProperty('atDay');
+    expect(await target.get(IMPORTED_ELEMENTS, 'n3')).toMatchObject({ t: Date.UTC(1987, 10, 19), tDay: true });
     expect((await target.inBox(IMPORTED_ELEMENTS, CANVAS_INDEX, { minX: 0, minY: 0, maxX: 130, maxY: 0 })).docs.map((d) => d.id).sort()).toEqual(['n0', 'n1']);
     expect((await target.neighbors(IMPORTED_LINKS, 'n0')).sort()).toEqual((await source.neighbors(IMPORTED_LINKS, 'n0')).sort());
 

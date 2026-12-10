@@ -915,6 +915,7 @@
     "childAsEvents": "Als gebeurtenissen van het element",
     "importSource": "Bron",
     "importSourcePlaceholder": "Bestandsnaam of tekst",
+    "timeZone": "Tijdzone",
     "attachExisting": "Toevoegen aan bestaande elementen",
     "eventOnPivots": "Gebeurtenis ook op de pivot-elementen",
     "midnightIsDayBefore": "Precies middernacht = einde van de dag ervoor",
@@ -1177,8 +1178,6 @@
     "search": "Zoeken",
     "clear": "Wissen",
     "removeTag": "Tagfilter verwijderen",
-    "previous": "Vorige pagina",
-    "next": "Volgende pagina",
     "tags": "Tags",
     "properties": "Eigenschappen",
     "info": "Info",
@@ -1200,6 +1199,15 @@
     "statsAt": "Statistieken",
     "statsStale": "Verouderd",
     "recompute": "Herberekenen",
-    "computing": "Berekenen"
+    "computing": "Berekenen",
+    "marker": "Pagina {{page}} / {{pages}} · rijen {{from}}–{{to}}",
+    "markerOpen": "Pagina {{page}} · rijen {{from}}–{{to}}",
+    "toTop": "Naar boven",
+    "pageSize": "Rijen per pagina",
+    "columns": "Kolommen",
+    "resizeColumn": "Kolombreedte aanpassen",
+    "retry": "Opnieuw lezen",
+    "moveUp": "Omhoog",
+    "moveDown": "Omlaag"
   }
 }

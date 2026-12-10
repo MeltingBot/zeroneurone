@@ -9,6 +9,7 @@ import { targetOfLake } from '../../utils/dataLakeTarget';
 import { IMPORTED_ELEMENTS, SCOPE_FIELD, SHARED_FIELD } from '../../db/importedData';
 import { propertyField, type Doc, type EditChanges } from '../../services/dataLakeEdit';
 import { graphCopies, saveElementEdit } from '../../services/dataLakeEditHistory';
+import { dateOfTime, ELEMENT_DAY_FIELD } from '../../utils/dayStamp';
 
 /**
  * An element of the DataLake corrected by hand, in its card: label, tag,
@@ -67,7 +68,7 @@ function formOf(doc: Doc): Form {
     }),
     lat: typeof g?.lat === 'number' ? coord(g.lat) : '',
     lng: typeof g?.lng === 'number' ? coord(g.lng) : '',
-    date: typeof doc.t === 'number' && Number.isFinite(doc.t) ? localValue(doc.t) : '',
+    date: typeof doc.t === 'number' && Number.isFinite(doc.t) ? localValue(dateOfTime(doc.t, doc[ELEMENT_DAY_FIELD] === true).getTime()) : '',
     source: str(doc.source),
     notes: str(doc.notes),
   };
@@ -85,7 +86,11 @@ function changesOf(doc: Doc, f: Form): { changes: EditChanges } | { invalid: 'ge
   if (f.kind.trim() !== was.kind) changes.set('kind', f.kind.trim() === '' ? undefined : f.kind.trim());
   if (f.source !== was.source) changes.set('source', f.source);
   if (f.notes !== was.notes) changes.set('notes', f.notes);
-  if (f.date !== was.date) changes.set('t', f.date === '' ? undefined : new Date(f.date).getTime());
+  if (f.date !== was.date) {
+    changes.set('t', f.date === '' ? undefined : new Date(f.date).getTime());
+    // A date typed with its time is an instant: the day marker goes with the old date
+    changes.set(ELEMENT_DAY_FIELD, undefined);
+  }
   if (f.lat !== was.lat || f.lng !== was.lng) {
     if (f.lat.trim() === '' && f.lng.trim() === '') changes.set('geo', undefined);
     else {

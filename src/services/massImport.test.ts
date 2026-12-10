@@ -86,7 +86,7 @@ describe('mass conversion: element tables', () => {
     expect(els.map((e) => e.id)).toEqual(['people#1', 'people#2', 'uuid-1', 'uuid-2']);
     expect(els.map((e) => e.label)).toEqual(['Alice', 'Bob', 'Alice bis', '(sans nom)']);
     expect(els[0]!.kind).toBe('Personne');
-    expect(els[0]!.properties).toEqual({ name: 'Alice', naissance: new Date(1980, 1, 3).toISOString(), size: 1.72 });
+    expect(els[0]!.properties).toEqual({ name: 'Alice', naissance: '1980-02-03', size: 1.72 });
     // An unreadable date stays as written, counted; a number that is none stays as text
     expect(els[1]!.properties).toEqual({ name: 'Bob', naissance: 'hier', size: 'grand' });
     expect(ctx.counts.unreadDates).toBe(1);
@@ -268,8 +268,8 @@ describe('mass conversion: link tables', () => {
     // Their ids readable (shown as the DataLake property of a copy in the graph): no invisible separator
     expect(els[1]!.id).toBe('Sainte-Colombe · 5200'); // identifying values as idKey reads them
     expect(els.every((e) => !e.id.includes('\u001f'))).toBe(true);
-    // Dates read as the import reads them (local time), as on the canvas
-    expect(els[0]!.properties).toEqual({ 'Prénom': 'Jean', 'Né le': expect.stringMatching(/^1960-01-0[12]T/), CSP: 'Cadre' });
+    // A date without hour is a calendar day, kept as such
+    expect(els[0]!.properties).toEqual({ 'Prénom': 'Jean', 'Né le': '1960-01-02', CSP: 'Cadre' });
     expect(els[1]!.properties).toEqual({ Code: '05200' });
     expect(els[2]!.properties).toMatchObject({ 'Prénom': 'Paul', CSP: 'Ouvrier' });
     // The third row is Jean's second mandate, in the same town: no new element
@@ -316,6 +316,78 @@ describe('mass conversion: link tables', () => {
     const batches = await all(linkBatches([people], ctx, none));
     const links = batches.flatMap((b) => b.links);
     expect(links).toEqual([{ id: 'ref:people#1>people#2', fromId: 'people#1', toId: 'people#2' }]);
+  });
+});
+
+describe('dates of a mass import: days and instants', () => {
+  const table = (records: Record<string, unknown>[], extra: Partial<MassTable> = {}): MassTable => ({
+    key: 'array:people', records, mapping: { name: on('property'), born: on('date', { propKey: 'born' }), seen: on('date', { propKey: 'seen' }) }, labelTemplate: '{name}', ...extra,
+  });
+
+  it('a date without time is stored as YYYY-MM-DD and dates the row at its UTC midnight, whatever the zone', async () => {
+    for (const zone of [undefined, 'Pacific/Auckland', 'America/Los_Angeles']) {
+      const ctx = massContext(opts({ timeZone: zone }));
+      const [batch] = await all(elementBatches([table([{ name: 'A', born: '19/11/1987', seen: '1987-11-19' }], { mapping: { name: on('property'), born: on('date', { propKey: 'born' }), seen: on('date', { propKey: 'seen' }) } })], ctx, none));
+      const el = batch!.elements[0]!;
+      expect(el.properties).toEqual({ name: 'A', born: '1987-11-19', seen: '1987-11-19' });
+      expect(ctx.counts.unreadDates).toBe(0);
+    }
+    const ctx = massContext(opts({ timeZone: 'America/Los_Angeles' }));
+    const [batch] = await all(elementBatches([table([{ name: 'A', born: '19/11/1987' }])], ctx, none));
+    expect(batch!.elements[0]!.t).toBeUndefined(); // 'born' alone does not vary: no time field
+    const [two] = await all(elementBatches([table([{ name: 'A', born: '19/11/1987' }, { name: 'B', born: '20/11/1987' }])], massContext(opts({ timeZone: 'Pacific/Auckland' })), none));
+    expect(two!.elements.map((e) => e.t)).toEqual([Date.UTC(1987, 10, 19), Date.UTC(1987, 10, 20)]);
+    // Each row dated by a day carries the marker beside its time field
+    expect(two!.elements.map((e) => e.tDay)).toEqual([true, true]);
+  });
+
+  it('an instant at exactly 00:00:00.000 UTC is stored unchanged, in its text and its time field, with no marker; a day beside it has the marker', async () => {
+    const ctx = massContext(opts({ timeZone: 'Asia/Tokyo' }));
+    // 09:00 in Tokyo is midnight UTC; the second row is a day, the third an instant a ms later
+    const [batch] = await all(elementBatches([table([
+      { name: 'A', born: '2024-03-13 09:00:00' },
+      { name: 'B', born: '2024-03-13' },
+      { name: 'C', born: '2024-03-13T00:00:00.001Z' },
+    ])], ctx, none));
+    const [a, b, c] = batch!.elements;
+    expect(a!.properties!.born).toBe('2024-03-13T00:00:00.000Z');
+    expect(a!.t).toBe(Date.UTC(2024, 2, 13));
+    expect(a).not.toHaveProperty('tDay');
+    expect(b!.properties!.born).toBe('2024-03-13');
+    expect(b!.t).toBe(Date.UTC(2024, 2, 13));
+    expect(b!.tDay).toBe(true);
+    expect(c!.t).toBe(Date.UTC(2024, 2, 13) + 1);
+    expect(c).not.toHaveProperty('tDay');
+  });
+
+  it('a date with a time stays an instant: read in the import zone when it has none, untouched when it has its own', async () => {
+    const ctx = massContext(opts({ timeZone: 'America/New_York' }));
+    const [batch] = await all(elementBatches([table([{ name: 'A', born: '2024-03-01 10:00:00', seen: '2024-03-01T10:00:00+01:00' }, { name: 'B', born: '2024-03-01T10:00:00Z', seen: '2024-03-01 10:00' }])], ctx, none));
+    const [a, b] = batch!.elements;
+    expect(a!.properties).toMatchObject({ born: '2024-03-01T15:00:00.000Z', seen: '2024-03-01T09:00:00.000Z' });
+    expect(b!.properties).toMatchObject({ born: '2024-03-01T10:00:00.000Z', seen: '2024-03-01T15:00:00.000Z' });
+    // Without import zone: the system one, as before
+    const sys = massContext(opts());
+    const [s2] = await all(elementBatches([table([{ name: 'A', born: '2024-03-01 10:00:00' }])], sys, none));
+    expect(s2!.elements[0]!.properties!.born).toBe(new Date(2024, 2, 1, 10).toISOString());
+  });
+
+  it('a link dated without time takes its day stamp, with a time an instant in the import zone', async () => {
+    const mk = (when: string, extra = {}): MassTable => ({ key: 'array:calls', records: [{ a: 'x', b: 'y', when }], mapping: { a: on('property'), b: on('property'), when: on('date') }, labelTemplate: 'appel', links: { fromField: 'a', toField: 'b', dateField: 'when', ...extra } });
+    const day = await all(linkBatches([mk('19/11/1987')], massContext(opts({ included: new Set(['array:calls']), timeZone: 'America/Los_Angeles' })), none));
+    expect(day[0]!.links[0]!.at).toBe(Date.UTC(1987, 10, 19));
+    expect(day[0]!.links[0]!.t).toBe(Date.UTC(1987, 10, 19));
+    expect(day[0]!.links[0]!.atDay).toBe(true);
+    const inst = await all(linkBatches([mk('2024-03-01 10:00:00')], massContext(opts({ included: new Set(['array:calls']), timeZone: 'America/New_York' })), none));
+    expect(inst[0]!.links[0]!.at).toBe(Date.parse('2024-03-01T15:00:00Z'));
+    expect(inst[0]!.links[0]).not.toHaveProperty('atDay');
+    // A link dated at exactly 00:00:00.000 UTC: an instant, unchanged, no marker
+    const sharp = await all(linkBatches([mk('2024-03-01T00:00:00Z')], massContext(opts({ included: new Set(['array:calls']) })), none));
+    expect(sharp[0]!.links[0]!.at).toBe(Date.parse('2024-03-01T00:00:00Z'));
+    expect(sharp[0]!.links[0]).not.toHaveProperty('atDay');
+    // The link's own zone wins over the import's
+    const own = await all(linkBatches([mk('2024-03-01 10:00:00', { timeZone: 'UTC' })], massContext(opts({ included: new Set(['array:calls']), timeZone: 'America/New_York' })), none));
+    expect(own[0]!.links[0]!.at).toBe(Date.parse('2024-03-01T10:00:00Z'));
   });
 });
 
@@ -371,7 +443,10 @@ describe('writing into a base', () => {
       expect(added.position.y).toBeGreaterThan(extent!.maxY);
       // The new links are readable and dated
       const link = (await base.scan(IMPORTED_LINKS, { limit: 100 })).docs.find((d) => d.toId === '+33 6 99') as unknown as ImportedLink;
+      // An instant at an exact UTC midnight is stored as given, with no day marker
       expect(link.at).toBe(Date.parse('2024-04-01T00:00:00Z'));
+      expect(link.t).toBe(Date.parse('2024-04-01T00:00:00Z'));
+      expect(link).not.toHaveProperty('atDay');
       const box = await base.gridCount(IMPORTED_ELEMENTS, CANVAS_INDEX, second.rect!, { cols: 1, rows: 1 });
       expect(box.total).toBeGreaterThan(0);
     } finally {

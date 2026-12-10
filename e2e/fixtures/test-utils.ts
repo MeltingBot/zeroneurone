@@ -187,11 +187,15 @@ export async function waitForDossierBaseClosed(page: Page, dossierId: string) {
 }
 
 /**
- * Opens the DataLakes tab of the home page, from its presentation (no dossier, or the link to the list not
- * followed) or from the dossiers list: the Library button is the same one in both.
+ * Opens the DataLakes tab of the home page: the tab when the list is shown, the button of the presentation
+ * otherwise (no dossier, or the link to the list not followed).
  */
 export async function openDataLakes(page: Page) {
-  await page.getByTestId('referentials-button').click();
+  const tab = page.getByTestId('home-tab-datalakes');
+  const landing = page.getByTestId('referentials-button');
+  await expect(tab.or(landing)).toBeVisible();
+  if (await tab.isVisible()) await tab.click();
+  else await landing.click();
   await expect(page.getByTestId('datalakes-tab')).toBeVisible();
 }
 

@@ -68,7 +68,7 @@ test('a shared DataLake whose base is damaged: recovered from its window, kept, 
   // Kept: previewed again, its rows there
   await expect(page.locator('[data-testid^="referential-recovery"], [data-testid="referential-corrupt"]')).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByTestId('datalake-tag-bar')).toHaveText(/Antenne\s*300/, { timeout: 30_000 });
-  await expect(page.getByTestId('datalake-row')).toHaveCount(100);
+  await expect(page.getByTestId('datalake-table')).toHaveAttribute('data-known', '100');
   const bases = await page.evaluate(async () => {
     const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('neuronedb');
     const names: string[] = [];
