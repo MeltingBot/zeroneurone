@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.98.8
+
+### Import
+
+- **Dates de modification conservées** — à la première ouverture d'un
+  dossier importé, les éléments et les liens gardent leur date de
+  modification ; elle passait à l'heure d'ouverture.
+- **Dates du dossier** — un dossier créé pour l'import d'une archive
+  ZeroNeurone reprend ses dates de création et de modification.
+
 ## 2.98.7
 
 ### Import

@@ -380,6 +380,7 @@ export class ImportService {
 
       // Adopt the evaluation model of the archive (before elements land in the dossier)
       await this.applyImportedEvaluationModel(data.dossier?.evaluationModel, targetDossierId, result);
+      const intoNewDossier = await this.isEmptyClosedDossier(targetDossierId);
 
       // Import elements and links (with optional position offset)
       await this.importElementsAndLinks(data, targetDossierId, elementIdMap, assetIdMap, linkIdMap, result, positionOffset);
@@ -402,6 +403,7 @@ export class ImportService {
       await this.applyImportedDismissedSuggestions(data.dossier?.dismissedSuggestions, targetDossierId, elementIdMap);
       await this.applyImportedOptions(data.dossier?.options, targetDossierId);
       await this.applyImportedLegend(data.dossier?.legend, targetDossierId);
+      if (intoNewDossier) await this.applyImportedDossierDates(data.dossier, targetDossierId);
 
       // Import report if present (with element and link ID remapping)
       if (data.report && data.report.sections && data.report.sections.length > 0 && (!selection || selection.includeReport)) {
@@ -557,6 +559,30 @@ export class ImportService {
    * import). An existing dossier keeps its model: the user stays in control,
    * and a warning tells them the gradings may show as another scale.
    */
+  /** A dossier created for the import: not open, nothing in it yet */
+  private async isEmptyClosedDossier(dossierId: DossierId): Promise<boolean> {
+    const { useDossierStore } = await import('../stores/dossierStore');
+    if (useDossierStore.getState().currentDossier?.id === dossierId) return false;
+    return (await db.elements.where('dossierId').equals(dossierId).count()) === 0;
+  }
+
+  /**
+   * A dossier created for the import takes the creation and modification
+   * dates of the archive's dossier: the import does not make it new.
+   */
+  private async applyImportedDossierDates(
+    imported: { createdAt?: unknown; updatedAt?: unknown } | undefined,
+    dossierId: DossierId
+  ): Promise<void> {
+    const createdAt = importedTimestamp(imported?.createdAt);
+    const updatedAt = importedTimestamp(imported?.updatedAt);
+    if (!imported?.createdAt && !imported?.updatedAt) return;
+    await db.dossiers.update(dossierId, {
+      ...(imported.createdAt ? { createdAt } : {}),
+      ...(imported.updatedAt ? { updatedAt } : {}),
+    });
+  }
+
   private async applyImportedEvaluationModel(
     rawModel: unknown,
     targetDossierId: DossierId,
@@ -778,12 +804,14 @@ export class ImportService {
 
       // Adopt the evaluation model of the file (before elements land in the dossier)
       await this.applyImportedEvaluationModel(data.dossier?.evaluationModel, targetDossierId, result);
+      const intoNewDossier = await this.isEmptyClosedDossier(targetDossierId);
 
       // Import elements and links (no assets for JSON-only import)
       await this.importElementsAndLinks(data, targetDossierId, elementIdMap, assetIdMap, linkIdMap, result);
       await this.applyImportedDismissedSuggestions(data.dossier?.dismissedSuggestions, targetDossierId, elementIdMap);
       await this.applyImportedOptions(data.dossier?.options, targetDossierId);
       await this.applyImportedLegend(data.dossier?.legend, targetDossierId);
+      if (intoNewDossier) await this.applyImportedDossierDates(data.dossier, targetDossierId);
 
       // Import report if present (with element and link ID remapping)
       if (data.report && data.report.sections && data.report.sections.length > 0) {

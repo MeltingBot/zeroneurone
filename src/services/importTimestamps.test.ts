@@ -14,13 +14,19 @@ const element = (id: string, extra: Record<string, unknown> = {}) => ({
 
 const archive = (elements: unknown[], links: unknown[] = []) => JSON.stringify({
   version: '1.2.0', exportedAt: '2026-12-10T10:00:00.000Z',
-  dossier: { id: 'old', name: 'Affaire' }, elements, links,
+  dossier: { id: 'old', name: 'Affaire', createdAt: '2024-02-01T10:00:00.000Z', updatedAt: '2024-06-02T10:00:00.000Z' },
+  elements, links,
 });
+
+const addDossier = (id: string) => db.dossiers.add({
+  id, name: id, description: '', createdAt: new Date(), updatedAt: new Date(),
+} as never);
 
 describe('ZN archive import — creation and modification dates', () => {
   beforeEach(async () => {
     await db.elements.clear();
     await db.links.clear();
+    await db.dossiers.clear();
   });
 
   it('keeps the dates of elements and links', async () => {
@@ -50,5 +56,23 @@ describe('ZN archive import — creation and modification dates', () => {
     const [a] = await db.elements.toArray();
     expect(a.createdAt.getTime()).toBeGreaterThanOrEqual(before);
     expect(a.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
+  });
+
+  it('gives a dossier created for the import the dates of the archive', async () => {
+    await addDossier('d1');
+    await importService.importFromJSON(archive([element('a')]), 'd1');
+    const dossier = (await db.dossiers.get('d1'))!;
+    expect(dossier.createdAt.toISOString()).toBe('2024-02-01T10:00:00.000Z');
+    expect(dossier.updatedAt.toISOString()).toBe('2024-06-02T10:00:00.000Z');
+  });
+
+  it('leaves the dates of a dossier that already had elements', async () => {
+    await addDossier('d1');
+    await db.elements.add({ ...element('x'), dossierId: 'd1', createdAt: new Date(), updatedAt: new Date() } as never);
+    const before = Date.now();
+    await importService.importFromJSON(archive([element('a')]), 'd1');
+    const dossier = (await db.dossiers.get('d1'))!;
+    expect(dossier.createdAt.getTime()).toBeGreaterThanOrEqual(before - 5000);
+    expect(dossier.updatedAt.getTime()).toBeGreaterThanOrEqual(before);
   });
 });
