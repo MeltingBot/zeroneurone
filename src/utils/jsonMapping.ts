@@ -723,6 +723,8 @@ export function guessTarget(key: string): MappingTarget {
   const words = nameWords(key);
   if (words.some((w) => LAT_WORDS.has(w))) return 'lat';
   if (words.some((w) => LNG_WORDS.has(w))) return 'lng';
+  // The flag of a DataLake Parquet export (the row's date is a calendar day): read at the import, never a property
+  if (k === 'date_only') return 'ignore';
   if (/(date|birth.?date|naissance|dob|timestamp|datetime|(^|\.)(created|updated)(_?at)?$)/.test(k)) return 'date';
   if (/(country|pays|nationalit)/.test(k)) return 'country';
   if (/^id$/i.test(key)) return 'id'; // top-level record id → key for reference links

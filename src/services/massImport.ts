@@ -4,7 +4,7 @@ import { isValidLngLat, parseLatLngPair } from '../utils/geo';
 import type { FinishStep, NeuroneDBHandle } from '../db/neuronedbStorage';
 import { requestPersistence } from '../utils/persistentStorage';
 import { keepCorrections, type Doc } from './dataLakeEdit';
-import { ELEMENT_DAY_FIELD, LINK_DAY_FIELD } from '../utils/dayStamp';
+import { dayKeyOf, ELEMENT_DAY_FIELD, LINK_DAY_FIELD } from '../utils/dayStamp';
 import {
   applyTemplate,
   coerceForTarget,
@@ -476,6 +476,23 @@ export function massMeta(flat: Record<string, unknown>, rules: readonly Rule[], 
   return { ...(source ? { source } : {}), ...(note ? { notes: note } : {}) };
 }
 
+/** Column of a DataLake Parquet export telling that the row's date is a calendar day (its UTC midnight), not an instant. */
+const DATE_ONLY_COLUMN = 'date_only';
+
+/**
+ * A row flagged `date_only` (true) has a calendar day for its date: the
+ * UTC date of the timestamp the export wrote, put back as the text
+ * "YYYY-MM-DD" a date written without a time is read as. Other rows, and a
+ * value that is no timestamp, are left as they are (an instant stays one).
+ */
+function dayOfFlag(flat: Record<string, unknown>, field: string | undefined): void {
+  if (field === undefined || flat[DATE_ONLY_COLUMN] !== true) return;
+  const v = flat[field];
+  const ms = v instanceof Date ? v.getTime() : typeof v === 'string' && ISO_INSTANT_RE.test(v.trim()) ? Date.parse(v) : typeof v === 'number' ? v : NaN;
+  if (Number.isFinite(ms)) flat[field] = dayKeyOf(ms);
+}
+const ISO_INSTANT_RE = /^\d{4}-\d{2}-\d{2}T/;
+
 /** Field mapped as the record's id, if any. */
 function idFieldOf(mapping: Record<string, FieldMapping>): string | undefined {
   return Object.entries(mapping).find(([, m]) => m?.enabled && m.target === 'id')?.[0];
@@ -676,6 +693,8 @@ export async function* elementBatches(tables: readonly MassTable[], ctx: MassCon
     const idField = idFieldOf(mapping);
     const geoFields = geoFieldsOf(mapping);
     const timeField = timeFieldOf(table, ctx.opts.included);
+    // The date a `date_only` flag turns into a day: the one dating the elements, else the first mapped as a date
+    const dayField = timeField ?? Object.entries(mapping).find(([, m]) => m?.enabled && m.target === 'date')?.[0];
     const searched = new Set(searchableFields(table, ctx.opts.included).map((f) => f.key));
     const rules = propertyRules(mapping, new Set(Object.values(geoFields)), searched);
     // Fields not searched whose values may be few: their values are counted (facets)
@@ -721,6 +740,7 @@ export async function* elementBatches(tables: readonly MassTable[], ctx: MassCon
           el.geo = geo;
           ctx.counts.geo++;
         }
+        dayOfFlag(flat, dayField);
         if (timeField !== undefined && !isBlank(flat[timeField])) {
           const d = lakeDate(flat[timeField], ctx.opts.timeZone);
           if (d) {
@@ -895,6 +915,7 @@ export async function* linkBatches(tables: readonly MassTable[], ctx: MassContex
         const fromId = f.byValue ? byValue(f.id, fromVal, kind, ctx, elements, endData(flat, 'from'), to.id, bothNew) : f.id;
         const toId = to.byValue ? byValue(to.id, toVal, kind, ctx, elements, endData(flat, 'to'), fromId) : to.id;
         const link: ImportedLink = { id: ctx.newId(), fromId, toId };
+        if (!lk.timeField && !lk.endField) dayOfFlag(flat, lk.dateField);
         const { range, unread } = linkDates(flat, lk.timeZone || !ctx.opts.timeZone ? lk : { ...lk, timeZone: ctx.opts.timeZone });
         if (range?.start) {
           // A date written without a time is a calendar day (its day stamp), whatever the zone

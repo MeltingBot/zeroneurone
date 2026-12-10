@@ -328,6 +328,7 @@ Columns:
 - **Links**: `id`, `from`, `to`, `type`, `date`, `lat`, `lng`, `source`, `notes`, `scope`, then one column per property
 - A property whose values are all numbers, booleans or dates becomes a column of that type; the others are text (an object or a list as JSON)
 - Two properties differing only by letter case (`city`, `City`): the second becomes `City (2)`, as does any property named like a fixed column
+- `date_only` is true when `date` is a calendar day (its UTC midnight), not an instant. Imported again (mass import), such a row keeps its day (YYYY-MM-DD) and `date_only` is not kept as a property
 
 Example in DuckDB, once extracted:
 

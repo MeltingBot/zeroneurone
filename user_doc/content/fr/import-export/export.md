@@ -328,6 +328,7 @@ Colonnes :
 - **Liens** : `id`, `from`, `to`, `type`, `date`, `lat`, `lng`, `source`, `notes`, `scope`, puis une colonne par propriété
 - Une propriété dont toutes les valeurs sont des nombres, des booléens ou des dates devient une colonne de ce type ; les autres sont du texte (un objet ou une liste en JSON)
 - Deux propriétés qui ne diffèrent que par les majuscules (`ville`, `Ville`) : la seconde devient `Ville (2)`, comme toute propriété qui porte le nom d'une colonne fixe
+- `date_only` vaut vrai quand `date` est un jour calendaire (son minuit UTC) et non un instant. À la réimportation (import en masse), une telle ligne garde son jour (AAAA-MM-JJ) et `date_only` n'est pas conservé comme propriété
 
 Exemple dans DuckDB, après extraction :
 
