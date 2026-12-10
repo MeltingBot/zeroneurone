@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupCleanEnvironment, createTestDossier, goToHomePage } from './fixtures/test-utils';
+import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, createDataLake, dataLakeCard, dataLakeAction } from './fixtures/test-utils';
 
 /**
  * Corrections of a referential's rows (step 4 of docs/datalake-commun-v1.md): one version of each row for
@@ -70,18 +70,22 @@ const graph = (p: Page) =>
 
 /** The referential imported from the home page, `nom` taken as the rows' id; `replace`: rows already there rewritten. */
 async function importReferential(page: Page, csv: string, again: boolean, replace = false) {
-  const chooser = page.waitForEvent('filechooser');
-  if (again) await page.getByTestId('referential-reimport').click();
-  else {
-    await page.getByTestId('referential-name').fill('Sociétés');
-    await page.getByTestId('referential-file').click();
+  const file = { name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) };
+  const mapping = async () => {
+    const modal = page.locator('[data-testid="json-mapping-modal"]');
+    await modal.getByTestId('json-mapping-target-nom').selectOption('id');
+    if (replace) await modal.getByTestId('json-mapping-mass-replace').check();
+  };
+  if (!again) {
+    await createDataLake(page, 'Sociétés', file, mapping);
+    return;
   }
-  await (await chooser).setFiles({ name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
-  const modal = page.locator('[data-testid="json-mapping-modal"]');
-  await modal.getByTestId('json-mapping-target-nom').selectOption('id');
-  if (replace) await modal.getByTestId('json-mapping-mass-replace').check();
-  await modal.getByTestId('json-mapping-import').click();
-  await expect(page.getByTestId('referential-row')).toHaveCount(1);
+  const chooser = page.waitForEvent('filechooser');
+  await dataLakeAction(dataLakeCard(page), 'reimport');
+  await (await chooser).setFiles(file);
+  await mapping();
+  await page.locator('[data-testid="json-mapping-modal"]').getByTestId('json-mapping-import').click();
+  await expect(dataLakeCard(page)).toHaveCount(1);
 }
 
 test('a referential\'s rows corrected from one dossier are read so from another, undone, and kept at a re-import', async ({ page, context }) => {
@@ -94,8 +98,7 @@ test('a referential\'s rows corrected from one dossier are read so from another,
   await createTestDossier(page, 'Enquête B');
   const urlB = page.url();
   await goToHomePage(page);
-  await page.locator('[data-testid="view-dossiers-link"]').click();
-  await page.getByTestId('referentials-button').click();
+  await openDataLakes(page);
   await importReferential(page, CSV, false);
 
   // Dossier A: the referential shown, Beta copied into the graph; a copy of the dossier's own DataLake under the same id
@@ -181,8 +184,7 @@ test('a referential\'s rows corrected from one dossier are read so from another,
   // Imported again with « replace »: Gamma takes its new town, keeps the label corrected from B; the
   // value imported becomes its value of origin
   await goToHomePage(page);
-  await page.locator('[data-testid="view-dossiers-link"]').click();
-  await page.getByTestId('referentials-button').click();
+  await openDataLakes(page);
   await importReferential(page, 'nom,ville\nGamma,Rennes\n', true, true);
   await expect.poll(async () => (await row(page, 'Gamma')).ville).toBe('Rennes');
   const kept = await row(page, 'Gamma');

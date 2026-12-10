@@ -20,7 +20,8 @@
     "rename": "Rinomina",
     "renaming": "Rinominazione...",
     "label": "Nome",
-    "renameDossier": "Rinomina il fascicolo"
+    "renameDossier": "Rinomina il fascicolo",
+    "renameDataLake": "Rinomina il DataLake"
   },
   "importIntoCurrent": {
     "title": "Importa nelil fascicolo",
@@ -1089,15 +1090,18 @@
     "open": "Apri il fascicolo"
   },
   "referentials": {
-    "title": "DataLake condivisi",
     "empty": "Nessun DataLake condiviso",
-    "name": "Nome",
     "elements": "Elementi",
     "links": "Collegamenti",
     "dossiers": "Fascicoli",
     "newName": "Nome del nuovo DataLake condiviso",
     "chooseFileTitle": "Nuovo DataLake condiviso da un file di dati (CSV, TSV, JSON, XLSX, ODS, Parquet); dagli prima un nome",
-    "reimport": "Reimporta"
+    "reimport": "Reimporta",
+    "newTitle": "Nuovo DataLake",
+    "cardActions": "Azioni del DataLake",
+    "created": "Creato {{time}}",
+    "open": "Apri",
+    "backToList": "Torna ai DataLake"
   },
   "referentialAlign": {
     "title": "Copie da riallineare",
@@ -1169,15 +1173,33 @@
     "merging": "Unione in corso… {{done}} / {{total}}",
     "notDeleted": "Unione fatta; «{{name}}» non è stato eliminato: {{message}}"
   },
-  "referentialPreview": {
-    "show": "Mostra anteprima",
-    "reading": "Lettura…",
-    "failed": "Anteprima non disponibile.",
+  "dataLakePage": {
+    "search": "Cerca",
+    "clear": "Cancella",
+    "removeTag": "Rimuovi il filtro tag",
+    "previous": "Pagina precedente",
+    "next": "Pagina successiva",
+    "tags": "Tag",
+    "properties": "Proprietà",
+    "info": "Info",
+    "untagged": "Senza tag",
+    "searched": "Letto dalla ricerca",
+    "created": "Creazione",
+    "updated": "Ultima importazione",
+    "size": "Dimensione su disco",
+    "encrypted": "Cifrato",
+    "notEncrypted": "Non cifrato",
+    "moreTags_one": "{{count}} altro tag, {{elements}} elementi",
+    "moreTags_other": "altri {{count}} tag, {{elements}} elementi",
+    "distinct": "Valori distinti",
+    "filled": "Tasso di compilazione",
     "label": "Etichetta",
     "kind": "Tag",
-    "kinds": "Tag:",
-    "searched": "Ricerca:",
-    "moreKinds_one": "e {{count}} altra",
-    "moreKinds_other": "e altre {{count}}"
+    "capped": "Risultati troncati",
+    "tableLabel": "Righe",
+    "statsAt": "Statistiche",
+    "statsStale": "Obsolete",
+    "recompute": "Ricalcola",
+    "computing": "Calcolo in corso"
   }
 }

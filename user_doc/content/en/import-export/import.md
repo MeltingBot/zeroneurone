@@ -42,7 +42,7 @@ When the archive has tabs, merging lets you choose which ones to import (all tic
 
 #### Copies from a shared DataLake
 
-A dossier's ZIP contains its copies of rows from a [shared DataLake]({{< relref "../features/referentials" >}}) and the names of these shared DataLakes, not the shared DataLakes themselves. When one of them is missing in this browser, a warning names it: the copies are kept; import the shared DataLake's archive from the **Shared DataLakes** window of the home page.
+A dossier's ZIP contains its copies of rows from a [shared DataLake]({{< relref "../features/referentials" >}}) and the names of these shared DataLakes, not the shared DataLakes themselves. When one of them is missing in this browser, a warning names it: the copies are kept; import the shared DataLake's archive from the **DataLakes** tab of the home page.
 
 
 ### Expected Content

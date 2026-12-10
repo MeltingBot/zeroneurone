@@ -247,9 +247,9 @@
     "massFailed": "DataLake non restauré : {{message}}",
     "massNotMoved": "DataLake non importé : le dossier est dans l'ancien stockage",
     "dataLakePresent": "Ce dossier a déjà un DataLake",
-    "referentialArchive": "Archive d'un DataLake partagé (« {{name}} ») : l'importer depuis la fenêtre DataLakes partagés de l'accueil.",
-    "referentialsMissing_one": "DataLake partagé absent de ce navigateur : {{names}}. Ses copies sont gardées ; importer son archive depuis la fenêtre DataLakes partagés.",
-    "referentialsMissing_other": "DataLakes partagés absents de ce navigateur : {{names}}. Leurs copies sont gardées ; importer leurs archives depuis la fenêtre DataLakes partagés."
+    "referentialArchive": "Archive d'un DataLake partagé (« {{name}} ») : l'importer depuis l'onglet DataLakes de l'accueil.",
+    "referentialsMissing_one": "DataLake partagé absent de ce navigateur : {{names}}. Ses copies sont gardées ; importer son archive depuis l'onglet DataLakes.",
+    "referentialsMissing_other": "DataLakes partagés absents de ce navigateur : {{names}}. Leurs copies sont gardées ; importer leurs archives depuis l'onglet DataLakes."
   },
   "json": {
     "unrecognized": "Format JSON non reconnu. Formats pris en charge : {{formats}}"

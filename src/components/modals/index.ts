@@ -17,5 +17,4 @@ export { ImportIntoCurrentModal } from './ImportIntoCurrentModal';
 export { JsonMappingImportModal } from './JsonMappingImportModal';
 export { DossierTagsModal } from './DossierTagsModal';
 export { EncryptionModal } from './EncryptionModal';
-export { ReferentialsModal } from './ReferentialsModal';
 export { PasswordModal } from './PasswordModal';

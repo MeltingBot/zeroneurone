@@ -247,9 +247,9 @@
     "massFailed": "DataLake not restored: {{message}}",
     "massNotMoved": "DataLake not imported: the dossier is in the former storage",
     "dataLakePresent": "This dossier already has a DataLake",
-    "referentialArchive": "A shared DataLake's archive (“{{name}}”): import it from the Shared DataLakes window of the home page.",
-    "referentialsMissing_one": "Shared DataLake missing from this browser: {{names}}. Its copies are kept; import its archive from the Shared DataLakes window.",
-    "referentialsMissing_other": "Shared DataLakes missing from this browser: {{names}}. Their copies are kept; import their archives from the Shared DataLakes window."
+    "referentialArchive": "A shared DataLake's archive (“{{name}}”): import it from the DataLakes tab of the home page.",
+    "referentialsMissing_one": "Shared DataLake missing from this browser: {{names}}. Its copies are kept; import its archive from the DataLakes tab.",
+    "referentialsMissing_other": "Shared DataLakes missing from this browser: {{names}}. Their copies are kept; import their archives from the DataLakes tab."
   },
   "json": {
     "unrecognized": "Unrecognized JSON format. Supported formats: {{formats}}"

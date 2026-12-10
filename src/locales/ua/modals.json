@@ -20,7 +20,8 @@
     "rename": "Перейменувати",
     "renaming": "Перейменування...",
     "label": "Назва",
-    "renameDossier": "Перейменувати справа"
+    "renameDossier": "Перейменувати справа",
+    "renameDataLake": "Перейменувати DataLake"
   },
   "importIntoCurrent": {
     "title": "Імпорт у справа",
@@ -1113,15 +1114,18 @@
     "open": "Відкрити справу"
   },
   "referentials": {
-    "title": "Спільні DataLake",
     "empty": "Немає спільних DataLake",
-    "name": "Назва",
     "elements": "Елементи",
     "links": "Зв'язки",
     "dossiers": "Справи",
     "newName": "Назва нового спільного DataLake",
     "chooseFileTitle": "Новий спільний DataLake із файлу даних (CSV, TSV, JSON, XLSX, ODS, Parquet); спершу дайте йому назву",
-    "reimport": "Імпортувати знову"
+    "reimport": "Імпортувати знову",
+    "newTitle": "Новий DataLake",
+    "cardActions": "Дії з DataLake",
+    "created": "Створено {{time}}",
+    "open": "Відкрити",
+    "backToList": "Назад до DataLake"
   },
   "referentialAlign": {
     "title": "Копії для вирівнювання",
@@ -1205,17 +1209,35 @@
     "merging": "Об'єднання… {{done}} / {{total}}",
     "notDeleted": "Об'єднано; «{{name}}» не видалено: {{message}}"
   },
-  "referentialPreview": {
-    "show": "Показати попередній перегляд",
-    "reading": "Читання…",
-    "failed": "Попередній перегляд недоступний.",
+  "dataLakePage": {
+    "search": "Пошук",
+    "clear": "Очистити",
+    "removeTag": "Прибрати фільтр тегу",
+    "previous": "Попередня сторінка",
+    "next": "Наступна сторінка",
+    "tags": "Теги",
+    "properties": "Властивості",
+    "info": "Інформація",
+    "untagged": "Без тегу",
+    "searched": "Читається пошуком",
+    "created": "Створено",
+    "updated": "Останній імпорт",
+    "size": "Розмір на диску",
+    "encrypted": "Зашифровано",
+    "notEncrypted": "Без шифрування",
+    "moreTags_one": "ще {{count}} тег, {{elements}} елементів",
+    "moreTags_few": "ще {{count}} теги, {{elements}} елементів",
+    "moreTags_many": "ще {{count}} тегів, {{elements}} елементів",
+    "moreTags_other": "ще {{count}} тегів, {{elements}} елементів",
+    "distinct": "Унікальні значення",
+    "filled": "Заповненість",
     "label": "Назва",
     "kind": "Тег",
-    "kinds": "Теги:",
-    "searched": "Пошук:",
-    "moreKinds_one": "і ще {{count}}",
-    "moreKinds_few": "і ще {{count}}",
-    "moreKinds_many": "і ще {{count}}",
-    "moreKinds_other": "і ще {{count}}"
+    "capped": "Результати обрізано",
+    "tableLabel": "Рядки",
+    "statsAt": "Статистика",
+    "statsStale": "Застаріла",
+    "recompute": "Перерахувати",
+    "computing": "Обчислення"
   }
 }

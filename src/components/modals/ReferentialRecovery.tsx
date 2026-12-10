@@ -40,7 +40,7 @@ export function ReferentialRecovery({ id, onKept }: { id: string; onKept: () => 
     try {
       if (keep) {
         await keepRecoveredReferentialBase(id);
-        await setReferentialCounts(id, { elements: report.collections[IMPORTED_ELEMENTS]?.recovered ?? 0, links: report.collections[IMPORTED_LINKS]?.recovered ?? 0 });
+        await setReferentialCounts(id, { elements: report.collections[IMPORTED_ELEMENTS]?.recovered ?? 0, links: report.collections[IMPORTED_LINKS]?.recovered ?? 0 }, { touch: false });
         // Its views read it again, from the kept base
         dossierMassChanged(lakeKey('', { kind: 'referential', id }));
         onKept();

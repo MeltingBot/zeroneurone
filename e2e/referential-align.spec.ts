@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupCleanEnvironment, createTestDossier, goToHomePage } from './fixtures/test-utils';
+import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, createDataLake } from './fixtures/test-utils';
 
 /**
  * Copies of a referential's rows in other dossiers (step 5 of docs/datalake-commun-v1.md, §7, §11): a
@@ -100,15 +100,10 @@ test('copies of a corrected row are signalled at another dossier\'s opening, rea
   await createTestDossier(page, 'Enquête B');
   const urlB = page.url();
   await goToHomePage(page);
-  await page.locator('[data-testid="view-dossiers-link"]').click();
-  await page.getByTestId('referentials-button').click();
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('referential-name').fill('Sociétés');
-  await page.getByTestId('referential-file').click();
-  await (await chooser).setFiles({ name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) });
-  await page.locator('[data-testid="json-mapping-modal"]').getByTestId('json-mapping-target-nom').selectOption('id');
-  await page.getByTestId('json-mapping-import').click();
-  await expect(page.getByTestId('referential-row')).toHaveCount(1);
+  await openDataLakes(page);
+  await createDataLake(page, 'Sociétés', { name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) }, async () => {
+    await page.locator('[data-testid="json-mapping-modal"]').getByTestId('json-mapping-target-nom').selectOption('id');
+  });
   const beta = await row(page, 'Beta');
 
   // Beta copied into A, then into B; B opened again: a copy just made is checked once, not signalled

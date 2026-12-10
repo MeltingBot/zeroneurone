@@ -13,6 +13,8 @@ export interface ReferentialRow {
   elements?: number;
   links?: number;
   createdAt: number;
+  /** When its rows last changed by an import, merge, reimport or archive (not set on an older record). */
+  updatedAt?: number;
 }
 
 /**

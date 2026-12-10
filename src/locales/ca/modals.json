@@ -20,7 +20,8 @@
     "rename": "Reanomenar",
     "renaming": "Reanomenant...",
     "label": "Nom",
-    "renameDossier": "Reanomenar l'expedient"
+    "renameDossier": "Reanomenar l'expedient",
+    "renameDataLake": "Reanomenar el DataLake"
   },
   "importIntoCurrent": {
     "title": "Importar a l'expedient",
@@ -1089,15 +1090,18 @@
     "open": "Obrir l'expedient"
   },
   "referentials": {
-    "title": "DataLakes compartits",
     "empty": "Cap DataLake compartit",
-    "name": "Nom",
     "elements": "Elements",
     "links": "Enllaços",
     "dossiers": "Expedients",
     "newName": "Nom del nou DataLake compartit",
     "chooseFileTitle": "Nou DataLake compartit des d'un fitxer de dades (CSV, TSV, JSON, XLSX, ODS, Parquet); doneu-li primer un nom",
-    "reimport": "Reimportar"
+    "reimport": "Reimportar",
+    "newTitle": "Nou DataLake",
+    "cardActions": "Accions del DataLake",
+    "created": "Creat {{time}}",
+    "open": "Obrir",
+    "backToList": "Tornar als DataLakes"
   },
   "referentialAlign": {
     "title": "Còpies per realinear",
@@ -1169,15 +1173,33 @@
     "merging": "Fusió en curs… {{done}} / {{total}}",
     "notDeleted": "Fusió feta; «{{name}}» no s'ha suprimit: {{message}}"
   },
-  "referentialPreview": {
-    "show": "Mostra la previsualització",
-    "reading": "Llegint…",
-    "failed": "Previsualització no disponible.",
+  "dataLakePage": {
+    "search": "Cerca",
+    "clear": "Esborra",
+    "removeTag": "Treu el filtre de tag",
+    "previous": "Pàgina anterior",
+    "next": "Pàgina següent",
+    "tags": "Tags",
+    "properties": "Propietats",
+    "info": "Informació",
+    "untagged": "Sense tag",
+    "searched": "Llegit per la cerca",
+    "created": "Creació",
+    "updated": "Darrera importació",
+    "size": "Mida al disc",
+    "encrypted": "Xifrat",
+    "notEncrypted": "Sense xifrar",
+    "moreTags_one": "{{count}} tag més, {{elements}} elements",
+    "moreTags_other": "{{count}} tags més, {{elements}} elements",
+    "distinct": "Valors diferents",
+    "filled": "Taxa d'emplenament",
     "label": "Etiqueta",
     "kind": "Tag",
-    "kinds": "Tags:",
-    "searched": "Cerca:",
-    "moreKinds_one": "i {{count}} més",
-    "moreKinds_other": "i {{count}} més"
+    "capped": "Resultats truncats",
+    "tableLabel": "Files",
+    "statsAt": "Estadístiques",
+    "statsStale": "Obsoletes",
+    "recompute": "Recalcula",
+    "computing": "Calculant"
   }
 }

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupCleanEnvironment, createTestDossier, goToHomePage } from './fixtures/test-utils';
+import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, createDataLake } from './fixtures/test-utils';
 
 /** The referential's record of the dossier's copies and attachment (docs/datalake-commun-v1.md §3.2). */
 const registry = (page: import('@playwright/test').Page) =>
@@ -38,14 +38,8 @@ test('a dossier copies a referential\'s rows into its graph, and is attached whi
   await createTestDossier(page, 'Enquête');
   const dossierUrl = page.url();
   await goToHomePage(page);
-  await page.locator('[data-testid="view-dossiers-link"]').click();
-  await page.getByTestId('referentials-button').click();
-  await page.getByTestId('referential-name').fill('Sociétés');
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('referential-file').click();
-  await (await chooser).setFiles({ name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from('nom,ville\nAlpha,Paris\nBeta,Lyon\nGamma,Nantes\n') });
-  await page.getByTestId('json-mapping-import').click();
-  await expect(page.getByTestId('referential-row')).toHaveCount(1);
+  await openDataLakes(page);
+  await createDataLake(page, 'Sociétés', { name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from('nom,ville\nAlpha,Paris\nBeta,Lyon\nGamma,Nantes\n') });
 
   // The dossier has no DataLake of its own: the button is there for the referential, its menu lists it
   await page.goto(dossierUrl);
@@ -193,14 +187,8 @@ test('the DataLake menu goes from the dossier\'s DataLake to a referential and b
   const dossierUrl = page.url();
 
   await goToHomePage(page);
-  await page.locator('[data-testid="view-dossiers-link"]').click();
-  await page.getByTestId('referentials-button').click();
-  await page.getByTestId('referential-name').fill('Sociétés');
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('referential-file').click();
-  await (await chooser).setFiles({ name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from('nom,ville\nAlpha,Paris\nBeta,Lyon\nGamma,Nantes\n') });
-  await page.getByTestId('json-mapping-import').click();
-  await expect(page.getByTestId('referential-row')).toHaveCount(1);
+  await openDataLakes(page);
+  await createDataLake(page, 'Sociétés', { name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from('nom,ville\nAlpha,Paris\nBeta,Lyon\nGamma,Nantes\n') });
 
   await page.goto(dossierUrl);
   const lake = page.getByTestId('tab-datalake');

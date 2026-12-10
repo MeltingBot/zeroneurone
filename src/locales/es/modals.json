@@ -20,7 +20,8 @@
     "rename": "Renombrar",
     "renaming": "Renombrando...",
     "label": "Nombre",
-    "renameDossier": "Renombrar el expediente"
+    "renameDossier": "Renombrar el expediente",
+    "renameDataLake": "Renombrar el DataLake"
   },
   "importIntoCurrent": {
     "title": "Importar en el expediente",
@@ -1089,15 +1090,18 @@
     "open": "Abrir el expediente"
   },
   "referentials": {
-    "title": "DataLakes compartidos",
     "empty": "Ningún DataLake compartido",
-    "name": "Nombre",
     "elements": "Elementos",
     "links": "Vínculos",
     "dossiers": "Expedientes",
     "newName": "Nombre del nuevo DataLake compartido",
     "chooseFileTitle": "Nuevo DataLake compartido desde un archivo de datos (CSV, TSV, JSON, XLSX, ODS, Parquet); asígnele primero un nombre",
-    "reimport": "Reimportar"
+    "reimport": "Reimportar",
+    "newTitle": "Nuevo DataLake",
+    "cardActions": "Acciones del DataLake",
+    "created": "Creado {{time}}",
+    "open": "Abrir",
+    "backToList": "Volver a los DataLakes"
   },
   "referentialAlign": {
     "title": "Copias por realinear",
@@ -1169,15 +1173,33 @@
     "merging": "Fusión en curso… {{done}} / {{total}}",
     "notDeleted": "Fusión hecha; «{{name}}» no se ha eliminado: {{message}}"
   },
-  "referentialPreview": {
-    "show": "Mostrar vista previa",
-    "reading": "Leyendo…",
-    "failed": "Vista previa no disponible.",
+  "dataLakePage": {
+    "search": "Buscar",
+    "clear": "Borrar",
+    "removeTag": "Quitar el filtro de tag",
+    "previous": "Página anterior",
+    "next": "Página siguiente",
+    "tags": "Tags",
+    "properties": "Propiedades",
+    "info": "Información",
+    "untagged": "Sin tag",
+    "searched": "Leído por la búsqueda",
+    "created": "Creación",
+    "updated": "Última importación",
+    "size": "Tamaño en disco",
+    "encrypted": "Cifrado",
+    "notEncrypted": "Sin cifrar",
+    "moreTags_one": "{{count}} tag más, {{elements}} elementos",
+    "moreTags_other": "{{count}} tags más, {{elements}} elementos",
+    "distinct": "Valores distintos",
+    "filled": "Tasa de relleno",
     "label": "Etiqueta",
     "kind": "Tag",
-    "kinds": "Tags:",
-    "searched": "Búsqueda:",
-    "moreKinds_one": "y {{count}} más",
-    "moreKinds_other": "y {{count}} más"
+    "capped": "Resultados truncados",
+    "tableLabel": "Filas",
+    "statsAt": "Estadísticas",
+    "statsStale": "Obsoletas",
+    "recompute": "Recalcular",
+    "computing": "Calculando"
   }
 }

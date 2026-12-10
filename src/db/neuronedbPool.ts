@@ -8,6 +8,7 @@ import { createNeuroneDBStorage, declareCollection, prepareNeuroneDBStorage, typ
 import { META_COLLECTION } from './baseCollections';
 import { BROKEN_COPY } from './brokenCopy';
 import { IMPORTED_ELEMENTS } from './importedData';
+import { markStatsStale, staleOnWrite } from './lakeStatsDoc';
 import { onRefusedRead } from './refusedReads';
 
 /**
@@ -413,7 +414,8 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
     refUsers.set(id, (refUsers.get(id) ?? 0) + 1);
     clearIdle(id);
     try {
-      return await fn(await openReferential(id));
+      // A write to the elements marks the statistics stale (lakeStatsDoc.ts)
+      return await fn(staleOnWrite(await openReferential(id)));
     } finally {
       const left = (refUsers.get(id) ?? 1) - 1;
       if (left > 0) refUsers.set(id, left);
@@ -997,6 +999,13 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
       await withReferentialsClosed(async () => {
         const { rec, other } = await referentialRecoveryNames(id);
         if (!(await opts.factory.list()).includes(other)) throw new Error(`No recovered base for ${id}`);
+        // Rows may be missing from the recovered base: its statistics (copied with it) are no longer to be trusted
+        const recovered = await opts.factory.open(other, await keyFor(rec.encrypted), undefined, { shared: true });
+        try {
+          await markStatsStale(recovered);
+        } finally {
+          await Promise.resolve(recovered.close()).catch(() => {});
+        }
         // The record moves first, the broken base recorded as replaced: deleted next, or by sweepOrphans
         await opts.referentials!.setBase(id, other, (await keyFor(rec.encrypted)) !== null, rec.base);
         await opts.factory.delete(rec.base).then(

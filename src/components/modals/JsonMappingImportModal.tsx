@@ -1264,7 +1264,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       const result = await inBase((base) => writeMass(
         base,
         tables,
-        { noLabel: t('importJsonMapping.noLabel'), included, source: importSource.trim() || undefined, avoid, replace: massReplace, signal: abort.signal },
+        { noLabel: t('importJsonMapping.noLabel'), included, source: importSource.trim() || undefined, avoid, replace: massReplace, signal: abort.signal, stats: dossierId === null },
         (phase, done, total, detail) => {
           // A few repaints a second at most (the engine sends the finishing's steps as often)
           const now = performance.now();

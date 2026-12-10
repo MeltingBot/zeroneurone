@@ -35,6 +35,9 @@ export function ConfirmDeleteModal({
     try {
       await onConfirm();
       onClose();
+    } catch (err) {
+      // Not deleted: the window stays open (the caller has said why)
+      console.warn('[ZN] Deletion failed', err);
     } finally {
       setIsLoading(false);
     }

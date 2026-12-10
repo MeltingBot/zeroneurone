@@ -247,9 +247,9 @@
     "massFailed": "DataLake no restaurat: {{message}}",
     "massNotMoved": "DataLake no importat: l'expedient és a l'emmagatzematge anterior",
     "dataLakePresent": "Aquest dossier ja té un DataLake",
-    "referentialArchive": "Arxiu d'un DataLake compartit («{{name}}»): importeu-lo des de la finestra DataLakes compartits de la pàgina d'inici.",
-    "referentialsMissing_one": "DataLake compartit absent d'aquest navegador: {{names}}. Se'n conserven les còpies; importeu-ne l'arxiu des de la finestra DataLakes compartits.",
-    "referentialsMissing_other": "DataLakes compartits absents d'aquest navegador: {{names}}. Se'n conserven les còpies; importeu-ne els arxius des de la finestra DataLakes compartits."
+    "referentialArchive": "Arxiu d'un DataLake compartit («{{name}}»): importeu-lo des de la pestanya DataLakes de la pàgina d'inici.",
+    "referentialsMissing_one": "DataLake compartit absent d'aquest navegador: {{names}}. Se'n conserven les còpies; importeu-ne l'arxiu des de la pestanya DataLakes.",
+    "referentialsMissing_other": "DataLakes compartits absents d'aquest navegador: {{names}}. Se'n conserven les còpies; importeu-ne els arxius des de la pestanya DataLakes."
   },
   "json": {
     "unrecognized": "Format JSON no reconegut. Formats admesos: {{formats}}"

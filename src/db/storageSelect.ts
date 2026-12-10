@@ -60,6 +60,15 @@ function encryptionKey(): Promise<Uint8Array | null> {
   });
 }
 
+/**
+ * Whether a referential's base is encrypted, from its record: what it says when it says (a base is
+ * recorded with its state at each write), else, as for opening it, the current key (encryption on).
+ * The base is not opened.
+ */
+export async function referentialEncrypted(recorded: boolean | undefined): Promise<boolean> {
+  return recorded ?? (await encryptionKey()) !== null;
+}
+
 /** The NeuroneDB client, loaded on first use. */
 const engine = () => import('neuronedb').then((m) => m.NeuroneDB);
 
@@ -794,9 +803,24 @@ export async function discardRecoveredReferentialBase(id: string): Promise<void>
   await (await startedPool()).discardRecoveredReferential(id);
 }
 
-/** The elements and links of a referential, kept for the home page. */
-export async function setReferentialCounts(id: string, counts: { elements: number; links: number }): Promise<void> {
-  await storageDb.referentials.update(id, counts);
+/**
+ * The elements and links of a referential, kept for the home page, and the time its rows changed
+ * (`updatedAt`; `touch: false` for a recount that changes no row, as a recovery).
+ */
+export async function setReferentialCounts(id: string, counts: { elements: number; links: number }, opts: { touch?: boolean } = {}): Promise<void> {
+  await storageDb.referentials.update(id, opts.touch === false ? counts : { ...counts, updatedAt: Date.now() });
+}
+
+/** Bytes a referential's base takes on disk (read from its files, without opening it); null when unknown. */
+export async function referentialBaseSize(id: string): Promise<number | null> {
+  const rec = await storageDb.referentials.get(id);
+  if (!rec) return null;
+  try {
+    const bytes = (await (await engine()).list()).find((b) => b.name === rec.base)?.bytes;
+    return typeof bytes === 'number' ? bytes : null;
+  } catch {
+    return null;
+  }
 }
 
 const leaderListeners = new Set<(id: string) => void>();

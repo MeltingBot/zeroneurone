@@ -249,11 +249,11 @@
     "massFailed": "DataLake не відновлено: {{message}}",
     "massNotMoved": "DataLake не імпортовано: справа в попередньому сховищі",
     "dataLakePresent": "Це досьє вже має DataLake",
-    "referentialArchive": "Архів спільного DataLake («{{name}}»): імпортуйте його з вікна «Спільні DataLake» на головній сторінці.",
-    "referentialsMissing_one": "У цьому браузері немає спільного DataLake: {{names}}. Його копії збережено; імпортуйте його архів з вікна «Спільні DataLake».",
-    "referentialsMissing_few": "У цьому браузері немає спільних DataLake: {{names}}. Їхні копії збережено; імпортуйте їхні архіви з вікна «Спільні DataLake».",
-    "referentialsMissing_many": "У цьому браузері немає спільних DataLake: {{names}}. Їхні копії збережено; імпортуйте їхні архіви з вікна «Спільні DataLake».",
-    "referentialsMissing_other": "У цьому браузері немає спільних DataLake: {{names}}. Їхні копії збережено; імпортуйте їхні архіви з вікна «Спільні DataLake»."
+    "referentialArchive": "Архів спільного DataLake («{{name}}»): імпортуйте його з вкладки «DataLake» на головній сторінці.",
+    "referentialsMissing_one": "У цьому браузері немає спільного DataLake: {{names}}. Його копії збережено; імпортуйте його архів з вкладки «DataLake».",
+    "referentialsMissing_few": "У цьому браузері немає спільних DataLake: {{names}}. Їхні копії збережено; імпортуйте їхні архіви з вкладки «DataLake».",
+    "referentialsMissing_many": "У цьому браузері немає спільних DataLake: {{names}}. Їхні копії збережено; імпортуйте їхні архіви з вкладки «DataLake».",
+    "referentialsMissing_other": "У цьому браузері немає спільних DataLake: {{names}}. Їхні копії збережено; імпортуйте їхні архіви з вкладки «DataLake»."
   },
   "json": {
     "unrecognized": "Формат JSON не розпізнано. Підтримувані формати: {{formats}}"

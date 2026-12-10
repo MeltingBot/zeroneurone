@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupCleanEnvironment, createTestDossier, goToHomePage } from './fixtures/test-utils';
+import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, createDataLake } from './fixtures/test-utils';
 
 /**
  * Slot `datalake:rowActions` on a referential's rows (docs/datalake-commun-v1.md §5.6): an action declaring
@@ -13,14 +13,8 @@ test('a plugin\'s action on a referential\'s row learns the referential', async 
   const dossierUrl = page.url();
   const dossierId = dossierUrl.split('/dossier/')[1]?.split(/[?#/]/)[0] ?? '';
   await goToHomePage(page);
-  await page.locator('[data-testid="view-dossiers-link"]').click();
-  await page.getByTestId('referentials-button').click();
-  await page.getByTestId('referential-name').fill('Sociétés');
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('referential-file').click();
-  await (await chooser).setFiles({ name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from('nom,ville\nAlpha,Paris\nBeta,Lyon\n') });
-  await page.getByTestId('json-mapping-import').click();
-  await expect(page.getByTestId('referential-row')).toHaveCount(1);
+  await openDataLakes(page);
+  await createDataLake(page, 'Sociétés', { name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from('nom,ville\nAlpha,Paris\nBeta,Lyon\n') });
 
   await page.goto(dossierUrl);
   await page.getByTestId('tab-datalake').click();

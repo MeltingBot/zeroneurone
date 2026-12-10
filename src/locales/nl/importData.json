@@ -247,9 +247,9 @@
     "massFailed": "DataLake niet hersteld: {{message}}",
     "massNotMoved": "DataLake niet geïmporteerd: het dossier staat in de vorige opslag",
     "dataLakePresent": "Dit dossier heeft al een DataLake",
-    "referentialArchive": "Archief van een gedeelde DataLake (“{{name}}”): importeer het vanuit het venster Gedeelde DataLakes van de startpagina.",
-    "referentialsMissing_one": "Gedeelde DataLake ontbreekt in deze browser: {{names}}. Zijn kopieën blijven bewaard; importeer zijn archief vanuit het venster Gedeelde DataLakes.",
-    "referentialsMissing_other": "Gedeelde DataLakes ontbreken in deze browser: {{names}}. Hun kopieën blijven bewaard; importeer hun archieven vanuit het venster Gedeelde DataLakes."
+    "referentialArchive": "Archief van een gedeelde DataLake (“{{name}}”): importeer het vanuit het tabblad DataLakes van de startpagina.",
+    "referentialsMissing_one": "Gedeelde DataLake ontbreekt in deze browser: {{names}}. Zijn kopieën blijven bewaard; importeer zijn archief vanuit het tabblad DataLakes.",
+    "referentialsMissing_other": "Gedeelde DataLakes ontbreken in deze browser: {{names}}. Hun kopieën blijven bewaard; importeer hun archieven vanuit het tabblad DataLakes."
   },
   "json": {
     "unrecognized": "JSON-formaat niet herkend. Ondersteunde formaten: {{formats}}"

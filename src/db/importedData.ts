@@ -73,6 +73,13 @@ export const LINK_GEO_INDEX = 'geo';
 export const IMPORTED_META = 'importedMeta';
 
 /**
+ * The document (IMPORTED_META) holding a referential's statistics over its whole rows (tags, properties:
+ * lakeStatsDoc.ts), computed at import and stored in the base itself (encrypted with it): tag and property
+ * names are data.
+ */
+export const STATS_DOC = 'stats';
+
+/**
  * The document (IMPORTED_META) that makes a referential's base known without the registry (export,
  * repair): `{ id: REFERENTIAL_DOC, referentialId, name, format: 1 }` (docs/datalake-commun-v1.md §3.1).
  */

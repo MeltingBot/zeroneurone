@@ -1,4 +1,5 @@
 import { FACETS_DOC, IMPORTED_ELEMENTS, IMPORTED_LINKS, IMPORTED_META, IMPORTED_TEXT, type ImportedFacets } from '../db/importedData';
+import { computeStatsIn } from './dataLakeStats';
 import { setReferentialCounts, withReferentialBase } from '../db/storageSelect';
 import { dossierMassChanged } from '../hooks/useDossierMass';
 import { lakeKey } from '../utils/dataLakeTarget';
@@ -309,6 +310,8 @@ export async function mergeReferential(
         // The source's filters in the target, but for the properties the target searches
         const text = new Set((await searchedPaths(base, IMPORTED_ELEMENTS)).map((p) => p.slice('properties.'.length)));
         await saveFacets(base, new Map(Object.entries(facets).map(([k, v]) => [k, new Set(v)])), text);
+        // The target's statistics over its whole rows (the writes marked them stale): cancelled, they stay so
+        await computeStatsIn(target, signal ? { signal } : {});
         return written;
       } finally {
         // Cancelled too: the rows written stay, counted

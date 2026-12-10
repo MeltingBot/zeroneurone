@@ -20,7 +20,8 @@
     "rename": "Umbenennen",
     "renaming": "Wird umbenannt...",
     "label": "Name",
-    "renameDossier": "Akte umbenennen"
+    "renameDossier": "Akte umbenennen",
+    "renameDataLake": "DataLake umbenennen"
   },
   "importIntoCurrent": {
     "title": "In Akte importieren",
@@ -1089,15 +1090,18 @@
     "open": "Dossier öffnen"
   },
   "referentials": {
-    "title": "Geteilte DataLakes",
     "empty": "Kein geteilter DataLake",
-    "name": "Name",
     "elements": "Elemente",
     "links": "Verbindungen",
     "dossiers": "Akten",
     "newName": "Name des neuen geteilten DataLakes",
     "chooseFileTitle": "Neuer geteilter DataLake aus einer Datendatei (CSV, TSV, JSON, XLSX, ODS, Parquet); zuerst einen Namen vergeben",
-    "reimport": "Erneut importieren"
+    "reimport": "Erneut importieren",
+    "newTitle": "Neuer DataLake",
+    "cardActions": "DataLake-Aktionen",
+    "created": "Erstellt {{time}}",
+    "open": "Öffnen",
+    "backToList": "Zurück zu den DataLakes"
   },
   "referentialAlign": {
     "title": "Neu abzugleichende Kopien",
@@ -1169,15 +1173,33 @@
     "merging": "Zusammenführung läuft… {{done}} / {{total}}",
     "notDeleted": "Zusammengeführt; „{{name}}“ wurde nicht gelöscht: {{message}}"
   },
-  "referentialPreview": {
-    "show": "Vorschau anzeigen",
-    "reading": "Wird gelesen…",
-    "failed": "Vorschau nicht verfügbar.",
+  "dataLakePage": {
+    "search": "Suchen",
+    "clear": "Leeren",
+    "removeTag": "Tag-Filter entfernen",
+    "previous": "Vorherige Seite",
+    "next": "Nächste Seite",
+    "tags": "Tags",
+    "properties": "Eigenschaften",
+    "info": "Info",
+    "untagged": "Ohne Tag",
+    "searched": "Von der Suche gelesen",
+    "created": "Erstellt",
+    "updated": "Letzter Import",
+    "size": "Größe auf dem Datenträger",
+    "encrypted": "Verschlüsselt",
+    "notEncrypted": "Nicht verschlüsselt",
+    "moreTags_one": "{{count}} weiterer Tag, {{elements}} Elemente",
+    "moreTags_other": "{{count}} weitere Tags, {{elements}} Elemente",
+    "distinct": "Eindeutige Werte",
+    "filled": "Füllgrad",
     "label": "Bezeichnung",
     "kind": "Tag",
-    "kinds": "Tags:",
-    "searched": "Suche:",
-    "moreKinds_one": "und {{count}} weitere",
-    "moreKinds_other": "und {{count}} weitere"
+    "capped": "Ergebnisse gekürzt",
+    "tableLabel": "Zeilen",
+    "statsAt": "Statistik",
+    "statsStale": "Veraltet",
+    "recompute": "Neu berechnen",
+    "computing": "Berechnung läuft"
   }
 }

@@ -1,4 +1,6 @@
 import JSZip from 'jszip';
+import { computeStatsIn } from './dataLakeStats';
+import { unmarked } from '../db/lakeStatsDoc';
 import { addMassToZip, massCollections, massTotal, readMassManifest, restoreMassFromZip, type MassBase } from './massArchive';
 import { massSize } from './massView';
 import { emptyDataLake } from './dataLakeEmpty';
@@ -125,15 +127,18 @@ export async function referentialOfArchive(zip: JSZip): Promise<{ id: string; na
   return { id, name, total: massTotal(manifest) };
 }
 
-export type ReferentialFillBase = MassBase & Pick<NeuroneDBHandle, 'dropCollection' | 'ensureCollection' | 'putMany'>;
+export type ReferentialFillBase = MassBase & Pick<NeuroneDBHandle, 'dropCollection' | 'ensureCollection' | 'putMany' | 'writeMany' | 'scan' | 'stats' | 'getMany'>;
 
 /**
  * A referential's archive read into a base that has no rows yet (one just made, or the new base of a
  * replacement): what the base holds of a DataLake dropped first, then the archive's collections; the
- * document naming the referential written last, from what was checked (`ref`), not from the archive.
- * Returns the documents loaded.
+ * document naming the referential written last, from what was checked (`ref`), not from the archive; then its
+ * statistics, counted by a scan of what was loaded (the archive's own are not trusted). Returns the documents loaded.
  */
-export async function fillReferential(zip: JSZip, zipBytes: number, base: ReferentialFillBase, ref: { id: string; name: string }, onProgress: (docs: number, total: number) => void = () => {}, signal?: AbortSignal): Promise<number> {
+export async function fillReferential(zip: JSZip, zipBytes: number, lent: ReferentialFillBase, ref: { id: string; name: string }, onProgress: (docs: number, total: number) => void = () => {}, signal?: AbortSignal): Promise<number> {
+  // No mark of staleness (lakeStatsDoc.ts): it would make the base's own documents of the archive (importedMeta) arrive
+  // in a collection that is there already, and the statistics are written fresh below
+  const base = unmarked(lent);
   const manifest = await readMassManifest(zip);
   if (manifest === null || manifest.collections.length === 0) throw new DataLakeFormatError('imported/manifest.json');
   for (const c of await massCollections(base)) await base.dropCollection(c.name);
@@ -142,6 +147,7 @@ export async function fillReferential(zip: JSZip, zipBytes: number, base: Refere
   const restored = await restoreMassFromZip(zip, manifest, base, { left: ZIP_LIMITS.MAX_DECOMPRESSED_SIZE_WITH_MASS, ratioOf: zipBytes }, (docs) => onProgress(docs, total), signal);
   await base.ensureCollection(IMPORTED_META);
   await base.putMany(IMPORTED_META, [{ id: REFERENTIAL_DOC, referentialId: ref.id, name: ref.name, format: 1 }]);
+  await computeStatsIn(base, signal ? { signal } : {});
   return restored.docs;
 }
 

@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { setupCleanEnvironment, createTestDossier, goToHomePage } from './fixtures/test-utils';
+import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, openDataLake } from './fixtures/test-utils';
 
 /**
  * A shared DataLake (referential) whose base no longer opens (CORRUPT: its segments' Bloom filters
- * damaged): its preview offers the recovery in the referentials window; the report, kept: its rows read
+ * damaged): its preview offers the recovery on its page; the report, kept: its rows read
  * again, on its other base name, the raw copy of the broken base kept.
  */
 test('a shared DataLake whose base is damaged: recovered from its window, kept, read again', async ({ page }) => {
@@ -53,9 +53,8 @@ test('a shared DataLake whose base is damaged: recovered from its window, kept, 
   expect(blooms).toBeGreaterThan(0);
 
   await goToHomePage(page);
-  await page.locator('[data-testid="view-dossiers-link"]').click();
-  await page.getByTestId('referentials-button').click();
-  await page.getByTestId('referential-preview-toggle').click();
+  await openDataLakes(page);
+  await openDataLake(page);
   // Its preview refused: unreadable said, the recovery offered
   await expect(page.getByTestId('referential-corrupt')).toBeVisible({ timeout: 30_000 });
   if (process.env.ZN_SHOTS) await page.screenshot({ path: `${process.env.ZN_SHOTS}/referential-corrupt.png` });
@@ -68,8 +67,8 @@ test('a shared DataLake whose base is damaged: recovered from its window, kept, 
 
   // Kept: previewed again, its rows there
   await expect(page.locator('[data-testid^="referential-recovery"], [data-testid="referential-corrupt"]')).toHaveCount(0, { timeout: 30_000 });
-  await page.getByTestId('referential-preview-toggle').click();
-  await expect(page.getByTestId('referential-preview-kinds')).toContainText('Antenne (300)', { timeout: 30_000 });
+  await expect(page.getByTestId('datalake-tag-bar')).toHaveText(/Antenne\s*300/, { timeout: 30_000 });
+  await expect(page.getByTestId('datalake-row')).toHaveCount(100);
   const bases = await page.evaluate(async () => {
     const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('neuronedb');
     const names: string[] = [];

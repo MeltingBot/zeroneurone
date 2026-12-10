@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupCleanEnvironment, createTestDossier, goToHomePage } from './fixtures/test-utils';
+import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, createDataLake } from './fixtures/test-utils';
 
 /**
  * D7 of docs/datalake-commun-v1.md, on the real engine: a referential's base cannot change key while
@@ -48,14 +48,8 @@ test('encryption waits for the other tabs to let go of a referential', async ({ 
   await setupCleanEnvironment(page);
   await createTestDossier(page, 'Enquête');
   await goToHomePage(page);
-  await page.locator('[data-testid="view-dossiers-link"]').click();
-  await page.getByTestId('referentials-button').click();
-  await page.getByTestId('referential-name').fill('Sociétés');
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('referential-file').click();
-  await (await chooser).setFiles({ name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from('nom,ville\nAlpha,Paris\nBeta,Lyon\nGamma,Nantes\n') });
-  await page.getByTestId('json-mapping-import').click();
-  await expect(page.getByTestId('referential-row')).toHaveCount(1);
+  await openDataLakes(page);
+  await createDataLake(page, 'Sociétés', { name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from('nom,ville\nAlpha,Paris\nBeta,Lyon\nGamma,Nantes\n') });
   const before = await record(page);
   expect(before.encrypted).toBe(false);
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupCleanEnvironment, createTestDossier, goToHomePage } from './fixtures/test-utils';
+import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, dataLakeAction } from './fixtures/test-utils';
 
 /**
  * A referential merged into another (referentialMerge.ts): its rows and links copied there, a row of the
@@ -49,9 +49,7 @@ const names = (page: Page) => page.evaluate(async () => (await (await import('/s
 
 async function openReferentials(page: Page) {
   await goToHomePage(page);
-  await page.locator('[data-testid="view-dossiers-link"]').click();
-  await page.getByTestId('referentials-button').click();
-  await expect(page.getByTestId('referentials-modal')).toBeVisible();
+  await openDataLakes(page);
 }
 
 const row = (page: Page, name: string) => page.getByTestId('referential-row').filter({ hasText: name });
@@ -63,7 +61,7 @@ test('a referential used by no dossier merged into another, then deleted', async
   const { source, target } = await seed(page, null);
   await openReferentials(page);
 
-  await row(page, 'Source').getByTestId('referential-merge').click();
+  await dataLakeAction(row(page, 'Source'), 'merge');
   await expect(page.getByTestId('referential-merge-modal')).toBeVisible();
   await expect(page.getByTestId('referential-merge-into')).toHaveValue(target);
   await expect(page.getByTestId('referential-merge-uses')).toHaveCount(0);
@@ -73,7 +71,7 @@ test('a referential used by no dossier merged into another, then deleted', async
   await page.getByTestId('referential-merge-go').click();
 
   await expect(page.getByTestId('referential-row')).toHaveCount(1);
-  await expect(row(page, 'Cible')).toContainText('3');
+  await expect(row(page, 'Cible').getByTestId('referential-elements-count')).toHaveText('3');
   expect(await names(page)).toEqual(['Cible:3/1']);
   const out = await rowsOf(page, target);
   // The row there kept, completed with what it lacked; the others copied; the link attached
@@ -92,7 +90,7 @@ test('a referential used by a dossier is merged and kept, the dossier named', as
   const { source, target } = await seed(page, dossierId);
   await openReferentials(page);
 
-  await row(page, 'Source').getByTestId('referential-merge').click();
+  await dataLakeAction(row(page, 'Source'), 'merge');
   await expect(page.getByTestId('referential-merge-uses')).toContainText('Enquête antennes');
   await expect(page.getByTestId('referential-merge-drop')).toHaveCount(0);
   await page.getByTestId('referential-merge-go').click();
@@ -142,7 +140,7 @@ test('rows told apart by a property: matched across ids, ambiguous values and ta
   });
   await openReferentials(page);
 
-  await row(page, 'Source').getByTestId('referential-merge').click();
+  await dataLakeAction(row(page, 'Source'), 'merge');
   // By id: row « 3 » of each, unrelated, would be one
   await expect(page.getByTestId('referential-merge-shared')).toHaveText(/: 1$/);
   await page.getByTestId('referential-merge-key').selectOption('p:insee');

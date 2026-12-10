@@ -20,7 +20,8 @@
     "rename": "Izena aldatu",
     "renaming": "Izena aldatzen...",
     "label": "Izena",
-    "renameDossier": "Espedienteren izena aldatu"
+    "renameDossier": "Espedienteren izena aldatu",
+    "renameDataLake": "DataLake-aren izena aldatu"
   },
   "importIntoCurrent": {
     "title": "Espedientera inportatu",
@@ -1089,15 +1090,18 @@
     "open": "Ireki espedientea"
   },
   "referentials": {
-    "title": "DataLake partekatuak",
     "empty": "Ez dago DataLake partekaturik",
-    "name": "Izena",
     "elements": "Elementuak",
     "links": "Loturak",
     "dossiers": "Espedienteak",
     "newName": "DataLake partekatu berriaren izena",
     "chooseFileTitle": "DataLake partekatu berria datu-fitxategi batetik (CSV, TSV, JSON, XLSX, ODS, Parquet); eman lehenik izen bat",
-    "reimport": "Berriro inportatu"
+    "reimport": "Berriro inportatu",
+    "newTitle": "DataLake berria",
+    "cardActions": "DataLake ekintzak",
+    "created": "Sortua {{time}}",
+    "open": "Ireki",
+    "backToList": "DataLakeetara itzuli"
   },
   "referentialAlign": {
     "title": "Berriro lerrokatzeko kopiak",
@@ -1169,15 +1173,33 @@
     "merging": "Bateratzen… {{done}} / {{total}}",
     "notDeleted": "Bateratuta; «{{name}}» ez da ezabatu: {{message}}"
   },
-  "referentialPreview": {
-    "show": "Aurrebista erakutsi",
-    "reading": "Irakurtzen…",
-    "failed": "Aurrebista ez dago erabilgarri.",
+  "dataLakePage": {
+    "search": "Bilatu",
+    "clear": "Garbitu",
+    "removeTag": "Kendu tag iragazkia",
+    "previous": "Aurreko orria",
+    "next": "Hurrengo orria",
+    "tags": "Tagak",
+    "properties": "Propietateak",
+    "info": "Informazioa",
+    "untagged": "Tagik gabe",
+    "searched": "Bilaketak irakurria",
+    "created": "Sorrera",
+    "updated": "Azken inportazioa",
+    "size": "Diskoko tamaina",
+    "encrypted": "Zifratua",
+    "notEncrypted": "Zifratu gabe",
+    "moreTags_one": "beste tag {{count}}, {{elements}} elementu",
+    "moreTags_other": "beste {{count}} tag, {{elements}} elementu",
+    "distinct": "Balio bereiziak",
+    "filled": "Betetze-tasa",
     "label": "Etiketa",
     "kind": "Tag",
-    "kinds": "Tagak:",
-    "searched": "Bilaketa:",
-    "moreKinds_one": "eta beste {{count}}",
-    "moreKinds_other": "eta beste {{count}}"
+    "capped": "Emaitzak moztuta",
+    "tableLabel": "Errenkadak",
+    "statsAt": "Estatistikak",
+    "statsStale": "Zaharkituta",
+    "recompute": "Birkalkulatu",
+    "computing": "Kalkulatzen"
   }
 }

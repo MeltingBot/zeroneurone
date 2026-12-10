@@ -247,9 +247,9 @@
     "massFailed": "DataLakea ez da leheneratu: {{message}}",
     "massNotMoved": "DataLakea ez da inportatu: espedientea biltegiratze zaharrean dago",
     "dataLakePresent": "Dosier honek badu DataLake bat",
-    "referentialArchive": "DataLake partekatu baten artxiboa («{{name}}»): inportatu hasierako orriko DataLake partekatuak leihotik.",
-    "referentialsMissing_one": "DataLake partekatua falta da nabigatzaile honetan: {{names}}. Bere kopiak gordetzen dira; inportatu bere artxiboa DataLake partekatuak leihotik.",
-    "referentialsMissing_other": "DataLake partekatuak falta dira nabigatzaile honetan: {{names}}. Beren kopiak gordetzen dira; inportatu beren artxiboak DataLake partekatuak leihotik."
+    "referentialArchive": "DataLake partekatu baten artxiboa («{{name}}»): inportatu hasierako orriko DataLake fitxatik.",
+    "referentialsMissing_one": "DataLake partekatua falta da nabigatzaile honetan: {{names}}. Bere kopiak gordetzen dira; inportatu bere artxiboa DataLake fitxatik.",
+    "referentialsMissing_other": "DataLake partekatuak falta dira nabigatzaile honetan: {{names}}. Beren kopiak gordetzen dira; inportatu beren artxiboak DataLake fitxatik."
   },
   "json": {
     "unrecognized": "JSON formatua ez da ezagutu. Onartutako formatuak: {{formats}}"

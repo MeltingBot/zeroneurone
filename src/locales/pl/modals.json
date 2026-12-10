@@ -20,7 +20,8 @@
     "rename": "Zmień nazwę",
     "renaming": "Zmiana nazwy...",
     "label": "Nazwa",
-    "renameDossier": "Zmień nazwę teczki"
+    "renameDossier": "Zmień nazwę teczki",
+    "renameDataLake": "Zmień nazwę DataLake'a"
   },
   "importIntoCurrent": {
     "title": "Importuj do teczki",
@@ -1113,15 +1114,18 @@
     "open": "Otwórz sprawę"
   },
   "referentials": {
-    "title": "Współdzielone DataLake'i",
     "empty": "Brak współdzielonych DataLake'ów",
-    "name": "Nazwa",
     "elements": "Elementy",
     "links": "Powiązania",
     "dossiers": "Teczki",
     "newName": "Nazwa nowego współdzielonego DataLake'a",
     "chooseFileTitle": "Nowy współdzielony DataLake z pliku danych (CSV, TSV, JSON, XLSX, ODS, Parquet); najpierw nadaj mu nazwę",
-    "reimport": "Importuj ponownie"
+    "reimport": "Importuj ponownie",
+    "newTitle": "Nowy DataLake",
+    "cardActions": "Akcje DataLake'a",
+    "created": "Utworzono {{time}}",
+    "open": "Otwórz",
+    "backToList": "Powrót do DataLake'ów"
   },
   "referentialAlign": {
     "title": "Kopie do ponownego wyrównania",
@@ -1205,17 +1209,35 @@
     "merging": "Scalanie… {{done}} / {{total}}",
     "notDeleted": "Scalono; „{{name}}” nie został usunięty: {{message}}"
   },
-  "referentialPreview": {
-    "show": "Pokaż podgląd",
-    "reading": "Odczyt…",
-    "failed": "Podgląd niedostępny.",
+  "dataLakePage": {
+    "search": "Szukaj",
+    "clear": "Wyczyść",
+    "removeTag": "Usuń filtr tagu",
+    "previous": "Poprzednia strona",
+    "next": "Następna strona",
+    "tags": "Tagi",
+    "properties": "Właściwości",
+    "info": "Informacje",
+    "untagged": "Bez tagu",
+    "searched": "Odczytywane przez wyszukiwanie",
+    "created": "Utworzono",
+    "updated": "Ostatni import",
+    "size": "Rozmiar na dysku",
+    "encrypted": "Zaszyfrowano",
+    "notEncrypted": "Bez szyfrowania",
+    "moreTags_one": "{{count}} inny tag, {{elements}} elementów",
+    "moreTags_few": "{{count}} inne tagi, {{elements}} elementów",
+    "moreTags_many": "{{count}} innych tagów, {{elements}} elementów",
+    "moreTags_other": "{{count}} innych tagów, {{elements}} elementów",
+    "distinct": "Unikalne wartości",
+    "filled": "Wskaźnik wypełnienia",
     "label": "Etykieta",
     "kind": "Tag",
-    "kinds": "Tagi:",
-    "searched": "Wyszukiwanie:",
-    "moreKinds_one": "i {{count}} inna",
-    "moreKinds_few": "i {{count}} inne",
-    "moreKinds_many": "i {{count}} innych",
-    "moreKinds_other": "i {{count}} innych"
+    "capped": "Wyniki obcięte",
+    "tableLabel": "Wiersze",
+    "statsAt": "Statystyki",
+    "statsStale": "Nieaktualne",
+    "recompute": "Przelicz ponownie",
+    "computing": "Obliczanie"
   }
 }

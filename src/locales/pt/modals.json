@@ -20,7 +20,8 @@
     "rename": "Renomear",
     "renaming": "A renomear...",
     "label": "Nome",
-    "renameDossier": "Renomear o dossiê"
+    "renameDossier": "Renomear o dossiê",
+    "renameDataLake": "Renomear o DataLake"
   },
   "importIntoCurrent": {
     "title": "Importar no dossiê",
@@ -1089,15 +1090,18 @@
     "open": "Abrir o dossiê"
   },
   "referentials": {
-    "title": "DataLakes partilhados",
     "empty": "Nenhum DataLake partilhado",
-    "name": "Nome",
     "elements": "Elementos",
     "links": "Ligações",
     "dossiers": "Dossiês",
     "newName": "Nome do novo DataLake partilhado",
     "chooseFileTitle": "Novo DataLake partilhado a partir de um ficheiro de dados (CSV, TSV, JSON, XLSX, ODS, Parquet); dê-lhe primeiro um nome",
-    "reimport": "Reimportar"
+    "reimport": "Reimportar",
+    "newTitle": "Novo DataLake",
+    "cardActions": "Ações do DataLake",
+    "created": "Criado {{time}}",
+    "open": "Abrir",
+    "backToList": "Voltar aos DataLakes"
   },
   "referentialAlign": {
     "title": "Cópias a realinhar",
@@ -1169,15 +1173,33 @@
     "merging": "Fusão em curso… {{done}} / {{total}}",
     "notDeleted": "Fusão feita; «{{name}}» não foi eliminado: {{message}}"
   },
-  "referentialPreview": {
-    "show": "Mostrar pré-visualização",
-    "reading": "A ler…",
-    "failed": "Pré-visualização indisponível.",
+  "dataLakePage": {
+    "search": "Pesquisar",
+    "clear": "Limpar",
+    "removeTag": "Remover o filtro de tag",
+    "previous": "Página anterior",
+    "next": "Página seguinte",
+    "tags": "Tags",
+    "properties": "Propriedades",
+    "info": "Informações",
+    "untagged": "Sem tag",
+    "searched": "Lido pela pesquisa",
+    "created": "Criação",
+    "updated": "Última importação",
+    "size": "Tamanho em disco",
+    "encrypted": "Cifrado",
+    "notEncrypted": "Não cifrado",
+    "moreTags_one": "mais {{count}} tag, {{elements}} elementos",
+    "moreTags_other": "mais {{count}} tags, {{elements}} elementos",
+    "distinct": "Valores distintos",
+    "filled": "Taxa de preenchimento",
     "label": "Rótulo",
     "kind": "Tag",
-    "kinds": "Tags:",
-    "searched": "Pesquisa:",
-    "moreKinds_one": "e mais {{count}}",
-    "moreKinds_other": "e mais {{count}}"
+    "capped": "Resultados truncados",
+    "tableLabel": "Linhas",
+    "statsAt": "Estatísticas",
+    "statsStale": "Desatualizadas",
+    "recompute": "Recalcular",
+    "computing": "A calcular"
   }
 }

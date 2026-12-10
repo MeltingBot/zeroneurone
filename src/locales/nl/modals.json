@@ -20,7 +20,8 @@
     "rename": "Hernoemen",
     "renaming": "Hernoemen...",
     "label": "Naam",
-    "renameDossier": "Dossier hernoemen"
+    "renameDossier": "Dossier hernoemen",
+    "renameDataLake": "DataLake hernoemen"
   },
   "importIntoCurrent": {
     "title": "Importeren in dossier",
@@ -1089,15 +1090,18 @@
     "open": "Dossier openen"
   },
   "referentials": {
-    "title": "Gedeelde DataLakes",
     "empty": "Geen gedeelde DataLake",
-    "name": "Naam",
     "elements": "Elementen",
     "links": "Koppelingen",
     "dossiers": "Dossiers",
     "newName": "Naam van de nieuwe gedeelde DataLake",
     "chooseFileTitle": "Nieuwe gedeelde DataLake uit een gegevensbestand (CSV, TSV, JSON, XLSX, ODS, Parquet); geef eerst een naam",
-    "reimport": "Opnieuw importeren"
+    "reimport": "Opnieuw importeren",
+    "newTitle": "Nieuwe DataLake",
+    "cardActions": "DataLake-acties",
+    "created": "Aangemaakt {{time}}",
+    "open": "Openen",
+    "backToList": "Terug naar de DataLakes"
   },
   "referentialAlign": {
     "title": "Opnieuw uit te lijnen kopieën",
@@ -1169,15 +1173,33 @@
     "merging": "Bezig met samenvoegen… {{done}} / {{total}}",
     "notDeleted": "Samengevoegd; „{{name}}” is niet verwijderd: {{message}}"
   },
-  "referentialPreview": {
-    "show": "Voorbeeld tonen",
-    "reading": "Bezig met lezen…",
-    "failed": "Voorbeeld niet beschikbaar.",
+  "dataLakePage": {
+    "search": "Zoeken",
+    "clear": "Wissen",
+    "removeTag": "Tagfilter verwijderen",
+    "previous": "Vorige pagina",
+    "next": "Volgende pagina",
+    "tags": "Tags",
+    "properties": "Eigenschappen",
+    "info": "Info",
+    "untagged": "Zonder tag",
+    "searched": "Gelezen door de zoekopdracht",
+    "created": "Aangemaakt",
+    "updated": "Laatste import",
+    "size": "Grootte op schijf",
+    "encrypted": "Versleuteld",
+    "notEncrypted": "Niet versleuteld",
+    "moreTags_one": "{{count}} andere tag, {{elements}} elementen",
+    "moreTags_other": "{{count}} andere tags, {{elements}} elementen",
+    "distinct": "Unieke waarden",
+    "filled": "Vulgraad",
     "label": "Label",
     "kind": "Tag",
-    "kinds": "Tags:",
-    "searched": "Zoeken:",
-    "moreKinds_one": "en {{count}} andere",
-    "moreKinds_other": "en {{count}} andere"
+    "capped": "Resultaten ingekort",
+    "tableLabel": "Rijen",
+    "statsAt": "Statistieken",
+    "statsStale": "Verouderd",
+    "recompute": "Herberekenen",
+    "computing": "Berekenen"
   }
 }

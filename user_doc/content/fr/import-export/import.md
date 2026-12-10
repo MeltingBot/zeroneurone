@@ -42,7 +42,7 @@ Quand l'archive a des onglets, la fusion propose de choisir lesquels importer (t
 
 #### Copies d'un DataLake partagé
 
-Le ZIP d'un dossier contient ses copies de lignes d'un [DataLake partagé]({{< relref "../features/referentials" >}}) et le nom de ces DataLakes partagés, pas les DataLakes partagés eux-mêmes. Si l'un d'eux manque dans ce navigateur, un avertissement le nomme : les copies sont gardées, importez l'archive du DataLake partagé depuis la fenêtre **DataLakes partagés** de l'accueil.
+Le ZIP d'un dossier contient ses copies de lignes d'un [DataLake partagé]({{< relref "../features/referentials" >}}) et le nom de ces DataLakes partagés, pas les DataLakes partagés eux-mêmes. Si l'un d'eux manque dans ce navigateur, un avertissement le nomme : les copies sont gardées, importez l'archive du DataLake partagé depuis l'onglet **DataLakes** de l'accueil.
 
 
 ### Contenu attendu

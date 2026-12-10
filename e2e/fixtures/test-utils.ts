@@ -1,4 +1,4 @@
-import { Page, expect } from '@playwright/test';
+import { Page, Locator, expect } from '@playwright/test';
 
 /**
  * Clear all IndexedDB databases for a clean test state.
@@ -184,4 +184,53 @@ export async function waitForDossierBaseClosed(page: Page, dossierId: string) {
       { timeout: 30_000 },
     )
     .toBe(false);
+}
+
+/**
+ * Opens the DataLakes tab of the home page, from its presentation (no dossier, or the link to the list not
+ * followed) or from the dossiers list: the Library button is the same one in both.
+ */
+export async function openDataLakes(page: Page) {
+  await page.getByTestId('referentials-button').click();
+  await expect(page.getByTestId('datalakes-tab')).toBeVisible();
+}
+
+/** The card of a DataLake by its name (all the cards without a name). */
+export function dataLakeCard(page: Page, name?: string) {
+  const cards = page.getByTestId('referential-row');
+  return name === undefined ? cards : cards.filter({ hasText: name });
+}
+
+/** The page of a DataLake, opened by a click on its card (the only one when no name). */
+export async function openDataLake(page: Page, name?: string) {
+  await dataLakeCard(page, name).getByTestId('referential-open').click();
+  await expect(page.getByTestId('datalake-page')).toBeVisible();
+}
+
+/** An action of a DataLake card's menu: `rename`, `reimport`, `export`, `merge` or `delete`. */
+export async function dataLakeAction(card: Locator, action: 'rename' | 'reimport' | 'export' | 'merge' | 'delete') {
+  await card.getByTestId('referential-card-menu').click();
+  await card.getByTestId(`referential-${action}`).click();
+}
+
+/**
+ * A DataLake made from the DataLakes tab: its name, then its file (`beforeImport` runs on the mapping, before
+ * the import). Resolves once its card is in the list.
+ */
+export async function createDataLake(
+  page: Page,
+  name: string,
+  file: { name: string; mimeType: string; buffer: Buffer },
+  beforeImport?: () => Promise<void>,
+) {
+  await page.getByTestId('new-datalake').click();
+  await page.getByTestId('referential-name').fill(name);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('referential-file').click();
+  await (await chooser).setFiles(file);
+  if (beforeImport) await beforeImport();
+  await page.getByTestId('json-mapping-import').click();
+  const card = dataLakeCard(page, name);
+  await expect(card).toHaveCount(1);
+  return card;
 }

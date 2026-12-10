@@ -1,0 +1,75 @@
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { LakeStats } from '../../db/lakeStatsDoc';
+import { SideSection } from './SideSection';
+
+/** Tags listed at most (the rest is counted). */
+const TAGS_MAX = 30;
+
+interface DataLakeTagBarsProps {
+  /** The stored statistics (none: nothing shown) */
+  stats: LakeStats | null;
+  /** The tag the table is limited to */
+  tag: string | null;
+  onTag: (tag: string | null) => void;
+}
+
+/** The elements per tag, as horizontal bars; a click limits the table to the tag, a second click lifts it. */
+export function DataLakeTagBars({ stats, tag, onTag }: DataLakeTagBarsProps) {
+  const { t, i18n } = useTranslation('modals');
+  const num = (n: number) => n.toLocaleString(i18n.language);
+  const data = useMemo(() => {
+    const all = stats?.tags ?? [];
+    const left = all.slice(TAGS_MAX);
+    return {
+      tags: all.slice(0, TAGS_MAX),
+      more: left.length + (stats?.more ?? 0),
+      moreCount: left.reduce((n, x) => n + x.count, 0) + (stats?.moreCount ?? 0),
+      untagged: stats?.untagged ?? 0,
+    };
+  }, [stats]);
+  if (!stats || (data.tags.length === 0 && data.moreCount === 0 && data.untagged === 0)) return null;
+  const peak = Math.max(1, ...data.tags.map((x) => x.count), data.untagged);
+  return (
+    <SideSection title={t('dataLakePage.tags')}>
+    <ul className="space-y-1" data-testid="datalake-tags">
+      {data.tags.map((x) => {
+        const active = x.tag === tag;
+        return (
+          <li key={x.tag}>
+            <button
+              type="button"
+              onClick={() => onTag(active ? null : x.tag)}
+              aria-pressed={active}
+              title={`${x.tag} (${num(x.count)})`}
+              className="block w-full text-left text-xs group"
+              data-testid="datalake-tag-bar"
+              data-tag={x.tag}
+            >
+              <span className="flex items-baseline justify-between gap-2">
+                <span className={`truncate ${active ? 'text-accent font-semibold' : 'text-text-primary group-hover:text-accent'}`}>{x.tag}</span>
+                <span className="tabular-nums text-text-secondary shrink-0" data-testid="datalake-tag-count">{num(x.count)}</span>
+              </span>
+              <span className="block h-1 mt-0.5 bg-bg-tertiary rounded-sm overflow-hidden">
+                <span className={`block h-full ${active ? 'bg-accent' : 'bg-text-tertiary'}`} style={{ width: `${Math.max(1, (x.count / peak) * 100)}%` }} />
+              </span>
+            </button>
+          </li>
+        );
+      })}
+      {data.more > 0 ? (
+        <li className="flex items-baseline justify-between gap-2 text-xs text-text-secondary" title={t('dataLakePage.moreTags', { count: data.more, elements: num(data.moreCount) })} data-testid="datalake-tags-more">
+          <span className="tabular-nums">+{num(data.more)}</span>
+          <span className="tabular-nums">{num(data.moreCount)}</span>
+        </li>
+      ) : null}
+      {data.untagged > 0 ? (
+        <li className="flex items-baseline justify-between gap-2 text-xs text-text-secondary" title={t('dataLakePage.untagged')}>
+          <span className="italic truncate">{t('dataLakePage.untagged')}</span>
+          <span className="tabular-nums">{num(data.untagged)}</span>
+        </li>
+      ) : null}
+    </ul>
+    </SideSection>
+  );
+}

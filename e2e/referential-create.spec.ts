@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, openDataLakes, createDataLake, dataLakeCard, dataLakeAction } from './fixtures/test-utils';
 
 /**
  * A referential (a DataLake shared by the dossiers, docs/datalake-commun-v1.md) is made from the home
@@ -9,24 +9,17 @@ import { setupCleanEnvironment } from './fixtures/test-utils';
 test('a referential is made from the home page and read from two tabs at once', async ({ page, context }) => {
   await setupCleanEnvironment(page);
   // From the home page's presentation, before any dossier
-  await page.getByTestId('referentials-button').click();
-  await expect(page.getByTestId('referentials-modal')).toBeVisible();
-  await page.getByTestId('referential-name').fill('Sociétés');
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('referential-file').click();
-  await (await chooser).setFiles({
-    name: 'societes.csv',
-    mimeType: 'text/csv',
-    buffer: Buffer.from('nom,ville\nAlpha,Paris\nBeta,Lyon\nGamma,Nantes\n'),
-  });
+  await openDataLakes(page);
   // Mass only: no choice between the graph and the DataLake
-  await expect(page.getByTestId('json-mapping-mass-canvas')).toHaveCount(0);
-  await page.getByTestId('json-mapping-import').click();
+  const row = await createDataLake(
+    page,
+    'Sociétés',
+    { name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from('nom,ville\nAlpha,Paris\nBeta,Lyon\nGamma,Nantes\n') },
+    () => expect(page.getByTestId('json-mapping-mass-canvas')).toHaveCount(0),
+  );
   // Back to the list, with its counts
-  const row = page.getByTestId('referential-row');
-  await expect(row).toHaveCount(1);
   await expect(row).toContainText('Sociétés');
-  await expect(row.locator('td').nth(1)).toHaveText('3');
+  await expect(row.getByTestId('referential-elements-count')).toHaveText('3');
 
   const read = async (p: typeof page) =>
     p.evaluate(async () => {
@@ -46,12 +39,12 @@ test('a referential is made from the home page and read from two tabs at once', 
 
   // Imported again: the rows go into the same referential
   const again = page.waitForEvent('filechooser');
-  await page.getByTestId('referential-reimport').click();
+  await dataLakeAction(row, 'reimport');
   await (await again).setFiles({ name: 'societes-2.csv', mimeType: 'text/csv', buffer: Buffer.from('nom,ville\nDelta,Lille\n') });
   await expect(page.getByTestId('json-mapping-mass-canvas')).toHaveCount(0);
   await page.getByTestId('json-mapping-import').click();
-  await expect(row.locator('td').nth(1)).toHaveText('4');
-  await expect(page.getByTestId('referential-row')).toHaveCount(1);
+  await expect(row.getByTestId('referential-elements-count')).toHaveText('4');
+  await expect(dataLakeCard(page)).toHaveCount(1);
 
   // A second tab follows the first one, which keeps the base open
   const other = await context.newPage();
@@ -63,13 +56,8 @@ test('a referential is made from the home page and read from two tabs at once', 
 
 test('a referential is renamed in place, in its record and its base, while another tab holds it', async ({ page, context }) => {
   await setupCleanEnvironment(page);
-  await page.getByTestId('referentials-button').click();
-  await page.getByTestId('referential-name').fill('Sociétés');
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('referential-file').click();
-  await (await chooser).setFiles({ name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from('nom,ville\nAlpha,Paris\n') });
-  await page.getByTestId('json-mapping-import').click();
-  const row = page.getByTestId('referential-row');
+  await openDataLakes(page);
+  const row = await createDataLake(page, 'Sociétés', { name: 'societes.csv', mimeType: 'text/csv', buffer: Buffer.from('nom,ville\nAlpha,Paris\n') });
   await expect(row).toContainText('Sociétés');
 
   const meta = async (p: typeof page) =>
@@ -87,27 +75,31 @@ test('a referential is renamed in place, in its record and its base, while anoth
   await other.waitForLoadState('networkidle');
   expect((await meta(other)).name).toBe('Sociétés');
 
-  // Escape: the name only is given up, the dialog stays
-  const input = page.getByTestId('referential-rename-input');
-  await row.getByTestId('referential-rename').click();
+  // Escape: the dialog is closed, the name unchanged
+  const input = page.getByTestId('rename-input');
+  await dataLakeAction(row, 'rename');
   await input.fill('Autre');
   await input.press('Escape');
   await expect(input).toHaveCount(0);
-  await expect(page.getByTestId('referentials-modal')).toBeVisible();
-  await expect(row.locator('td').first()).toHaveText('Sociétés');
+  await expect(page.getByTestId('datalakes-tab')).toBeVisible();
+  await expect(row.locator('h3')).toHaveText('Sociétés');
 
-  // Enter: renamed, in the registry and in the document of its base
-  await row.getByTestId('referential-rename').click();
-  await input.fill('  Entreprises  ');
-  await input.press('Enter');
-  await expect(row.locator('td').first()).toHaveText('Entreprises');
+  // Confirmed: renamed, in the registry and in the document of its base
+  const renameTo = async (name: string) => {
+    await dataLakeAction(row, 'rename');
+    await input.fill(name);
+    await input.press('Enter');
+  };
+  await renameTo('  Entreprises  ');
+  await expect(dataLakeCard(page, 'Entreprises').locator('h3')).toHaveText('Entreprises');
   expect(await meta(page)).toMatchObject({ name: 'Entreprises', doc: { name: 'Entreprises', format: 1 } });
   await expect.poll(async () => (await meta(other)).name).toBe('Entreprises');
 
   // An empty name changes nothing
-  await row.getByTestId('referential-rename').click();
+  await dataLakeAction(dataLakeCard(page), 'rename');
   await input.fill('   ');
-  await input.press('Enter');
-  await expect(row.locator('td').first()).toHaveText('Entreprises');
+  await expect(page.getByTestId('rename-confirm')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dataLakeCard(page).locator('h3')).toHaveText('Entreprises');
   await other.close();
 });

@@ -20,7 +20,8 @@
     "rename": "Renommer",
     "renaming": "Renommage...",
     "label": "Nom",
-    "renameDossier": "Renommer le dossier"
+    "renameDossier": "Renommer le dossier",
+    "renameDataLake": "Renommer le DataLake"
   },
   "importIntoCurrent": {
     "title": "Importer dans le dossier",
@@ -1089,15 +1090,18 @@
     "open": "Ouvrir le dossier"
   },
   "referentials": {
-    "title": "DataLakes partagés",
     "empty": "Aucun DataLake partagé",
-    "name": "Nom",
     "elements": "Éléments",
     "links": "Liens",
     "dossiers": "Dossiers",
     "newName": "Nom du nouveau DataLake partagé",
     "chooseFileTitle": "Nouveau DataLake partagé depuis un fichier de données (CSV, TSV, JSON, XLSX, ODS, Parquet) ; donnez-lui d'abord un nom",
-    "reimport": "Ré-importer"
+    "reimport": "Ré-importer",
+    "newTitle": "Nouveau DataLake",
+    "cardActions": "Actions du DataLake",
+    "created": "Créé {{time}}",
+    "open": "Ouvrir",
+    "backToList": "Retour aux DataLakes"
   },
   "referentialAlign": {
     "title": "Copies à réaligner",
@@ -1169,15 +1173,33 @@
     "merging": "Fusion en cours… {{done}} / {{total}}",
     "notDeleted": "Fusion faite ; « {{name}} » n'a pas été supprimé : {{message}}"
   },
-  "referentialPreview": {
-    "show": "Afficher l'aperçu",
-    "reading": "Lecture…",
-    "failed": "Aperçu indisponible.",
+  "dataLakePage": {
+    "search": "Rechercher",
+    "clear": "Effacer",
+    "removeTag": "Retirer le filtre de tag",
+    "previous": "Page précédente",
+    "next": "Page suivante",
+    "tags": "Tags",
+    "properties": "Propriétés",
+    "info": "Infos",
+    "untagged": "Sans tag",
+    "searched": "Lu par la recherche",
+    "created": "Création",
+    "updated": "Dernier import",
+    "size": "Taille sur disque",
+    "encrypted": "Chiffré",
+    "notEncrypted": "Non chiffré",
+    "moreTags_one": "{{count}} autre tag, {{elements}} éléments",
+    "moreTags_other": "{{count}} autres tags, {{elements}} éléments",
+    "distinct": "Valeurs distinctes",
+    "filled": "Taux de remplissage",
     "label": "Libellé",
     "kind": "Tag",
-    "kinds": "Tags :",
-    "searched": "Recherche :",
-    "moreKinds_one": "et {{count}} autre",
-    "moreKinds_other": "et {{count}} autres"
+    "capped": "Résultats tronqués",
+    "tableLabel": "Lignes",
+    "statsAt": "Statistiques",
+    "statsStale": "Obsolètes",
+    "recompute": "Recalculer",
+    "computing": "Calcul en cours"
   }
 }

@@ -62,6 +62,12 @@ Hors périmètre v1 :
 - Étape 4 : `rev` (`REV_FIELD`) est écrit partout, référentiels et DataLake d'un dossier, par toute écriture de ligne : import et ré-import (`writeMass`, ligne par lot), correction, annulation, rétablissement, datation, lignes des plugins (`dataLakeWrite`). Le `dossierId` des traces est celui du dossier ouvert ; une correction faite depuis l'onglet B d'un référentiel tenu par l'onglet A passe par A et porte B.
 - **Document `importedMeta` `referential`** : `{ id: 'referential', referentialId, name, format: 1 }` (`REFERENTIAL_DOC`). L'id du document est fixe, celui du référentiel est dans `referentialId`. Il rend une base de référentiel reconnaissable sans le registre (export, réparation).
 
+- **Document `importedMeta` `stats`** : les statistiques de la page du référentiel (`STATS_DOC`, `src/db/lakeStatsDoc.ts`), dans la base elle-même donc chiffrées avec elle : les noms de tags et de propriétés sont des données, ils ne vont pas dans le registre Dexie.
+  - Contenu : date (`at`), nombre de lignes, tags (les 100 plus gros, le reste compté), lignes sans tag, et par propriété les lignes renseignées et les valeurs distinctes (au plus 10 000 suivies, puis `capped`), propriétés lues par la recherche.
+  - Comptées sur tout le DataLake pendant l'import en masse dans un DataLake vide (`StatsAccumulator`, ligne par ligne), sinon par un parcours paginé de tout le DataLake (`scanStats`), aussi pour l'import d'archive, la fusion et le recalcul à la demande.
+  - Toute écriture dans `importedElements` par un handle prêté (`withReferential`, `staleOnWrite`) marque le document périmé (`stale`, `staleRev` incrémenté) avant d'écrire ; un import arrêté ou en échec le laisse donc périmé. Un recalcul qui voit `staleRev` bouger pendant son parcours enregistre ses chiffres comme périmés. La récupération d'une base endommagée le marque aussi.
+  - Absent (DataLake d'avant) : la page le calcule une fois à l'ouverture.
+
 ### 3.2 Registre (base Dexie `zeroneurone-storage`, `src/db/storageDatabase.ts`)
 
 Version 2 du schéma : `storageBases` et `pendingRows` restent inchangés, et deux tables s'ajoutent.
@@ -218,9 +224,10 @@ Après une mise à jour de ZN, deux onglets peuvent tourner sur deux versions du
 ### 5.1 Pool
 
 Ajouter à `src/db/neuronedbPool.ts`, ou dans un module voisin `referentialPool.ts` :
-- `withReferential(id, fn)` : ouvre la base `znref-<uuid>` en `shared: true` avec `encryptionKey()`, et la garde ouverte pour la session de l'onglet.
-  - Il ne la ferme pas après chaque appel : les `idSet` en dépendent.
-  - Il la ferme à la fermeture de l'onglet, à la suppression du référentiel ou au changement de clé.
+- `withReferential(id, fn)` : ouvre la base `znref-<uuid>` en `shared: true` avec `encryptionKey()`, et la garde ouverte tant qu'une lecture l'utilise.
+  - Il ne la ferme pas après chaque appel : les `idSet` en dépendent. Les lectures en cours sont comptées ; la base se ferme 5 s (`referentialIdleMs`) après la dernière, ou dès que l'onglet passe en arrière-plan (`closeIdleReferentials`, sur `visibilitychange` caché), pour qu'un autre onglet puisse la supprimer, la remplacer ou la rechiffrer. La lecture suivante la rouvre ; les `idSet` sont alors refaits.
+  - Il la ferme aussi à la fermeture de l'onglet, à la suppression du référentiel ou au changement de clé.
+  - Le handle n'est valable que le temps de `fn`.
 - Sur `onLeaderChange`, vider le cache `dataLakeIdSet` de ce handle et relancer la vue en cours.
 - Erreurs :
   - `WRONG_KEY` : même message que pour un dossier ;
@@ -288,7 +295,7 @@ Ajouter à `src/db/neuronedbPool.ts`, ou dans un module voisin `referentialPool.
 
 | Action | Effet |
 |---|---|
-| **Créer** | Depuis l'accueil, un import en masse (`massImport`, `JsonMappingImportModal`) avec la cible « nouveau référentiel » (nom demandé). Crée l'entrée `referentials`, la base, le document `referential`. Appelle `requestPersistence()` avant l'écriture. |
+| **Créer** | Depuis l'onglet DataLakes de l'accueil (bouton « Nouveau DataLake » : nom puis fichier), un import en masse (`massImport`, `JsonMappingImportModal`) avec la cible « nouveau référentiel » (nom demandé). Crée l'entrée `referentials`, la base, le document `referential`. Appelle `requestPersistence()` avant l'écriture. |
 | **Ré-importer** | Même chemin, avec la cible « référentiel existant ». `keepCorrections` garde les corrections, et `rev` est mis à jour pour chaque ligne réécrite. Avec « remplacer », une ligne déjà là garde ses champs corrigés et la valeur importée devient leur valeur d'origine (étape 4, `elementBatches`) ; cela vaut aussi pour le DataLake d'un dossier. |
 | **Rattacher** | Automatique à la première copie d'une ligne du référentiel dans le graphe du dossier (D2), sans interface. Interroger un référentiel ne rattache pas. Ne touche que `dossierReferentials`. |
 | **Détacher** | Pas d'action en v1. Le rattachement dure tant que le dossier a des copies du référentiel : à la réconciliation de l'ouverture (§3.2), un rattachement sans aucune copie est supprimé. |
@@ -299,14 +306,14 @@ Ajouter à `src/db/neuronedbPool.ts`, ou dans un module voisin `referentialPool.
 | **Importer un référentiel** | Si `referentialId` est connu, on remplace ou on annule, sans fusion, comme `DataLakePresentError`. Sinon on crée un référentiel. Un ZN plus ancien voit un DataLake ordinaire, ce qui est acceptable : `restoreDataLake` le charge dans un dossier. |
 
 Mise en œuvre (étape 6) :
-- **Export** : depuis la fenêtre Référentiels, ZIP ou `.znzip` (mot de passe saisi deux fois), comme l'export du DataLake d'un dossier. Le marqueur `datalake.json` porte `kind: 'referential'` et `referentialId` (`exportDataLake`).
-- **Import** : seulement depuis la fenêtre Référentiels (« Importer une archive… »), avec déchiffrement d'un `.znzip`.
+- **Export** : depuis une carte de l'onglet DataLakes de l'accueil ou depuis la page du référentiel (`/datalake/:id`), ZIP ou `.znzip` (mot de passe saisi deux fois), comme l'export du DataLake d'un dossier. Le marqueur `datalake.json` porte `kind: 'referential'` et `referentialId` (`exportDataLake`).
+- **Import** : seulement depuis l'onglet DataLakes de l'accueil (« Importer une archive… »), avec déchiffrement d'un `.znzip`.
   - Le marqueur est validé avant toute écriture : `referentialId` doit être un UUID (il nomme une base), le nom est borné à 200 caractères, et le manifeste des lignes doit être présent (`referentialOfArchive`).
   - Une archive de DataLake de dossier y est refusée, avec un message qui renvoie vers le dossier.
   - Id inconnu : le référentiel est créé sous l'id de l'archive, pour que les copies des dossiers le retrouvent. Deux référentiels peuvent alors porter le même nom (ids différents) : rien ne l'empêche en v1.
   - Id connu : une confirmation nomme le référentiel en place. « Remplacer » remplit une nouvelle base (l'autre nom, `znref-<id>-b` ou `znref-<id>`), ouverte seule, puis le registre bascule sur elle et l'ancienne est supprimée (`replaceReferential`). En cas d'échec, l'ancienne reste intacte. Les rattachements sont gardés, et `alignedAt` repasse à 0 pour toutes les copies : chaque dossier les vérifie à sa prochaine ouverture.
   - Le document `referential` de la base est réécrit depuis le marqueur validé (`fillReferential`).
-- **Archive de référentiel dans un dossier** : refusée avant toute écriture (`ReferentialArchiveError`), avec un message qui renvoie vers la fenêtre Référentiels. Un dossier créé pour l'import est retiré.
+- **Archive de référentiel dans un dossier** : refusée avant toute écriture (`ReferentialArchiveError`), avec un message qui renvoie vers l'onglet DataLakes de l'accueil. Un dossier créé pour l'import est retiré.
 - **Suppression** : l'avertissement nomme les dossiers rattachés et leurs copies, et propose « Exporter d'abord » (`DeleteExportChoice`). Avant de supprimer, la base est ouverte seule une fois (`probeReferential`) : si un autre onglet la tient, refus (`ReferentialBusyError`) et rien n'est supprimé. `NeuroneDB.delete` retire le manifeste avant les fichiers : sans ce contrôle, une base tenue ailleurs serait laissée à moitié supprimée.
   - Limite : entre le contrôle et la suppression, un autre onglet peut encore ouvrir la base. La fenêtre est courte, et elle n'est pas couverte.
   - Limite : l'avertissement lit les tables `dossierReferentials` et `referentialCopies`. Il ne connaît que les dossiers ouverts depuis leur dernière copie ou leur import.
@@ -370,7 +377,7 @@ Tranchées avec l'utilisateur le 2026-12-05.
 | D1 | Comment une copie dit de quel référentiel elle vient | Une seconde propriété visible, `DataLakeRef` (§3.3). `DataLake` garde l'id de la ligne, sans qualification | 3 |
 | D2 | Rattacher un dossier à un référentiel | Automatique à la première copie, sans interface (`dossierReferentials`). Interroger ne rattache pas. Pas de « Détacher » en v1 : un rattachement sans copie tombe à la réconciliation de l'ouverture (§6) | 1-3 |
 | D3 | Choix de la cible des vues et des requêtes | Un menu sur le bouton DataLake existant de la barre d'onglets : « DataLake du dossier », puis les référentiels. Aucun nouveau bouton | 2 |
-| D4 | Création et liste des référentiels | Un bouton « Référentiels » dans la barre d'outils de l'accueil ouvre une fenêtre : liste (nom, comptes, dossiers rattachés), créer, ré-importer, exporter, supprimer | 2 |
+| D4 | Création et liste des référentiels | Un onglet « DataLakes » sur l'accueil (`?tab=datalakes`, bouton « Référentiels » de la barre d'outils et de la page d'accueil) : une carte par référentiel (nom, comptes, dossiers rattachés, recherche, tri), créer, importer une archive, et par carte renommer, ré-importer, exporter, fusionner, supprimer. Un clic sur la carte ouvre la page `/datalake/:id` : titre modifiable, aperçu, dossiers qui en ont des copies, mêmes actions. Remplace la fenêtre « Référentiels » (décision du 2026-12-09) | 2 |
 | D5 | Forme du signal des copies qui ont changé (§7) | Un avis (toast) avec le nombre, et une action vers la liste | 5 |
 | D6 | Plafond des `idSet` en mode partagé (§4.4) | 16 par client, 64 au total, confirmés ou révisés par une mesure mémoire | 0 |
 | D7 | Changement de clé avec des suiveurs ouverts (§5.3) | Refusé tant que d'autres onglets tiennent le référentiel, avec « Fermer les autres onglets de ZeroNeurone ». Pas de `closing` en v1 | 1 |
@@ -393,7 +400,7 @@ ZN :
 - `src/services/dataLakeEdit.ts` (`rev`, `dossierId` dans les traces), `dataLakeWrite.ts` / `massImport.ts` (`rev`), `importedPromotion.ts`, `dataLakeArchive.ts`, `dossierPurge.ts`, `exportService.ts` / `importService.ts` (manifeste).
 - `src/services/referentialAlign.ts` à créer : détection et réalignement du §7.
 - `src/stores/tabStore.ts`, `queryStore.ts`, `src/types/index.ts` (`SavedQuery.target`), `src/types/plugins.ts`.
-- Composants : accueil (liste des référentiels, création, suppression), choix de la cible dans la barre d'onglets, liste du §7.
+- Composants : accueil (onglet DataLakes : `HomeTabs`, `DataLakesTab`, `DataLakeCard`, `NewDataLakeModal`), page `DataLakePage`, `DataLakePreview` et `DataLakeActions` (hook `useDataLakeActions`), choix de la cible dans la barre d'onglets, liste du §7.
 - i18n (11 langues), `user_doc/content/{fr,en}/`, `docs/plugin-development-{fr,en}.md`, `CHANGELOG.md`.
 
 ## 10. Étapes
@@ -403,7 +410,7 @@ Chaque étape est livrable seule, avec ses tests verts, `npx tsc -b` et `npm run
 0. **NeuroneDB, mode partagé** (§4), avec les tests navigateur du §11.
    - Mettre à jour `vendor/neuronedb-*.tgz` et noter le commit dans le message.
 1. **Registre et cycle de vie bas niveau** : tables, préfixe `znref-`, `sweepOrphans`, `clear`, `deleteDossier`, chiffrement. Sans interface.
-2. **Créer, ré-importer, interroger** un référentiel : cible des vues et des requêtes, accueil.
+2. **Créer, ré-importer, interroger** un référentiel : cible des vues et des requêtes, accueil (onglet DataLakes puis page de détail, remplaçant la fenêtre initiale).
 3. **Copie dans le graphe** : `DataLakeRef`, `referentialCopies`, mise en évidence, `copyUpdate` limité à la bonne source.
 4. **Corrections** : `rev`, `dossierId` dans les traces.
 5. **Signal et réalignement** (§7).

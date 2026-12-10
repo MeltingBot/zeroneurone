@@ -13,13 +13,39 @@ Un dossier ne contient pas les lignes du DataLake partagé. Il en garde des **co
 
 ## Créer un DataLake partagé
 
-1. Sur l'accueil, cliquez sur **DataLakes partagés**.
-2. Saisissez le **Nom du nouveau DataLake partagé**, puis cliquez sur **Fichier…**.
+1. Sur l'accueil, ouvrez l'onglet **DataLakes**.
+2. Cliquez sur **Nouveau DataLake**, saisissez le nom, puis cliquez sur **Fichier…**.
 3. Choisissez le fichier (CSV, TSV, JSON, XLSX, ODS, Parquet) et réglez le mapping comme pour un import dans le DataLake.
 
-La fenêtre **DataLakes partagés** liste chaque DataLake partagé avec son nombre d'éléments et de liens, et le nombre de dossiers qui en ont des copies.
+L'onglet **DataLakes** montre une carte par DataLake partagé, avec son nombre d'éléments et de liens, et le nombre de dossiers qui en ont des copies. Il se recherche par nom et se trie par nom ou par date de création. L'adresse de l'onglet (`?tab=datalakes`) peut être mise en favori.
+
+Le menu **Actions du DataLake** de chaque carte donne accès à Renommer, Ré-importer, Exporter, Fusionner et Supprimer.
 
 **Ré-importer** ajoute un fichier à un DataLake partagé existant. Les corrections déjà faites sur ses lignes sont gardées.
+
+---
+
+## Page d'un DataLake partagé
+
+Un clic sur une carte ouvre la page du DataLake partagé. Elle contient :
+
+- le titre, qui se modifie sur place (**Entrée** ou sortie du champ pour valider, **Échap** pour annuler) ;
+- les actions Ré-importer, Exporter, Fusionner et Supprimer, en icônes ;
+- le tableau de ses lignes, sur toute la largeur : libellé, tag, puis toutes les propriétés (les valeurs longues sont coupées, le texte entier s'affiche au survol). Il se lit cent lignes à la fois, avec les flèches précédent et suivant ; un grand DataLake partagé n'est jamais chargé en entier ;
+- une zone de recherche au-dessus du tableau : elle lit les mêmes champs que la recherche des dossiers, les lignes les plus pertinentes d'abord ;
+- à droite, une colonne étroite : les compteurs, les informations de la base, les tags, les propriétés, et les dossiers qui en ont des copies (avec le nombre de copies ; un clic ouvre le dossier).
+
+**Tags.** Une barre par tag, proportionnelle à son nombre d'éléments (les trente plus gros sont listés). Un clic sur une barre limite le tableau à ce tag ; un nouveau clic sur la barre, ou sur la croix du tag affiché au-dessus du tableau, lève le filtre. Il se combine avec la recherche.
+
+**Propriétés.** Pour chaque propriété, la part des lignes où elle est renseignée et le nombre de valeurs distinctes. Une propriété qui contient une liste compte sa ligne une fois ; un nombre et son texte (30007, « 30007 ») sont une seule valeur. Au-delà de 10 000 valeurs distinctes, le nombre est précédé de « ≥ ». Une loupe marque les propriétés que la recherche lit.
+
+**Statistiques.** Les tags et les propriétés sont comptés sur tout le DataLake partagé pendant l'import, puis conservés dans sa base (chiffrés avec elle) : la page les affiche tout de suite, même pour plusieurs centaines de milliers de lignes. Leur date figure dans les infos. Toute modification des lignes (correction, suppression, écriture par un plugin) les marque périmées : elles restent affichées avec un triangle d'avertissement, jusqu'au recalcul par le bouton **Recalculer** (un parcours de tout le DataLake). Un DataLake créé avant cette version les calcule une fois, à la première ouverture de sa page.
+
+**Infos.** Date de création, date du dernier import ou de la dernière fusion (vide pour un DataLake partagé créé avant que cette date soit conservée), taille sur disque quand le navigateur sait la donner, date des statistiques (avec le bouton de recalcul), base chiffrée ou non.
+
+**Retour aux DataLakes** ramène à l'onglet. Après une suppression, ou une fusion qui supprime la source, la page se referme sur la liste ou sur le DataLake de destination.
+
+Si la base du DataLake partagé est illisible, la page propose sa récupération à la place du tableau.
 
 ---
 
@@ -49,13 +75,14 @@ Le DataLake partagé s'utilise comme le DataLake du dossier : panneau DataLake, 
 
 ## Exporter, importer, supprimer
 
-Depuis la fenêtre **DataLakes partagés** :
+Depuis une carte, ou depuis la page du DataLake partagé :
 
 - **Exporter** produit une archive du DataLake partagé (ses lignes et leurs liens), en clair (`.zip`) ou chiffrée par mot de passe (`.znzip`).
-- **Importer une archive…** recrée le DataLake partagé dans un autre navigateur, avec le même identifiant : les copies des dossiers le retrouvent. Si le DataLake partagé est déjà là, ZeroNeurone propose de **Remplacer** ses lignes ; les copies sont alors vérifiées à la prochaine ouverture de chaque dossier.
+- **Importer une archive…** (bouton de l'onglet **DataLakes**) recrée le DataLake partagé dans un autre navigateur, avec le même identifiant : les copies des dossiers le retrouvent. Si le DataLake partagé est déjà là, ZeroNeurone propose de **Remplacer** ses lignes ; les copies sont alors vérifiées à la prochaine ouverture de chaque dossier.
+- **Fusionner** reprend les lignes d'un DataLake partagé dans un autre, et peut supprimer la source ensuite.
 - **Supprimer** liste les dossiers qui en ont des copies et propose de l'exporter d'abord. Les copies restent dans les graphes, sans leur DataLake partagé.
 
-L'archive d'un DataLake partagé ne s'importe pas comme un dossier ni comme le DataLake d'un dossier : ZeroNeurone la refuse et indique d'utiliser la fenêtre **DataLakes partagés**.
+L'archive d'un DataLake partagé ne s'importe pas comme un dossier ni comme le DataLake d'un dossier : ZeroNeurone la refuse et indique d'utiliser l'onglet **DataLakes** de l'accueil.
 
 ### Dossier exporté avec des copies
 
@@ -65,6 +92,6 @@ L'export ZIP d'un dossier contient ses copies et le nom des DataLakes partagés 
 
 ## Plusieurs onglets
 
-Un DataLake partagé peut être ouvert depuis plusieurs onglets à la fois. Sa suppression et le remplacement de ses lignes demandent qu'aucun autre onglet de ZeroNeurone ne l'utilise : fermez les autres onglets si ZeroNeurone l'indique.
+Un DataLake partagé peut être ouvert depuis plusieurs onglets à la fois. Un onglet le libère 5 secondes après sa dernière lecture, ou dès qu'il passe en arrière-plan, et le rouvre tout seul à la lecture suivante. Sa suppression, le remplacement de ses lignes et le changement de chiffrement demandent qu'aucun autre onglet de ZeroNeurone ne l'utilise : si ZeroNeurone refuse une action pour cette raison, réessayez une fois l'autre onglet libéré, ou fermez-le.
 
 Quand le chiffrement at-rest est activé, les DataLakes partagés sont chiffrés comme les dossiers.

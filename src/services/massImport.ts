@@ -1,4 +1,5 @@
 import { CANVAS_INDEX, FACETS_DOC, GEO_FIELDS, GEO_INDEX, IMPORTED_META, TIME_FIELDS, TIME_INDEX, IMPORTED_EDGES, type ImportedFacets, IMPORTED_ELEMENTS, IMPORTED_LINKS, IMPORTED_TEXT, type ImportedElement, type ImportedLink, REV_FIELD } from '../db/importedData';
+import { computeStatsIn, saveStats, StatsAccumulator } from './dataLakeStats';
 import { isValidLngLat, parseLatLngPair } from '../utils/geo';
 import type { FinishStep, NeuroneDBHandle } from '../db/neuronedbStorage';
 import { requestPersistence } from '../utils/persistentStorage';
@@ -951,7 +952,7 @@ export async function* linkBatches(tables: readonly MassTable[], ctx: MassContex
 
 // ---------- writing into the dossier's base ----------
 
-export type MassBase = Pick<NeuroneDBHandle, 'ensureCollection' | 'ensurePointIndex' | 'ensureTextIndex' | 'ensureIndex' | 'dropIndex' | 'bulkLoad' | 'putMany' | 'getMany' | 'query' | 'gridCount' | 'stats' | 'collections'>;
+export type MassBase = Pick<NeuroneDBHandle, 'ensureCollection' | 'ensurePointIndex' | 'ensureTextIndex' | 'ensureIndex' | 'dropIndex' | 'bulkLoad' | 'putMany' | 'writeMany' | 'getMany' | 'scan' | 'query' | 'gridCount' | 'stats' | 'collections'>;
 
 /**
  * The facets of the mass after an import: those it had, with the values seen
@@ -1144,6 +1145,22 @@ export async function prepareMassLinks(base: MassBase): Promise<void> {
 }
 
 /**
+ * The statistics of a referential's rows, written once they are all in: those `acc` counted when it saw
+ * them all (its total is the base's), else by a scan. Cancelled during the scan: MassCancelled, the rows
+ * stay and their statistics stay stale (the writes marked them). A failure of the scan alone fails no import.
+ */
+async function writeStats(base: MassBase, acc: StatsAccumulator | null, signal: AbortSignal | undefined, onProgress: (done: number, total: number) => void): Promise<void> {
+  try {
+    const docs = (await base.stats()).collections[IMPORTED_ELEMENTS]?.docs ?? 0;
+    if (acc !== null && acc.total === docs) await saveStats(base, acc);
+    else await computeStatsIn(base, { ...(signal ? { signal } : {}), onProgress });
+  } catch (err) {
+    if (signal?.aborted || (err as { name?: string })?.name === 'AbortError') throw new MassCancelled();
+    console.warn('[ZN] DataLake statistics not written', err);
+  }
+}
+
+/**
  * Writes the tables into the base's imported mass: the element tables (in
  * bulk into an empty collection, by batches otherwise), then the links and
  * the ends they create. The new block goes under what the canvas already
@@ -1153,7 +1170,14 @@ export async function prepareMassLinks(base: MassBase): Promise<void> {
 export async function writeMass(
   base: MassBase,
   tables: readonly MassTable[],
-  opts: Omit<MassOptions, 'origin' | 'cols'> & { avoid?: { minX: number; maxY: number } | null },
+  opts: Omit<MassOptions, 'origin' | 'cols'> & {
+    avoid?: { minX: number; maxY: number } | null;
+    /**
+     * A referential's base: its statistics (dataLakeStats.ts) are written at the end, counted as the rows go into
+     * an empty DataLake, else (or if the count does not match the base's) by a scan of the whole.
+     */
+    stats?: boolean;
+  },
   onProgress: (phase: MassPhase, done: number, total: number, detail?: MassFinishDetail) => void = () => {},
 ): Promise<MassResult> {
   // The search over the new fields too: rebuilt over the mass already there (the form shows it)
@@ -1221,10 +1245,15 @@ export async function writeMass(
   onProgress('elements', 0, total);
 
   const elements = await sinkFor(base, IMPORTED_ELEMENTS, null);
+  // The rows of an empty DataLake all go through here: counted as they go (anything else: scanned at the end)
+  const acc = opts.stats && elements.bulk ? new StatsAccumulator() : null;
   try {
     // Loading an empty collection: nothing to look up there (duplicates are told by `known`)
     for await (const batch of elementBatches(tables, ctx, elements.bulk ? async () => new Set() : present, rowsOf, elements.bulk ? undefined : byValue)) {
-      if (batch.elements.length > 0) await elements.add(stamped(batch.elements), (step) => onProgress('elements', Math.min(done, total), total, { ...step, links: false }));
+      if (batch.elements.length > 0) {
+        await elements.add(stamped(batch.elements), (step) => onProgress('elements', Math.min(done, total), total, { ...step, links: false }));
+        if (acc) for (const d of batch.elements) acc.add(d as unknown as Record<string, unknown>);
+      }
       done += batch.records;
       onProgress('elements', Math.min(done, total), total);
       await breathe();
@@ -1246,7 +1275,10 @@ export async function writeMass(
     try {
       for await (const batch of linkBatches(tables, ctx, present)) {
         // The ends first: a link never names an element the mass lacks
-        if (batch.elements.length > 0) await base.putMany(IMPORTED_ELEMENTS, stamped(batch.elements) as never);
+        if (batch.elements.length > 0) {
+          await base.putMany(IMPORTED_ELEMENTS, stamped(batch.elements) as never);
+          if (acc) for (const d of batch.elements) acc.add(d as unknown as Record<string, unknown>);
+        }
         if (batch.links.length > 0) await links.add(batch.links);
         done += batch.records;
         onProgress('links', Math.min(done, total), total);
@@ -1267,6 +1299,7 @@ export async function writeMass(
   await saveTags(base, tables.flatMap((t) => (t.kind?.trim() ? [t.kind.trim()] : [])));
   // The element tables whose elements have an id of their own, for the link ends of later imports
   await saveElementTables(base, tables.flatMap((t) => (!t.links && idFieldOf(effectiveMapping(t, opts.included)) ? [tablePrefix(t.key)] : [])));
+  if (opts.stats) await writeStats(base, acc, opts.signal, (d, t) => onProgress('finishing', d, t));
   onProgress('done', total, total);
   return { counts: ctx.counts, rect: ctx.box };
 }

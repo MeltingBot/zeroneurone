@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams, useNavigate } from 'react-router-dom';
-import { HomePage, DossierPage, JoinPage } from './pages';
+import { HomePage, DossierPage, DataLakePage, JoinPage } from './pages';
 import { ToastContainer, MinResolutionGuard, ErrorBoundary } from './components/common';
 import { TutorialOverlay } from './components/tutorial/TutorialOverlay';
 import { useTagSetStore, useCustomIconStore } from './stores';
@@ -331,6 +331,7 @@ function App() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/dossier/:id" element={<DossierPage />} />
+              <Route path="/datalake/:id" element={<DataLakePage />} />
               {/* Legacy route redirect */}
               <Route path="/investigation/:id" element={<LegacyInvestigationRedirect />} />
               <Route path="/join/:roomId" element={<JoinPage />} />

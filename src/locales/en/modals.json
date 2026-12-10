@@ -20,7 +20,8 @@
     "rename": "Rename",
     "renaming": "Renaming...",
     "label": "Name",
-    "renameDossier": "Rename dossier"
+    "renameDossier": "Rename dossier",
+    "renameDataLake": "Rename DataLake"
   },
   "importIntoCurrent": {
     "title": "Import into dossier",
@@ -1089,15 +1090,18 @@
     "open": "Open the dossier"
   },
   "referentials": {
-    "title": "Shared DataLakes",
     "empty": "No shared DataLake",
-    "name": "Name",
     "elements": "Elements",
     "links": "Links",
     "dossiers": "Dossiers",
     "newName": "Name of the new shared DataLake",
     "chooseFileTitle": "New shared DataLake from a data file (CSV, TSV, JSON, XLSX, ODS, Parquet); name it first",
-    "reimport": "Re-import"
+    "reimport": "Re-import",
+    "newTitle": "New DataLake",
+    "cardActions": "DataLake actions",
+    "created": "Created {{time}}",
+    "open": "Open",
+    "backToList": "Back to DataLakes"
   },
   "referentialAlign": {
     "title": "Copies to realign",
@@ -1169,15 +1173,33 @@
     "merging": "Merging… {{done}} / {{total}}",
     "notDeleted": "Merged; “{{name}}” was not deleted: {{message}}"
   },
-  "referentialPreview": {
-    "show": "Show preview",
-    "reading": "Reading…",
-    "failed": "Preview unavailable.",
+  "dataLakePage": {
+    "search": "Search",
+    "clear": "Clear",
+    "removeTag": "Remove tag filter",
+    "previous": "Previous page",
+    "next": "Next page",
+    "tags": "Tags",
+    "properties": "Properties",
+    "info": "Info",
+    "untagged": "No tag",
+    "searched": "Read by the search",
+    "created": "Created",
+    "updated": "Last import",
+    "size": "Size on disk",
+    "encrypted": "Encrypted",
+    "notEncrypted": "Not encrypted",
+    "moreTags_one": "{{count}} more tag, {{elements}} elements",
+    "moreTags_other": "{{count}} more tags, {{elements}} elements",
+    "distinct": "Distinct values",
+    "filled": "Fill rate",
     "label": "Label",
     "kind": "Tag",
-    "kinds": "Tags:",
-    "searched": "Search:",
-    "moreKinds_one": "and {{count}} more",
-    "moreKinds_other": "and {{count}} more"
+    "capped": "Results cut short",
+    "tableLabel": "Rows",
+    "statsAt": "Statistics",
+    "statsStale": "Out of date",
+    "recompute": "Recompute",
+    "computing": "Computing"
   }
 }

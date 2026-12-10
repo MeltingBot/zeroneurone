@@ -4,6 +4,12 @@ import { Plus, FolderOpen, Download, Tags, Home, Info, HardDrive, BookOpen, Sear
 import { useNavigate } from 'react-router-dom';
 import { Layout, Button, EmptyState, LanguageSwitcher, DropdownPortal } from '../components/common';
 import { DossierCard, LandingSection } from '../components/home';
+import { HomeTabs } from '../components/home/HomeTabs';
+import { DataLakesTab } from '../components/home/DataLakesTab';
+import { DataLakeActions } from '../components/datalake/DataLakeActions';
+import { NewDataLakeModal } from '../components/datalake/NewDataLakeModal';
+import { useDataLakeActions } from '../hooks/useDataLakeActions';
+import { useHomeTab } from '../hooks/useHomeTab';
 import {
   CreateDossierModal,
   ConfirmDeleteModal,
@@ -18,7 +24,6 @@ import {
   hasAcknowledgedLocalStorage,
   DossierTagsModal,
   EncryptionModal,
-  ReferentialsModal,
 } from '../components/modals';
 import { useEncryptionStore } from '../stores/encryptionStore';
 import { EncryptionUnfinishedNotice } from '../components/modals/EncryptionUnfinishedNotice';
@@ -84,7 +89,9 @@ export function HomePage() {
   const [isTagSetModalOpen, setIsTagSetModalOpen] = useState(false);
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
   const [isStorageModalOpen, setIsStorageModalOpen] = useState(false);
-  const [isReferentialsModalOpen, setIsReferentialsModalOpen] = useState(false);
+  const [isNewDataLakeOpen, setIsNewDataLakeOpen] = useState(false);
+  const [tab, setTab] = useHomeTab();
+  const lakeActions = useDataLakeActions();
   const [isEncryptionModalOpen, setIsEncryptionModalOpen] = useState(false);
   const { isEnabled: isEncryptionEnabled } = useEncryptionStore(useShallow((s) => ({ isEnabled: s.isEnabled })));
   const [isDisclaimerModalOpen, setIsDisclaimerModalOpen] = useState(false);
@@ -202,9 +209,15 @@ export function HomePage() {
   // Set initial view mode based on whether there are dossiers
   useEffect(() => {
     if (!isLoading && viewMode === null) {
-      setViewMode(dossiers.length > 0 ? 'list' : 'landing');
+      // A link to the DataLakes tab (/?tab=datalakes) opens the list even with no dossier
+      setViewMode(dossiers.length > 0 || tab === 'datalakes' ? 'list' : 'landing');
     }
-  }, [isLoading, dossiers.length, viewMode]);
+  }, [isLoading, dossiers.length, viewMode, tab]);
+
+  const openDataLakes = () => {
+    setTab('datalakes');
+    setViewMode('list');
+  };
 
   const handleCreate = async (name: string, description: string) => {
     const dossier = await createDossier(name, description);
@@ -334,7 +347,10 @@ export function HomePage() {
           <div className="flex items-center gap-3 shrink-0">
             <h1 className="text-sm font-semibold text-text-primary">{t('home.title')}</h1>
             <button
-              onClick={() => setViewMode('landing')}
+              onClick={() => {
+                setTab('dossiers');
+                setViewMode('landing');
+              }}
               className="p-1.5 hover:bg-bg-tertiary rounded transition-colors"
               title={t('home.backToHome')}
             >
@@ -342,27 +358,54 @@ export function HomePage() {
             </button>
           </div>
 
-          {/* Center — new dossier + import */}
+          {/* Center — new + import, of the tab shown */}
           <div className="flex-1 flex items-center justify-center gap-2">
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleOpenCreateModal}
-              data-testid="new-dossier"
-              data-tutorial="new-dossier"
-            >
-              <Plus size={16} />
-              {t('home.newDossier')}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setIsImportModalOpen(true)}
-              data-testid="import-button"
-            >
-              <Download size={16} />
-              {t('home.import')}
-            </Button>
+            {tab === 'datalakes' ? (
+              <>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setIsNewDataLakeOpen(true)}
+                  data-testid="new-datalake"
+                >
+                  <Plus size={16} />
+                  {t('modals:referentials.newTitle')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={lakeActions.pickArchive}
+                  disabled={lakeActions.busy !== null}
+                  title={t('modals:referentialArchive.importTitle')}
+                  data-testid="referential-import"
+                >
+                  <Download size={16} />
+                  {t('home.import')}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={handleOpenCreateModal}
+                  data-testid="new-dossier"
+                  data-tutorial="new-dossier"
+                >
+                  <Plus size={16} />
+                  {t('home.newDossier')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setIsImportModalOpen(true)}
+                  data-testid="import-button"
+                >
+                  <Download size={16} />
+                  {t('home.import')}
+                </Button>
+              </>
+            )}
           </div>
 
           {/* Right — utilities + plugins + language */}
@@ -415,7 +458,7 @@ export function HomePage() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setIsReferentialsModalOpen(true)}
+              onClick={openDataLakes}
               title={t('home.referentials')}
               data-testid="referentials-button"
             >
@@ -455,7 +498,7 @@ export function HomePage() {
         <LandingSection
           onNewDossier={handleOpenCreateModal}
           onImport={() => setIsImportModalOpen(true)}
-          onReferentials={() => setIsReferentialsModalOpen(true)}
+          onReferentials={openDataLakes}
           onAbout={() => setIsAboutModalOpen(true)}
           onStorage={() => setIsStorageModalOpen(true)}
           onEncryption={() => setIsEncryptionModalOpen(true)}
@@ -471,7 +514,14 @@ export function HomePage() {
             <Banner key={i} />
           ))}
           <div className="p-6">
-          {dossiers.length === 0 ? (
+          <div className="max-w-3xl mx-auto">
+            <HomeTabs tab={tab} onChange={setTab} />
+          </div>
+          {tab === 'datalakes' ? (
+            <div className="max-w-3xl mx-auto">
+              <DataLakesTab actions={lakeActions} />
+            </div>
+          ) : dossiers.length === 0 ? (
             <EmptyState
               icon={FolderOpen}
               title={t('home.noDossiers')}
@@ -745,10 +795,8 @@ export function HomePage() {
         onDataChanged={loadDossiers}
       />
 
-      <ReferentialsModal
-        isOpen={isReferentialsModalOpen}
-        onClose={() => setIsReferentialsModalOpen(false)}
-      />
+      <NewDataLakeModal isOpen={isNewDataLakeOpen} onClose={() => setIsNewDataLakeOpen(false)} actions={lakeActions} />
+      <DataLakeActions actions={lakeActions} />
 
       <EncryptionModal
         isOpen={isEncryptionModalOpen}

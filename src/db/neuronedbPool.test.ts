@@ -4,7 +4,8 @@
 // memory directories, taken from the NeuroneDB checkout next to this copy
 // (test only), imported by a computed path so that ZN's type check does not
 // take in NeuroneDB's sources.
-import { IMPORTED_ELEMENTS } from './importedData';
+import { IMPORTED_ELEMENTS, IMPORTED_META, STATS_DOC } from './importedData';
+import { readStatsDoc } from './lakeStatsDoc';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { DossierId } from '../types';
 import { element, link, storageContract } from './storage.contract';
@@ -1127,6 +1128,38 @@ describe('NeuroneDB pool', () => {
     expect(await pool.withReferential('r1', async (base) => (await base.stats()).collections[IMPORTED_ELEMENTS]?.docs)).toBe(30);
     await pool.dropReferential('r1');
     expect(dirs.size).toBe(0);
+  });
+
+  it('a referential\'s statistics are marked stale by a write to its rows, through any read, and by its recovery', async () => {
+    const { factory } = await memoryFactory();
+    const referentials = memoryReferentials();
+    const pool = createNeuroneDBPool({ factory, markers: memoryMarkers(), key: async () => null, referentials });
+    await pool.createReferential('r1', async (rec) => void referentials.map.set(rec.id, rec));
+    const statsOf = () => pool.withReferential('r1', (base) => readStatsDoc(base));
+    // Reads and writes elsewhere: no mark
+    await pool.withReferential('r1', async (base) => {
+      await base.ensureCollection('other');
+      await base.putMany('other', [{ id: 'x' }]);
+    });
+    expect(await statsOf()).toBeNull();
+    // A write to the elements: marked before it lands, and again once it has
+    await pool.withReferential('r1', (base) => base.putMany(IMPORTED_ELEMENTS, [{ id: 'x' }]));
+    expect(await statsOf()).toMatchObject({ stale: true });
+    const rev0 = ((await statsOf()) as { staleRev: number }).staleRev;
+    // The same handle each time (caches keyed by it, as the id sets', keep working)
+    const [a, b] = await Promise.all([pool.withReferential('r1', async (base) => base), pool.withReferential('r1', async (base) => base)]);
+    expect(a).toBe(b);
+    await pool.withReferential('r1', async (base) => {
+      await base.putMany(IMPORTED_ELEMENTS, [{ id: 'y' }]);
+      await base.deleteMany(IMPORTED_ELEMENTS, ['y']);
+    });
+    expect((await statsOf())?.staleRev).toBe(rev0 + 2);
+    // Fresh figures (an import's), then a recovery: stale again, whatever the recovered base copied
+    await pool.withReferential('r1', (base) => base.putMany(IMPORTED_META, [{ id: STATS_DOC, at: 1, total: 1, staleRev: 2 }]));
+    expect((await statsOf())?.stale).toBeUndefined();
+    await pool.recoverReferential('r1');
+    await pool.keepRecoveredReferential('r1');
+    expect(await statsOf()).toMatchObject({ stale: true, at: 1 });
   });
 
   it('a referential recovered, then encrypted: its raw copy, under no key, goes', async () => {

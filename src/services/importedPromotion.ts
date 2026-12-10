@@ -187,7 +187,7 @@ type Doc = { id: string; [k: string]: unknown };
  * documents when there are, maybe a few more (whole pages of the text index
  * are read), or fewer at the end.
  */
-export async function searchPage(base: Pick<NeuroneDBHandle, 'search' | 'getMany' | 'collections'>, text: string, after: string | null, limit: number): Promise<{ docs: Doc[]; next: string | null; filters: FacetFilter[] }> {
+export async function searchPage(base: Pick<NeuroneDBHandle, 'search' | 'getMany' | 'collections'>, text: string, after: string | null, limit: number): Promise<{ docs: Doc[]; next: string | null; filters: FacetFilter[]; partial?: true }> {
   const [meta] = await base.getMany(IMPORTED_META, [FACETS_DOC]).catch(() => [null]);
   const fields = (meta as unknown as ImportedFacets | null)?.fields ?? {};
   // Facet words, and for each the fields where it is a word of a value
@@ -228,12 +228,14 @@ export async function searchPage(base: Pick<NeuroneDBHandle, 'search' | 'getMany
   };
   const docs: Doc[] = [];
   let cursor = after;
+  let partial = false;
   for (let page = 0; page < FACET_PAGES && docs.length < limit; page++) {
-    const r: { docs: Doc[]; next: string | null } = await base.search(IMPORTED_ELEMENTS, IMPORTED_TEXT, rest.join(' '), { limit: Math.max(limit, 200), after: cursor, rank: true });
+    const r: { docs: Doc[]; next: string | null; partial?: true } = await base.search(IMPORTED_ELEMENTS, IMPORTED_TEXT, rest.join(' '), { limit: Math.max(limit, 200), after: cursor, rank: true });
     for (const d of r.docs) if (passes(d)) docs.push(d);
+    if (r.partial === true) partial = true;
     if ((cursor = r.next) === null) break;
   }
-  return { docs, next: cursor, filters: facetWords.map((w) => ({ word: w, fields: [...where.get(w)!].sort() })) };
+  return { docs, next: cursor, filters: facetWords.map((w) => ({ word: w, fields: [...where.get(w)!].sort() })), ...(partial ? { partial: true as const } : {}) };
 }
 
 /**

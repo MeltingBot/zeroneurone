@@ -11,6 +11,7 @@ import { CANVAS_INDEX, FACETS_DOC, IMPORTED_EDGES, IMPORTED_ELEMENTS, IMPORTED_L
 import { prepareNeuroneDBStorage, type NeuroneDBHandle } from '../db/neuronedbStorage';
 import { writeRows, type RowsBase } from './dataLakeWrite';
 import { deleteByScope, pruneOrphans } from './dataLakeEmpty';
+import { readStatsDoc, staleOnWrite } from '../db/lakeStatsDoc';
 
 const SOURCES = new URL('../../packages/neuronedb/src', import.meta.url).href;
 
@@ -184,6 +185,34 @@ describe('DataLake archive', () => {
       expect(await massSize(target)).toMatchObject({ elements: 30, links: 100 });
       expect(await target.get(IMPORTED_LINKS, 'c3')).toEqual(await source.get(IMPORTED_LINKS, 'c3'));
       expect(await target.get(IMPORTED_META, REFERENTIAL_DOC)).toEqual({ id: REFERENTIAL_DOC, referentialId: ID, name: 'Sociétés', format: 1 });
+      // Its statistics, counted over what was loaded
+      const stats = await readStatsDoc(target as unknown as ReferentialFillBase);
+      expect(stats).toMatchObject({ total: 30, untagged: 30, tags: [] });
+      expect(stats?.stale).toBeUndefined();
+      expect(typeof stats?.at).toBe('number');
+    });
+
+    it('goes into the base a referential is lent as, the marks of staleness not taking the archive\'s own documents\' place', async () => {
+      const source = await filled();
+      await source.putMany(IMPORTED_META, [{ id: REFERENTIAL_DOC, referentialId: ID, name: 'Sociétés', format: 1 }]);
+      const blob = await exportDataLake(source, 'Sociétés', undefined, ID);
+      const zip = await reopen(blob!);
+      for (const prepared of [false, true]) {
+        const target = await base();
+        if (prepared) {
+          await target.ensureCollection(IMPORTED_META);
+          await target.putMany(IMPORTED_META, [{ id: REFERENTIAL_DOC, referentialId: ID, name: 'avant', format: 1 }]);
+        }
+        const lent = staleOnWrite(target as unknown as NeuroneDBHandle);
+        expect(await fillReferential(zip, blob!.size, lent as unknown as ReferentialFillBase, { id: ID, name: 'Sociétés' })).toBe(132);
+        expect(await massSize(target)).toMatchObject({ elements: 30, links: 100 });
+        // The archive's own documents of the base are there, beside fresh statistics
+        expect(await target.get(IMPORTED_META, FACETS_DOC)).toEqual({ id: FACETS_DOC, fields: { operator: ['A', 'B'] } });
+        expect(await target.get(IMPORTED_META, REFERENTIAL_DOC)).toMatchObject({ referentialId: ID, name: 'Sociétés' });
+        const stats = await readStatsDoc(target as unknown as ReferentialFillBase);
+        expect(stats).toMatchObject({ total: 30 });
+        expect(stats?.stale).toBeUndefined();
+      }
     });
 
     it('is told from a dossier\'s DataLake, and its id checked before it names a base', async () => {
