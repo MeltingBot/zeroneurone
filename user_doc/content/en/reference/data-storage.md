@@ -25,6 +25,7 @@ Since version 3, each dossier can have its own database (NeuroneDB, in OPFS), en
 - At the first start, a window offers to migrate every dossier to NeuroneDB, after a full backup (ZIP file).
 - **Later**: nothing changes. Your dossiers stay in the former storage, and new dossiers go there too. The window does not come back on its own: the **NeuroneDB migration** button on the home page opens it again.
 - **One dossier only**: its card's menu, **Migrate to NeuroneDB**. The other dossiers do not change.
+- The window shows the space needed and the space free. Without enough space, the migration is refused before any copy: the dossier stays in the former storage, as it was. During the migration, a dossier briefly takes twice its space (the old copy and the new one).
 - An icon on its card marks a dossier of the former storage. It has no DataLake: the mass import offers to migrate it first. A ZIP that holds a DataLake asks the same question when imported; without the migration, the graph is imported without the DataLake.
 
 ### New installation

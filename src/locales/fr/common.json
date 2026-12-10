@@ -114,6 +114,7 @@
     "exportFailed": "Erreur lors de l'export",
     "persistFailed": "Certaines modifications n'ont pas pu être enregistrées sur cet appareil.",
     "storageFull": "Le stockage est saturé : les modifications ne peuvent plus être enregistrées. Libérez de l'espace ou exportez votre enquête.",
+    "storageNoRoom": "Place insuffisante : environ {{needed}} Mo nécessaires, {{free}} Mo libres. Rien n'a été modifié.",
     "storage": {
       "BUSY": "Ce dossier est ouvert dans un autre onglet. Fermez-le là-bas pour l'ouvrir ici.",
       "WRONG_KEY": "Clé de chiffrement refusée. Déverrouillez ZeroNeurone avec le bon mot de passe.",

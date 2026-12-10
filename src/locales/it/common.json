@@ -114,6 +114,7 @@
     "exportFailed": "Errore durante l'esportazione",
     "persistFailed": "Alcune modifiche non sono state salvate su questo dispositivo.",
     "storageFull": "Spazio di archiviazione esaurito: le modifiche non possono più essere salvate. Liberare spazio o esportare il fascicolo.",
+    "storageNoRoom": "Spazio insufficiente: servono circa {{needed}} MB, {{free}} MB liberi. Nulla è stato modificato.",
     "storage": {
       "BUSY": "Questo fascicolo è aperto in un'altra scheda. Chiuderlo lì per aprirlo qui.",
       "WRONG_KEY": "Chiave di cifratura rifiutata. Sbloccare ZeroNeurone con la password corretta.",

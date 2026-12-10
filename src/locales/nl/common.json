@@ -114,6 +114,7 @@
     "exportFailed": "Exportfout",
     "persistFailed": "Sommige wijzigingen konden niet op dit apparaat worden opgeslagen.",
     "storageFull": "De opslag is vol: wijzigingen kunnen niet meer worden opgeslagen. Maak ruimte vrij of exporteer uw dossier.",
+    "storageNoRoom": "Onvoldoende ruimte: ongeveer {{needed}} MB nodig, {{free}} MB vrij. Er is niets gewijzigd.",
     "storage": {
       "BUSY": "Dit dossier is geopend in een ander tabblad. Sluit het daar om het hier te openen.",
       "WRONG_KEY": "Versleutelingssleutel geweigerd. Ontgrendel ZeroNeurone met het juiste wachtwoord.",

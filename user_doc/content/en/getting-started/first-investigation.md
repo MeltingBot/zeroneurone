@@ -18,14 +18,18 @@ A **dossier** in ZeroNeurone is a complete workspace containing your elements, l
 
 ## Open an Existing Dossier
 
-Click on a dossier card in the list to open it.
+Click on a dossier card in the list to open it. On the presentation page, **Resume** lists the three dossiers modified last (archived ones and those hidden in discreet mode are left out): one click opens one.
 
 
 ## Organize Your Dossiers
 
 ### Search and Filters
 
-The search bar lets you filter dossiers by name or description. Combine with tag filters to quickly find your dossiers.
+The search bar lets you filter dossiers by name or description. Combine with tag filters to quickly find your dossiers. Press `/` anywhere on the list to put the cursor in the search. The tabs show the number of dossiers and of DataLakes.
+
+### Grid or List
+
+Two buttons next to the search switch between the grid of cards and a dense list, one line per dossier with the same menu. The choice is kept on this device. Favorites are grouped in both views.
 
 ### Dossier Tags
 
@@ -43,7 +47,7 @@ Useful tag examples:
 
 ### Favorites
 
-Click the star on a card to mark a dossier as favorite. Favorites appear first in the list.
+Click the star on a card to mark a dossier as favorite. Favorites appear first in the list. They are grouped under **Favorites**, the other dossiers under **Others**. A small two-person icon marks a dossier shared in collaboration.
 
 ### Sorting
 
@@ -69,6 +73,8 @@ To unarchive a dossier, open the **⋯** menu and select **Unarchive**.
 To show ZeroNeurone (a demo, a shared screen) without showing some dossiers: **⋯** menu of a card, **Hide in discreet mode** (a small crossed eye marks the card). The **Discreet mode** button in the header (eye) turns the masking on: hidden dossiers keep their place, their name, tags, counts and dates replaced by grey bars; clicking the card still opens the dossier.
 
 In discreet mode, search and tag filter do not find hidden dossiers, the filter does not list their tags, and the list of dossiers using a DataLake masks them too. Sorted by name, hidden dossiers come after the others. The **⋯** menu of a masked card only offers **Show in discreet mode** and archiving. Inside an open dossier nothing changes.
+
+A DataLake hides the same way: **⋯** menu of its card, **Hide in discreet mode**. In discreet mode its card turns into grey bars, the search does not find it, and the merge target choice names it "Hidden DataLake". Its page still opens from the card.
 
 The mark and the mode are preferences of this device: they are not part of an export, a backup or a shared session.
 

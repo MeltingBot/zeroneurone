@@ -424,11 +424,12 @@ export const useQueryStore = create<QueryState>((set, get) => ({
     }
     const dossierId = useDossierStore.getState().currentDossier?.id;
     // On the imported mass: its own answer (massQuery.ts), nothing of the graph's kept on the views
-    if (dossierId && neuronedbStarted() && queriesMass(get())) {
+    // (a shared DataLake's own page has no dossier: its key alone names the base)
+    if ((dossierId || get().massTarget?.kind === 'referential') && neuronedbStarted() && queriesMass(get())) {
       set({ results: null, isFilterActive: false, matchingElementIds: new Set(), matchingLinkIds: new Set() });
       rememberQuery(currentText);
       // Planned on the DataLake aimed at: its key keeps what is read of each apart (massQuery.ts)
-      useMassQuery.getState().plan(lakeKey(dossierId, get().massTarget), currentAst, currentText);
+      useMassQuery.getState().plan(lakeKey(dossierId ?? '', get().massTarget), currentAst, currentText);
       return;
     }
     useMassQuery.getState().clear();

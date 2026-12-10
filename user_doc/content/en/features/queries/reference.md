@@ -47,6 +47,8 @@ tag = "Société"
 | Regular expression | Between slashes, with `MATCHES`; `i` after the closing one to ignore case | `/^[0-9]{9}$/`, `/delmas/i` |
 | List | In parentheses, comma-separated, with `IN` | `("FR", "DE")` |
 
+A date can also be written as the interface language shows it: `01/15/1982` in US English (month/day/year), `15/01/1982` in French (day/month/year). The separators `/`, `.` and `-` are accepted. In quotes, it is text.
+
 An unquoted text value is an error: `tag = Personne` fails, `tag = "Personne"` works.
 
 ### Examples

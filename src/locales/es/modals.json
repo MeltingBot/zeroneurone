@@ -1084,6 +1084,8 @@
     "later": "Más tarde",
     "move": "Migrar",
     "moving": "Migración de los expedientes: {{done}} de {{total}}",
+    "space": "Espacio necesario: unos {{needed}} MB · libre: {{free}} MB",
+    "someStay": "No hay espacio suficiente para migrarlo todo: algunos expedientes se quedarán en el almacenamiento anterior.",
     "done": "Todos los expedientes están en NeuroneDB.",
     "doneOne": "El expediente está en NeuroneDB.",
     "failed": "La migración se ha detenido: {{message}}. Se reanudará la próxima vez que se abra la página de inicio.",

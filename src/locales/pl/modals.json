@@ -1108,6 +1108,8 @@
     "later": "Później",
     "move": "Migruj",
     "moving": "Migracja spraw: {{done}} z {{total}}",
+    "space": "Potrzebne miejsce: około {{needed}} MB · wolne: {{free}} MB",
+    "someStay": "Za mało miejsca, by przenieść wszystko: część spraw zostanie w poprzednim magazynie.",
     "done": "Wszystkie sprawy są w NeuroneDB.",
     "doneOne": "Sprawa jest w NeuroneDB.",
     "failed": "Migracja została przerwana: {{message}}. Zostanie wznowiona przy następnym otwarciu strony głównej.",

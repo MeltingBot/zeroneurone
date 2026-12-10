@@ -52,11 +52,12 @@
       "moveStorage": "Migra a NeuroneDB",
       "hideInDiscreet": "Nascondi in modalità discreta",
       "showInDiscreet": "Mostra in modalità discreta",
-      "hiddenInDiscreet": "Nascosto in modalità discreta"
+      "hiddenInDiscreet": "Nascosto in modalità discreta",
+      "shared": "Condiviso in collaborazione"
     },
     "landing": {
       "subtitle": "Lavagna per analisti e investigatori",
-      "description": "Uno strumento Open Source di amplificazione cognitiva che combina la semplicità di una lavagna con la potenza dell'analisi dei grafi. Mappa le tue idee, geolocalizza i tuoi elementi, visualizza gli eventi, collega gli indizi e rivela i pattern nascosti.",
+      "description": "Uno strumento Open Source di amplificazione cognitiva che combina la semplicità di una lavagna con la potenza dell'analisi dei grafi.",
       "startNew": "Nuovo fascicolo",
       "importExisting": "Importa",
       "viewExisting": "Visualizza le mie {{count}} fascicolo/i",
@@ -84,6 +85,14 @@
         "collab": {
           "title": "Collaborazione sicura in tempo reale",
           "description": "Lavora con altri sulla stessa fascicolo"
+        },
+        "datalakes": {
+          "title": "DataLakes",
+          "description": "Centinaia di migliaia di righe, condivise tra fascicoli"
+        },
+        "queries": {
+          "title": "Query",
+          "description": "Interroga il grafo e i DataLakes"
         }
       },
       "extensions": "Estensioni",
@@ -91,7 +100,8 @@
       "enablePlugin": "Attiva estensione",
       "disablePlugin": "Disattiva estensione",
       "verifiedPlugin": "Estensione verificata",
-      "requiredPlugin": "Obbligatoria"
+      "requiredPlugin": "Obbligatoria",
+      "resume": "Riprendi"
     },
     "showArchived": "Archiviati ({{count}})",
     "hideArchived": "Nascondi archiviati",
@@ -119,10 +129,20 @@
       }
     },
     "cardActions": "Azioni del fascicolo",
+    "groups": {
+      "favorites": "Preferiti",
+      "others": "Altri"
+    },
     "discreet": {
       "mode": "Modalità discreta",
-      "hiddenDossier": "Fascicolo nascosto"
-    }
+      "hiddenDossier": "Fascicolo nascosto",
+      "hiddenDataLake": "DataLake nascosto"
+    },
+    "viewMode": "Visualizzazione",
+    "viewGrid": "Griglia",
+    "viewList": "Elenco",
+    "encryptionOn": "Cifrato",
+    "encryptionOff": "Non cifrato"
   },
   "dossier": {
     "loading": {

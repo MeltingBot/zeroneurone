@@ -8,6 +8,10 @@ import { useReferentials } from '../../hooks/useReferentials';
 import { filterSortDataLakes, type DataLakeSort } from '../../utils/datalakeList';
 import type { ReferentialSummary } from '../../db/storageSelect';
 import type { DataLakeActionsApi } from '../../hooks/useDataLakeActions';
+import { useDiscreetMode } from '../../hooks/useDiscreetMode';
+import { setReferentialHiddenInDiscreet } from '../../db/storageSelect';
+import { emitReferentialsChanged } from '../../hooks/useReferentials';
+import { toast } from '../../stores';
 
 /**
  * The DataLakes tab of the home list: search, sort by name or creation, a card per DataLake. The flows
@@ -21,7 +25,18 @@ export function DataLakesTab({ actions }: { actions: DataLakeActionsApi }) {
   const navigate = useNavigate();
   const [renameTarget, setRenameTarget] = useState<ReferentialSummary | null>(null);
 
-  const shown = useMemo(() => filterSortDataLakes(rows ?? [], query, sort), [rows, query, sort]);
+  const [discreet] = useDiscreetMode();
+  const shown = useMemo(() => filterSortDataLakes(rows ?? [], query, sort, discreet), [rows, query, sort, discreet]);
+
+  const toggleHidden = async (lake: ReferentialSummary) => {
+    try {
+      await setReferentialHiddenInDiscreet(lake.id, !lake.hiddenInDiscreet);
+      emitReferentialsChanged();
+    } catch (err) {
+      console.warn('[ZN] Discreet mark not saved', lake.id, err);
+      toast.error(String(err instanceof Error ? err.message : err));
+    }
+  };
 
   return (
     <div data-testid="datalakes-tab" role="tabpanel" aria-labelledby="home-tab-datalakes">
@@ -36,6 +51,7 @@ export function DataLakesTab({ actions }: { actions: DataLakeActionsApi }) {
             aria-label={t('pages:home.searchDataLakes')}
             className="w-full pl-9 pr-8 py-1.5 text-sm border border-border-default rounded bg-bg-primary text-text-primary placeholder:text-text-tertiary"
             data-testid="datalakes-search"
+            data-home-search=""
           />
           {query && (
             <button
@@ -68,7 +84,7 @@ export function DataLakesTab({ actions }: { actions: DataLakeActionsApi }) {
           <Library size={32} aria-label={t('modals:referentials.empty')} role="img" />
         </div>
       ) : (
-        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
           {shown.map((lake) => (
             <DataLakeCard
               key={lake.id}
@@ -77,6 +93,7 @@ export function DataLakesTab({ actions }: { actions: DataLakeActionsApi }) {
               canMerge={(rows?.length ?? 0) > 1}
               onRename={setRenameTarget}
               onOpen={(id) => navigate(`/datalake/${id}`)}
+              onToggleHidden={toggleHidden}
             />
           ))}
         </div>

@@ -85,3 +85,44 @@ test('discreet mode masks the hidden dossier on the home page and the DataLake p
   await openDataLake(page, 'Annuaire');
   await expect(page.getByTestId('datalake-uses')).toContainText(SECRET);
 });
+
+test('discreet mode masks a hidden DataLake in its tab and in the merge choices', async ({ page }) => {
+  const LAKE = 'Écoutes Zéphyr';
+  await setupCleanEnvironment(page);
+  await page.evaluate(async (name) => {
+    const s = await import('/src/db/storageSelect.ts');
+    await s.createReferential(name);
+    await s.createReferential('Annuaire');
+  }, LAKE);
+  await openDataLakes(page);
+
+  const secret = page.locator('[data-testid^="referential-card-"]', { hasText: LAKE });
+  await secret.getByTestId('referential-card-menu').click();
+  await page.getByTestId('referential-hide-discreet').click();
+  await expect(secret.getByTestId('referential-hidden-discreet')).toBeVisible();
+  const secretId = ((await secret.getAttribute('data-testid')) ?? '').replace('referential-card-', '');
+
+  await page.getByTestId('discreet-mode-toggle').click();
+  const masked = page.getByTestId(`referential-card-${secretId}`);
+  await expect(masked.getByTestId('referential-row')).toHaveAttribute('data-redacted', 'true');
+  expect(await page.content()).not.toContain('Zéphyr');
+
+  // The search does not find it
+  await page.getByTestId('datalakes-search').fill('Zéph');
+  await expect(masked).toHaveCount(0);
+  await page.getByTestId('datalakes-search').fill('');
+
+  // Merging the other one: the hidden DataLake is offered under a neutral name
+  const other = page.locator('[data-testid^="referential-card-"]', { hasText: 'Annuaire' });
+  await other.getByTestId('referential-card-menu').click();
+  await page.getByTestId('referential-merge').click();
+  await expect(page.getByTestId('referential-merge-into')).toBeVisible();
+  expect(await page.content()).not.toContain('Zéphyr');
+  await page.keyboard.press('Escape');
+
+  // Its masked menu only shows it again
+  await masked.getByTestId('referential-card-menu').click();
+  await expect(page.getByTestId('referential-delete')).toHaveCount(0);
+  await page.getByTestId('referential-hide-discreet').click();
+  await expect(page.getByTestId(`referential-card-${secretId}`)).toContainText(LAKE);
+});

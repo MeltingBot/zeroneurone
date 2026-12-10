@@ -13,9 +13,10 @@ import { useFilterOutcome, useShownSelection } from '../../hooks/useFilterOutcom
 import { QueryBuilderText } from './QueryBuilderText';
 import { QueryBuilderVisual } from './QueryBuilderVisual';
 import { QueryGuided } from './QueryGuided';
+import { QueryModeButtons } from './QueryModeButtons';
 import { QueryResultsTable } from './QueryResultsTable';
 import { SavedQueriesList } from './SavedQueriesList';
-import { X, Type, LayoutList, Filter, Table2, CheckSquare, SquareDashed, Eye, History, SearchX, Trash2, Crosshair, ArrowLeftRight, Group, Network, Database, Compass } from 'lucide-react';
+import { X, Filter, Table2, CheckSquare, SquareDashed, Eye, History, SearchX, Trash2, Crosshair, ArrowLeftRight, Group, Network, Database } from 'lucide-react';
 import { revealElements } from '../../utils/revealElement';
 import { groupElements, groupableElements } from '../../utils/groupElements';
 
@@ -23,7 +24,6 @@ export function QueryPanel() {
   const { t } = useTranslation('panels');
 
   const editorMode = useQueryStore((s) => s.editorMode);
-  const setEditorMode = useQueryStore((s) => s.setEditorMode);
   const outputMode = useQueryStore((s) => s.outputMode);
   const setOutputMode = useQueryStore((s) => s.setOutputMode);
   const outcome = useFilterOutcome();
@@ -123,42 +123,7 @@ export function QueryPanel() {
     <div className="flex flex-col h-full">
       {/* Header: mode toggle */}
       <div className="flex items-center gap-1 px-3 py-2 border-b border-border-default">
-        <button
-          onClick={() => setEditorMode('visual')}
-          className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
-            editorMode === 'visual'
-              ? 'bg-accent/10 text-accent'
-              : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary'
-          }`}
-        >
-          <LayoutList size={12} />
-          {t('query.modeVisual')}
-        </button>
-        <button
-          onClick={() => setEditorMode('text')}
-          className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
-            editorMode === 'text'
-              ? 'bg-accent/10 text-accent'
-              : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary'
-          }`}
-        >
-          <Type size={12} />
-          {t('query.modeText')}
-        </button>
-        {onMass ? (
-          <button
-            onClick={() => setEditorMode('guided')}
-            className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
-              editorMode === 'guided'
-                ? 'bg-accent/10 text-accent'
-                : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary'
-            }`}
-            data-testid="query-mode-guided"
-          >
-            <Compass size={12} />
-            {t('query.guided.mode')}
-          </button>
-        ) : null}
+        <QueryModeButtons onMass={onMass} />
         {canAimMass ? (
           <div className="ml-auto flex items-center gap-0.5" role="group" aria-label={t('query.mass.target')}>
             {([false, true] as const).map((aim) => (

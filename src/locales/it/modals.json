@@ -1084,6 +1084,8 @@
     "later": "Più tardi",
     "move": "Migra",
     "moving": "Migrazione dei fascicoli: {{done}} su {{total}}",
+    "space": "Spazio necessario: circa {{needed}} MB · libero: {{free}} MB",
+    "someStay": "Spazio insufficiente per migrare tutto: alcuni fascicoli resteranno nell'archiviazione precedente.",
     "done": "Tutti i fascicoli sono in NeuroneDB.",
     "doneOne": "Il fascicolo è in NeuroneDB.",
     "failed": "La migrazione si è interrotta: {{message}}. Riprenderà alla prossima apertura della pagina iniziale.",

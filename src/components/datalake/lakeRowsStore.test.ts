@@ -73,6 +73,16 @@ describe('LakeRowsStore', () => {
     expect(calls[calls.length - 1]).toMatchObject({ after: null, text: 'x', limit: 50 });
   });
 
+  it('hands the ids of a query to the reader with each read', async () => {
+    const calls: BrowseQuery[] = [];
+    const store = new LakeRowsStore(reader(50, { calls }));
+    store.attach();
+    const ids = ['a', 'b', 'c'];
+    store.configure(params({ key: 'q', ids }));
+    await settle(store);
+    expect(calls[0]).toMatchObject({ after: null, ids });
+  });
+
   it('bounds the rows in memory and reads a dropped chunk again from its cursor', async () => {
     const calls: BrowseQuery[] = [];
     const store = new LakeRowsStore(reader(10000, { calls }));

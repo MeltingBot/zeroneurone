@@ -8,7 +8,7 @@ import { exportDossierZip } from '../../services/dossierZipExport';
 import { syncService } from '../../services/syncService';
 import { downloadBlob } from '../../utils/download';
 import { db } from '../../db/database';
-import { dossiersInOldStorage, dossiersToResume, moveDossier, moveDossiers, moveLater, storageMoveState } from '../../db/storageSelect';
+import { dossiersInOldStorage, dossiersToResume, moveDossier, moveDossiers, moveLater, moveRoom, storageMoveState } from '../../db/storageSelect';
 import { storageErrorText } from '../../utils/storageErrorText';
 import { useDossierStore } from '../../stores';
 import type { DossierId } from '../../types';
@@ -56,6 +56,26 @@ export function StorageMoveModal() {
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>({ kind: 'hidden' });
   const request = useStorageMove((s) => s.request);
+  // The storage the move asked about needs, and what is free (free null: the browser does not say)
+  const [measured, setMeasured] = useState<{ key: string; needed: number; largest: number; free: number | null } | null>(null);
+  const askedTarget = step.kind === 'ask' ? step.target : null;
+  const roomKey = askedTarget === null ? null : askedTarget.kind === 'all' ? 'all' : askedTarget.id;
+  // Only the measure of the move asked about now (an earlier one is ignored, not cleared)
+  const room = measured !== null && measured.key === roomKey ? measured : null;
+  useEffect(() => {
+    if (roomKey === null) return;
+    let cancelled = false;
+    moveRoom(roomKey === 'all' ? undefined : [roomKey as DossierId]).then(
+      (r) => { if (!cancelled) setMeasured({ key: roomKey, ...r }); },
+      (err) => console.warn('[ZN] Storage needed for the move not measured', err),
+    );
+    return () => { cancelled = true; };
+  }, [roomKey]);
+  // Refused only when not even the biggest dossier fits: each one is checked again before its copy, and one
+  // that does not fit stays in the former storage
+  const noRoom = room !== null && room.free !== null && room.free < room.largest;
+  const someStay = !noRoom && room !== null && room.free !== null && room.free < room.needed;
+  const mib = (bytes: number, up: boolean) => (up ? Math.ceil(bytes / 2 ** 20) : Math.floor(bytes / 2 ** 20));
   // Read once: StrictMode's second run of the effects comes after the request was taken
   const askedAtMount = useRef(useStorageMove.getState().request !== null);
 
@@ -179,7 +199,7 @@ export function StorageMoveModal() {
             <Button variant="secondary" onClick={close} disabled={busy} data-testid="storage-move-later">
               {t('modals:storageMove.later')}
             </Button>
-            <Button variant="primary" onClick={() => confirm(step.target)} disabled={busy} data-testid="storage-move-confirm">
+            <Button variant="primary" onClick={() => confirm(step.target)} disabled={busy || noRoom} data-testid="storage-move-confirm">
               {t('modals:storageMove.move')}
             </Button>
           </>
@@ -217,6 +237,14 @@ export function StorageMoveModal() {
             <p className="text-text-primary">{t(step.target.kind === 'all' ? 'modals:storageMove.oneWay' : 'modals:storageMove.oneWayOne')}</p>
             <p>{t(step.target.kind === 'all' ? 'modals:storageMove.backupHint' : 'modals:storageMove.backupHintOne')}</p>
             {step.kind === 'ask' && step.note !== null ? <p className="text-xs text-text-tertiary">{step.note}</p> : null}
+            {room !== null && room.free !== null && (
+              <p className={`text-xs ${noRoom ? 'text-error' : 'text-text-tertiary'}`} data-testid="storage-move-room" data-no-room={noRoom ? 'true' : undefined}>
+                {noRoom
+                  ? t('common:errors.storageNoRoom', { needed: mib(room.largest, true), free: mib(room.free, false) })
+                  : t('modals:storageMove.space', { needed: mib(room.needed, true), free: mib(room.free, false) })}
+                {someStay ? <span className="block text-warning" data-testid="storage-move-some-stay">{t('modals:storageMove.someStay')}</span> : null}
+              </p>
+            )}
           </>
         )}
         {step.kind === 'moving' ? <p>{t('modals:storageMove.moving', { done: step.done, total: step.total })}</p> : null}

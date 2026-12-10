@@ -1084,6 +1084,8 @@
     "later": "Geroago",
     "move": "Migratu",
     "moving": "Espedienteen migrazioa: {{done}} / {{total}}",
+    "space": "Behar den lekua: {{needed}} MB inguru · libre: {{free}} MB",
+    "someStay": "Ez dago lekurik dena migratzeko: espediente batzuk biltegiratze zaharrean geratuko dira.",
     "done": "Espediente guztiak NeuroneDB-n daude.",
     "doneOne": "Espedientea NeuroneDB-n dago.",
     "failed": "Migrazioa gelditu da: {{message}}. Hasierako orria berriro irekitzean jarraituko du.",

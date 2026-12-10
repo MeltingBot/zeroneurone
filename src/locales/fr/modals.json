@@ -1084,6 +1084,8 @@
     "later": "Plus tard",
     "move": "Migrer",
     "moving": "Migration des dossiers : {{done}} sur {{total}}",
+    "space": "Place nécessaire : environ {{needed}} Mo · libre : {{free}} Mo",
+    "someStay": "Pas assez de place pour tout migrer : certains dossiers resteront dans l'ancien stockage.",
     "done": "Tous les dossiers sont dans NeuroneDB.",
     "doneOne": "Le dossier est dans NeuroneDB.",
     "failed": "La migration s'est arrêtée : {{message}}. Elle reprendra à la prochaine ouverture de l'accueil.",

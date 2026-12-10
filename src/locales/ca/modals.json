@@ -1084,6 +1084,8 @@
     "later": "Més tard",
     "move": "Migrar",
     "moving": "Migració dels expedients: {{done}} de {{total}}",
+    "space": "Espai necessari: uns {{needed}} MB · lliure: {{free}} MB",
+    "someStay": "No hi ha prou espai per migrar-ho tot: alguns expedients es quedaran a l'emmagatzematge anterior.",
     "done": "Tots els expedients són a NeuroneDB.",
     "doneOne": "L'expedient és a NeuroneDB.",
     "failed": "La migració s'ha aturat: {{message}}. Es reprendrà la propera vegada que s'obri la pàgina d'inici.",

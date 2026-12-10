@@ -194,9 +194,53 @@ export const referentialRegistry: ReferentialRegistry = {
 /** The Dexie table holding a dossier table's rows. */
 const dexieTable = (name: TableName) => (db as unknown as Record<TableName, Table<{ id: string; dossierId: string }, string>>)[name];
 
-/** Copies a dossier's Dexie rows into its new base. */
+/** A row's size as JSON text (a BigInt, which JSON refuses, as its digits): the estimate of its copy. */
+function jsonBytes(row: unknown): number {
+  try {
+    return JSON.stringify(row, (_k, v: unknown) => (typeof v === 'bigint' ? v.toString() : v))?.length ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** The size of a dossier's rows in the Dexie tables, as JSON: about what its base will take. */
+async function dexieDossierBytes(dossierId: DossierId): Promise<number> {
+  let bytes = 0;
+  for (const name of TABLE_NAMES) {
+    await dexieTable(name).where('dossierId').equals(dossierId).each((row) => {
+      bytes += jsonBytes(row);
+    });
+  }
+  return bytes;
+}
+
+/**
+ * The storage a move of these dossiers (all those still in Dexie when not given) needs left free: `needed`
+ * for all of them, counted as if all stayed in Dexie until the end (the browser does not always give back at
+ * once the room of the rows removed after each move), `largest` for the biggest one alone (below it, none can
+ * move); and what the browser says is free (null when it does not say).
+ */
+export async function moveRoom(ids?: DossierId[]): Promise<{ needed: number; largest: number; free: number | null }> {
+  const { roomForCopy } = await import('./neuronedbPool');
+  let bytes = 0;
+  let largest = 0;
+  for (const id of ids ?? (await dossiersToMove())) {
+    const size = await dexieDossierBytes(id);
+    bytes += size;
+    largest = Math.max(largest, size);
+  }
+  return { needed: roomForCopy(bytes), largest: roomForCopy(largest), free: await freeBytes() };
+}
+
+/**
+ * Copies a dossier's Dexie rows into its new base. Refused before the first row (StorageFullError) when
+ * the storage left would not hold them: the dossier stays in Dexie, as it was.
+ */
 async function copyDexieToBase(dossierId: DossierId, base: BaseHandle, onStep?: (step: OpeningStep) => void): Promise<void> {
   onStep?.({ step: 'adopt' });
+  const { StorageFullError } = await import('./neuronedbPool');
+  const { needed, free } = await moveRoom([dossierId]);
+  if (free !== null && free < needed) throw new StorageFullError(needed, free);
   const { storableLinks, storedDoc } = await import('./neuronedbStorage');
   for (const name of TABLE_NAMES) {
     const rows = await dexieTable(name).where('dossierId').equals(dossierId).toArray();
@@ -657,6 +701,7 @@ export interface ReferentialSummary {
   links?: number;
   createdAt: number;
   dossiers: number;
+  hiddenInDiscreet?: boolean;
 }
 
 export async function listReferentials(): Promise<ReferentialSummary[]> {
@@ -664,7 +709,7 @@ export async function listReferentials(): Promise<ReferentialSummary[]> {
   const count = new Map<string, number>();
   for (const a of attached) count.set(a.referentialId, (count.get(a.referentialId) ?? 0) + 1);
   return rows
-    .map(({ id, name, elements, links, createdAt }) => ({ id, name, elements, links, createdAt, dossiers: count.get(id) ?? 0 }))
+    .map(({ id, name, elements, links, createdAt, hiddenInDiscreet }) => ({ id, name, elements, links, createdAt, hiddenInDiscreet, dossiers: count.get(id) ?? 0 }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -722,6 +767,11 @@ export async function renameReferential(id: string, name: string): Promise<void>
     await base.putMany(IMPORTED_META, [{ id: REFERENTIAL_DOC, referentialId: id, name: next, format: 1 }]);
   });
   await storageDb.referentials.update(id, { name: next });
+}
+
+/** Marks a referential hidden (or not) in discreet mode: a display preference of this device, in its record only. */
+export async function setReferentialHiddenInDiscreet(id: string, hidden: boolean): Promise<void> {
+  await storageDb.referentials.update(id, { hiddenInDiscreet: hidden });
 }
 
 /**

@@ -114,6 +114,7 @@
     "exportFailed": "Export failed",
     "persistFailed": "Some changes could not be saved on this device.",
     "storageFull": "Storage is full: changes can no longer be saved. Free up space or export your dossier.",
+    "storageNoRoom": "Not enough space: about {{needed}} MB needed, {{free}} MB free. Nothing was changed.",
     "storage": {
       "BUSY": "This dossier is open in another tab. Close it there to open it here.",
       "WRONG_KEY": "Encryption key refused. Unlock ZeroNeurone with the right password.",

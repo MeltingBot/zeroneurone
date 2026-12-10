@@ -52,11 +52,12 @@
       "moveStorage": "Migrate to NeuroneDB",
       "hideInDiscreet": "Hide in discreet mode",
       "showInDiscreet": "Show in discreet mode",
-      "hiddenInDiscreet": "Hidden in discreet mode"
+      "hiddenInDiscreet": "Hidden in discreet mode",
+      "shared": "Shared in collaboration"
     },
     "landing": {
       "subtitle": "Whiteboard for analysts and investigators",
-      "description": "An Open Source cognitive amplification tool that combines the simplicity of a whiteboard with the power of graph analysis. Map your ideas, geolocate your elements, visualize events, connect clues and reveal hidden patterns.",
+      "description": "An Open Source cognitive amplification tool that combines the simplicity of a whiteboard with the power of graph analysis.",
       "startNew": "New dossier",
       "importExisting": "Import",
       "viewExisting": "View my {{count}} dossier(s)",
@@ -84,6 +85,14 @@
         "collab": {
           "title": "Secure real-time collaboration",
           "description": "Work together on the same dossier"
+        },
+        "datalakes": {
+          "title": "DataLakes",
+          "description": "Hundreds of thousands of rows, shared between dossiers"
+        },
+        "queries": {
+          "title": "Queries",
+          "description": "Query the graph and the DataLakes"
         }
       },
       "extensions": "Extensions",
@@ -91,7 +100,8 @@
       "enablePlugin": "Enable extension",
       "disablePlugin": "Disable extension",
       "verifiedPlugin": "Verified extension",
-      "requiredPlugin": "Required"
+      "requiredPlugin": "Required",
+      "resume": "Resume"
     },
     "showArchived": "Archived ({{count}})",
     "hideArchived": "Hide archived",
@@ -119,10 +129,20 @@
       }
     },
     "cardActions": "Dossier actions",
+    "groups": {
+      "favorites": "Favorites",
+      "others": "Others"
+    },
     "discreet": {
       "mode": "Discreet mode",
-      "hiddenDossier": "Hidden dossier"
-    }
+      "hiddenDossier": "Hidden dossier",
+      "hiddenDataLake": "Hidden DataLake"
+    },
+    "viewMode": "Display",
+    "viewGrid": "Grid",
+    "viewList": "List",
+    "encryptionOn": "Encrypted",
+    "encryptionOff": "Not encrypted"
   },
   "dossier": {
     "loading": {

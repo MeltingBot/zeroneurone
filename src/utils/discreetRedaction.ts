@@ -27,6 +27,11 @@ export function filterDossiers<T extends Listed>(list: readonly T[], discreet: b
 
 export type DossierSort = 'updated' | 'created' | 'name';
 
+/** A favourite as the list shows it: in discreet mode a masked dossier shows no star, and is not grouped with them. */
+export function isListedFavorite(dossier: Maskable & { isFavorite?: boolean }, discreet: boolean): boolean {
+  return dossier.isFavorite === true && !isRedacted(dossier, discreet);
+}
+
 /**
  * Favourites first, then the chosen order. In discreet mode the order by name puts the masked dossiers after
  * the others (by last change): their place in the alphabet would otherwise tell something of their names.
@@ -34,8 +39,9 @@ export type DossierSort = 'updated' | 'created' | 'name';
 export function sortDossiers<T extends Listed>(list: readonly T[], discreet: boolean, mode: DossierSort): T[] {
   const time = (d: T, key: 'createdAt' | 'updatedAt') => new Date(d[key]).getTime();
   return [...list].sort((a, b) => {
-    if (a.isFavorite && !b.isFavorite) return -1;
-    if (!a.isFavorite && b.isFavorite) return 1;
+    const fa = isListedFavorite(a, discreet);
+    const fb = isListedFavorite(b, discreet);
+    if (fa !== fb) return fa ? -1 : 1;
     if (mode === 'name') {
       const ra = isRedacted(a, discreet);
       const rb = isRedacted(b, discreet);

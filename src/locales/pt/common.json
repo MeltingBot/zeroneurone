@@ -114,6 +114,7 @@
     "exportFailed": "Erro na exportação",
     "persistFailed": "Algumas alterações não puderam ser guardadas neste dispositivo.",
     "storageFull": "O armazenamento está cheio: as alterações já não podem ser guardadas. Liberte espaço ou exporte o seu processo.",
+    "storageNoRoom": "Espaço insuficiente: são precisos cerca de {{needed}} MB, {{free}} MB livres. Nada foi alterado.",
     "storage": {
       "BUSY": "Este dossiê está aberto noutro separador. Feche-o lá para o abrir aqui.",
       "WRONG_KEY": "Chave de cifragem recusada. Desbloqueie o ZeroNeurone com a palavra-passe correta.",

@@ -114,6 +114,7 @@
     "exportFailed": "Błąd eksportu",
     "persistFailed": "Niektórych zmian nie udało się zapisać na tym urządzeniu.",
     "storageFull": "Brak miejsca w pamięci: zmiany nie mogą już być zapisywane. Zwolnij miejsce lub wyeksportuj sprawę.",
+    "storageNoRoom": "Za mało miejsca: potrzeba około {{needed}} MB, wolne {{free}} MB. Nic nie zmieniono.",
     "storage": {
       "BUSY": "Ta sprawa jest otwarta w innej karcie. Zamknij ją tam, aby otworzyć ją tutaj.",
       "WRONG_KEY": "Klucz szyfrowania odrzucony. Odblokuj ZeroNeurone właściwym hasłem.",

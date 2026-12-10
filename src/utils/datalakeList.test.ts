@@ -17,4 +17,12 @@ describe('filterSortDataLakes', () => {
     expect(filterSortDataLakes(rows, 'nothing', 'name')).toEqual([]);
     expect(rows.map((r) => r.name)).toEqual(['Sociétés', 'antennes', 'Zones']);
   });
+  it('in discreet mode, never matches a hidden DataLake and puts it after the others by name', () => {
+    const hidden = { ...row('Alpha secret', 5), hiddenInDiscreet: true };
+    const all = [...rows, hidden];
+    expect(filterSortDataLakes(all, 'alpha', 'name', true)).toEqual([]);
+    expect(filterSortDataLakes(all, 'alpha', 'name', false).map((r) => r.name)).toEqual(['Alpha secret']);
+    expect(filterSortDataLakes(all, '', 'name', true).map((r) => r.name)).toEqual(['antennes', 'Sociétés', 'Zones', 'Alpha secret']);
+    expect(filterSortDataLakes(all, '', 'name', false)[0].name).toBe('Alpha secret');
+  });
 });

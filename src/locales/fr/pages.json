@@ -52,11 +52,12 @@
       "moveStorage": "Migrer vers NeuroneDB",
       "hideInDiscreet": "Cacher en mode discret",
       "showInDiscreet": "Montrer en mode discret",
-      "hiddenInDiscreet": "Caché en mode discret"
+      "hiddenInDiscreet": "Caché en mode discret",
+      "shared": "Partagé en collaboration"
     },
     "landing": {
       "subtitle": "Tableau blanc pour analystes et enquêteurs",
-      "description": "Un outil Open Source d'amplification cognitive qui combine la simplicité d'un tableau blanc avec la puissance de l'analyse de graphe. Cartographiez vos idées, géolocalisez vos élements, visualisez les événements, connectez les indices et révélez les patterns cachés.",
+      "description": "Un outil Open Source d'amplification cognitive qui combine la simplicité d'un tableau blanc avec la puissance de l'analyse de graphe.",
       "startNew": "Nouveau dossier",
       "importExisting": "Importer",
       "viewExisting": "Voir mes {{count}} dossier(s)",
@@ -84,6 +85,14 @@
         "collab": {
           "title": "Collaboration sécurisé temps réel",
           "description": "Travaillez à plusieurs sur le même dossier"
+        },
+        "datalakes": {
+          "title": "DataLakes",
+          "description": "Des centaines de milliers de lignes, partagées entre dossiers"
+        },
+        "queries": {
+          "title": "Requêtes",
+          "description": "Interrogez le graphe et les DataLakes"
         }
       },
       "extensions": "Extensions",
@@ -91,7 +100,8 @@
       "enablePlugin": "Activer l'extension",
       "disablePlugin": "Désactiver l'extension",
       "verifiedPlugin": "Extension vérifiée",
-      "requiredPlugin": "Obligatoire"
+      "requiredPlugin": "Obligatoire",
+      "resume": "Reprendre"
     },
     "showArchived": "Archivés ({{count}})",
     "hideArchived": "Masquer archivés",
@@ -119,10 +129,20 @@
       }
     },
     "cardActions": "Actions du dossier",
+    "groups": {
+      "favorites": "Favoris",
+      "others": "Autres"
+    },
     "discreet": {
       "mode": "Mode discret",
-      "hiddenDossier": "Dossier caché"
-    }
+      "hiddenDossier": "Dossier caché",
+      "hiddenDataLake": "DataLake caché"
+    },
+    "viewMode": "Affichage",
+    "viewGrid": "Grille",
+    "viewList": "Liste",
+    "encryptionOn": "Chiffré",
+    "encryptionOff": "Non chiffré"
   },
   "dossier": {
     "loading": {

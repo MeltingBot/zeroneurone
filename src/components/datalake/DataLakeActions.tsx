@@ -109,7 +109,7 @@ export function DataLakeActions({ actions: a }: { actions: DataLakeActionsApi })
                 data-testid="referential-merge-into"
               >
                 {merging.options.map((r) => (
-                  <option key={r.id} value={r.id}>{r.name}</option>
+                  <option key={r.id} value={r.id}>{discreet && r.hiddenInDiscreet ? tp('home.discreet.hiddenDataLake') : r.name}</option>
                 ))}
               </select>
             </label>

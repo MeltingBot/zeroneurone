@@ -15,7 +15,8 @@ export function useQueryOnMass(): { onMass: boolean; canAim: boolean; dossierId:
   const massTarget = useQueryStore((s) => s.massTarget);
   const shown = useTabStore((s) => s.dataLake);
   const filterPart = useQueryStore((s) => s.filterPart);
-  const lake = dossierId ? lakeKey(dossierId, massTarget ?? shown) : undefined;
+  // On a shared DataLake's own page there is no dossier: the target alone names the DataLake
+  const lake = dossierId ? lakeKey(dossierId, massTarget ?? shown) : massTarget?.kind === 'referential' ? lakeKey('', massTarget) : undefined;
   const mass = useDossierMass(lake);
   const canAim = !!mass && mass.elements > 0;
   return { onMass: canAim && massTarget !== null && filterPart === null, canAim, dossierId, lake };

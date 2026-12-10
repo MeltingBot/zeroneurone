@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Download, Map, Clock, Network, Search, Shield, ShieldCheck, Zap, Info, BookOpen, Github, Coffee, ExternalLink, Settings, ChevronRight, HardDrive, Lock, GraduationCap, Library, icons } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Download, Map, Clock, Network, Search, Shield, ShieldCheck, Zap, Info, BookOpen, Github, Coffee, ExternalLink, Settings, ChevronRight, HardDrive, Lock, GraduationCap, Library, Database, Filter, ArrowRight, icons } from 'lucide-react';
 import { Button, LanguageSwitcher } from '../common';
 import { WelcomeBanner } from '../onboarding/WelcomeBanner';
 import { usePlugins } from '../../plugins/usePlugins';
@@ -8,6 +9,8 @@ import { isPluginDisabled, disablePlugin, enablePlugin } from '../../plugins/plu
 import { isPluginRequired } from '../../plugins/requiredPlugins';
 import { useTutorialStore } from '../../stores/tutorialStore';
 import type { HomeCardRegistration } from '../../types/plugins';
+import { formatRelativeTime } from '../../utils';
+import type { Dossier } from '../../types';
 import { appPath } from '../../utils/basePath';
 import { useThemeToggle } from '../common/useThemeToggle';
 import { StorageMoveButton } from '../modals/StorageMoveModal';
@@ -22,6 +25,8 @@ interface LandingSectionProps {
   onEncryption: () => void;
   isEncryptionEnabled: boolean;
   dossierCount: number;
+  /** The dossiers touched last (at most 3, none archived or hidden in discreet mode): offered to resume */
+  recentDossiers: Dossier[];
   onViewDossiers: () => void;
   onTryExample: () => void;
 }
@@ -37,10 +42,12 @@ export function LandingSection({
   onEncryption,
   isEncryptionEnabled,
   dossierCount,
+  recentDossiers,
   onViewDossiers,
   onTryExample,
 }: LandingSectionProps) {
-  const { t } = useTranslation('pages');
+  const { t, i18n } = useTranslation('pages');
+  const navigate = useNavigate();
   const { Icon: ThemeIcon, labelKey: themeLabelKey, toggle: toggleTheme } = useThemeToggle();
   const homePlugins = usePlugins('home:actions');
   const bannerPlugins = usePlugins('home:banner');
@@ -67,11 +74,15 @@ export function LandingSection({
     }
   };
 
+  const rule = <span className="w-px h-4 bg-border-default" aria-hidden="true" />;
+
   const features = [
     { icon: Network, key: 'graph' },
     { icon: Map, key: 'map' },
     { icon: Clock, key: 'timeline' },
     { icon: Search, key: 'search' },
+    { icon: Database, key: 'datalakes' },
+    { icon: Filter, key: 'queries' },
     { icon: Shield, key: 'local' },
     { icon: Zap, key: 'collab' },
   ];
@@ -87,7 +98,7 @@ export function LandingSection({
       ))}
 
       {/* Hero Section */}
-      <div className="max-w-4xl mx-auto px-6 py-12">
+      <div className="max-w-5xl mx-auto px-6 py-12">
         <div className="flex flex-col items-center text-center mb-12">
           <img
             src={appPath('/logo.png')}
@@ -118,36 +129,36 @@ export function LandingSection({
               {t('home.referentials')}
             </Button>
           </div>
-
-          {/* Existing dossiers link */}
-          {dossierCount > 0 && (
-            <button
-              data-testid="view-dossiers-link"
-              onClick={onViewDossiers}
-              className="mt-4 text-sm text-accent hover:underline"
-            >
-              {t('home.landing.viewExisting', { count: dossierCount })}
-            </button>
-          )}
         </div>
 
-        {/* Features Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-12">
-          {features.map((feature) => (
-            <div
-              key={feature.key}
-              className="p-4 bg-bg-secondary border border-border-default rounded"
-            >
-              <feature.icon size={20} className="text-text-secondary mb-2" />
-              <h3 className="text-sm font-semibold text-text-primary mb-1">
-                {t(`home.landing.features.${feature.key}.title`)}
-              </h3>
-              <p className="text-xs text-text-tertiary">
-                {t(`home.landing.features.${feature.key}.description`)}
-              </p>
+        {/* Resume: the dossiers touched last, and the way to all of them */}
+        {dossierCount > 0 && (
+          <section className="mb-12 border border-border-default rounded" data-testid="resume-section" aria-labelledby="resume-title">
+            <div className="flex items-center px-3 py-2 border-b border-border-default">
+              <h2 id="resume-title" className="flex-1 text-sm font-semibold text-text-primary">{t('home.landing.resume')}</h2>
+              <button
+                data-testid="view-dossiers-link"
+                onClick={onViewDossiers}
+                className="inline-flex items-center gap-1 text-sm text-accent hover:underline"
+              >
+                {t('home.landing.viewExisting', { count: dossierCount })}
+                <ArrowRight size={14} />
+              </button>
             </div>
-          ))}
-        </div>
+            {recentDossiers.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                data-testid={`resume-dossier-${d.id}`}
+                onClick={() => navigate(`/dossier/${d.id}`)}
+                className="w-full flex items-center gap-3 px-3 h-10 text-left border-b border-border-default last:border-b-0 hover:bg-bg-secondary"
+              >
+                <span className="flex-1 min-w-0 truncate text-sm font-medium text-text-primary">{d.name}</span>
+                <span className="shrink-0 text-xs text-text-tertiary">{formatRelativeTime(d.updatedAt, i18n.language)}</span>
+              </button>
+            ))}
+          </section>
+        )}
 
         {/* Plugin Cards — Accordion */}
         {allCards.length > 0 && (
@@ -269,8 +280,28 @@ export function LandingSection({
           </div>
         )}
 
-        {/* Footer Links */}
-        <div className="flex items-center justify-center gap-3 border-t border-border-default pt-6">
+        {/* Features Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-12">
+          {features.map((feature) => (
+            <div
+              key={feature.key}
+              className="p-3 bg-bg-secondary border border-border-default rounded"
+            >
+              <div className="flex items-center gap-2 mb-1">
+                <feature.icon size={16} className="text-text-secondary shrink-0" />
+                <h3 className="text-sm font-semibold text-text-primary">
+                  {t(`home.landing.features.${feature.key}.title`)}
+                </h3>
+              </div>
+              <p className="text-xs text-text-tertiary">
+                {t(`home.landing.features.${feature.key}.description`)}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {/* Footer: 3 groups (protection, display, help and links), set apart by fine rules */}
+        <div className="flex items-center justify-center flex-wrap gap-3 border-t border-border-default pt-6">
           {/* Plugin-provided actions */}
           {homePlugins.map((Plugin, i) => (
             <Plugin key={i} context="landing" />
@@ -281,7 +312,7 @@ export function LandingSection({
             className="inline-flex items-center gap-1.5 text-xs text-text-tertiary hover:text-text-secondary transition-colors"
           >
             <Lock size={14} className={isEncryptionEnabled ? 'text-success' : undefined} />
-            {t('home.encryption')}
+            {t(isEncryptionEnabled ? 'home.encryptionOn' : 'home.encryptionOff')}
           </button>
           <button
             onClick={onStorage}
@@ -291,6 +322,7 @@ export function LandingSection({
             {t('home.storage')}
           </button>
           <StorageMoveButton footer />
+          {rule}
           <button
             onClick={toggleTheme}
             className="inline-flex items-center text-text-tertiary hover:text-text-secondary transition-colors"
@@ -299,6 +331,7 @@ export function LandingSection({
             <ThemeIcon size={14} />
           </button>
           <LanguageSwitcher size="sm" direction="up" />
+          {rule}
           <button
             onClick={() => useTutorialStore.getState().start()}
             className="inline-flex items-center text-text-tertiary hover:text-text-secondary transition-colors"

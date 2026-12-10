@@ -106,6 +106,23 @@ describe('browseRowsOf', () => {
     });
   });
 
+  it('reads the rows of given ids in their order, by offset, leaving out those gone', async () => {
+    await withBase(async (base) => {
+      await fill(base, rowsOf(20, ['person']));
+      const ids = ['r0007', 'r0003', 'gone', 'r0011', 'r0001'];
+      const first = await browseRowsOf(base, { ids, after: null, limit: 2, text: 'ignored', tag: 'ignored' });
+      expect(first.rows.map((r) => r.id)).toEqual(['r0007', 'r0003']);
+      expect(first.next).toBe('2');
+      const second = await browseRowsOf(base, { ids, after: first.next, limit: 2 });
+      expect(second.rows.map((r) => r.id)).toEqual(['r0011']);
+      expect(second.next).toBe('4');
+      const last = await browseRowsOf(base, { ids, after: second.next, limit: 2 });
+      expect(last.rows.map((r) => r.id)).toEqual(['r0001']);
+      expect(last.next).toBeNull();
+      expect((await browseRowsOf(base, { ids: [], after: null })).rows).toEqual([]);
+    });
+  });
+
   it('answers an empty lake', async () => {
     await withBase(async (base) => {
       const r = await browseRowsOf(base, { after: null });

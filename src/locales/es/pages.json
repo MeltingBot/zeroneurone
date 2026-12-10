@@ -52,11 +52,12 @@
       "moveStorage": "Migrar a NeuroneDB",
       "hideInDiscreet": "Ocultar en modo discreto",
       "showInDiscreet": "Mostrar en modo discreto",
-      "hiddenInDiscreet": "Oculto en modo discreto"
+      "hiddenInDiscreet": "Oculto en modo discreto",
+      "shared": "Compartido en colaboración"
     },
     "landing": {
       "subtitle": "Pizarra para analistas e investigadores",
-      "description": "Una herramienta Open Source de amplificación cognitiva que combina la simplicidad de una pizarra con el poder del análisis de grafos. Mapee sus ideas, geolocalice sus elementos, visualice los eventos, conecte las pistas y revele los patrones ocultos.",
+      "description": "Una herramienta Open Source de amplificación cognitiva que combina la simplicidad de una pizarra con el poder del análisis de grafos.",
       "startNew": "Nuevo expediente",
       "importExisting": "Importar",
       "viewExisting": "Ver mis {{count}} expediente(s)",
@@ -84,6 +85,14 @@
         "collab": {
           "title": "Colaboración segura en tiempo real",
           "description": "Trabaje con otros en la mismo expediente"
+        },
+        "datalakes": {
+          "title": "DataLakes",
+          "description": "Cientos de miles de filas, compartidas entre expedientes"
+        },
+        "queries": {
+          "title": "Consultas",
+          "description": "Consulte el grafo y los DataLakes"
         }
       },
       "extensions": "Extensiones",
@@ -91,7 +100,8 @@
       "enablePlugin": "Activar extensión",
       "disablePlugin": "Desactivar extensión",
       "verifiedPlugin": "Extensión verificada",
-      "requiredPlugin": "Obligatoria"
+      "requiredPlugin": "Obligatoria",
+      "resume": "Continuar"
     },
     "showArchived": "Archivados ({{count}})",
     "hideArchived": "Ocultar archivados",
@@ -119,10 +129,20 @@
       }
     },
     "cardActions": "Acciones del expediente",
+    "groups": {
+      "favorites": "Favoritos",
+      "others": "Otros"
+    },
     "discreet": {
       "mode": "Modo discreto",
-      "hiddenDossier": "Expediente oculto"
-    }
+      "hiddenDossier": "Expediente oculto",
+      "hiddenDataLake": "DataLake oculto"
+    },
+    "viewMode": "Vista",
+    "viewGrid": "Cuadrícula",
+    "viewList": "Lista",
+    "encryptionOn": "Cifrado",
+    "encryptionOff": "No cifrado"
   },
   "dossier": {
     "loading": {

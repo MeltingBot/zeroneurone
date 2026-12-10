@@ -40,6 +40,11 @@ export interface BrowseQuery {
   /** The cursor of the previous page (`next`), null for the first. Start again from null when `text` or `tag` change. */
   after: string | null;
   limit?: number;
+  /**
+   * Rows given by their ids (the answer of a query), read in this order: `after` is then an offset in `ids`,
+   * and `text` and `tag` are not looked at.
+   */
+  ids?: readonly string[];
 }
 
 export interface BrowsePage {
@@ -101,6 +106,7 @@ export async function browseRowsOf(base: Base, q: BrowseQuery): Promise<BrowsePa
   const info = await hasElements(base);
   if (!info) return EMPTY;
   const limit = Math.max(1, Math.min(q.limit ?? BROWSE_LIMIT, 1000));
+  if (q.ids !== undefined) return browseIdsOf(base, q.ids, q.after, limit);
   const words = (q.text ?? '').trim();
   const tag = q.tag === undefined || q.tag === null || q.tag === '' ? null : q.tag;
   const docs: Doc[] = [];
@@ -135,6 +141,15 @@ export async function browseRowsOf(base: Base, q: BrowseQuery): Promise<BrowsePa
   }
   const rows = docs.map(rowOf);
   return { rows, next: cursor, columns: columnsOf(rows), capped };
+}
+
+/** A page of the rows of `ids` (a query's answer): from the offset `after` (null: the first), the ones gone left out. */
+export async function browseIdsOf(base: Pick<NeuroneDBHandle, 'getMany'>, ids: readonly string[], after: string | null, limit: number): Promise<BrowsePage> {
+  const from = after === null ? 0 : Math.max(0, Number(after) || 0);
+  const to = Math.min(ids.length, from + limit);
+  const docs = to > from ? ((await base.getMany(IMPORTED_ELEMENTS, ids.slice(from, to))) as (Doc | null)[]) : [];
+  const rows = docs.filter((d): d is Doc => d !== null).map(rowOf);
+  return { rows, next: to < ids.length ? String(to) : null, columns: columnsOf(rows), capped: false };
 }
 
 export const browseRows = (id: string, q: BrowseQuery): Promise<BrowsePage> => withReferentialBase(id, (base) => browseRowsOf(base, q));

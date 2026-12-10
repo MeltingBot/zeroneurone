@@ -52,11 +52,12 @@
       "moveStorage": "Migrar a NeuroneDB",
       "hideInDiscreet": "Amagar en mode discret",
       "showInDiscreet": "Mostrar en mode discret",
-      "hiddenInDiscreet": "Amagat en mode discret"
+      "hiddenInDiscreet": "Amagat en mode discret",
+      "shared": "Compartit en col·laboració"
     },
     "landing": {
       "subtitle": "Pissarra per a analistes i investigadors",
-      "description": "Una eina de codi obert d'amplificació cognitiva que combina la simplicitat d'una pissarra amb la potència de l'anàlisi de grafs. Mapeu les vostres idees, geolocalitzeu els vostres elements, visualitzeu els esdeveniments, connecteu les pistes i reveleu els patrons ocults.",
+      "description": "Una eina de codi obert d'amplificació cognitiva que combina la simplicitat d'una pissarra amb la potència de l'anàlisi de grafs.",
       "startNew": "Nou expedient",
       "importExisting": "Importar",
       "viewExisting": "Veure les meves {{count}} expedient(s)",
@@ -84,6 +85,14 @@
         "collab": {
           "title": "Col·laboració segura en temps real",
           "description": "Treballeu amb altres en la mateixa expedient"
+        },
+        "datalakes": {
+          "title": "DataLakes",
+          "description": "Centenars de milers de files, compartides entre dossiers"
+        },
+        "queries": {
+          "title": "Consultes",
+          "description": "Consulteu el graf i els DataLakes"
         }
       },
       "extensions": "Extensions",
@@ -91,7 +100,8 @@
       "enablePlugin": "Activar extensió",
       "disablePlugin": "Desactivar extensió",
       "verifiedPlugin": "Extensió verificada",
-      "requiredPlugin": "Obligatòria"
+      "requiredPlugin": "Obligatòria",
+      "resume": "Continua"
     },
     "showArchived": "Arxivats ({{count}})",
     "hideArchived": "Amagar arxivats",
@@ -119,10 +129,20 @@
       }
     },
     "cardActions": "Accions de l'expedient",
+    "groups": {
+      "favorites": "Preferits",
+      "others": "Altres"
+    },
     "discreet": {
       "mode": "Mode discret",
-      "hiddenDossier": "Expedient amagat"
-    }
+      "hiddenDossier": "Expedient amagat",
+      "hiddenDataLake": "DataLake amagat"
+    },
+    "viewMode": "Visualització",
+    "viewGrid": "Quadrícula",
+    "viewList": "Llista",
+    "encryptionOn": "Xifrat",
+    "encryptionOff": "No xifrat"
   },
   "dossier": {
     "loading": {

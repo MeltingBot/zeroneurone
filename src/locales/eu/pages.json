@@ -52,11 +52,12 @@
       "moveStorage": "Migratu NeuroneDB-ra",
       "hideInDiscreet": "Ezkutatu modu diskretuan",
       "showInDiscreet": "Erakutsi modu diskretuan",
-      "hiddenInDiscreet": "Ezkutuan modu diskretuan"
+      "hiddenInDiscreet": "Ezkutuan modu diskretuan",
+      "shared": "Lankidetzan partekatua"
     },
     "landing": {
       "subtitle": "Arbela analista eta ikertzaileentzat",
-      "description": "Kode irekiko tresna kognitibo indargarria, arbel baten sinpletasuna grafo analisiaren indarrarekin konbinatzen duena. Mapatu zure ideiak, geolokalizatu zure elementuak, bistaratu gertaerak, lotu pistak eta ezkutuko patroiak azaldu.",
+      "description": "Kode irekiko tresna kognitibo indargarria, arbel baten sinpletasuna grafo analisiaren indarrarekin konbinatzen duena.",
       "startNew": "Espediente berria",
       "importExisting": "Inportatu",
       "viewExisting": "Nire {{count}} espediente ikusi",
@@ -84,6 +85,14 @@
         "collab": {
           "title": "Lankidetza segurua denbora errealean",
           "description": "Lan egin beste batzuekin espediente berean"
+        },
+        "datalakes": {
+          "title": "DataLakes",
+          "description": "Ehunka mila lerro, dosierren artean partekatuak"
+        },
+        "queries": {
+          "title": "Kontsultak",
+          "description": "Kontsultatu grafoa eta DataLakes"
         }
       },
       "extensions": "Hedapenak",
@@ -91,7 +100,8 @@
       "enablePlugin": "Hedapena gaitu",
       "disablePlugin": "Hedapena desgaitu",
       "verifiedPlugin": "Egiaztatutako hedapena",
-      "requiredPlugin": "Derrigorrezkoa"
+      "requiredPlugin": "Derrigorrezkoa",
+      "resume": "Jarraitu"
     },
     "showArchived": "Artxibatuta ({{count}})",
     "hideArchived": "Artxibatutakoak ezkutatu",
@@ -119,10 +129,20 @@
       }
     },
     "cardActions": "Espedientearen ekintzak",
+    "groups": {
+      "favorites": "Gogokoak",
+      "others": "Besteak"
+    },
     "discreet": {
       "mode": "Modu diskretua",
-      "hiddenDossier": "Espediente ezkutua"
-    }
+      "hiddenDossier": "Espediente ezkutua",
+      "hiddenDataLake": "DataLake ezkutua"
+    },
+    "viewMode": "Bistaratzea",
+    "viewGrid": "Sareta",
+    "viewList": "Zerrenda",
+    "encryptionOn": "Zifratuta",
+    "encryptionOff": "Zifratu gabe"
   },
   "dossier": {
     "loading": {

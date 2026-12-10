@@ -39,6 +39,11 @@ vi.mock('neuronedb', async () => {
 });
 
 vi.stubGlobal('window', {});
+// The storage the browser says is free: unknown (no estimate) unless a test sets it
+let freeStorage: number | null = null;
+vi.stubGlobal('navigator', {
+  storage: { estimate: async () => (freeStorage === null ? {} : { quota: freeStorage, usage: 0 }) },
+});
 const kept = new Map<string, string>();
 vi.stubGlobal('localStorage', {
   getItem: (k: string) => kept.get(k) ?? null,
@@ -47,7 +52,7 @@ vi.stubGlobal('localStorage', {
 });
 
 import { db } from './database';
-import { dossiersToMove, moveDossiers, selectStorage } from './storageSelect';
+import { dossiersToMove, moveDossier, moveDossiers, moveRoom, selectStorage } from './storageSelect';
 import { storage } from './storage';
 import { element } from './storage.contract';
 import { elementRepository } from './repositories/elementRepository';
@@ -85,5 +90,26 @@ describe('moveDossiers', () => {
     expect((await storage().dossier('bad' as DossierId).elements.get('b1'))?.id).toBe('b1');
     expect(await db.elements.where('dossierId').equals('good').count()).toBe(0);
     expect((await storage().dossier('good' as DossierId).elements.get('g1'))?.id).toBe('g1');
+  });
+
+  it('refuses a move the storage left would not hold, before any copy, and leaves the dossier in Dexie', async () => {
+    await inDexie('big', [element('k1', 'big', { label: 'x'.repeat(4000) } as never)]);
+    const { needed } = await moveRoom(['big' as DossierId]);
+    expect(needed).toBeGreaterThan(64 * 2 ** 20); // the copy, its margin, and the room kept for the rest
+    freeStorage = needed - 1;
+    try {
+      expect(await moveRoom(['big' as DossierId])).toEqual({ needed, largest: needed, free: needed - 1 });
+      await expect(moveDossiers()).rejects.toThrow(/"Dossier big": /);
+      expect(await dossiersToMove()).toContain('big');
+      expect(await db.elements.where('dossierId').equals('big').count()).toBe(1);
+      expect((await storage().dossier('big' as DossierId).elements.get('k1'))?.id).toBe('k1');
+      // Room again: it moves
+      freeStorage = needed;
+      await moveDossier('big' as DossierId);
+      expect(await db.elements.where('dossierId').equals('big').count()).toBe(0);
+      expect((await storage().dossier('big' as DossierId).elements.get('k1'))?.id).toBe('k1');
+    } finally {
+      freeStorage = null;
+    }
   });
 });

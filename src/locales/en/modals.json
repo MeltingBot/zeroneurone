@@ -1084,6 +1084,8 @@
     "later": "Later",
     "move": "Migrate",
     "moving": "Migrating dossiers: {{done}} of {{total}}",
+    "space": "Space needed: about {{needed}} MB · free: {{free}} MB",
+    "someStay": "Not enough space to migrate everything: some dossiers will stay in the former storage.",
     "done": "Every dossier is in NeuroneDB.",
     "doneOne": "The dossier is in NeuroneDB.",
     "failed": "The migration stopped: {{message}}. It will resume the next time the home page opens.",

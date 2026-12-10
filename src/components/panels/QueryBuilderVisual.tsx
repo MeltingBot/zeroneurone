@@ -11,6 +11,7 @@ import type { QueryCondition, QueryOperator, QueryNode, QueryAnd, QueryOr, Query
 import { serializeQuery } from '../../services/query/serializer';
 import { Plus, X, ToggleLeft, ToggleRight, MapPin, Waypoints, AlertCircle } from 'lucide-react';
 import { toLocalDateKey } from '../../utils/dates';
+import { datePropertyKeys, formatLocalDate, parseLocalDate } from '../../utils/localDate';
 // Also pulls in maplibre-gl; only needed once the user opens the picker.
 const GeoRadiusPicker = lazy(() => import('./GeoRadiusPicker').then(m => ({ default: m.GeoRadiusPicker })));
 
@@ -24,6 +25,8 @@ interface ConditionRowProps {
   availableTags: string[];
   /** Reserved fields offered (on the imported mass: those it has) */
   systemFields: readonly string[];
+  /** Properties (lower-cased) holding dates: a date picker */
+  dateProps: ReadonlySet<string>;
 }
 
 // ── Field type helpers for operator filtering ──
@@ -46,9 +49,15 @@ const FIELD_CATEGORIES: Record<string, FieldCategory> = {
   'event.geo': 'geo', 'event.geo.lat': 'number', 'event.geo.lng': 'number',
 };
 
-function getOperatorsForField(field: string): QueryOperator[] {
-  const cat = FIELD_CATEGORIES[field.toLowerCase()] || 'any';
+function categoryOf(field: string, dateProps: ReadonlySet<string>): FieldCategory {
+  const lower = field.toLowerCase();
+  return FIELD_CATEGORIES[lower] || (dateProps.has(lower) ? 'date' : 'any');
+}
+
+function getOperatorsForField(field: string, dateProps: ReadonlySet<string>): QueryOperator[] {
+  const cat = categoryOf(field, dateProps);
   const base: QueryOperator[] = ['eq', 'neq', 'exists', 'not_exists'];
+  if (cat === 'date' && !FIELD_CATEGORIES[field.toLowerCase()]) return [...base, 'gt', 'lt', 'gte', 'lte'];
   switch (cat) {
     case 'number':
     case 'date':
@@ -94,7 +103,7 @@ function buildNearValue(lat: string, lng: string, radius: string, unit: string, 
   return margin === '' ? `${lat || 0},${lng || 0},${radiusKm}` : `${lat || 0},${lng || 0},${radiusKm},${margin}`;
 }
 
-function ConditionRow({ condition, onChange, onRemove, availableFields, availableTags, systemFields }: ConditionRowProps) {
+function ConditionRow({ condition, onChange, onRemove, availableFields, availableTags, systemFields, dateProps }: ConditionRowProps) {
   const { t } = useTranslation('panels');
   const isExistence = condition.operator === 'exists' || condition.operator === 'not_exists';
   const isNear = condition.operator === 'near';
@@ -103,11 +112,11 @@ function ConditionRow({ condition, onChange, onRemove, availableFields, availabl
 
   const handleFieldChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
     const newField = e.target.value;
-    const newOps = getOperatorsForField(newField);
+    const newOps = getOperatorsForField(newField, dateProps);
     // If current operator isn't valid for new field, reset to 'eq'
     const newOp = newOps.includes(condition.operator) ? condition.operator : 'eq';
     onChange({ ...condition, field: newField, operator: newOp });
-  }, [condition, onChange]);
+  }, [condition, onChange, dateProps]);
 
   const handleOperatorChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
     const op = e.target.value as QueryOperator;
@@ -122,7 +131,11 @@ function ConditionRow({ condition, onChange, onRemove, availableFields, availabl
   const handleValueChange = useCallback((e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const raw = e.target.value;
     const num = parseFloat(raw);
-    if (!isNaN(num) && String(num) === raw) {
+    // A date written as the language shows it (15/01/1982) is that day, as the text query reads it
+    const day = parseLocalDate(raw);
+    if (day) {
+      onChange({ ...condition, value: day });
+    } else if (!isNaN(num) && String(num) === raw) {
       onChange({ ...condition, value: num });
     } else if (raw === 'true') {
       onChange({ ...condition, value: true });
@@ -134,14 +147,14 @@ function ConditionRow({ condition, onChange, onRemove, availableFields, availabl
   }, [condition, onChange]);
 
   const operators = useMemo(() => {
-    const ops = getOperatorsForField(condition.field);
+    const ops = getOperatorsForField(condition.field, dateProps);
     // Also add NEAR for geo fields if not already included
     if (geoField && !ops.includes('near')) ops.push('near');
     return ops;
-  }, [condition.field, geoField]);
+  }, [condition.field, geoField, dateProps]);
 
   const isTagField = ['tag', 'from.tag', 'to.tag'].includes(condition.field.toLowerCase());
-  const fieldCategory = FIELD_CATEGORIES[condition.field.toLowerCase()] || 'any';
+  const fieldCategory = categoryOf(condition.field, dateProps);
   const isBooleanField = fieldCategory === 'boolean';
   const isDateField = fieldCategory === 'date';
   const isNumberField = fieldCategory === 'number';
@@ -240,7 +253,7 @@ function ConditionRow({ condition, onChange, onRemove, availableFields, availabl
     return (
       <input
         type="text"
-        value={condition.value instanceof Date ? toLocalDateKey(condition.value) : String(condition.value ?? '')}
+        value={condition.value instanceof Date ? formatLocalDate(condition.value) : String(condition.value ?? '')}
         onChange={handleValueChange}
         placeholder={t('query.valuePlaceholder')}
         className={inputClass}
@@ -375,9 +388,10 @@ interface VisualGroupProps {
   availableTags: string[];
   /** Reserved fields offered (on the imported mass: those it has) */
   systemFields: readonly string[];
+  dateProps: ReadonlySet<string>;
 }
 
-function VisualGroup({ node, onChange, onRemove, depth, availableFields, availableTags, systemFields }: VisualGroupProps) {
+function VisualGroup({ node, onChange, onRemove, depth, availableFields, availableTags, systemFields, dateProps }: VisualGroupProps) {
   const { t } = useTranslation('panels');
   const combinator = node.type;
 
@@ -495,6 +509,7 @@ function VisualGroup({ node, onChange, onRemove, depth, availableFields, availab
                     availableFields={availableFields}
                     systemFields={systemFields}
                     availableTags={availableTags}
+                    dateProps={dateProps}
                   />
                 ) : innerNode.type === 'condition' ? (
                   <ConditionRow
@@ -504,6 +519,7 @@ function VisualGroup({ node, onChange, onRemove, depth, availableFields, availab
                     availableFields={availableFields}
                     systemFields={systemFields}
                     availableTags={availableTags}
+                    dateProps={dateProps}
                   />
                 ) : innerNode.type === 'within' || innerNode.type === 'path' || innerNode.type === 'shares' ? (
                   <GraphChip node={innerNode} onRemove={() => removeChild(i)} />
@@ -549,8 +565,8 @@ export function QueryBuilderVisual() {
   const links = useDossierStore((s) => s.links);
 
   // On the imported mass: its property keys and the reserved fields it has
-  const { onMass, dossierId } = useQueryOnMass();
-  const massSample = useMassSample(onMass ? dossierId : undefined);
+  const { onMass, lake } = useQueryOnMass();
+  const massSample = useMassSample(onMass ? lake : undefined);
   const availableFields = useMemo(() => {
     if (onMass) return massSample?.keys ?? [];
     const keys = new Set<string>();
@@ -562,6 +578,11 @@ export function QueryBuilderVisual() {
     }
     return [...keys].sort();
   }, [elements, links, onMass, massSample]);
+  // Properties holding dates: typed so, or whose values (the dossier's, the mass sample's) are ISO dates
+  const dateProps = useMemo(
+    () => datePropertyKeys(onMass ? (massSample?.elements ?? []) : [...elements.values(), ...links.values()]),
+    [elements, links, onMass, massSample],
+  );
   const systemFields = useMemo(() => (onMass ? [...RESERVED_FIELDS].filter((f) => IMPORTED_FIELDS.has(f)) : [...RESERVED_FIELDS]), [onMass]);
 
   const availableTags = useMemo(() => {
@@ -601,6 +622,7 @@ export function QueryBuilderVisual() {
         availableFields={availableFields}
         systemFields={systemFields}
         availableTags={availableTags}
+        dateProps={dateProps}
       />
 
       {/* Refused MATCHES pattern: the query is not run */}

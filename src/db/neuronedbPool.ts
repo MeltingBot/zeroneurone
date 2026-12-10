@@ -293,7 +293,7 @@ export class DossierAbsentError extends Error {
   }
 }
 
-/** A re-encryption refused before a copy: the storage left would not hold it. Nothing was written. */
+/** A copy refused before it starts (a re-encryption, a dossier's move): the storage left would not hold it. Nothing was written. */
 export class StorageFullError extends Error {
   readonly code = 'QUOTA';
   readonly neededBytes: number;
@@ -342,6 +342,11 @@ const isBusy = (err: unknown) => (err as { code?: unknown } | null)?.code === 'B
 /** Room kept beyond a base's size for its copy (indexes rebuilt, manifests, the journal). */
 const COPY_MARGIN = 1.1;
 const COPY_SLACK_BYTES = 64 * 2 ** 20;
+
+/** The storage a copy of `bytes` needs left free: the copy, a margin, and room for the rest of ZN meanwhile. */
+export function roomForCopy(bytes: number): number {
+  return bytes * COPY_MARGIN + COPY_SLACK_BYTES;
+}
 
 export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
   const entries = new Map<DossierId, Entry>();
@@ -492,8 +497,8 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
   async function roomFor(base: string): Promise<void> {
     const needed = await opts.factory.size?.(base);
     const free = await opts.free?.();
-    if (needed !== undefined && free !== undefined && free !== null && free < needed * COPY_MARGIN + COPY_SLACK_BYTES) {
-      throw new StorageFullError(needed * COPY_MARGIN + COPY_SLACK_BYTES, free);
+    if (needed !== undefined && free !== undefined && free !== null && free < roomForCopy(needed)) {
+      throw new StorageFullError(roomForCopy(needed), free);
     }
   }
 

@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Download, Folder, Merge, Shapes, Link2, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, Code2, Download, Folder, Info, Merge, Shapes, Link2, Trash2, Upload } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { IconButton } from '../components/common';
 import { DataLakeTable } from '../components/datalake/DataLakeTable';
 import { DataLakeTagBars } from '../components/datalake/DataLakeTagBars';
 import { DataLakeProfile } from '../components/datalake/DataLakeProfile';
 import { DataLakeInfo } from '../components/datalake/DataLakeInfo';
+import { LakeQueryPanel } from '../components/datalake/LakeQueryPanel';
+import { DataLakeSidePanel } from '../components/datalake/DataLakeSidePanel';
+import { useQueryStore } from '../stores/queryStore';
+import { useMassQuery } from '../services/massQuery';
+import { lakeKey } from '../utils/dataLakeTarget';
 import { useDataLakeStats } from '../components/datalake/useDataLakeStats';
 import { SideSection } from '../components/datalake/SideSection';
 import { ReferentialRecovery } from '../components/modals/ReferentialRecovery';
@@ -38,7 +43,7 @@ function Count({ icon: Icon, label, value, testId }: { icon: LucideIcon; label: 
  */
 export function DataLakePage() {
   const { id = '' } = useParams<{ id: string }>();
-  const { t } = useTranslation(['modals', 'pages']);
+  const { t } = useTranslation(['modals', 'pages', 'panels']);
   const navigate = useNavigate();
   const [discreet] = useDiscreetMode();
   // The DataLake of this page is gone and the page already goes elsewhere (its target): the list must not take over
@@ -59,7 +64,31 @@ export function DataLakePage() {
   const onCorrupt = useCallback(() => setCorrupt(id), [id]);
   const [tagState, setTagState] = useState<{ id: string; tag: string | null }>({ id, tag: null });
   const tag = tagState.id === id ? tagState.tag : null;
-  const setTag = (next: string | null) => setTagState({ id, tag: next });
+  // The side panel's tabs, as a dossier's: Detail (the DataLake's figures) and Query. The query panel, once
+  // opened, stays mounted (its query lives on under the Detail tab); the query it holds answers in the table
+  const [sideTab, setSideTab] = useState<'detail' | 'query'>('detail');
+  const [queryOpen, setQueryOpen] = useState(false);
+  const showTab = (tab: string) => {
+    if (tab === 'query') setQueryOpen(true);
+    setSideTab(tab === 'query' ? 'query' : 'detail');
+  };
+  const mass = useMassQuery();
+  const lakeId = lakeKey('', { kind: 'referential', id });
+  const asked = queryOpen && mass.dossierId === lakeId && mass.ast !== null && mass.phase !== 'idle' && mass.phase !== 'incomplete';
+  const answered = asked && mass.phase === 'done';
+  const query = asked
+    ? {
+        ids: answered ? (mass.links === null ? mass.ids : []) : undefined,
+        key: `${mass.key}|${mass.ids.length}|${mass.total}|${answered}`,
+        partial: answered && mass.links === null && ((mass.total ?? 0) > mass.ids.length || (mass.scan !== null && mass.scan.next !== null)),
+      }
+    : null;
+  const leaveQuery = useCallback(() => useQueryStore.getState().clear(), []);
+  // A tag chosen ends the query: it would replace the tag
+  const setTag = (next: string | null) => {
+    if (next !== null && asked) leaveQuery();
+    setTagState({ id, tag: next });
+  };
   // Bumped by every change of the referentials: the page reads the base again even when the counts are equal
   const [changes, setChanges] = useState(0);
   const cancelled = useRef(false);
@@ -168,10 +197,19 @@ export function DataLakePage() {
               />
             </div>
           ) : (
-            <DataLakeTable id={id} version={version} tag={tag} onTag={setTag} total={lake.elements} tagTotal={tag === null ? undefined : statistics.stats?.tags?.find((x) => x.tag === tag)?.count} onCorrupt={onCorrupt} />
+            <DataLakeTable id={id} version={version} tag={tag} onTag={setTag} total={lake.elements} tagTotal={tag === null ? undefined : statistics.stats?.tags?.find((x) => x.tag === tag)?.count} onCorrupt={onCorrupt} query={query} onLeaveQuery={leaveQuery} />
           )}
         </div>
-        <aside className="w-64 shrink-0 min-h-0 overflow-auto border-l border-border-default bg-bg-primary" data-testid="datalake-side">
+        <DataLakeSidePanel
+          active={sideTab}
+          onActive={showTab}
+          tabs={[
+            {
+              id: 'detail',
+              label: t('panels:tabs.detail'),
+              icon: Info,
+              content: (
+                <div className="flex-1 min-h-0 overflow-auto" data-testid="datalake-detail">
           <p className="flex flex-wrap items-center gap-x-4 gap-y-0.5 px-3 py-2 border-b border-border-default text-sm text-text-secondary">
             <Count icon={Shapes} label={t('modals:referentials.elements')} value={count(lake.elements)} testId="referential-elements-count" />
             <Count icon={Link2} label={t('modals:referentials.links')} value={count(lake.links)} testId="referential-links-count" />
@@ -205,7 +243,19 @@ export function DataLakePage() {
               </ul>
             </SideSection>
           ) : null}
-        </aside>
+                </div>
+              ),
+            },
+            {
+              id: 'query',
+              label: t('panels:tabs.query'),
+              icon: Code2,
+              badge: asked,
+              keepMounted: true,
+              content: queryOpen ? <LakeQueryPanel id={id} /> : null,
+            },
+          ]}
+        />
       </main>
 
       <DataLakeActions actions={actions} />

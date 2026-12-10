@@ -1084,6 +1084,8 @@
     "later": "Später",
     "move": "Migrieren",
     "moving": "Migration der Dossiers: {{done}} von {{total}}",
+    "space": "Benötigter Platz: etwa {{needed}} MB · frei: {{free}} MB",
+    "someStay": "Nicht genug Platz für alles: Einige Dossiers bleiben im bisherigen Speicher.",
     "done": "Alle Dossiers liegen in NeuroneDB.",
     "doneOne": "Das Dossier liegt in NeuroneDB.",
     "failed": "Die Migration wurde unterbrochen: {{message}}. Sie wird beim nächsten Öffnen der Startseite fortgesetzt.",

@@ -23,6 +23,7 @@
 import type { QueryNode, QueryCondition, QueryWithin, QueryPath, QueryShares, QueryOperator, QueryValue, ParseResult, ParseError, HopDirection } from './types';
 import { PATH_DEFAULT_HOPS, PATH_MAX_HOPS } from './types';
 import { refusedMatches } from './matchesCheck';
+import { dateOrderOf, matchLocalDate, uiLanguage, type DateOrder } from '../../utils/localDate';
 
 // ── Token types ──
 
@@ -57,7 +58,7 @@ interface Token {
 // Date pattern: YYYY-MM-DD
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function tokenize(input: string): Token[] | ParseError {
+function tokenize(input: string, order: DateOrder): Token[] | ParseError {
   const tokens: Token[] = [];
   let i = 0;
 
@@ -206,6 +207,16 @@ function tokenize(input: string): Token[] | ParseError {
 
     // Number or Date: starts with digit
     if (/\d/.test(input[i])) {
+      // A date as the interface language writes it (15/01/1982): the day, as the ISO one
+      const local = matchLocalDate(input, i, order);
+      if (local) {
+        if (local.iso === null) {
+          return { message: `Invalid date: '${input.slice(i, i + local.length)}'`, position: pos, expected: order === 'dmy' ? 'DD/MM/YYYY' : order === 'mdy' ? 'MM/DD/YYYY' : 'YYYY/MM/DD' };
+        }
+        tokens.push({ type: 'DATE', value: local.iso, position: pos });
+        i += local.length;
+        continue;
+      }
       let num = '';
       while (i < input.length && /[\d.-]/.test(input[i])) {
         num += input[i];
@@ -813,7 +824,8 @@ class Parser {
 
 // ── Public API ──
 
-export function parseQuery(input: string): ParseResult {
+/** `lang`: the language whose order dates may be written in (15/01/1982); the interface's by default. */
+export function parseQuery(input: string, lang: string = uiLanguage()): ParseResult {
   const trimmed = input.trim();
   if (!trimmed) {
     return {
@@ -822,7 +834,7 @@ export function parseQuery(input: string): ParseResult {
     };
   }
 
-  const tokens = tokenize(trimmed);
+  const tokens = tokenize(trimmed, dateOrderOf(lang));
   if (!Array.isArray(tokens)) {
     // tokens is a ParseError
     return { ast: null, error: tokens };

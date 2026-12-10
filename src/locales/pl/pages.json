@@ -52,11 +52,12 @@
       "moveStorage": "Migruj do NeuroneDB",
       "hideInDiscreet": "Ukryj w trybie dyskretnym",
       "showInDiscreet": "Pokaż w trybie dyskretnym",
-      "hiddenInDiscreet": "Ukryty w trybie dyskretnym"
+      "hiddenInDiscreet": "Ukryty w trybie dyskretnym",
+      "shared": "Udostępniony we współpracy"
     },
     "landing": {
       "subtitle": "Tablica dla analityków i śledczych",
-      "description": "Narzędzie Open Source do wzmocnienia kognitywnego, łączące prostotę tablicy z mocą analizy grafów. Mapuj swoje pomysły, geolokalizuj elementy, wizualizuj zdarzenia, łącz wskazówki i odkrywaj ukryte wzorce.",
+      "description": "Narzędzie Open Source do wzmocnienia kognitywnego, łączące prostotę tablicy z mocą analizy grafów.",
       "startNew": "Nowa teczka",
       "importExisting": "Importuj",
       "viewExisting": "Zobacz moje {{count}} teczka/i",
@@ -84,6 +85,14 @@
         "collab": {
           "title": "Bezpieczna współpraca w czasie rzeczywistym",
           "description": "Pracuj z innymi nad tym samym śledztwem"
+        },
+        "datalakes": {
+          "title": "DataLakes",
+          "description": "Setki tysięcy wierszy, współdzielone między sprawami"
+        },
+        "queries": {
+          "title": "Zapytania",
+          "description": "Przeszukuj graf i DataLakes"
         }
       },
       "extensions": "Rozszerzenia",
@@ -91,7 +100,8 @@
       "enablePlugin": "Włącz rozszerzenie",
       "disablePlugin": "Wyłącz rozszerzenie",
       "verifiedPlugin": "Zweryfikowane rozszerzenie",
-      "requiredPlugin": "Wymagane"
+      "requiredPlugin": "Wymagane",
+      "resume": "Wznów"
     },
     "showArchived": "Zarchiwizowane ({{count}})",
     "hideArchived": "Ukryj zarchiwizowane",
@@ -119,10 +129,20 @@
       }
     },
     "cardActions": "Akcje sprawy",
+    "groups": {
+      "favorites": "Ulubione",
+      "others": "Pozostałe"
+    },
     "discreet": {
       "mode": "Tryb dyskretny",
-      "hiddenDossier": "Ukryta teczka"
-    }
+      "hiddenDossier": "Ukryta teczka",
+      "hiddenDataLake": "Ukryty DataLake"
+    },
+    "viewMode": "Widok",
+    "viewGrid": "Siatka",
+    "viewList": "Lista",
+    "encryptionOn": "Szyfrowane",
+    "encryptionOff": "Bez szyfrowania"
   },
   "dossier": {
     "loading": {

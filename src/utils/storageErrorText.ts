@@ -11,6 +11,11 @@ const CODES = ['BUSY', 'WRONG_KEY', 'CORRUPT', 'FORMAT', 'CONFLICT', 'CLOSED', '
 export function storageErrorText(err: unknown): string {
   const code = (err as { code?: unknown } | null)?.code;
   const message = err instanceof Error ? err.message : typeof (err as { message?: unknown } | null)?.message === 'string' ? (err as { message: string }).message : String(err);
+  // A copy refused before it started, with its figures: nothing was written
+  const room = err as { neededBytes?: unknown; freeBytes?: unknown } | null;
+  if (code === 'QUOTA' && typeof room?.neededBytes === 'number' && typeof room.freeBytes === 'number') {
+    return i18next.t('common:errors.storageNoRoom', { needed: Math.ceil(room.neededBytes / 2 ** 20), free: Math.floor(room.freeBytes / 2 ** 20) });
+  }
   if (code === 'QUOTA') return i18next.t('common:errors.storageFull');
   if (typeof code === 'string' && (CODES as readonly string[]).includes(code)) return i18next.t(`common:errors.storage.${code}`);
   if (code === 'INTERNAL') return i18next.t('common:errors.storage.INTERNAL', { message });

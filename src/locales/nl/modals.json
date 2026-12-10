@@ -1084,6 +1084,8 @@
     "later": "Later",
     "move": "Migreren",
     "moving": "Migratie van de dossiers: {{done}} van {{total}}",
+    "space": "Benodigde ruimte: ongeveer {{needed}} MB · vrij: {{free}} MB",
+    "someStay": "Niet genoeg ruimte om alles te migreren: sommige dossiers blijven in de vorige opslag.",
     "done": "Alle dossiers staan in NeuroneDB.",
     "doneOne": "Het dossier staat in NeuroneDB.",
     "failed": "De migratie is gestopt: {{message}}. Ze wordt hervat wanneer de startpagina opnieuw opent.",

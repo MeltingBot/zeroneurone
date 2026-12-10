@@ -47,6 +47,8 @@ tag = "Société"
 | Expression régulière | Entre barres obliques, avec `MATCHES` ; `i` après la seconde pour ignorer la casse | `/^[0-9]{9}$/`, `/delmas/i` |
 | Liste | Entre parenthèses, séparée par des virgules, avec `IN` | `("FR", "DE")` |
 
+Une date peut aussi s'écrire comme l'affiche la langue de l'interface : `15/01/1982` en français (jour/mois/année), `01/15/1982` en anglais américain. Les séparateurs `/`, `.` et `-` sont acceptés. Entre guillemets, c'est du texte.
+
 Une valeur texte sans guillemets est une erreur : `tag = Personne` ne fonctionne pas, `tag = "Personne"` oui.
 
 ### Exemples

@@ -52,11 +52,12 @@
       "moveStorage": "Migrar para o NeuroneDB",
       "hideInDiscreet": "Ocultar no modo discreto",
       "showInDiscreet": "Mostrar no modo discreto",
-      "hiddenInDiscreet": "Oculto no modo discreto"
+      "hiddenInDiscreet": "Oculto no modo discreto",
+      "shared": "Partilhado em colaboração"
     },
     "landing": {
       "subtitle": "Quadro branco para analistas e investigadores",
-      "description": "Uma ferramenta Open Source de amplificação cognitiva que combina a simplicidade de um quadro branco com o poder da análise de grafos. Mapeie as suas ideias, geolocalize os seus elementos, visualize os eventos, conecte as pistas e revele os padrões ocultos.",
+      "description": "Uma ferramenta Open Source de amplificação cognitiva que combina a simplicidade de um quadro branco com o poder da análise de grafos.",
       "startNew": "Novo dossiê",
       "importExisting": "Importar",
       "viewExisting": "Ver as minhas {{count}} dossiê(s)",
@@ -84,6 +85,14 @@
         "collab": {
           "title": "Colaboração segura em tempo real",
           "description": "Trabalhe com outros na mesmo dossiê"
+        },
+        "datalakes": {
+          "title": "DataLakes",
+          "description": "Centenas de milhares de linhas, partilhadas entre dossiês"
+        },
+        "queries": {
+          "title": "Consultas",
+          "description": "Consulte o grafo e os DataLakes"
         }
       },
       "extensions": "Extensões",
@@ -91,7 +100,8 @@
       "enablePlugin": "Ativar extensão",
       "disablePlugin": "Desativar extensão",
       "verifiedPlugin": "Extensão verificada",
-      "requiredPlugin": "Obrigatória"
+      "requiredPlugin": "Obrigatória",
+      "resume": "Retomar"
     },
     "showArchived": "Arquivados ({{count}})",
     "hideArchived": "Ocultar arquivados",
@@ -119,10 +129,20 @@
       }
     },
     "cardActions": "Ações do processo",
+    "groups": {
+      "favorites": "Favoritos",
+      "others": "Outros"
+    },
     "discreet": {
       "mode": "Modo discreto",
-      "hiddenDossier": "Dossiê oculto"
-    }
+      "hiddenDossier": "Dossiê oculto",
+      "hiddenDataLake": "DataLake oculto"
+    },
+    "viewMode": "Vista",
+    "viewGrid": "Grelha",
+    "viewList": "Lista",
+    "encryptionOn": "Cifrado",
+    "encryptionOff": "Não cifrado"
   },
   "dossier": {
     "loading": {

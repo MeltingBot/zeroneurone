@@ -44,9 +44,10 @@ const fieldsOf = (needs: readonly IndexNeed[]) => [...new Set(needs.map((n) => f
 /**
  * `dossierId`: the key of the DataLake queried (lakeKey), the dossier's id or a referential's key; `shared`, a
  * referential's: its rows are listed, added to the graph and corrected, not deleted (their copies in other
- * dossiers would lose their row).
+ * dossiers would lose their row). `bare`: on the DataLake's own page, where the table lists the rows found: the
+ * state of the run, the count and the grouping only (nothing to add to a graph, correct or delete from here).
  */
-export function QueryMassResults({ dossierId, shared = false }: { dossierId: string; shared?: boolean }) {
+export function QueryMassResults({ dossierId, shared = false, bare = false }: { dossierId: string; shared?: boolean; bare?: boolean }) {
   const { t, i18n } = useTranslation('panels');
   const fmt = (n: number) => n.toLocaleString(i18n.language);
   const mass = useDossierMass(dossierId);
@@ -180,11 +181,11 @@ export function QueryMassResults({ dossierId, shared = false }: { dossierId: str
   const firstAsked = useRef<string | null>(null);
   const [firstFailed, setFirstFailed] = useState<string | null>(null);
   const firstMissing = shown === null || (shown.length === 0 && q.ids.length > 0);
-  const firstReading = answered && q.links === null && firstMissing && q.key !== null && firstFailed !== q.key;
+  const firstReading = !bare && answered && q.links === null && firstMissing && q.key !== null && firstFailed !== q.key;
   useEffect(() => {
     // Planned again (the DataLake changed): its first page read again
     if (q.key === null) firstAsked.current = null;
-    if (!answered || q.links !== null || !firstMissing || q.key === null || firstAsked.current === q.key) return;
+    if (bare || !answered || q.links !== null || !firstMissing || q.key === null || firstAsked.current === q.key) return;
     const key = q.key;
     firstAsked.current = key;
     readPage(q.ids, 0).then(
@@ -198,7 +199,7 @@ export function QueryMassResults({ dossierId, shared = false }: { dossierId: str
         setFirstFailed(key);
       },
     );
-  }, [answered, q.links, q.key, q.ids, firstMissing, readPage, readFailed]);
+  }, [bare, answered, q.links, q.key, q.ids, firstMissing, readPage, readFailed]);
 
   const openRow = (hit: ImportedHit) => {
     // « Back » from it reopens the query and its results
@@ -277,7 +278,7 @@ export function QueryMassResults({ dossierId, shared = false }: { dossierId: str
             <ChartBar size={13} />
           </button>
         ) : null}
-        {q.phase === 'done' && q.links === null && !scanNext && q.total !== null && q.total > 0 && (q.total <= q.ids.length || q.served === 'indexes') ? (
+        {!bare && q.phase === 'done' && q.links === null && !scanNext && q.total !== null && q.total > 0 && (q.total <= q.ids.length || q.served === 'indexes') ? (
           <button
             className="p-1 rounded text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary"
             onClick={() => void openEdit()}
@@ -288,7 +289,7 @@ export function QueryMassResults({ dossierId, shared = false }: { dossierId: str
             <Pencil size={13} />
           </button>
         ) : null}
-        {!shared && q.phase === 'done' && q.links === null && !scanNext && q.total !== null && q.total > 0 && (q.total <= q.ids.length || q.served === 'indexes') ? (
+        {!bare && !shared && q.phase === 'done' && q.links === null && !scanNext && q.total !== null && q.total > 0 && (q.total <= q.ids.length || q.served === 'indexes') ? (
           <button
             className="p-1 rounded text-text-tertiary hover:text-error hover:bg-bg-tertiary"
             onClick={() => setDeleting({ key: listKey, progress: null })}
@@ -327,8 +328,8 @@ export function QueryMassResults({ dossierId, shared = false }: { dossierId: str
         onClose={() => setDeleting(null)}
       />
 
-      {answered && q.links !== null ? <QueryMassLinks dossierId={dossierId} listKey={listKey} links={q.links} inGraph={inGraph} /> : null}
-      {answered && q.links === null ? (
+      {!bare && answered && q.links !== null ? <QueryMassLinks dossierId={dossierId} listKey={listKey} links={q.links} inGraph={inGraph} /> : null}
+      {!bare && answered && q.links === null ? (
         <ImportedRowList
           lake={dossierId}
           testId="query-mass"

@@ -126,6 +126,9 @@ test('a dossier of an installation from before stays in Dexie until the user agr
   await expect(modal).toHaveCount(0);
   await page.getByTestId('storage-move-button').click();
   await expect(modal).toBeVisible();
+  // The room it needs and the room free, said before the agreement
+  await expect(page.getByTestId('storage-move-room')).toBeVisible();
+  await expect(page.getByTestId('storage-move-room')).not.toHaveAttribute('data-no-room', 'true');
   await page.getByTestId('storage-move-confirm').click();
   await expect(page.getByTestId('storage-move-done')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('storage-move-close').click();

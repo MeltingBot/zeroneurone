@@ -52,11 +52,12 @@
       "moveStorage": "Zu NeuroneDB migrieren",
       "hideInDiscreet": "Im diskreten Modus ausblenden",
       "showInDiscreet": "Im diskreten Modus anzeigen",
-      "hiddenInDiscreet": "Im diskreten Modus ausgeblendet"
+      "hiddenInDiscreet": "Im diskreten Modus ausgeblendet",
+      "shared": "In Zusammenarbeit geteilt"
     },
     "landing": {
       "subtitle": "Whiteboard für Analysten und Ermittler",
-      "description": "Ein Open-Source-Tool zur kognitiven Verstärkung, das die Einfachheit eines Whiteboards mit der Leistung der Graphenanalyse kombiniert. Kartieren Sie Ihre Ideen, geolokalisieren Sie Ihre Elemente, visualisieren Sie Ereignisse, verbinden Sie Hinweise und enthüllen Sie versteckte Muster.",
+      "description": "Ein Open-Source-Tool zur kognitiven Verstärkung, das die Einfachheit eines Whiteboards mit der Leistung der Graphenanalyse kombiniert.",
       "startNew": "Neue Akte",
       "importExisting": "Importieren",
       "viewExisting": "Meine {{count}} Akte(n) anzeigen",
@@ -84,6 +85,14 @@
         "collab": {
           "title": "Sichere Echtzeit-Zusammenarbeit",
           "description": "Arbeiten Sie gemeinsam an derselben Akte"
+        },
+        "datalakes": {
+          "title": "DataLakes",
+          "description": "Hunderttausende Zeilen, von mehreren Dossiers geteilt"
+        },
+        "queries": {
+          "title": "Abfragen",
+          "description": "Graph und DataLakes abfragen"
         }
       },
       "extensions": "Erweiterungen",
@@ -91,7 +100,8 @@
       "enablePlugin": "Erweiterung aktivieren",
       "disablePlugin": "Erweiterung deaktivieren",
       "verifiedPlugin": "Verifizierte Erweiterung",
-      "requiredPlugin": "Erforderlich"
+      "requiredPlugin": "Erforderlich",
+      "resume": "Fortsetzen"
     },
     "showArchived": "Archiviert ({{count}})",
     "hideArchived": "Archivierte ausblenden",
@@ -119,10 +129,20 @@
       }
     },
     "cardActions": "Fallaktionen",
+    "groups": {
+      "favorites": "Favoriten",
+      "others": "Weitere"
+    },
     "discreet": {
       "mode": "Diskreter Modus",
-      "hiddenDossier": "Verborgene Akte"
-    }
+      "hiddenDossier": "Verborgene Akte",
+      "hiddenDataLake": "Ausgeblendeter DataLake"
+    },
+    "viewMode": "Anzeige",
+    "viewGrid": "Raster",
+    "viewList": "Liste",
+    "encryptionOn": "Verschlüsselt",
+    "encryptionOff": "Nicht verschlüsselt"
   },
   "dossier": {
     "loading": {

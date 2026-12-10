@@ -3,8 +3,8 @@ import type { HomeTab } from '../../hooks/useHomeTab';
 
 const TABS: HomeTab[] = ['dossiers', 'datalakes'];
 
-/** The tabs of the home list: Dossiers | DataLakes. */
-export function HomeTabs({ tab, onChange }: { tab: HomeTab; onChange: (tab: HomeTab) => void }) {
+/** The tabs of the home list: Dossiers | DataLakes, each with its count once known. */
+export function HomeTabs({ tab, onChange, counts }: { tab: HomeTab; onChange: (tab: HomeTab) => void; counts?: Partial<Record<HomeTab, number | null>> }) {
   const { t } = useTranslation('pages');
   const label = (id: HomeTab) => (id === 'dossiers' ? t('home.tabDossiers') : t('home.tabDataLakes'));
   return (
@@ -27,6 +27,9 @@ export function HomeTabs({ tab, onChange }: { tab: HomeTab; onChange: (tab: Home
             data-testid={`home-tab-${id}`}
           >
             {label(id)}
+            {typeof counts?.[id] === 'number' && (
+              <span className={`ml-1.5 tabular-nums ${active ? 'font-normal text-text-secondary' : 'text-text-tertiary'}`} data-testid={`home-tab-count-${id}`}>{counts[id]}</span>
+            )}
           </button>
         );
       })}

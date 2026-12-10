@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Dossier } from '../types';
-import { filterDossiers, isRedacted, sortDossiers, visibleTags } from './discreetRedaction';
+import { filterDossiers, isRedacted, isListedFavorite, sortDossiers, visibleTags } from './discreetRedaction';
 
 const mk = (name: string, over: Partial<Dossier> = {}): Dossier => ({
   name, description: '', tags: [], createdAt: new Date(2026, 0, 1), updatedAt: new Date(2026, 0, 1), ...over,
@@ -43,6 +43,13 @@ describe('sortDossiers', () => {
   it('sorts by update, favourites first', () => {
     const fav = mk('Fav', { isFavorite: true });
     expect(sortDossiers([...all, fav], true, 'updated')).toEqual([fav, secret, open1, secret2]);
+  });
+  it('does not put a masked favourite ahead in discreet mode', () => {
+    const hiddenFav = mk('Hidden fav', { isFavorite: true, hiddenInDiscreet: true });
+    expect(sortDossiers([open1, hiddenFav], true, 'updated')[0]).toBe(open1);
+    expect(sortDossiers([open1, hiddenFav], false, 'updated')[0]).toBe(hiddenFav);
+    expect(isListedFavorite(hiddenFav, true)).toBe(false);
+    expect(isListedFavorite(hiddenFav, false)).toBe(true);
   });
 });
 

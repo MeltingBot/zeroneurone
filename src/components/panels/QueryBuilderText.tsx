@@ -6,6 +6,7 @@ import { useDossierStore } from '../../stores/dossierStore';
 import { getAutocompleteSuggestions, type AutocompleteSuggestion } from '../../services/query';
 import { AlertCircle } from 'lucide-react';
 import { useMassSample } from '../../services/massQuery';
+import { applySuggestion as replaceToken } from '../../utils/applySuggestion';
 import { useQueryOnMass } from '../../hooks/useQueryOnMass';
 
 export function QueryBuilderText() {
@@ -16,8 +17,8 @@ export function QueryBuilderText() {
   const setText = useCallback((text: string) => editQuery(() => useQueryStore.getState().setText(text)), []);
   const elements = useDossierStore((s) => s.elements);
   const links = useDossierStore((s) => s.links);
-  const { onMass, dossierId } = useQueryOnMass();
-  const massSample = useMassSample(onMass ? dossierId : undefined);
+  const { onMass, lake } = useQueryOnMass();
+  const massSample = useMassSample(onMass ? lake : undefined);
 
   const [suggestions, setSuggestions] = useState<AutocompleteSuggestion[]>([]);
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -59,21 +60,7 @@ export function QueryBuilderText() {
     const pos = textarea.selectionStart;
     const text = currentText;
 
-    // Find the start of the current token to replace
-    let tokenStart = pos;
-    // Walk back to find the start of the partial token
-    // Stop at whitespace, parens, and operator characters
-    while (tokenStart > 0 && !/[\s(=<>!]/.test(text[tokenStart - 1])) {
-      tokenStart--;
-    }
-    // Special case: if the partial starts with a quote, include it
-    if (text[tokenStart] === '"') {
-      // Already included
-    }
-
-    const before = text.slice(0, tokenStart);
-    const after = text.slice(pos);
-    const newText = before + suggestion.text + ' ' + after.trimStart();
+    const { text: newText, caret } = replaceToken(text, pos, suggestion.text);
 
     setText(newText);
     setShowSuggestions(false);
@@ -81,8 +68,7 @@ export function QueryBuilderText() {
     // Focus and set cursor position
     requestAnimationFrame(() => {
       if (textareaRef.current) {
-        const newPos = before.length + suggestion.text.length + 1;
-        textareaRef.current.setSelectionRange(newPos, newPos);
+        textareaRef.current.setSelectionRange(caret, caret);
         textareaRef.current.focus();
       }
     });
