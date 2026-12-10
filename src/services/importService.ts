@@ -55,6 +55,12 @@ function importedProperties<T extends Property[] | undefined>(properties: T, exa
   }) as T;
 }
 
+/** Creation / modification date of an archive item, the import date when missing or unreadable */
+function importedTimestamp(value: unknown): Date {
+  const date = value instanceof Date ? value : typeof value === 'string' || typeof value === 'number' ? new Date(value) : null;
+  return date && !isNaN(date.getTime()) ? date : new Date();
+}
+
 /** A property or an event of an archive, its optional grading kept only when valid */
 function withImportedGrading<T extends { confidence?: unknown; evaluation?: unknown }>(item: T): T {
   const { confidence: _confidence, evaluation: _evaluation, ...rest } = item;
@@ -1031,8 +1037,9 @@ export class ImportService {
                 : null,
             }
           : null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        // History of the element: its own dates, the import date only when they are missing
+        createdAt: importedTimestamp(importedElement.createdAt),
+        updatedAt: importedTimestamp(importedElement.updatedAt),
         parentGroupId: newParentGroupId,
         childIds: newChildIds,
       };
@@ -1076,8 +1083,8 @@ export class ImportService {
         date: importedLink.date ? new Date(importedLink.date) : null,
         // Handle direction with backwards compatibility
         direction: importedLink.direction || (importedLink.directed ? 'forward' : 'none'),
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        createdAt: importedTimestamp(importedLink.createdAt),
+        updatedAt: importedTimestamp(importedLink.updatedAt),
       };
 
       links.push(link);
