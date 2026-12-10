@@ -89,6 +89,8 @@ export async function importReferentialArchive(archive: ReferentialArchive, repl
 
 /** A dossier attached to a referential: its name, and its copies of the referential's rows. */
 export interface ReferentialUse {
+  /** Marked hidden in discreet mode: the screens show a neutral mask instead of `name` */
+  hidden: boolean;
   dossierId: string;
   name: string;
   copies: number;
@@ -108,6 +110,6 @@ export async function referentialUses(id: string): Promise<ReferentialUse[]> {
   const { dossierRepository } = await import('../db/repositories/dossierRepository');
   const dossiers = await Promise.all(attached.map((a) => dossierRepository.getById(a.dossierId).catch(() => undefined)));
   return attached
-    .map((a, i) => ({ dossierId: a.dossierId, name: dossiers[i]?.name ?? a.dossierId, copies: count.get(a.dossierId) ?? 0 }))
+    .map((a, i) => ({ dossierId: a.dossierId, name: dossiers[i]?.name ?? a.dossierId, copies: count.get(a.dossierId) ?? 0, hidden: dossiers[i]?.hiddenInDiscreet === true }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

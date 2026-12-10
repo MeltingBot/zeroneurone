@@ -64,6 +64,14 @@ To show archived dossiers, click the **Archived (N)** button in the toolbar. Arc
 
 To unarchive a dossier, open the **⋯** menu and select **Unarchive**.
 
+### Discreet mode
+
+To show ZeroNeurone (a demo, a shared screen) without showing some dossiers: **⋯** menu of a card, **Hide in discreet mode** (a small crossed eye marks the card). The **Discreet mode** button in the header (eye) turns the masking on: hidden dossiers keep their place, their name, tags, counts and dates replaced by grey bars; clicking the card still opens the dossier.
+
+In discreet mode, search and tag filter do not find hidden dossiers, the filter does not list their tags, and the list of dossiers using a DataLake masks them too. Sorted by name, hidden dossiers come after the others. The **⋯** menu of a masked card only offers **Show in discreet mode** and archiving. Inside an open dossier nothing changes.
+
+The mark and the mode are preferences of this device: they are not part of an export, a backup or a shared session.
+
 
 ## Dossier Actions
 

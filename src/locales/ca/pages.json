@@ -49,7 +49,10 @@
       "archived": "Arxivat",
       "closed": "Tancat",
       "oldStorage": "Emmagatzematge anterior, sense DataLake",
-      "moveStorage": "Migrar a NeuroneDB"
+      "moveStorage": "Migrar a NeuroneDB",
+      "hideInDiscreet": "Amagar en mode discret",
+      "showInDiscreet": "Mostrar en mode discret",
+      "hiddenInDiscreet": "Amagat en mode discret"
     },
     "landing": {
       "subtitle": "Pissarra per a analistes i investigadors",
@@ -115,7 +118,11 @@
         "signed": "ha signat"
       }
     },
-    "cardActions": "Accions de l'expedient"
+    "cardActions": "Accions de l'expedient",
+    "discreet": {
+      "mode": "Mode discret",
+      "hiddenDossier": "Expedient amagat"
+    }
   },
   "dossier": {
     "loading": {

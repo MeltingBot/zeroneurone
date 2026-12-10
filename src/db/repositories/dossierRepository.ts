@@ -49,6 +49,7 @@ function rehydrateDossier(dossier: Dossier): Dossier {
     properties: dossier.properties ?? [],
     isFavorite: dossier.isFavorite ?? false,
     isArchived: dossier.isArchived ?? false,
+    hiddenInDiscreet: dossier.hiddenInDiscreet ?? false,
     closedAt: dossier.closedAt ?? null,
     settings: {
       ...dossier.settings,
@@ -166,6 +167,14 @@ export const dossierRepository = {
       isArchived: newValue,
     });
     return newValue;
+  },
+
+  /**
+   * Mark a dossier hidden (or not) in discreet mode. A display preference of this device:
+   * `updatedAt` stays as it is, so the dossier does not move in the list.
+   */
+  async setHiddenInDiscreet(id: DossierId, hidden: boolean): Promise<void> {
+    await db.dossiers.update(id, { hiddenInDiscreet: hidden });
   },
 
   /**

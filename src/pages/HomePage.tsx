@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, FolderOpen, Download, Tags, Home, Info, HardDrive, BookOpen, Search, X, ChevronDown, Lock, Archive, GraduationCap, Check } from 'lucide-react';
+import { Plus, FolderOpen, Download, Tags, Home, Info, HardDrive, BookOpen, Search, X, ChevronDown, Lock, Archive, GraduationCap, Check, EyeOff, Eye } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Layout, Button, EmptyState, LanguageSwitcher, DropdownPortal } from '../components/common';
 import { DossierCard, LandingSection } from '../components/home';
@@ -10,6 +10,8 @@ import { DataLakeActions } from '../components/datalake/DataLakeActions';
 import { NewDataLakeModal } from '../components/datalake/NewDataLakeModal';
 import { useDataLakeActions } from '../hooks/useDataLakeActions';
 import { useHomeTab } from '../hooks/useHomeTab';
+import { useDiscreetMode } from '../hooks/useDiscreetMode';
+import { filterDossiers, sortDossiers, visibleTags } from '../utils/discreetRedaction';
 import {
   CreateDossierModal,
   ConfirmDeleteModal,
@@ -30,7 +32,6 @@ import { EncryptionUnfinishedNotice } from '../components/modals/EncryptionUnfin
 import { useDossierStore, useViewStore, useTutorialStore, useSyncStore, toast } from '../stores';
 import { syncService } from '../services/syncService';
 import { storageErrorText } from '../utils/storageErrorText';
-import { dossierRepository } from '../db/repositories';
 import { dossiersInOldStorage } from '../db/storageSelect';
 import { useStorageMove } from '../stores/storageMoveStore';
 import type { DossierId } from '../types';
@@ -61,7 +62,8 @@ export function HomePage() {
     createDossier,
     updateDossier,
     deleteDossier,
-  } = useDossierStore(useShallow((s) => ({ dossiers: s.dossiers, isLoading: s.isLoading, loadDossiers: s.loadDossiers, createDossier: s.createDossier, updateDossier: s.updateDossier, deleteDossier: s.deleteDossier })));
+    setDossierHiddenInDiscreet,
+  } = useDossierStore(useShallow((s) => ({ setDossierHiddenInDiscreet: s.setDossierHiddenInDiscreet, dossiers: s.dossiers, isLoading: s.isLoading, loadDossiers: s.loadDossiers, createDossier: s.createDossier, updateDossier: s.updateDossier, deleteDossier: s.deleteDossier })));
 
   // Dossiers still in the former storage: a marker and a move on their cards
   const storageVersion = useStorageMove((s) => s.version);
@@ -104,7 +106,7 @@ export function HomePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [sortMode, setSortMode] = useState<SortMode>('updated');
-  const [allTags, setAllTags] = useState<string[]>([]);
+  const [discreet, toggleDiscreet] = useDiscreetMode();
   const [isTagFilterOpen, setIsTagFilterOpen] = useState(false);
   const tagFilterButtonRef = useRef<HTMLButtonElement>(null);
   const closeTagFilter = useCallback(() => setIsTagFilterOpen(false), []);
@@ -117,10 +119,10 @@ export function HomePage() {
     if (syncService.getDossierId() !== null && useSyncStore.getState().mode !== 'shared') void syncService.close();
   }, []);
 
-  // Load all tags used across dossiers
-  useEffect(() => {
-    dossierRepository.getAllTags().then(setAllTags);
-  }, [dossiers]);
+  // Tags used across dossiers (in discreet mode, those of the hidden dossiers only are left out)
+  const allTags = useMemo(() => visibleTags(dossiers, discreet), [dossiers, discreet]);
+  // A selected tag no longer listed (discreet mode turned on) filters no more
+  const activeTags = useMemo(() => selectedTags.filter((tag) => allTags.includes(tag)), [selectedTags, allTags]);
 
   // Handle opening create modal with disclaimer check
   const handleOpenCreateModal = () => {
@@ -259,6 +261,13 @@ export function HomePage() {
     }
   }, [dossiers, updateDossier]);
 
+  const handleToggleHidden = useCallback(async (id: string) => {
+    const inv = dossiers.find((i) => i.id === id);
+    if (inv) {
+      await setDossierHiddenInDiscreet(id, !inv.hiddenInDiscreet);
+    }
+  }, [dossiers, setDossierHiddenInDiscreet]);
+
   const handleToggleArchive = useCallback(async (id: string) => {
     const inv = dossiers.find((i) => i.id === id);
     if (inv) {
@@ -296,46 +305,17 @@ export function HomePage() {
       result = result.filter((inv) => !inv.isArchived);
     }
 
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      result = result.filter(
-        (inv) =>
-          inv.name.toLowerCase().includes(query) ||
-          inv.description?.toLowerCase().includes(query)
-      );
-    }
-
-    if (selectedTags.length > 0) {
-      result = result.filter((inv) =>
-        selectedTags.some((tag) => inv.tags?.includes(tag))
-      );
-    }
-
-    result.sort((a, b) => {
-      // Favorites always first
-      if (a.isFavorite && !b.isFavorite) return -1;
-      if (!a.isFavorite && b.isFavorite) return 1;
-
-      // Then by sort mode
-      switch (sortMode) {
-        case 'name':
-          return a.name.localeCompare(b.name);
-        case 'created':
-          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-        case 'updated':
-        default:
-          return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-      }
-    });
+    result = filterDossiers(result, discreet, searchQuery, activeTags);
+    result = sortDossiers(result, discreet, sortMode);
 
     return result;
-  }, [dossiers, searchQuery, selectedTags, sortMode, showArchived]);
+  }, [dossiers, searchQuery, activeTags, sortMode, showArchived, discreet]);
 
   const targetDossier = dossiers.find(
     (inv) => inv.id === (deleteTarget || renameTarget || tagsTarget)
   );
 
-  const hasActiveFilters = searchQuery.trim() !== '' || selectedTags.length > 0;
+  const hasActiveFilters = searchQuery.trim() !== '' || activeTags.length > 0;
 
   return (
     <Layout>
@@ -472,6 +452,18 @@ export function HomePage() {
             >
               <Tags size={16} />
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggleDiscreet}
+              title={t('home.discreet.mode')}
+              aria-label={t('home.discreet.mode')}
+              aria-pressed={discreet}
+              className={discreet ? 'bg-bg-tertiary text-text-primary' : undefined}
+              data-testid="discreet-mode-toggle"
+            >
+              {discreet ? <EyeOff size={16} /> : <Eye size={16} />}
+            </Button>
             <LanguageSwitcher size="md" />
           </div>
         </header>
@@ -568,14 +560,14 @@ export function HomePage() {
                         ref={tagFilterButtonRef}
                         onClick={() => setIsTagFilterOpen(!isTagFilterOpen)}
                         className={`flex items-center gap-1.5 px-3 py-1.5 text-sm border rounded transition-colors ${
-                          selectedTags.length > 0
+                          activeTags.length > 0
                             ? 'border-accent bg-accent/10 text-accent'
                             : 'border-border-default bg-bg-primary text-text-secondary hover:bg-bg-secondary'
                         }`}
                       >
                         <Tags size={14} />
-                        {selectedTags.length > 0 ? (
-                          <span>{selectedTags.length}</span>
+                        {activeTags.length > 0 ? (
+                          <span>{activeTags.length}</span>
                         ) : (
                           <span>{t('home.filterByTag')}</span>
                         )}
@@ -640,7 +632,7 @@ export function HomePage() {
                         </button>
                       </span>
                     )}
-                    {selectedTags.map((tag) => (
+                    {activeTags.map((tag) => (
                       <span
                         key={tag}
                         className="inline-flex items-center gap-1 px-2 py-0.5 text-xs bg-accent/10 text-accent rounded"
@@ -690,6 +682,7 @@ export function HomePage() {
                       onToggleFavorite={handleToggleFavorite}
                       onEditTags={setTagsTarget}
                       onToggleArchive={handleToggleArchive}
+                      onToggleHidden={handleToggleHidden}
                       inOldStorage={oldStorage.has(dossier.id)}
                       onMoveStorage={moveStorage}
                     />

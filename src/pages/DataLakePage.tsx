@@ -13,6 +13,7 @@ import { SideSection } from '../components/datalake/SideSection';
 import { ReferentialRecovery } from '../components/modals/ReferentialRecovery';
 import { DataLakeActions } from '../components/datalake/DataLakeActions';
 import { useDataLakeActions } from '../hooks/useDataLakeActions';
+import { useDiscreetMode } from '../hooks/useDiscreetMode';
 import { REFERENTIALS_CHANGED, useReferentials } from '../hooks/useReferentials';
 import { referentialUses, type ReferentialUse } from '../services/referentialArchive';
 
@@ -39,6 +40,7 @@ export function DataLakePage() {
   const { id = '' } = useParams<{ id: string }>();
   const { t } = useTranslation(['modals', 'pages']);
   const navigate = useNavigate();
+  const [discreet] = useDiscreetMode();
   // The DataLake of this page is gone and the page already goes elsewhere (its target): the list must not take over
   const leaving = useRef<string | null>(null);
   const actions = useDataLakeActions({
@@ -187,8 +189,17 @@ export function DataLakePage() {
               <ul className="text-sm space-y-0.5" data-testid="datalake-uses">
                 {list.map((u) => (
                   <li key={u.dossierId} className="flex items-baseline gap-2">
-                    <Link to={`/dossier/${u.dossierId}`} className="text-accent hover:underline truncate" data-testid="datalake-use-link">{u.name}</Link>
-                    <span className="text-xs text-text-tertiary tabular-nums ml-auto" title={t('modals:referentialArchive.deleteUse', { name: u.name, count: u.copies })}>{actions.num(u.copies)}</span>
+                    {discreet && u.hidden ? (
+                      <>
+                        <Link to={`/dossier/${u.dossierId}`} aria-label={t('pages:home.discreet.hiddenDossier')} className="block h-3 w-28 bg-bg-tertiary border border-border-default rounded" data-testid="datalake-use-link" data-redacted="true" />
+                        <span className="text-xs text-text-tertiary tabular-nums ml-auto">{actions.num(u.copies)}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Link to={`/dossier/${u.dossierId}`} className="text-accent hover:underline truncate" data-testid="datalake-use-link">{u.name}</Link>
+                        <span className="text-xs text-text-tertiary tabular-nums ml-auto" title={t('modals:referentialArchive.deleteUse', { name: u.name, count: u.copies })}>{actions.num(u.copies)}</span>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>

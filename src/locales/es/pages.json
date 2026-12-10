@@ -49,7 +49,10 @@
       "archived": "Archivado",
       "closed": "Cerrado",
       "oldStorage": "Almacenamiento anterior, sin DataLake",
-      "moveStorage": "Migrar a NeuroneDB"
+      "moveStorage": "Migrar a NeuroneDB",
+      "hideInDiscreet": "Ocultar en modo discreto",
+      "showInDiscreet": "Mostrar en modo discreto",
+      "hiddenInDiscreet": "Oculto en modo discreto"
     },
     "landing": {
       "subtitle": "Pizarra para analistas e investigadores",
@@ -115,7 +118,11 @@
         "signed": "firmó"
       }
     },
-    "cardActions": "Acciones del expediente"
+    "cardActions": "Acciones del expediente",
+    "discreet": {
+      "mode": "Modo discreto",
+      "hiddenDossier": "Expediente oculto"
+    }
   },
   "dossier": {
     "loading": {

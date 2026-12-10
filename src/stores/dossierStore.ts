@@ -171,6 +171,8 @@ interface DossierState {
   createDossier: (name: string, description?: string) => Promise<Dossier>;
   createDossierWithId: (id: DossierId, name: string, description?: string, origin?: 'created' | 'joined') => Promise<Dossier>;
   updateDossier: (id: DossierId, changes: Partial<Dossier>) => Promise<void>;
+  /** Local display preference (discreet mode): neither Y.Doc nor `updatedAt` nor the closure/plugin locks are involved */
+  setDossierHiddenInDiscreet: (id: DossierId, hidden: boolean) => Promise<void>;
   /** Close the dossier: read-only until reopened */
   closeDossier: (id: DossierId) => Promise<void>;
   reopenDossier: (id: DossierId) => Promise<void>;
@@ -1750,6 +1752,14 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     });
     emitPluginEvent('dossier:created', dossier.id);
     return dossier;
+  },
+
+  setDossierHiddenInDiscreet: async (id: DossierId, hidden: boolean) => {
+    set((state) => ({
+      dossiers: state.dossiers.map((inv) => (inv.id === id ? { ...inv, hiddenInDiscreet: hidden } : inv)),
+      currentDossier: state.currentDossier?.id === id ? { ...state.currentDossier, hiddenInDiscreet: hidden } : state.currentDossier,
+    }));
+    await dossierRepository.setHiddenInDiscreet(id, hidden);
   },
 
   updateDossier: async (id: DossierId, changes: Partial<Dossier>) => {

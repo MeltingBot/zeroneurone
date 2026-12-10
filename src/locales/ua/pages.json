@@ -49,7 +49,10 @@
       "archived": "Архівований",
       "closed": "Закрита",
       "oldStorage": "Попереднє сховище, без DataLake",
-      "moveStorage": "Мігрувати до NeuroneDB"
+      "moveStorage": "Мігрувати до NeuroneDB",
+      "hideInDiscreet": "Приховати в непомітному режимі",
+      "showInDiscreet": "Показати в непомітному режимі",
+      "hiddenInDiscreet": "Приховано в непомітному режимі"
     },
     "landing": {
       "subtitle": "Дошка для аналітиків та слідчих",
@@ -115,7 +118,11 @@
         "signed": "підписав"
       }
     },
-    "cardActions": "Дії зі справою"
+    "cardActions": "Дії зі справою",
+    "discreet": {
+      "mode": "Непомітний режим",
+      "hiddenDossier": "Прихована справа"
+    }
   },
   "dossier": {
     "loading": {

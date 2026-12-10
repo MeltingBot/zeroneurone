@@ -49,7 +49,10 @@
       "archived": "Archivé",
       "closed": "Clôturé",
       "oldStorage": "Ancien stockage, sans DataLake",
-      "moveStorage": "Migrer vers NeuroneDB"
+      "moveStorage": "Migrer vers NeuroneDB",
+      "hideInDiscreet": "Cacher en mode discret",
+      "showInDiscreet": "Montrer en mode discret",
+      "hiddenInDiscreet": "Caché en mode discret"
     },
     "landing": {
       "subtitle": "Tableau blanc pour analystes et enquêteurs",
@@ -115,7 +118,11 @@
         "signed": "a signé"
       }
     },
-    "cardActions": "Actions du dossier"
+    "cardActions": "Actions du dossier",
+    "discreet": {
+      "mode": "Mode discret",
+      "hiddenDossier": "Dossier caché"
+    }
   },
   "dossier": {
     "loading": {

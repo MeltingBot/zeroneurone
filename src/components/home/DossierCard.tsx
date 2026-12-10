@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { MoreHorizontal, Trash2, Edit2, Upload, Star, Tag, Archive, Database, HardDrive, HardDriveUpload } from 'lucide-react';
+import { MoreHorizontal, Trash2, Edit2, Upload, Star, Tag, Archive, Database, Eye, EyeOff, HardDrive, HardDriveUpload } from 'lucide-react';
 import { IconButton, DropdownMenu, DropdownItem } from '../common';
 import { formatRelativeTime } from '../../utils';
 import type { Dossier } from '../../types';
 import { dossierRepository } from '../../db/repositories';
 import { exportDossierZip } from '../../services/dossierZipExport';
 import { toast } from '../../stores';
+import { useDiscreetMode } from '../../hooks/useDiscreetMode';
+import { isRedacted } from '../../utils/discreetRedaction';
 import { isStorageError, storageErrorText } from '../../utils/storageErrorText';
 
 interface DossierCardProps {
@@ -17,6 +19,7 @@ interface DossierCardProps {
   onToggleFavorite: (id: string) => void;
   onEditTags: (id: string) => void;
   onToggleArchive: (id: string) => void;
+  onToggleHidden: (id: string) => void;
   /** Still in the former storage (no DataLake): marked, and its move offered */
   inOldStorage?: boolean;
   onMoveStorage?: (id: string) => void;
@@ -29,11 +32,14 @@ export function DossierCard({
   onToggleFavorite,
   onEditTags,
   onToggleArchive,
+  onToggleHidden,
   inOldStorage = false,
   onMoveStorage,
 }: DossierCardProps) {
   const { t, i18n } = useTranslation('pages');
   const navigate = useNavigate();
+  const [discreet] = useDiscreetMode();
+  const redacted = isRedacted(dossier, discreet);
   // null: not counted yet; 'unknown': the count failed (a dash, never a made-up 0)
   const [stats, setStats] = useState<{ elementCount: number; linkCount: number; lakeCount: number } | 'unknown' | null>(null);
 
@@ -80,6 +86,67 @@ export function DossierCard({
     }
   };
 
+  const hideItem = (
+    <DropdownItem onClick={() => onToggleHidden(dossier.id)} data-testid="hide-discreet-action">
+      <span className="flex items-center gap-2">
+        {dossier.hiddenInDiscreet ? <Eye size={14} /> : <EyeOff size={14} />}
+        {dossier.hiddenInDiscreet ? t('home.card.showInDiscreet') : t('home.card.hideInDiscreet')}
+      </span>
+    </DropdownItem>
+  );
+  const archiveItem = (
+    <DropdownItem onClick={() => onToggleArchive(dossier.id)} data-testid="archive-action">
+      <span className="flex items-center gap-2">
+        <Archive size={14} />
+        {dossier.isArchived ? t('home.card.unarchive') : t('home.card.archive')}
+      </span>
+    </DropdownItem>
+  );
+
+  // Discreet mode, dossier marked hidden: neutral bars of fixed size. Nothing of the dossier (name, tags, counts,
+  // dates, description) is rendered, not even in an attribute; the card still opens it.
+  if (redacted) {
+    const bar = 'block bg-bg-tertiary border border-border-default rounded';
+    return (
+      <div
+        onClick={handleOpen}
+        onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) handleOpen(); }}
+        role="button"
+        tabIndex={0}
+        aria-label={t('home.discreet.hiddenDossier')}
+        data-testid={`dossier-card-${dossier.id}`}
+        data-redacted="true"
+        className="border border-border-default sketchy-border node-shadow hover:bg-bg-secondary hover:node-shadow-hover bg-bg-primary cursor-pointer transition-all relative has-[[aria-expanded='true']]:z-10"
+      >
+        <div className="p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex-1 min-w-0" aria-hidden="true">
+              <span className={`${bar} h-3.5 w-32`} />
+              <span className={`${bar} h-2.5 w-24 mt-2`} />
+              <span className={`${bar} h-2.5 w-16 mt-1.5`} />
+              <span className="flex gap-1 mt-2">
+                <span className={`${bar} h-4 w-12`} />
+                <span className={`${bar} h-4 w-12`} />
+              </span>
+            </div>
+            <div onClick={handleMenuClick}>
+              <DropdownMenu
+                trigger={
+                  <IconButton size="sm" data-testid="card-menu" aria-label={t('home.cardActions')}>
+                    <MoreHorizontal size={14} />
+                  </IconButton>
+                }
+              >
+                {hideItem}
+                {archiveItem}
+              </DropdownMenu>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       onClick={handleOpen}
@@ -117,6 +184,11 @@ export function DossierCard({
               {dossier.closedAt && (
                 <span className="shrink-0 px-1 py-0.5 text-[10px] text-text-tertiary bg-bg-tertiary rounded border border-border-default">
                   {t('home.card.closed')}
+                </span>
+              )}
+              {dossier.hiddenInDiscreet && (
+                <span className="shrink-0 text-text-tertiary" title={t('home.card.hiddenInDiscreet')} data-testid="card-hidden-discreet">
+                  <EyeOff size={11} aria-label={t('home.card.hiddenInDiscreet')} />
                 </span>
               )}
               {dossier.isArchived && (
@@ -186,12 +258,8 @@ export function DossierCard({
                   </span>
                 </DropdownItem>
               )}
-              <DropdownItem onClick={() => onToggleArchive(dossier.id)} data-testid="archive-action">
-                <span className="flex items-center gap-2">
-                  <Archive size={14} />
-                  {dossier.isArchived ? t('home.card.unarchive') : t('home.card.archive')}
-                </span>
-              </DropdownItem>
+              {hideItem}
+              {archiveItem}
               <DropdownItem destructive onClick={() => onDelete(dossier.id)} data-testid="delete-action">
                 <span className="flex items-center gap-2">
                   <Trash2 size={14} />

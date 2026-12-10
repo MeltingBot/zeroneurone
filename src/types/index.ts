@@ -290,6 +290,8 @@ export interface Dossier {
   isFavorite?: boolean;
   /** Whether this dossier is archived (hidden from main list) */
   isArchived?: boolean;
+  /** Local display preference: masked on the home page while the discreet mode is on. Never exported nor shared. */
+  hiddenInDiscreet?: boolean;
   /** Data retention duration in days (null = unlimited) */
   retentionDays?: number | null;
   /** Behavior when retention expires */

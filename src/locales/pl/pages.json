@@ -49,7 +49,10 @@
       "archived": "Zarchiwizowane",
       "closed": "Zamknięta",
       "oldStorage": "Poprzedni magazyn, bez DataLake",
-      "moveStorage": "Migruj do NeuroneDB"
+      "moveStorage": "Migruj do NeuroneDB",
+      "hideInDiscreet": "Ukryj w trybie dyskretnym",
+      "showInDiscreet": "Pokaż w trybie dyskretnym",
+      "hiddenInDiscreet": "Ukryty w trybie dyskretnym"
     },
     "landing": {
       "subtitle": "Tablica dla analityków i śledczych",
@@ -115,7 +118,11 @@
         "signed": "podpisał"
       }
     },
-    "cardActions": "Akcje sprawy"
+    "cardActions": "Akcje sprawy",
+    "discreet": {
+      "mode": "Tryb dyskretny",
+      "hiddenDossier": "Ukryta teczka"
+    }
   },
   "dossier": {
     "loading": {

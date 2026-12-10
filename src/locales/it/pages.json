@@ -49,7 +49,10 @@
       "archived": "Archiviato",
       "closed": "Chiuso",
       "oldStorage": "Archiviazione precedente, senza DataLake",
-      "moveStorage": "Migra a NeuroneDB"
+      "moveStorage": "Migra a NeuroneDB",
+      "hideInDiscreet": "Nascondi in modalità discreta",
+      "showInDiscreet": "Mostra in modalità discreta",
+      "hiddenInDiscreet": "Nascosto in modalità discreta"
     },
     "landing": {
       "subtitle": "Lavagna per analisti e investigatori",
@@ -115,7 +118,11 @@
         "signed": "ha firmato"
       }
     },
-    "cardActions": "Azioni del fascicolo"
+    "cardActions": "Azioni del fascicolo",
+    "discreet": {
+      "mode": "Modalità discreta",
+      "hiddenDossier": "Fascicolo nascosto"
+    }
   },
   "dossier": {
     "loading": {

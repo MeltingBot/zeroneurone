@@ -49,7 +49,10 @@
       "archived": "Artxibatuta",
       "closed": "Itxita",
       "oldStorage": "Biltegiratze zaharra, DataLakerik gabe",
-      "moveStorage": "Migratu NeuroneDB-ra"
+      "moveStorage": "Migratu NeuroneDB-ra",
+      "hideInDiscreet": "Ezkutatu modu diskretuan",
+      "showInDiscreet": "Erakutsi modu diskretuan",
+      "hiddenInDiscreet": "Ezkutuan modu diskretuan"
     },
     "landing": {
       "subtitle": "Arbela analista eta ikertzaileentzat",
@@ -115,7 +118,11 @@
         "signed": "sinatu du"
       }
     },
-    "cardActions": "Espedientearen ekintzak"
+    "cardActions": "Espedientearen ekintzak",
+    "discreet": {
+      "mode": "Modu diskretua",
+      "hiddenDossier": "Espediente ezkutua"
+    }
   },
   "dossier": {
     "loading": {

@@ -64,6 +64,14 @@ Pour afficher les dossiers archivés, cliquez sur le bouton **Archivés (N)** da
 
 Pour désarchiver un dossier, ouvrez le menu **⋯** et sélectionnez **Désarchiver**.
 
+### Mode discret
+
+Pour montrer ZeroNeurone (démonstration, écran partagé) sans montrer certains dossiers : menu **⋯** d'une carte, **Cacher en mode discret** (un petit œil barré marque la carte). Le bouton **Mode discret** de l'en-tête (œil) active le masquage : les dossiers cachés restent à leur place, leur nom, tags, compteurs et dates remplacés par des barres grises ; cliquer la carte ouvre toujours le dossier.
+
+En mode discret, la recherche et le filtre par tag ne trouvent pas les dossiers cachés, le filtre ne propose pas leurs tags, et la liste des dossiers d'un DataLake les masque aussi. Un dossier caché, trié par nom passe après les autres. Le menu **⋯** d'une carte masquée ne propose que **Montrer en mode discret** et l'archivage. Dans un dossier ouvert, rien ne change.
+
+Le repère et le mode sont des préférences de cet appareil : ils ne figurent ni dans un export, ni dans une sauvegarde, ni dans une session partagée.
+
 
 ## Actions sur un dossier
 

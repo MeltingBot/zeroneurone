@@ -49,7 +49,10 @@
       "archived": "Archived",
       "closed": "Closed",
       "oldStorage": "Former storage, no DataLake",
-      "moveStorage": "Migrate to NeuroneDB"
+      "moveStorage": "Migrate to NeuroneDB",
+      "hideInDiscreet": "Hide in discreet mode",
+      "showInDiscreet": "Show in discreet mode",
+      "hiddenInDiscreet": "Hidden in discreet mode"
     },
     "landing": {
       "subtitle": "Whiteboard for analysts and investigators",
@@ -115,7 +118,11 @@
         "signed": "signed"
       }
     },
-    "cardActions": "Dossier actions"
+    "cardActions": "Dossier actions",
+    "discreet": {
+      "mode": "Discreet mode",
+      "hiddenDossier": "Hidden dossier"
+    }
   },
   "dossier": {
     "loading": {

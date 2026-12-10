@@ -49,7 +49,10 @@
       "archived": "Gearchiveerd",
       "closed": "Afgesloten",
       "oldStorage": "Vorige opslag, zonder DataLake",
-      "moveStorage": "Naar NeuroneDB migreren"
+      "moveStorage": "Naar NeuroneDB migreren",
+      "hideInDiscreet": "Verberg in discrete modus",
+      "showInDiscreet": "Toon in discrete modus",
+      "hiddenInDiscreet": "Verborgen in discrete modus"
     },
     "landing": {
       "subtitle": "Whiteboard voor analisten en dossierers",
@@ -115,7 +118,11 @@
         "signed": "ondertekende"
       }
     },
-    "cardActions": "Dossieracties"
+    "cardActions": "Dossieracties",
+    "discreet": {
+      "mode": "Discrete modus",
+      "hiddenDossier": "Verborgen dossier"
+    }
   },
   "dossier": {
     "loading": {

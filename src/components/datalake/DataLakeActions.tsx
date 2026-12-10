@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDiscreetMode } from '../../hooks/useDiscreetMode';
 import { Modal, Button, Input } from '../common';
 import { JsonMappingImportModal } from '../modals/JsonMappingImportModal';
 import { ConfirmDeleteModal } from '../modals/ConfirmDeleteModal';
@@ -23,6 +24,10 @@ function keyOfValue(value: string): MergeKey {
 /** The windows and file inputs of the flows of `useDataLakeActions` (create, export, merge, delete, archive import). */
 export function DataLakeActions({ actions: a }: { actions: DataLakeActionsApi }) {
   const { t } = useTranslation('modals');
+  const { t: tp } = useTranslation('pages');
+  const [discreet] = useDiscreetMode();
+  // A dossier hidden in discreet mode is named by a neutral label
+  const dossierLabel = (u: { name: string; hidden: boolean }) => (discreet && u.hidden ? tp('home.discreet.hiddenDossier') : u.name);
   const { num, busy, merging, setMerging, fileInput, archiveInput } = a;
 
   // Rows of the merged one whose id the target holds (null: still counted)
@@ -146,7 +151,7 @@ export function DataLakeActions({ actions: a }: { actions: DataLakeActionsApi })
                 <p>{t('referentialMerge.kept', { count: merging.uses.length, name: merging.ref.name })}</p>
                 <ul className="mt-1 text-xs text-text-secondary" data-testid="referential-merge-uses">
                   {merging.uses.map((u) => (
-                    <li key={u.dossierId}>{t('referentialArchive.deleteUse', { name: u.name, count: u.copies })}</li>
+                    <li key={u.dossierId}>{t('referentialArchive.deleteUse', { name: dossierLabel(u), count: u.copies })}</li>
                   ))}
                 </ul>
               </div>
@@ -168,7 +173,7 @@ export function DataLakeActions({ actions: a }: { actions: DataLakeActionsApi })
                 <p>{t('referentialArchive.deleteUses', { count: deleting.uses.length })}</p>
                 <ul className="mt-1 text-xs text-text-secondary" data-testid="referential-delete-uses">
                   {deleting.uses.map((u) => (
-                    <li key={u.dossierId}>{t('referentialArchive.deleteUse', { name: u.name, count: u.copies })}</li>
+                    <li key={u.dossierId}>{t('referentialArchive.deleteUse', { name: dossierLabel(u), count: u.copies })}</li>
                   ))}
                 </ul>
                 <p className="mt-1 text-xs text-text-secondary">{t('referentialArchive.deleteCopiesStay')}</p>

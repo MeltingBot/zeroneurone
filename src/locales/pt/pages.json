@@ -49,7 +49,10 @@
       "archived": "Arquivado",
       "closed": "Encerrado",
       "oldStorage": "Armazenamento anterior, sem DataLake",
-      "moveStorage": "Migrar para o NeuroneDB"
+      "moveStorage": "Migrar para o NeuroneDB",
+      "hideInDiscreet": "Ocultar no modo discreto",
+      "showInDiscreet": "Mostrar no modo discreto",
+      "hiddenInDiscreet": "Oculto no modo discreto"
     },
     "landing": {
       "subtitle": "Quadro branco para analistas e investigadores",
@@ -115,7 +118,11 @@
         "signed": "assinou"
       }
     },
-    "cardActions": "Ações do processo"
+    "cardActions": "Ações do processo",
+    "discreet": {
+      "mode": "Modo discreto",
+      "hiddenDossier": "Dossiê oculto"
+    }
   },
   "dossier": {
     "loading": {

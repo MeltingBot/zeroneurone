@@ -49,7 +49,10 @@
       "archived": "Archiviert",
       "closed": "Abgeschlossen",
       "oldStorage": "Bisheriger Speicher, ohne DataLake",
-      "moveStorage": "Zu NeuroneDB migrieren"
+      "moveStorage": "Zu NeuroneDB migrieren",
+      "hideInDiscreet": "Im diskreten Modus ausblenden",
+      "showInDiscreet": "Im diskreten Modus anzeigen",
+      "hiddenInDiscreet": "Im diskreten Modus ausgeblendet"
     },
     "landing": {
       "subtitle": "Whiteboard für Analysten und Ermittler",
@@ -115,7 +118,11 @@
         "signed": "hat unterzeichnet"
       }
     },
-    "cardActions": "Fallaktionen"
+    "cardActions": "Fallaktionen",
+    "discreet": {
+      "mode": "Diskreter Modus",
+      "hiddenDossier": "Verborgene Akte"
+    }
   },
   "dossier": {
     "loading": {
