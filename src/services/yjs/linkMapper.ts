@@ -91,10 +91,10 @@ export function linkToYMap(link: Link): Y.Map<unknown> {
   // Attached files as plain array
   map.set('assetIds', plainAssetIds(link.assetIds));
 
-  // Metadata
+  // Metadata: the link's own dates, as for elements
   map.set('_meta', {
     createdAt: dateToYjs(link.createdAt) || new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    updatedAt: dateToYjs(link.updatedAt) || new Date().toISOString(),
   });
 
   return map;

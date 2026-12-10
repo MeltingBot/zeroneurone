@@ -247,3 +247,19 @@ describe('elementMapper — icon colour across peers', () => {
     expect(yMapToElement(ymap).visual).toMatchObject({ icon: 'User', iconColor: '#2563eb' });
   });
 });
+
+describe('elementMapper — creation and modification dates', () => {
+  it('keeps the element dates when written to the Y.Doc, and an edit dates it now', () => {
+    const doc = new Y.Doc();
+    const ymap = elementToYMap(makeElement({ createdAt: new Date('2024-03-01T08:00:00Z'), updatedAt: new Date('2024-05-02T09:30:00Z') }));
+    doc.getMap('elements').set('el-1', ymap);
+    const loaded = yMapToElement(ymap);
+    expect(loaded.createdAt.toISOString()).toBe('2024-03-01T08:00:00.000Z');
+    expect(loaded.updatedAt.toISOString()).toBe('2024-05-02T09:30:00.000Z');
+
+    const before = Date.now();
+    updateElementYMap(ymap, { label: 'Edited' }, doc);
+    expect(yMapToElement(ymap).updatedAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect(yMapToElement(ymap).createdAt.toISOString()).toBe('2024-03-01T08:00:00.000Z');
+  });
+});
