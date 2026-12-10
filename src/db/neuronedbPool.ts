@@ -128,7 +128,15 @@ export interface PoolOptions {
   exists?: (dossierId: DossierId) => Promise<boolean>;
   /** The referentials' records: their bases are swept, cleared and re-encrypted with the dossiers'. */
   referentials?: ReferentialRegistry;
+  /**
+   * Milliseconds without a read after which a referential's base is closed in this tab (5 000 by
+   * default): another tab can then delete, replace or re-encrypt it. The next read opens it again.
+   */
+  referentialIdleMs?: number;
 }
+
+/** How long a referential's base stays open in a tab that no longer reads it. */
+export const REFERENTIAL_IDLE_MS = 5_000;
 
 /** The names a dossier's base takes, in turn: re-encrypting writes the other one. */
 export function baseNames(dossierId: DossierId): [string, string] {
@@ -202,10 +210,18 @@ export interface NeuroneDBPool extends StorageAdapter {
    */
   sweepOrphans(): Promise<string[]>;
   /**
-   * Runs `fn` with a referential's base, opened shared with the other tabs and kept open for the rest of
-   * the session (its id sets live on it). ReferentialAbsentError when it has no record.
+   * Runs `fn` with a referential's base, opened shared with the other tabs. The base stays open while a
+   * `fn` runs, then until `referentialIdleMs` without a read (or `closeIdleReferentials`); a read
+   * opens it again (its id sets are made again: they live on the open base). The handle is valid for
+   * the time of `fn` only. ReferentialAbsentError when it has no record.
    */
   withReferential<T>(id: string, fn: (base: BaseHandle) => Promise<T>): Promise<T>;
+  /**
+   * Closes now every referential's base that no read is using (the tab goes to the background): the
+   * other tabs can then delete, replace or re-encrypt it. A base in use closes after its read, with
+   * the idle delay.
+   */
+  closeIdleReferentials(): Promise<void>;
   /**
    * Makes a referential: its base first (opened, kept open), then its record through `record`. Failed,
    * neither is left.
@@ -343,13 +359,74 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
   /** Referential bases open in this tab, by id (kept for the session); and those being opened. */
   const refs = new Map<string, BaseHandle>();
   const refOpening = new Map<string, Promise<BaseHandle>>();
+  /** Referential bases being closed (idle): a new opening, or a forced close, waits for it (otherwise BUSY). */
+  const refClosing = new Map<string, Promise<void>>();
+  /** Reads running on each referential (counted from before their base is open), and its idle timer. */
+  const refUsers = new Map<string, number>();
+  const refTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const idleMs = opts.referentialIdleMs ?? REFERENTIAL_IDLE_MS;
   /** Settles when the re-encryption running ends: no referential base opens meanwhile. */
   let refPause: Promise<void> | null = null;
   const leaderListeners = new Set<(id: string) => void>();
   const corruptListeners = new Set<(dossierId: DossierId) => void>();
 
+  function clearIdle(id: string): void {
+    const timer = refTimers.get(id);
+    if (timer !== undefined) clearTimeout(timer);
+    refTimers.delete(id);
+  }
+
+  /** (Re)starts the delay after which an open, unused referential base closes (none when the tab is hidden). */
+  function armIdle(id: string): void {
+    clearIdle(id);
+    if (!refs.has(id) || (refUsers.get(id) ?? 0) > 0) return;
+    const timer = setTimeout(() => {
+      refTimers.delete(id);
+      void closeIfIdle(id);
+    }, typeof document !== 'undefined' && document.visibilityState === 'hidden' ? 0 : idleMs);
+    (timer as { unref?: () => void }).unref?.();
+    refTimers.set(id, timer);
+  }
+
+  /** Closes the base unless a read uses it, or it is being opened (its reads count before that). */
+  function closeIfIdle(id: string): Promise<void> {
+    const handle = refs.get(id);
+    if (!handle || (refUsers.get(id) ?? 0) > 0 || refOpening.has(id)) return refClosing.get(id) ?? Promise.resolve();
+    clearIdle(id);
+    return startClose(id, handle);
+  }
+
+  /** The base leaves `refs` at once, so that no read takes it; closed, it is no longer in `refClosing`. */
+  function startClose(id: string, handle: BaseHandle): Promise<void> {
+    refs.delete(id);
+    const closed: Promise<void> = Promise.resolve()
+      .then(() => handle.close())
+      .catch((err: unknown) => console.warn('[ZN] Referential base not closed', id, err))
+      .finally(() => {
+        if (refClosing.get(id) === closed) refClosing.delete(id);
+      });
+    refClosing.set(id, closed);
+    return closed;
+  }
+
+  async function lendReferential<T>(id: string, fn: (base: BaseHandle) => Promise<T>): Promise<T> {
+    refUsers.set(id, (refUsers.get(id) ?? 0) + 1);
+    clearIdle(id);
+    try {
+      return await fn(await openReferential(id));
+    } finally {
+      const left = (refUsers.get(id) ?? 1) - 1;
+      if (left > 0) refUsers.set(id, left);
+      else {
+        refUsers.delete(id);
+        armIdle(id);
+      }
+    }
+  }
+
   function keepReferential(id: string, handle: BaseHandle): void {
     refs.set(id, handle);
+    armIdle(id);
     const watch = (handle as { onLeaderChange?: (cb: () => void) => () => void }).onLeaderChange;
     watch?.call(handle, () => {
       for (const fn of leaderListeners) {
@@ -363,7 +440,11 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
   }
 
   async function openReferential(id: string): Promise<BaseHandle> {
-    while (refPause) await refPause;
+    for (;;) {
+      if (refPause) await refPause;
+      else if (refClosing.has(id)) await refClosing.get(id);
+      else break;
+    }
     const held = refs.get(id);
     if (held) return held;
     let pending = refOpening.get(id);
@@ -381,14 +462,16 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
   }
 
   async function closeReferential(id: string): Promise<void> {
+    clearIdle(id);
     await refOpening.get(id)?.catch(() => {});
+    await refClosing.get(id);
     const handle = refs.get(id);
-    refs.delete(id);
-    await handle?.close();
+    if (handle) await startClose(id, handle);
   }
 
+  /** Closes this tab's referential bases whoever reads them (a re-encryption, a deletion): no timer is left. */
   async function closeReferentials(): Promise<void> {
-    for (const id of new Set([...refs.keys(), ...refOpening.keys()])) {
+    for (const id of new Set([...refs.keys(), ...refOpening.keys(), ...refClosing.keys()])) {
       await closeReferential(id).catch((err) => console.warn('[ZN] Referential base not closed', id, err));
     }
   }
@@ -868,7 +951,10 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
       await checkDossiersFree(encrypt, keyOf);
     },
     async withReferential(id, fn) {
-      return fn(await openReferential(id));
+      return lendReferential(id, fn);
+    },
+    async closeIdleReferentials() {
+      await Promise.all([...new Set([...refs.keys(), ...refClosing.keys()])].map((id) => closeIfIdle(id)));
     },
     async createReferential(id, record) {
       if (!opts.referentials) throw new Error('No referential registry');

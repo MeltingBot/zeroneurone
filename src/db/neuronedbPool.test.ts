@@ -5,12 +5,12 @@
 // (test only), imported by a computed path so that ZN's type check does not
 // take in NeuroneDB's sources.
 import { IMPORTED_ELEMENTS } from './importedData';
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { DossierId } from '../types';
 import { element, link, storageContract } from './storage.contract';
 import type { RecoveryReport } from 'neuronedb';
 import { BROKEN_COPY } from './brokenCopy';
-import { baseNames, CopyIncompleteError, createNeuroneDBPool, DossierAbsentError, DossierBusyError, ReferentialAbsentError, referentialBaseNames, ReferentialBusyError, StorageFullError, type BaseFactory, type BaseHandle, type Markers, type ReferentialRecord, type ReferentialRegistry } from './neuronedbPool';
+import { baseNames, CopyIncompleteError, createNeuroneDBPool, DossierAbsentError, DossierBusyError, ReferentialAbsentError, referentialBaseNames, ReferentialBusyError, StorageFullError, type BaseFactory, type BaseHandle, type Markers, type NeuroneDBPool, type ReferentialRecord, type ReferentialRegistry } from './neuronedbPool';
 
 const SOURCES = new URL('../../packages/neuronedb/src', import.meta.url).href;
 
@@ -1418,5 +1418,209 @@ describe('NeuroneDB pool', () => {
       expect([...dirs.keys()].sort()).toEqual([name, name + BROKEN_COPY].sort());
       await expect(pool.dossier(d('A')).elements.all()).rejects.toMatchObject({ code: 'CORRUPT' });
     });
+  });
+});
+
+describe('NeuroneDB pool: referential bases released when idle', () => {
+  const IDLE = 1000;
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function idlePool() {
+    const { factory, stats, dirs } = await memoryFactory();
+    const [first, second] = referentialBaseNames('r1');
+    const referentials = memoryReferentials([{ id: 'r1', base: first, encrypted: false }]);
+    const pool = createNeuroneDBPool({ factory, markers: memoryMarkers(), key: async () => null, referentials, referentialIdleMs: IDLE });
+    await makeReferentialBase(factory, first, null, ['x', 'y']);
+    vi.useFakeTimers();
+    return { pool, factory, stats, dirs, referentials, first, second };
+  }
+  /** Settles `p`, moving the fake clock on: the memory bases take a few ms to close. */
+  async function run<T>(p: Promise<T>): Promise<T> {
+    let done = false;
+    const watched = p.finally(() => void (done = true));
+    watched.catch(() => {});
+    while (!done) await vi.advanceTimersByTimeAsync(5);
+    return watched;
+  }
+  const read = (pool: NeuroneDBPool) => run(pool.withReferential('r1', async (base) => (await base.get('rows', 'x'))?.id));
+
+  it('closes the base after the idle delay without a read, and a read opens it again', async () => {
+    const { pool, stats } = await idlePool();
+    expect(await read(pool)).toBe('x');
+    expect(stats.open.size).toBe(1);
+    await vi.advanceTimersByTimeAsync(IDLE - 100);
+    expect(stats.open.size).toBe(1);
+    await read(pool); // the delay starts again after each read
+    await vi.advanceTimersByTimeAsync(IDLE - 100);
+    expect(stats.open.size).toBe(1);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(stats.open.size).toBe(0);
+    const opens = stats.opens;
+    expect(await read(pool)).toBe('x');
+    expect(stats.opens).toBe(opens + 1);
+    await run(pool.closeAll());
+  });
+
+  it('does not close a base under a read that runs past the delay, closes it after the read', async () => {
+    const { pool, stats } = await idlePool();
+    let end!: () => void;
+    const gate = new Promise<void>((r) => (end = r));
+    const running = pool.withReferential('r1', async (base) => {
+      await gate;
+      return (await base.get('rows', 'y'))?.id;
+    });
+    await vi.advanceTimersByTimeAsync(IDLE * 3);
+    expect(stats.open.size).toBe(1);
+    await run(pool.closeIdleReferentials()); // in use: left
+    expect(stats.open.size).toBe(1);
+    end();
+    expect(await running).toBe('y');
+    await vi.advanceTimersByTimeAsync(IDLE - 100);
+    expect(stats.open.size).toBe(1);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(stats.open.size).toBe(0);
+  });
+
+  it('counts overlapping reads: the base stays open until the last one ends', async () => {
+    const { pool, stats } = await idlePool();
+    let endA!: () => void;
+    const a = pool.withReferential('r1', () => new Promise<void>((r) => (endA = r)));
+    await read(pool);
+    await vi.advanceTimersByTimeAsync(IDLE * 2);
+    expect(stats.open.size).toBe(1);
+    endA();
+    await a;
+    await vi.advanceTimersByTimeAsync(IDLE + 10);
+    expect(stats.open.size).toBe(0);
+  });
+
+  it('a read arriving while the base is closing waits for the close and opens it again', async () => {
+    const { pool, stats } = await idlePool();
+    await read(pool);
+    const closing = pool.closeIdleReferentials();
+    const reading = read(pool); // the close takes a few ms: the base is still held
+    expect(stats.open.size).toBe(1);
+    await vi.advanceTimersByTimeAsync(50);
+    await closing;
+    expect(await reading).toBe('x');
+    expect(stats.open.size).toBe(1);
+    expect(stats.opens - stats.closes).toBe(1);
+    await run(pool.closeAll());
+    expect(stats.open.size).toBe(0);
+  });
+
+  it('closeIdleReferentials closes the unused bases only', async () => {
+    const { pool, factory, stats, referentials } = await idlePool();
+    const [first2] = referentialBaseNames('r2');
+    referentials.map.set('r2', { id: 'r2', base: first2, encrypted: false });
+    vi.useRealTimers();
+    await makeReferentialBase(factory, first2, null, ['a', 'b']);
+    vi.useFakeTimers();
+    await read(pool);
+    let end!: () => void;
+    const busy = pool.withReferential('r2', () => new Promise<void>((r) => (end = r)));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(stats.open.size).toBe(2);
+    const closing = pool.closeIdleReferentials();
+    await vi.advanceTimersByTimeAsync(50);
+    await closing;
+    expect([...stats.open]).toEqual([first2]);
+    end();
+    await busy;
+    await run(pool.closeAll());
+  });
+
+  it('closeIdleReferentials also waits for a close already running', async () => {
+    const { pool, stats } = await idlePool();
+    await read(pool);
+    await vi.advanceTimersByTimeAsync(IDLE); // the idle timer fires: the close starts
+    let settled = false;
+    const closing = pool.closeIdleReferentials().then(() => void (settled = true));
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(50);
+    await closing;
+    expect(stats.open.size).toBe(0);
+  });
+
+  it('a read ending in a hidden tab releases the base at once, not after the delay', async () => {
+    const { pool, stats } = await idlePool();
+    let end!: () => void;
+    const running = pool.withReferential('r1', () => new Promise<void>((r) => (end = r)));
+    for (let i = 0; i < 50 && !end; i++) await vi.advanceTimersByTimeAsync(5);
+    vi.stubGlobal('document', { visibilityState: 'hidden' });
+    try {
+      end();
+      await running;
+      await vi.advanceTimersByTimeAsync(50);
+      expect(stats.open.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('another tab can delete the referential once this one let it go; before, it is refused', async () => {
+    const { pool, factory, stats, dirs, first } = await idlePool();
+    await read(pool);
+    await expect(factory.delete(first)).rejects.toThrow('BUSY'); // this tab still holds it
+    await run(pool.closeIdleReferentials()); // the tab goes to the background
+    expect(stats.open.size).toBe(0);
+    await factory.delete(first);
+    expect(dirs.has(first)).toBe(false);
+  });
+
+  it('another tab can open and replace it alone after the idle delay', async () => {
+    const { pool, factory, stats, first } = await idlePool();
+    await read(pool);
+    await expect(factory.open(first, null)).rejects.toThrow('BUSY');
+    await vi.advanceTimersByTimeAsync(IDLE + 50);
+    expect(stats.open.size).toBe(0);
+    const other = await factory.open(first, null);
+    await run(Promise.resolve(other.close()));
+    expect(await read(pool)).toBe('x'); // opened again by the next read
+    await run(pool.closeAll());
+  });
+
+  it('drop and replace work with timers pending, and no timer is left', async () => {
+    const { pool, dirs, referentials, first } = await idlePool();
+    await read(pool);
+    expect(vi.getTimerCount()).toBe(1);
+    await run(pool.replaceReferential('r1', async (base) => {
+      await base.ensureCollection('rows');
+      await base.putMany('rows', [{ id: 'z' }]);
+    }));
+    expect(vi.getTimerCount()).toBe(0);
+    expect(referentials.map.get('r1')?.base).not.toBe(first);
+    await read(pool);
+    expect(vi.getTimerCount()).toBe(1);
+    await run(pool.dropReferential('r1'));
+    expect(vi.getTimerCount()).toBe(0);
+    expect(dirs.size).toBe(0);
+    await read(pool).catch(() => {}); // absent: counted reads leave no timer either
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('rekey with a base open and a timer pending copies it, no timer left after closeAll', async () => {
+    const key = Uint8Array.from({ length: 32 }, (_, i) => i + 3);
+    const { pool, referentials } = await idlePool();
+    await read(pool);
+    await run(pool.rekey(null, key));
+    expect(referentials.map.get('r1')?.encrypted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+    await run(pool.closeAll());
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('leaves the dossiers\' bases alone', async () => {
+    const { pool, stats } = await idlePool();
+    await run(pool.insertByDossier({ elements: [element('a', 'A')] }));
+    const before = stats.open.size;
+    await read(pool);
+    await run(pool.closeIdleReferentials());
+    await vi.advanceTimersByTimeAsync(IDLE * 2);
+    expect(stats.open.size).toBe(before);
+    await run(pool.closeAll());
   });
 });

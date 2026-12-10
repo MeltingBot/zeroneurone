@@ -497,6 +497,14 @@ async function startNeuroneDB(): Promise<StorageAdapter> {
   pool.onCorrupt((id) => {
     for (const fn of corruptListeners) fn(id);
   });
+  // A tab in the background lets go of the DataLakes it is not reading: another tab can delete, replace or
+  // re-encrypt them (the pool closes the others 5 s after their last read)
+  if (typeof document !== 'undefined') {
+    const started = pool;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') void started.closeIdleReferentials().catch((err) => console.warn('[ZN] Referential bases not released', err));
+    });
+  }
   // Bases of dossiers deleted meanwhile go (in the background: nothing waits on them)
   void pool.sweepOrphans().catch((err) => console.warn('[ZN] Orphan bases not swept', err));
   return routed(pool, createDexieStorage());
@@ -707,7 +715,10 @@ export async function renameReferential(id: string, name: string): Promise<void>
   await storageDb.referentials.update(id, { name: next });
 }
 
-/** Runs `fn` with a referential's base (opened shared, kept open for the session). */
+/**
+ * Runs `fn` with a referential's base (opened shared). The base stays open while `fn` runs, then 5 s after the
+ * last read or until the tab goes to the background; a later read opens it again. Do not keep `base` past `fn`.
+ */
 export async function withReferentialBase<T>(id: string, fn: (base: BaseHandle) => Promise<T>): Promise<T> {
   return (await startedPool()).withReferential(id, fn);
 }
