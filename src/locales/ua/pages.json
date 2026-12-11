@@ -142,8 +142,7 @@
     "viewGrid": "Сітка",
     "viewList": "Список",
     "encryptionOn": "Сховище зашифровано (AES-256)",
-    "encryptionOff": "Сховище стиснуто, без шифрування",
-    "encryptionHint": "Шифрування вмикається в налаштуваннях ZN"
+    "encryptionOff": "Сховище стиснуто, без шифрування"
   },
   "dossier": {
     "loading": {

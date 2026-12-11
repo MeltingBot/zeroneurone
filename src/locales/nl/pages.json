@@ -142,8 +142,7 @@
     "viewGrid": "Raster",
     "viewList": "Lijst",
     "encryptionOn": "Opslag versleuteld (AES-256)",
-    "encryptionOff": "Opslag gecomprimeerd, niet versleuteld",
-    "encryptionHint": "Versleuteling wordt ingeschakeld in de ZN-instellingen"
+    "encryptionOff": "Opslag gecomprimeerd, niet versleuteld"
   },
   "dossier": {
     "loading": {

@@ -142,8 +142,7 @@
     "viewGrid": "Sareta",
     "viewList": "Zerrenda",
     "encryptionOn": "Biltegiratze zifratua (AES-256)",
-    "encryptionOff": "Biltegiratze konprimatua, zifratu gabe",
-    "encryptionHint": "Zifratzea ZNren ezarpenetan aktibatzen da"
+    "encryptionOff": "Biltegiratze konprimatua, zifratu gabe"
   },
   "dossier": {
     "loading": {

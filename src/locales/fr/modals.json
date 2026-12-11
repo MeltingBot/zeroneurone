@@ -1193,7 +1193,6 @@
     "size": "Taille sur disque",
     "encrypted": "Chiffrée (AES-256)",
     "notEncrypted": "Compressée, sans chiffrement",
-    "encryptionHint": "Le chiffrement s'active dans les réglages de ZN",
     "moreTags_one": "{{count}} autre tag, {{elements}} éléments",
     "moreTags_other": "{{count}} autres tags, {{elements}} éléments",
     "distinct": "Valeurs distinctes",

@@ -1193,7 +1193,6 @@
     "size": "Grootte op schijf",
     "encrypted": "Versleuteld (AES-256)",
     "notEncrypted": "Gecomprimeerd, niet versleuteld",
-    "encryptionHint": "Versleuteling wordt ingeschakeld in de ZN-instellingen",
     "moreTags_one": "{{count}} andere tag, {{elements}} elementen",
     "moreTags_other": "{{count}} andere tags, {{elements}} elementen",
     "distinct": "Unieke waarden",

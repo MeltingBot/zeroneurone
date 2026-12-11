@@ -142,8 +142,7 @@
     "viewGrid": "Raster",
     "viewList": "Liste",
     "encryptionOn": "Speicher verschlüsselt (AES-256)",
-    "encryptionOff": "Speicher komprimiert, unverschlüsselt",
-    "encryptionHint": "Die Verschlüsselung wird in den ZN-Einstellungen aktiviert"
+    "encryptionOff": "Speicher komprimiert, unverschlüsselt"
   },
   "dossier": {
     "loading": {

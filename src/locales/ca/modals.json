@@ -1193,7 +1193,6 @@
     "size": "Mida al disc",
     "encrypted": "Xifrada (AES-256)",
     "notEncrypted": "Comprimida, sense xifratge",
-    "encryptionHint": "El xifratge s'activa a la configuració de ZN",
     "moreTags_one": "{{count}} tag més, {{elements}} elements",
     "moreTags_other": "{{count}} tags més, {{elements}} elements",
     "distinct": "Valors diferents",

@@ -1193,7 +1193,6 @@
     "size": "Größe auf dem Datenträger",
     "encrypted": "Verschlüsselt (AES-256)",
     "notEncrypted": "Komprimiert, unverschlüsselt",
-    "encryptionHint": "Die Verschlüsselung wird in den ZN-Einstellungen aktiviert",
     "moreTags_one": "{{count}} weiterer Tag, {{elements}} Elemente",
     "moreTags_other": "{{count}} weitere Tags, {{elements}} Elemente",
     "distinct": "Eindeutige Werte",

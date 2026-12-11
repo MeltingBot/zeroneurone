@@ -142,8 +142,7 @@
     "viewGrid": "Grille",
     "viewList": "Liste",
     "encryptionOn": "Stockage chiffré (AES-256)",
-    "encryptionOff": "Stockage compressé, sans chiffrement",
-    "encryptionHint": "Le chiffrement s'active dans les réglages de ZN"
+    "encryptionOff": "Stockage compressé, sans chiffrement"
   },
   "dossier": {
     "loading": {

@@ -10,7 +10,7 @@ import { formatSize } from './formatSize';
 
 function Line({ icon: Icon, label, value, testId }: { icon: LucideIcon; label: string; value: string; testId: string }) {
   return (
-    <li className="flex items-center gap-1.5 text-xs" title={label}>
+    <li className="flex items-center gap-1.5 text-xs" title={label !== value ? label : undefined}>
       <Icon size={14} aria-hidden="true" className="shrink-0 text-text-secondary" />
       {label !== value ? <span className="sr-only">{label}</span> : null}
       <span className="text-text-primary tabular-nums truncate" data-testid={testId}>{value}</span>
@@ -73,7 +73,7 @@ export function DataLakeInfo({ id, version, statistics }: { id: string; version:
       </li>
       <Line
         icon={info.encrypted ? Lock : LockOpen}
-        label={info.encrypted ? t('dataLakePage.encrypted') : `${t('dataLakePage.notEncrypted')} · ${t('dataLakePage.encryptionHint')}`}
+        label={info.encrypted ? t('dataLakePage.encrypted') : t('dataLakePage.notEncrypted')}
         value={info.encrypted ? t('dataLakePage.encrypted') : t('dataLakePage.notEncrypted')}
         testId="datalake-info-encrypted"
       />

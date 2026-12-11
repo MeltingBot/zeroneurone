@@ -142,8 +142,7 @@
     "viewGrid": "Quadrícula",
     "viewList": "Llista",
     "encryptionOn": "Emmagatzematge xifrat (AES-256)",
-    "encryptionOff": "Emmagatzematge comprimit, sense xifratge",
-    "encryptionHint": "El xifratge s'activa a la configuració de ZN"
+    "encryptionOff": "Emmagatzematge comprimit, sense xifratge"
   },
   "dossier": {
     "loading": {

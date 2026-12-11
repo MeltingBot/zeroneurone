@@ -1229,7 +1229,6 @@
     "size": "Rozmiar na dysku",
     "encrypted": "Zaszyfrowana (AES-256)",
     "notEncrypted": "Skompresowana, bez szyfrowania",
-    "encryptionHint": "Szyfrowanie włącza się w ustawieniach ZN",
     "moreTags_one": "{{count}} inny tag, {{elements}} elementów",
     "moreTags_few": "{{count}} inne tagi, {{elements}} elementów",
     "moreTags_many": "{{count}} innych tagów, {{elements}} elementów",

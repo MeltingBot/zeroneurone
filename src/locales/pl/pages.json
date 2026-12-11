@@ -142,8 +142,7 @@
     "viewGrid": "Siatka",
     "viewList": "Lista",
     "encryptionOn": "Magazyn zaszyfrowany (AES-256)",
-    "encryptionOff": "Magazyn skompresowany, bez szyfrowania",
-    "encryptionHint": "Szyfrowanie włącza się w ustawieniach ZN"
+    "encryptionOff": "Magazyn skompresowany, bez szyfrowania"
   },
   "dossier": {
     "loading": {

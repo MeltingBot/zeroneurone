@@ -1193,7 +1193,6 @@
     "size": "Tamanho em disco",
     "encrypted": "Cifrada (AES-256)",
     "notEncrypted": "Comprimida, sem cifragem",
-    "encryptionHint": "A cifragem ativa-se nas definições do ZN",
     "moreTags_one": "mais {{count}} tag, {{elements}} elementos",
     "moreTags_other": "mais {{count}} tags, {{elements}} elementos",
     "distinct": "Valores distintos",

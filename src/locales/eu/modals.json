@@ -1193,7 +1193,6 @@
     "size": "Diskoko tamaina",
     "encrypted": "Zifratua (AES-256)",
     "notEncrypted": "Konprimatua, zifratu gabe",
-    "encryptionHint": "Zifratzea ZNren ezarpenetan aktibatzen da",
     "moreTags_one": "beste tag {{count}}, {{elements}} elementu",
     "moreTags_other": "beste {{count}} tag, {{elements}} elementu",
     "distinct": "Balio bereiziak",

@@ -309,7 +309,6 @@ export function LandingSection({
           <button
             onClick={onEncryption}
             data-testid="encryption-settings-button"
-            title={isEncryptionEnabled ? undefined : t('home.encryptionHint')}
             className="inline-flex items-center gap-1.5 text-xs text-text-tertiary hover:text-text-secondary transition-colors"
           >
             <Lock size={14} className={isEncryptionEnabled ? 'text-success' : undefined} />
