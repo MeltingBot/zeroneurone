@@ -154,9 +154,11 @@ interface MassLayerProps {
   themeMode: string;
   /** Where its settings go (layout, tag, the layout's progress): the canvas toolbar, as the other views' */
   toolbarSlot: HTMLElement | null;
+  /** Drawn outside a dossier (a shared DataLake's page): no working graph to carry to, no points picked, a rectangle always listed */
+  standalone?: boolean;
 }
 
-function MassLayerComponent({ dossierId, themeMode, toolbarSlot }: MassLayerProps) {
+function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = false }: MassLayerProps) {
   const { t } = useTranslation('pages');
   const store = useStoreApi();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -181,6 +183,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot }: MassLayerProp
   const elements = useDossierStore((s) => s.elements);
   const carriedKey = useMemo(() => {
     const ids: string[] = [];
+    if (standalone) return '';
     // The copies of this DataLake only: a referential's rows and the dossier's may share ids
     const from = targetOfLake(dossierId ?? '');
     for (const el of elements) {
@@ -188,7 +191,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot }: MassLayerProp
       if (id !== null) ids.push(id);
     }
     return ids.sort().join('\u0000');
-  }, [elements, dossierId]);
+  }, [elements, dossierId, standalone]);
   /** Redraw of the running layer, for the theme effect. */
   const redrawRef = useRef<() => void>(() => {});
 
@@ -833,13 +836,13 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot }: MassLayerProp
       })
         .then((read) => {
           if (!read) return;
-          if (read.more) useImportedZone.getState().open(dossierId, ring, { kind: 'box', space });
+          if (read.more || standalone) useImportedZone.getState().open(dossierId, ring, { kind: 'box', space });
           else useDataLakePick.getState().addMany(dossierId, read.found.map((d) => ({ id: d.id, label: typeof d.label === 'string' ? d.label : d.id })));
-          useUIStore.getState().setSidePanelTab('imported');
+          if (!standalone) useUIStore.getState().setSidePanelTab('imported');
         })
         .catch((err) => console.warn('[ZN] Rectangle of the DataLake not read', err));
     });
-  }, [store, size, dossierId, layout]);
+  }, [store, size, dossierId, layout, standalone]);
 
   // Positions in the mass of the elements carried to the working graph
   useEffect(() => {
@@ -905,7 +908,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot }: MassLayerProp
   }, [currentLink, dossierId, size, layout, laidOut, store]);
 
   // Positions of the points picked by Ctrl + click: drawn whatever the scale, as the carried ones
-  const pickedPoints = useDataLakePick((st) => (st.dossierId === dossierId ? st.points : null));
+  const pickedPoints = useDataLakePick((st) => (!standalone && st.dossierId === dossierId ? st.points : null));
   const pickedKey = pickedPoints?.map((pt) => pt.id).join('\u0000') ?? '';
   useEffect(() => {
     if (!size || !dossierId) return;

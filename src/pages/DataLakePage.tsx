@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Code2, Download, Folder, Info, Map as MapIcon, Merge, Shapes, Link2, Table2, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, Code2, Download, Folder, Info, Map as MapIcon, Merge, Network, Shapes, Link2, Table2, Trash2, Upload } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { AccordionMemory, IconButton } from '../components/common';
 import { HeaderUtilities } from '../components/common/HeaderUtilities';
@@ -12,6 +12,7 @@ import { DataLakeInfo } from '../components/datalake/DataLakeInfo';
 import { LakeQueryPanel } from '../components/datalake/LakeQueryPanel';
 import { DataLakeSidePanel } from '../components/datalake/DataLakeSidePanel';
 import { DataLakeMap } from '../components/datalake/DataLakeMap';
+import { DataLakeGraph } from '../components/datalake/DataLakeGraph';
 import { DataLakeSelection } from '../components/datalake/DataLakeSelection';
 import { useLakeView } from '../components/datalake/useLakeView';
 import { useImportedFocus } from '../services/importedFocus';
@@ -92,21 +93,24 @@ export function DataLakePage() {
       }
     : null;
   const leaveQuery = useCallback(() => useQueryStore.getState().clear(), []);
-  // Table or map in place of the table; the map only when rows are placed on it (kept on this device)
-  const placed = useDossierMass(lakeId)?.geo ?? 0;
+  // Table, map or graph in place of the table; the map only when rows are placed on it, the graph when there are rows (kept on this device)
+  const massSize = useDossierMass(lakeId);
+  const placed = massSize?.geo ?? 0;
+  const rowCount = massSize?.elements ?? 0;
   const [chosenView, setView] = useLakeView();
-  const view = chosenView === 'map' && placed > 0 ? 'map' : 'table';
+  const view = chosenView === 'map' && placed > 0 ? 'map' : chosenView === 'graph' && rowCount > 0 ? 'graph' : 'table';
   // A row of the map opened in the Detail tab (a point clicked): its card above the DataLake's figures
   const [cardState, setCardState] = useState<{ id: string; hit: ImportedHit } | null>(null);
-  const card = cardState?.id === id && view === 'map' ? cardState.hit : null;
-  const place = useImportedZone((s) => (view === 'map' && s.zone?.dossierId === lakeId && s.zone.kind === 'place' ? s.zone : null));
+  const card = cardState?.id === id && view !== 'table' ? cardState.hit : null;
+  // A place clicked, or on the graph a rectangle drawn (Shift + drag): the rows listed
+  const place = useImportedZone((s) => (view !== 'table' && s.zone?.dossierId === lakeId && (s.zone.kind === 'place' || s.zone.kind === 'box') ? s.zone : null));
   const showCard = useCallback((hit: ImportedHit | null) => {
     setCardState(hit ? { id, hit } : null);
     useImportedFocus.getState().setCurrent(hit?.id ?? null);
   }, [id]);
   // A point clicked on the map asks for its row (importedFocus.ts); rows drawn on top of each other open their list
   useEffect(() => {
-    if (view !== 'map') return;
+    if (view === 'table') return;
     const take = (hit: ImportedHit | null) => {
       if (!hit) return;
       const focus = useImportedFocus.getState();
@@ -114,7 +118,7 @@ export function DataLakePage() {
       focus.flown();
       // A single point clicked: its card alone, the place listed before gone
       const zone = useImportedZone.getState();
-      if (zone.zone?.kind === 'place') zone.close();
+      if (zone.zone?.kind === 'place' || zone.zone?.kind === 'box') zone.close();
       showCard(hit);
       setSideTab('detail');
     };
@@ -124,7 +128,7 @@ export function DataLakePage() {
     });
     const stopZone = useImportedZone.subscribe((st, prev) => {
       // Another place clicked: its list, in place of the card opened from the one before
-      if (st.zone !== prev.zone && st.zone?.kind === 'place') {
+      if (st.zone !== prev.zone && (st.zone?.kind === 'place' || st.zone?.kind === 'box')) {
         showCard(null);
         setSideTab('detail');
       }
@@ -134,9 +138,9 @@ export function DataLakePage() {
       stopZone();
     };
   }, [view, showCard]);
-  // The map left (or another DataLake): the card, the place and the ring gone with it
+  // The map or graph left (or another DataLake): the card, the place and the ring gone with it
   useEffect(() => {
-    if (view !== 'map') return;
+    if (view === 'table') return;
     return () => {
       useImportedFocus.setState({ hit: null, current: null, flyTo: null });
       useImportedZone.getState().close();
@@ -227,8 +231,9 @@ export function DataLakePage() {
         {/* View switcher, as a dossier's */}
         <div className="flex items-center gap-0.5 px-1 py-0.5 bg-bg-secondary rounded shrink-0" role="group">
           {([
-            { mode: 'table' as const, icon: Table2, label: t('modals:referentials.viewTable'), disabled: false },
+            { mode: 'graph' as const, icon: Network, label: t('modals:referentials.viewGraph'), disabled: rowCount === 0 },
             { mode: 'map' as const, icon: MapIcon, label: t('modals:referentials.viewMap'), disabled: placed === 0 },
+            { mode: 'table' as const, icon: Table2, label: t('modals:referentials.viewTable'), disabled: false },
           ]).map((option) => {
             const Icon = option.icon;
             const isActive = view === option.mode;
@@ -243,7 +248,7 @@ export function DataLakePage() {
                 className={`flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
                   isActive ? 'bg-bg-primary text-text-primary shadow-sm font-medium' : 'text-text-secondary hover:text-text-primary'
                 }`}
-                title={option.disabled ? t('modals:referentials.viewMapNone') : option.label}
+                title={option.disabled && option.mode === 'map' ? t('modals:referentials.viewMapNone') : option.label}
               >
                 <Icon size={14} />
                 <span>{option.label}</span>
@@ -286,6 +291,8 @@ export function DataLakePage() {
           ) : view === 'map' ? (
             // A query replaces the tag, as in the table
             <DataLakeMap key={id} lake={lakeId} geoCount={placed} tag={asked ? null : tag} />
+          ) : view === 'graph' ? (
+            <DataLakeGraph key={id} lake={lakeId} tag={asked ? null : tag} onTag={setTag} />
           ) : (
             <DataLakeTable id={id} version={version} tag={tag} onTag={setTag} total={lake.elements} tagTotal={tag === null ? undefined : statistics.stats?.tags?.find((x) => x.tag === tag)?.count} onCorrupt={onCorrupt} query={query} onLeaveQuery={leaveQuery} />
           )}

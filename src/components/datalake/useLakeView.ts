@@ -1,18 +1,19 @@
 import { useCallback, useState } from 'react';
 
-export type LakeView = 'table' | 'map';
+export type LakeView = 'table' | 'map' | 'graph';
 
 const STORAGE_KEY = 'zeroneurone:datalake-view';
 
 export function readLakeView(storage: Pick<Storage, 'getItem'> | null): LakeView {
   try {
-    return storage?.getItem(STORAGE_KEY) === 'map' ? 'map' : 'table';
+    const kept = storage?.getItem(STORAGE_KEY);
+    return kept === 'map' || kept === 'graph' ? kept : 'table';
   } catch {
     return 'table';
   }
 }
 
-/** How a shared DataLake's page shows its rows, kept on this device: the table unless the map was chosen. */
+/** How a shared DataLake's page shows its rows, kept on this device: the table unless the map or the graph was chosen. */
 export function useLakeView(): [LakeView, (view: LakeView) => void] {
   const [view, setState] = useState<LakeView>(() => readLakeView(typeof localStorage === 'undefined' ? null : localStorage));
   const set = useCallback((next: LakeView) => {

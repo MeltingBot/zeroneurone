@@ -1131,6 +1131,7 @@
     "backToList": "Назад до DataLake",
     "viewTable": "Таблиця",
     "viewMap": "Карта",
+    "viewGraph": "Граф",
     "viewMapNone": "Немає місця"
   },
   "referentialAlign": {

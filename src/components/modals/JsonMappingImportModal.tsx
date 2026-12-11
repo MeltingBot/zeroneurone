@@ -78,7 +78,7 @@ import { JsonTablesDiagram, type DiagramTable } from './JsonTablesDiagram';
 import { DialogFrame } from '../common/DialogFrame';
 import { useSpreadsheetToCsv } from '../../hooks/useSpreadsheetToCsv';
 import { csvBytesToRecords, csvToRecords, detectCSVBytesDelimiter, detectCSVDelimiter, stripBom, CSV_DELIMITERS } from '../../utils/csv';
-import { DOSSIER_LAKE } from '../../utils/dataLakeTarget';
+import { DOSSIER_LAKE, lakeKey } from '../../utils/dataLakeTarget';
 
 const LAYOUTS: LayoutType[] = ['force', 'clusters', 'hierarchy', 'circular', 'grid'];
 
@@ -1303,6 +1303,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
           return { elements: collections[IMPORTED_ELEMENTS]?.docs ?? 0, links: collections[IMPORTED_LINKS]?.docs ?? 0 };
         });
         await setReferentialCounts(id, totals);
+        // Its views (its page's graph and map) read its size again: one read during the import saw no links yet
+        dossierMassChanged(lakeKey('', { kind: 'referential', id }));
         done = true;
         onImported?.();
       } else {

@@ -1107,6 +1107,7 @@
     "backToList": "Terug naar de DataLakes",
     "viewTable": "Tabel",
     "viewMap": "Kaart",
+    "viewGraph": "Graaf",
     "viewMapNone": "Geen locatie"
   },
   "referentialAlign": {

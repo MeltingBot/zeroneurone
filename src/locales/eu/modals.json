@@ -1107,6 +1107,7 @@
     "backToList": "DataLakeetara itzuli",
     "viewTable": "Taula",
     "viewMap": "Mapa",
+    "viewGraph": "Grafoa",
     "viewMapNone": "Kokapenik ez"
   },
   "referentialAlign": {

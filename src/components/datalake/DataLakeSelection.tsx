@@ -19,7 +19,7 @@ interface PlaceRow extends ImportedHit {
   day: boolean;
 }
 
-/** The rows under a click of the map (a zone of kind 'place', importedZone.ts), oldest first, undated last, and their number in all. */
+/** The rows under a click of the map (a zone of kind 'place', importedZone.ts) or in a rectangle drawn on the graph (kind 'box'), oldest first, undated last, and their number in all. */
 function usePlaceRows(lake: string, zone: ImportedZone | null): { rows: PlaceRow[]; total: number } {
   const [read, setRead] = useState<{ zone: number; rows: PlaceRow[]; total: number } | null>(null);
   useEffect(() => {
@@ -50,7 +50,7 @@ function usePlaceRows(lake: string, zone: ImportedZone | null): { rows: PlaceRow
 }
 
 /**
- * What a click of the map selected, in place of the DataLake's figures in the Detail tab: the rows of a place, or
+ * What a click of the map or a rectangle of the graph selected, in place of the DataLake's figures in the Detail tab: the rows of a place, or
  * the card of one row. A trail on top leads back (to the DataLake, to the place), arrows go through the place's rows.
  */
 export function DataLakeSelection({ lake, name, place, card, onCard, onClose }: {
@@ -79,11 +79,11 @@ export function DataLakeSelection({ lake, name, place, card, onCard, onClose }: 
             <ChevronRight size={12} className="shrink-0 text-text-tertiary" aria-hidden="true" />
             {card ? (
               <button type="button" onClick={() => onCard(null)} className={`${crumb} shrink-0`} data-testid="datalake-place-back">
-                {t('imported.place')} <span className="tabular-nums text-text-tertiary" data-testid="datalake-place-count">{count}</span>
+                {t(place.kind === 'box' ? 'imported.zone' : 'imported.place')} <span className="tabular-nums text-text-tertiary" data-testid="datalake-place-count">{count}</span>
               </button>
             ) : (
               <span className="shrink-0 font-medium text-text-primary" data-testid="datalake-place">
-                {t('imported.place')} <span className="tabular-nums text-text-tertiary" data-testid="datalake-place-count">{count}</span>
+                {t(place.kind === 'box' ? 'imported.zone' : 'imported.place')} <span className="tabular-nums text-text-tertiary" data-testid="datalake-place-count">{count}</span>
               </span>
             )}
           </>

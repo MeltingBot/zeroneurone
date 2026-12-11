@@ -1107,6 +1107,7 @@
     "backToList": "Retour aux DataLakes",
     "viewTable": "Table",
     "viewMap": "Carte",
+    "viewGraph": "Graphe",
     "viewMapNone": "Aucune position"
   },
   "referentialAlign": {
