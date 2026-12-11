@@ -970,6 +970,8 @@
     "zoneFull": "{{max}} premiers listés",
     "zoneReading": "Lecture…",
     "place": "À proximité",
+    "prevRow": "Ligne précédente",
+    "nextRow": "Ligne suivante",
     "box": "Sélection",
     "sameValue": "Éléments ayant cette valeur",
     "unfold": "Déplier",

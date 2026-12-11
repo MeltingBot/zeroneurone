@@ -993,6 +993,8 @@
     "zoneFull": "Wymieniono pierwsze {{max}}",
     "zoneReading": "Odczyt…",
     "place": "W pobliżu",
+    "prevRow": "Poprzedni wiersz",
+    "nextRow": "Następny wiersz",
     "box": "Zaznaczenie",
     "sameValue": "Elementy z tą wartością",
     "unfold": "Rozwiń",

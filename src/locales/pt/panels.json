@@ -969,6 +969,8 @@
     "zoneFull": "Primeiros {{max}} listados",
     "zoneReading": "A ler…",
     "place": "Nas proximidades",
+    "prevRow": "Linha anterior",
+    "nextRow": "Linha seguinte",
     "box": "Seleção",
     "sameValue": "Elementos com este valor",
     "unfold": "Expandir",

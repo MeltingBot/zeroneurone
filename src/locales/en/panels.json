@@ -969,6 +969,8 @@
     "zoneFull": "First {{max}} listed",
     "zoneReading": "Reading…",
     "place": "Nearby",
+    "prevRow": "Previous row",
+    "nextRow": "Next row",
     "box": "Selection",
     "sameValue": "Elements with this value",
     "unfold": "Unfold",

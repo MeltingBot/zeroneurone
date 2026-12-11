@@ -46,6 +46,20 @@ const hovered = async (page: Page) => {
   return page.evaluate(() => document.querySelector('.imported-mass-popup')?.textContent ?? '');
 };
 
+/** The point labelled `label` on the middle line of the map, found by hovering along it */
+const pointOf = async (page: Page, label: string) => {
+  const at = await middle(page);
+  const box = (await page.locator('.maplibregl-canvas').first().boundingBox())!;
+  for (let dx = 4; dx < box.width / 2; dx += 4) {
+    for (const x of [at.x + dx, at.x - dx]) {
+      await page.mouse.move(x, at.y);
+      const text = await page.evaluate(() => document.querySelector('.imported-mass-popup')?.textContent ?? '');
+      if (text.includes(label)) return { x, y: at.y };
+    }
+  }
+  throw new Error(`no point ${label}`);
+};
+
 test('the map shows the rows placed, kept to the tag and the query, and a point opens its row in the Detail tab', async ({ page }) => {
   test.setTimeout(120_000);
   await setupCleanEnvironment(page);
@@ -81,10 +95,11 @@ test('the map shows the rows placed, kept to the tag and the query, and a point 
   await expect(page.getByTestId('datalake-row-card-fields')).toContainText('Faye');
   await expect(page.getByTestId('datalake-row-card-fields')).toContainText('46.00000, 0.00100');
   await expect(page.getByTestId('datalake-tab-detail')).toHaveAttribute('aria-selected', 'true');
-  // The DataLake's figures stay under it; the cross brings the Detail tab back to them alone
-  await expect(page.getByTestId('referential-elements-count')).toBeVisible();
-  await page.getByTestId('datalake-row-card-close').click();
+  // The card takes the place of the DataLake's figures; the trail leads back to them
+  await expect(page.getByTestId('referential-elements-count')).toHaveCount(0);
+  await page.getByTestId('datalake-selection-back').click();
   await expect(card).toHaveCount(0);
+  await expect(page.getByTestId('referential-elements-count')).toBeVisible();
 
   // The tag chosen under the Detail tab keeps the map to its rows: the middle one is gone
   await page.getByTestId('datalake-tag-bar').filter({ hasText: 'Antenne' }).click();
@@ -107,6 +122,15 @@ test('the map shows the rows placed, kept to the tag and the query, and a point 
   await expect(map).toHaveAttribute('data-mass-total', '0', { timeout: 30_000 });
   await page.getByTestId('datalake-query-clear').click();
   await expect(map).toHaveAttribute('data-mass-total', '3', { timeout: 30_000 });
+
+  // A point clicked, then another: the second card in place of the first
+  await page.getByTestId('datalake-tab-detail').click();
+  const faye = await middle(page);
+  await page.mouse.click(faye.x, faye.y);
+  await expect(page.getByTestId('datalake-row-card-label')).toHaveText('Mairie Faye');
+  const thouars = await pointOf(page, 'Antenne Thouars');
+  await page.mouse.click(thouars.x, thouars.y);
+  await expect(page.getByTestId('datalake-row-card-label')).toHaveText('Antenne Thouars');
 
   // The choice is kept on this device, back to the table with its button
   await page.reload();
@@ -134,14 +158,22 @@ test('rows on top of each other are listed, and the map is not offered without a
   await page.mouse.click(at.x, at.y);
   const rows = page.getByTestId('datalake-place-row');
   await expect(rows).toHaveCount(2);
+  // The place is drawn on the map while its rows are listed
+  await expect(map).toHaveAttribute('data-selection-place');
   await rows.filter({ hasText: 'Opérateur B' }).click();
   await expect(page.getByTestId('datalake-row-card-label')).toHaveText('Opérateur B');
   await expect(page.getByTestId('datalake-row-card-fields')).toContainText('operateur');
-  // The card's cross gives the list back, its own the Detail tab
-  await page.getByTestId('datalake-row-card-close').click();
+  // The arrows go through the place's rows
+  const other = (await page.getByTestId('datalake-row-position').textContent()) === '1/2' ? 'datalake-row-next' : 'datalake-row-prev';
+  await page.getByTestId(other).click();
+  await expect(page.getByTestId('datalake-row-card-label')).toHaveText('Opérateur A');
+  // The trail gives the list back, then the DataLake's figures
+  await page.getByTestId('datalake-place-back').click();
   await expect(rows).toHaveCount(2);
-  await page.getByTestId('datalake-place-close').click();
-  await expect(page.getByTestId('datalake-place')).toHaveCount(0);
+  await page.getByTestId('datalake-selection-back').click();
+  await expect(page.getByTestId('datalake-selection')).toHaveCount(0);
+  await expect(map).not.toHaveAttribute('data-selection-place');
+  await expect(page.getByTestId('referential-elements-count')).toBeVisible();
 
   await page.getByTestId('datalake-back').click();
   await openDataLake(page, 'Sans lieux');

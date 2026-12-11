@@ -969,6 +969,8 @@
     "zoneFull": "Lehen {{max}} elementuak zerrendatuta",
     "zoneReading": "Irakurtzen…",
     "place": "Inguruan",
+    "prevRow": "Aurreko lerroa",
+    "nextRow": "Hurrengo lerroa",
     "box": "Hautapena",
     "sameValue": "Balio hau duten elementuak",
     "unfold": "Zabaldu",

@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X } from 'lucide-react';
-import { IconButton } from '../common';
 import { TagDot } from '../panels/TagDot';
 import { withLakeBase } from '../../db/storageSelect';
 import { importedDetails, type ImportedDetails, type ImportedHit } from '../../services/importedPromotion';
@@ -9,11 +7,10 @@ import { formatTime } from '../../utils/dayStamp';
 
 /**
  * A row of a DataLake read only, on the page of a shared DataLake (a point of its map): its label and tag, its
- * date, place, source, notes and properties, read from its base. `onClose`: back to what the panel showed before.
+ * date, place, source, notes and properties, read from its base.
  */
-export function DataLakeRowCard({ lake, hit, onClose }: { lake: string; hit: ImportedHit; onClose: () => void }) {
+export function DataLakeRowCard({ lake, hit }: { lake: string; hit: ImportedHit }) {
   const { t, i18n } = useTranslation('panels');
-  const { t: common } = useTranslation('common');
   const [read, setRead] = useState<{ id: string; d: ImportedDetails } | null>(null);
   useEffect(() => {
     let alive = true;
@@ -49,9 +46,6 @@ export function DataLakeRowCard({ lake, hit, onClose }: { lake: string; hit: Imp
             </p>
           ) : null}
         </div>
-        <IconButton size="sm" onClick={onClose} aria-label={common('actions.close')} title={common('actions.close')} data-testid="datalake-row-card-close">
-          <X size={14} />
-        </IconButton>
       </div>
       {fields.length > 0 ? (
         <dl className="px-3 pb-2 grid gap-x-3 gap-y-1 text-xs content-start" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)' }} data-testid="datalake-row-card-fields">

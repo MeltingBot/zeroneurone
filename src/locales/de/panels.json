@@ -969,6 +969,8 @@
     "zoneFull": "Erste {{max}} aufgelistet",
     "zoneReading": "Lesen…",
     "place": "In der Nähe",
+    "prevRow": "Vorherige Zeile",
+    "nextRow": "Nächste Zeile",
     "box": "Auswahl",
     "sameValue": "Elemente mit diesem Wert",
     "unfold": "Aufklappen",

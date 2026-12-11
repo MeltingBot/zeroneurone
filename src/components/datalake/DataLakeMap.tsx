@@ -8,6 +8,7 @@ import { DATALAKE_MIN_ZOOM } from '../../services/massGeoLayout';
 import { useDataLakeTagFilter } from '../../services/dataLakeTagFilter';
 import { buildMapStyle, resolveLayerId } from '../map/mapStyles';
 import { useMapMass } from '../map/useMapMass';
+import { useMapSelectionZone } from '../map/useMapSelectionZone';
 
 /**
  * The map of a shared DataLake's page: the DataLake's layer of a dossier's map (useMapMass: the rows one by one when
@@ -95,6 +96,8 @@ export function DataLakeMap({ lake, geoCount, tag }: { lake: string; geoCount: n
   }, [tag]);
 
   useMapMass({ mapRef, mapLoadedRef: loaded, version, dossierId: lake, geoCount, themeMode, filter: true });
+  // The place clicked whose rows are listed: its point and its disc, as on a dossier's map
+  useMapSelectionZone({ mapRef, mapLoadedRef: loaded, version, active: true, themeMode });
 
   return <div ref={box} className="w-full h-full" data-testid="datalake-map" />;
 }

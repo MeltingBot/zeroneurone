@@ -969,6 +969,8 @@
     "zoneFull": "Eerste {{max}} getoond",
     "zoneReading": "Lezen…",
     "place": "In de buurt",
+    "prevRow": "Vorige rij",
+    "nextRow": "Volgende rij",
     "box": "Selectie",
     "sameValue": "Elementen met deze waarde",
     "unfold": "Uitklappen",

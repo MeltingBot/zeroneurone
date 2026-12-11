@@ -12,8 +12,7 @@ import { DataLakeInfo } from '../components/datalake/DataLakeInfo';
 import { LakeQueryPanel } from '../components/datalake/LakeQueryPanel';
 import { DataLakeSidePanel } from '../components/datalake/DataLakeSidePanel';
 import { DataLakeMap } from '../components/datalake/DataLakeMap';
-import { DataLakeRowCard } from '../components/datalake/DataLakeRowCard';
-import { DataLakePlaceList } from '../components/datalake/DataLakePlaceList';
+import { DataLakeSelection } from '../components/datalake/DataLakeSelection';
 import { useLakeView } from '../components/datalake/useLakeView';
 import { useImportedFocus } from '../services/importedFocus';
 import { useImportedZone } from '../services/importedZone';
@@ -113,6 +112,9 @@ export function DataLakePage() {
       const focus = useImportedFocus.getState();
       focus.taken();
       focus.flown();
+      // A single point clicked: its card alone, the place listed before gone
+      const zone = useImportedZone.getState();
+      if (zone.zone?.kind === 'place') zone.close();
       showCard(hit);
       setSideTab('detail');
     };
@@ -121,7 +123,11 @@ export function DataLakePage() {
       if (st.hit !== prev.hit) take(st.hit);
     });
     const stopZone = useImportedZone.subscribe((st, prev) => {
-      if (st.zone !== prev.zone && st.zone?.kind === 'place') setSideTab('detail');
+      // Another place clicked: its list, in place of the card opened from the one before
+      if (st.zone !== prev.zone && st.zone?.kind === 'place') {
+        showCard(null);
+        setSideTab('detail');
+      }
     });
     return () => {
       stopFocus();
@@ -295,8 +301,20 @@ export function DataLakePage() {
               content: (
                 <div className="flex-1 min-h-0 overflow-auto" data-testid="datalake-detail">
                 <AccordionMemory scope="datalake">
-          {card ? <DataLakeRowCard lake={lakeId} hit={card} onClose={() => showCard(null)} /> : null}
-          {!card && place ? <DataLakePlaceList lake={lakeId} zone={place} onOpen={showCard} onClose={() => useImportedZone.getState().close()} /> : null}
+          {card || place ? (
+            <DataLakeSelection
+              lake={lakeId}
+              name={lake.name}
+              place={place}
+              card={card}
+              onCard={showCard}
+              onClose={() => {
+                showCard(null);
+                useImportedZone.getState().close();
+              }}
+            />
+          ) : (
+          <>
           <p className="flex flex-wrap items-center gap-x-4 gap-y-0.5 px-3 py-2 border-b border-border-default text-sm text-text-secondary">
             <Count icon={Shapes} label={t('modals:referentials.elements')} value={count(lake.elements)} testId="referential-elements-count" />
             <Count icon={Link2} label={t('modals:referentials.links')} value={count(lake.links)} testId="referential-links-count" />
@@ -330,6 +348,8 @@ export function DataLakePage() {
               </ul>
             </SideSection>
           ) : null}
+          </>
+          )}
                 </AccordionMemory>
                 </div>
               ),

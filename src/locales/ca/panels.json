@@ -969,6 +969,8 @@
     "zoneFull": "{{max}} primers llistats",
     "zoneReading": "Llegint…",
     "place": "A prop",
+    "prevRow": "Fila anterior",
+    "nextRow": "Fila següent",
     "box": "Selecció",
     "sameValue": "Elements amb aquest valor",
     "unfold": "Desplegar",
