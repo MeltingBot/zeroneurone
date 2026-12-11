@@ -1,11 +1,16 @@
 import type { ReactNode } from 'react';
+import { AccordionSection } from '../common';
 
-/** A block of the side column of the DataLake page: a short title and its content. */
-export function SideSection({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
+/**
+ * A block of the Detail tab of the DataLake page, as the sections of a dossier's detail: a folding section
+ * (open by default; the choice kept for the session, within the page's AccordionMemory).
+ */
+export function SideSection({ id, title, icon, children, testId }: { id: string; title: string; icon?: ReactNode; children: ReactNode; testId?: string }) {
   return (
-    <section className="px-3 py-2 border-b border-border-default" data-testid={testId}>
-      <h2 className="text-xs font-semibold text-text-primary mb-1.5">{title}</h2>
-      {children}
-    </section>
+    <div data-testid={testId}>
+      <AccordionSection id={id} title={title} icon={icon} defaultOpen>
+        {children}
+      </AccordionSection>
+    </div>
   );
 }

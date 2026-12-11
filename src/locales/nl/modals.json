@@ -1104,7 +1104,10 @@
     "cardActions": "DataLake-acties",
     "created": "Aangemaakt {{time}}",
     "open": "Openen",
-    "backToList": "Terug naar de DataLakes"
+    "backToList": "Terug naar de DataLakes",
+    "viewTable": "Tabel",
+    "viewMap": "Kaart",
+    "viewMapNone": "Geen locatie"
   },
   "referentialAlign": {
     "title": "Opnieuw uit te lijnen kopieën",
@@ -1188,8 +1191,9 @@
     "created": "Aangemaakt",
     "updated": "Laatste import",
     "size": "Grootte op schijf",
-    "encrypted": "Versleuteld",
-    "notEncrypted": "Niet versleuteld",
+    "encrypted": "Versleuteld (AES-256)",
+    "notEncrypted": "Gecomprimeerd, niet versleuteld",
+    "encryptionHint": "Versleuteling wordt ingeschakeld in de ZN-instellingen",
     "moreTags_one": "{{count}} andere tag, {{elements}} elementen",
     "moreTags_other": "{{count}} andere tags, {{elements}} elementen",
     "distinct": "Unieke waarden",

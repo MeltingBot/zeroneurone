@@ -141,8 +141,9 @@
     "viewMode": "Vista",
     "viewGrid": "Cuadrícula",
     "viewList": "Lista",
-    "encryptionOn": "Cifrado",
-    "encryptionOff": "No cifrado"
+    "encryptionOn": "Almacenamiento cifrado (AES-256)",
+    "encryptionOff": "Almacenamiento comprimido, sin cifrado",
+    "encryptionHint": "El cifrado se activa en los ajustes de ZN"
   },
   "dossier": {
     "loading": {

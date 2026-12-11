@@ -141,8 +141,9 @@
     "viewMode": "Bistaratzea",
     "viewGrid": "Sareta",
     "viewList": "Zerrenda",
-    "encryptionOn": "Zifratuta",
-    "encryptionOff": "Zifratu gabe"
+    "encryptionOn": "Biltegiratze zifratua (AES-256)",
+    "encryptionOff": "Biltegiratze konprimatua, zifratu gabe",
+    "encryptionHint": "Zifratzea ZNren ezarpenetan aktibatzen da"
   },
   "dossier": {
     "loading": {

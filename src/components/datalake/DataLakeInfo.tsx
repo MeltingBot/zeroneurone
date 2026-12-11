@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BarChart3, CalendarClock, CalendarPlus, HardDrive, Lock, LockOpen, RefreshCw, TriangleAlert } from 'lucide-react';
+import { BarChart3, CalendarClock, CalendarPlus, HardDrive, Lock, LockOpen, RefreshCw, TriangleAlert, Info } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { referentialInfo, type ReferentialInfo } from '../../services/referentialBrowse';
 import { IconButton } from '../common';
@@ -35,7 +35,7 @@ export function DataLakeInfo({ id, version, statistics }: { id: string; version:
   if (!info) return null;
   const date = (ms: number) => new Date(ms).toLocaleDateString(i18n.language, { year: 'numeric', month: 'short', day: 'numeric' });
   return (
-    <SideSection title={t('dataLakePage.info')}>
+    <SideSection id="info" title={t('dataLakePage.info')} icon={<Info size={12} />}>
     <ul className="space-y-1" data-testid="datalake-info">
       <Line icon={CalendarPlus} label={t('dataLakePage.created')} value={date(info.createdAt)} testId="datalake-info-created" />
       {info.updatedAt !== undefined ? <Line icon={CalendarClock} label={t('dataLakePage.updated')} value={date(info.updatedAt)} testId="datalake-info-updated" /> : null}
@@ -73,7 +73,7 @@ export function DataLakeInfo({ id, version, statistics }: { id: string; version:
       </li>
       <Line
         icon={info.encrypted ? Lock : LockOpen}
-        label={info.encrypted ? t('dataLakePage.encrypted') : t('dataLakePage.notEncrypted')}
+        label={info.encrypted ? t('dataLakePage.encrypted') : `${t('dataLakePage.notEncrypted')} · ${t('dataLakePage.encryptionHint')}`}
         value={info.encrypted ? t('dataLakePage.encrypted') : t('dataLakePage.notEncrypted')}
         testId="datalake-info-encrypted"
       />

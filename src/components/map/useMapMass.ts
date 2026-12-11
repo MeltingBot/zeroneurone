@@ -273,9 +273,14 @@ export interface MapMassParams {
   suspendedRef?: RefObject<boolean>;
   /** The map's density on: the mass as heatmap points (returned), instead of its cells and points. */
   heat?: boolean;
+  /**
+   * What the DataLake puts forward (a query's answer) filters the mass instead of fading it: only these elements are
+   * drawn, one by one or by density, coloured by tag, and clickable. The page of a shared DataLake.
+   */
+  filter?: boolean;
 }
 
-export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount, themeMode, suspendedRef, heat = false }: MapMassParams): GeoJSON.Feature<GeoJSON.Point>[] {
+export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount, themeMode, suspendedRef, heat = false, filter = false }: MapMassParams): GeoJSON.Feature<GeoJSON.Point>[] {
   // The heatmap points of the visible area, when the density is on
   const [heatPoints, setHeatPoints] = useState<GeoJSON.Feature<GeoJSON.Point>[]>([]);
   // The coloured tags of the DataLake, each with an index of its own coordinates, for the colour of the
@@ -351,9 +356,13 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
   // set of their ids kept in the base: however many they are, nothing else is read
   const overlay = useDataLakeOverlay(dossierId);
   const overlaySeqRef = useRef(0);
+  // The answer that filters the mass (a filter on, a query answered): null for none
+  const answer = filter && overlay.on ? overlay : null;
   useEffect(() => {
     const map = mapRef.current;
-    temporalOn = overlay.on;
+    // A filter draws the answer itself (below): nothing faded, nothing on top
+    const putForward = overlay.on && !filter;
+    temporalOn = putForward;
     if (!map) return;
     const box = map.getContainer();
     const show = (data: GeoJSON.FeatureCollection, total: number | null) => {
@@ -361,11 +370,11 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
       (map.getSource(MASS_ACTIVE_SOURCE) as maplibregl.GeoJSONSource | undefined)?.setData(activeData);
       applyFade(map);
       // Read by the e2e test
-      box.dataset.massActive = overlay.on && total !== null ? String(total) : overlay.on ? '0' : '';
-      box.dataset.massActiveMode = overlay.on && data.features[0]?.geometry.type === 'Polygon' ? 'density' : 'detail';
+      box.dataset.massActive = putForward && total !== null ? String(total) : putForward ? '0' : '';
+      box.dataset.massActiveMode = putForward && data.features[0]?.geometry.type === 'Polygon' ? 'density' : 'detail';
     };
     const ids = overlay.ids;
-    if (!dossierId || !overlay.on || !ids || ids.length === 0) {
+    if (!dossierId || !putForward || !ids || ids.length === 0) {
       show(EMPTY, null);
       return;
     }
@@ -383,7 +392,7 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
         .catch((err) => console.warn('[ZN] DataLake answer not read on the map', err));
     }, SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [mapRef, dossierId, overlay, version, edited]);
+  }, [mapRef, dossierId, overlay, filter, version, edited]);
 
   // A link shown (a plugin locating a message): the map at its place, a tip there with its label and hour
   useEffect(() => {
@@ -587,6 +596,14 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
       // Kept to one tag: its own index, once built (nothing drawn before)
       const only = filterTag ? tagIndexes.find((x) => x.tag === filterTag) : undefined;
       if (filterTag && !only) return;
+      if (answer && answer.ids === null) return;
+      if (answer && answer.ids!.length === 0) {
+        // An answer without element: nothing drawn
+        lastFrameRef.current = null;
+        (map.getSource(MASS_SOURCE) as maplibregl.GeoJSONSource | undefined)?.setData(EMPTY);
+        box.dataset.massTotal = '0';
+        return;
+      }
       if (heat) {
         // The density: counts per cell only, drawn as a heatmap by the map view; no cells nor points
         void withLakeBase(dossierId, (base) => queryMassHeatOnMap(base, rect, grid, only))
@@ -604,7 +621,9 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
         return;
       }
       setHeatPoints((prev) => (prev.length === 0 ? prev : []));
-      void withLakeBase(dossierId, (base) => queryMassOnMap(base, rect, grid, tagIndexes, only))
+      void withLakeBase(dossierId, (base) => (
+        answer ? withIdSet(base, answer.key, answer.ids!, (set) => queryMassOnMap(base, rect, grid, tagIndexes, only, set)) : queryMassOnMap(base, rect, grid, tagIndexes, only)
+      ))
         .then((frame) => {
           if (!frame || mine !== seqRef.current || mapRef.current !== map) return;
           ensureLayers(map);
@@ -618,7 +637,7 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
     }, SETTLE_MS);
     return () => clearTimeout(timer);
     // themeMode: the colours of the layers
-  }, [mapRef, mapLoadedRef, version, dossierId, geoCount, themeMode, tagIndexes, filterTag, heat, edited]);
+  }, [mapRef, mapLoadedRef, version, dossierId, geoCount, themeMode, tagIndexes, filterTag, heat, answer, edited]);
 
   // Nothing to show: no points, whatever the last query left
   return heat && dossierId && geoCount > 0 ? heatPoints : NO_POINTS;

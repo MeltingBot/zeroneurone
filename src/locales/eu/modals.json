@@ -1104,7 +1104,10 @@
     "cardActions": "DataLake ekintzak",
     "created": "Sortua {{time}}",
     "open": "Ireki",
-    "backToList": "DataLakeetara itzuli"
+    "backToList": "DataLakeetara itzuli",
+    "viewTable": "Taula",
+    "viewMap": "Mapa",
+    "viewMapNone": "Kokapenik ez"
   },
   "referentialAlign": {
     "title": "Berriro lerrokatzeko kopiak",
@@ -1188,8 +1191,9 @@
     "created": "Sorrera",
     "updated": "Azken inportazioa",
     "size": "Diskoko tamaina",
-    "encrypted": "Zifratua",
-    "notEncrypted": "Zifratu gabe",
+    "encrypted": "Zifratua (AES-256)",
+    "notEncrypted": "Konprimatua, zifratu gabe",
+    "encryptionHint": "Zifratzea ZNren ezarpenetan aktibatzen da",
     "moreTags_one": "beste tag {{count}}, {{elements}} elementu",
     "moreTags_other": "beste {{count}} tag, {{elements}} elementu",
     "distinct": "Balio bereiziak",

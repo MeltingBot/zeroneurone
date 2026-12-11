@@ -1,3 +1,4 @@
+import { Tags } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LakeStats } from '../../db/lakeStatsDoc';
@@ -31,7 +32,7 @@ export function DataLakeTagBars({ stats, tag, onTag }: DataLakeTagBarsProps) {
   if (!stats || (data.tags.length === 0 && data.moreCount === 0 && data.untagged === 0)) return null;
   const peak = Math.max(1, ...data.tags.map((x) => x.count), data.untagged);
   return (
-    <SideSection title={t('dataLakePage.tags')}>
+    <SideSection id="tags" title={t('dataLakePage.tags')} icon={<Tags size={12} />}>
     <ul className="space-y-1" data-testid="datalake-tags">
       {data.tags.map((x) => {
         const active = x.tag === tag;

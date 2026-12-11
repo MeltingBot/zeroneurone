@@ -1128,7 +1128,10 @@
     "cardActions": "Дії з DataLake",
     "created": "Створено {{time}}",
     "open": "Відкрити",
-    "backToList": "Назад до DataLake"
+    "backToList": "Назад до DataLake",
+    "viewTable": "Таблиця",
+    "viewMap": "Карта",
+    "viewMapNone": "Немає місця"
   },
   "referentialAlign": {
     "title": "Копії для вирівнювання",
@@ -1224,8 +1227,9 @@
     "created": "Створено",
     "updated": "Останній імпорт",
     "size": "Розмір на диску",
-    "encrypted": "Зашифровано",
-    "notEncrypted": "Без шифрування",
+    "encrypted": "Зашифровано (AES-256)",
+    "notEncrypted": "Стиснуто, без шифрування",
+    "encryptionHint": "Шифрування вмикається в налаштуваннях ZN",
     "moreTags_one": "ще {{count}} тег, {{elements}} елементів",
     "moreTags_few": "ще {{count}} теги, {{elements}} елементів",
     "moreTags_many": "ще {{count}} тегів, {{elements}} елементів",

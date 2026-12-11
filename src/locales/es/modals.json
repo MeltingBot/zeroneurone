@@ -1104,7 +1104,10 @@
     "cardActions": "Acciones del DataLake",
     "created": "Creado {{time}}",
     "open": "Abrir",
-    "backToList": "Volver a los DataLakes"
+    "backToList": "Volver a los DataLakes",
+    "viewTable": "Tabla",
+    "viewMap": "Mapa",
+    "viewMapNone": "Sin ubicación"
   },
   "referentialAlign": {
     "title": "Copias por realinear",
@@ -1188,8 +1191,9 @@
     "created": "Creación",
     "updated": "Última importación",
     "size": "Tamaño en disco",
-    "encrypted": "Cifrado",
-    "notEncrypted": "Sin cifrar",
+    "encrypted": "Cifrada (AES-256)",
+    "notEncrypted": "Comprimida, sin cifrado",
+    "encryptionHint": "El cifrado se activa en los ajustes de ZN",
     "moreTags_one": "{{count}} tag más, {{elements}} elementos",
     "moreTags_other": "{{count}} tags más, {{elements}} elementos",
     "distinct": "Valores distintos",

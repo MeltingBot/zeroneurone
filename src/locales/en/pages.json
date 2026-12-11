@@ -141,8 +141,9 @@
     "viewMode": "Display",
     "viewGrid": "Grid",
     "viewList": "List",
-    "encryptionOn": "Encrypted",
-    "encryptionOff": "Not encrypted"
+    "encryptionOn": "Storage encrypted (AES-256)",
+    "encryptionOff": "Storage compressed, not encrypted",
+    "encryptionHint": "Encryption is turned on in the ZN settings"
   },
   "dossier": {
     "loading": {

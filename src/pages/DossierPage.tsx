@@ -1,10 +1,11 @@
 import { useEffect, useState, lazy, Suspense, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Search, Filter, LayoutGrid, Calendar, Map, Table, Download, Upload, FileText, Keyboard, BookOpen, Github, Coffee, MoreVertical, Tags, Lock } from 'lucide-react';
+import { ArrowLeft, Search, Filter, LayoutGrid, Calendar, Map, Table, Download, Upload, FileText, Tags, Lock } from 'lucide-react';
 import { useRetentionExpiredDays } from '../hooks/useRetentionExpiredDays';
 import { WriteLockBanner } from '../components/common/WriteLockBanner';
-import { Layout, IconButton, Modal, Button, LanguageSwitcher, ErrorBoundary } from '../components/common';
+import { Layout, IconButton, Modal, Button, ErrorBoundary } from '../components/common';
+import { HeaderUtilities } from '../components/common/HeaderUtilities';
 import { SidePanel } from '../components/panels';
 import { SearchModal, ExportModal, SynthesisModal, ShortcutsModal, MetadataImportModal, ImportIntoCurrentModal, JsonMappingImportModal, TagSetManagerModal } from '../components/modals';
 import { CollaborationInfo } from '../components/collaboration';
@@ -44,11 +45,9 @@ import { syncService } from '../services/syncService';
 import { fileService } from '../services/fileService';
 import type { DisplayMode, DossierId } from '../types';
 import { useEvaluationModel } from '../hooks/useEvaluationModel';
-import { usePlugins } from '../plugins/usePlugins';
 import { getPlugins } from '../plugins/pluginRegistry';
 import { useShallow } from 'zustand/react/shallow';
 import { DossierRecovery } from '../components/common/DossierRecovery';
-import { useThemeToggle } from '../components/common/useThemeToggle';
 import { reconcileCopies } from '../services/referentialCopies';
 import { findDrifts, ignoreDrifts, realign, type CopyDrift, type DriftReport } from '../services/referentialAlign';
 import { ReferentialAlignModal } from '../components/modals/ReferentialAlignModal';
@@ -94,7 +93,6 @@ export function DossierPage() {
   } = useDossierStore(useShallow((s) => ({ currentDossier: s.currentDossier, elements: s.elements, links: s.links, assets: s.assets, comments: s.comments, isLoading: s.isLoading, loadingPhase: s.loadingPhase, loadingDetail: s.loadingDetail, loadingProgress: s.loadingProgress, error: s.error, errorCode: s.errorCode, recoveryAfter: s.recoveryAfter, loadDossier: s.loadDossier, unloadDossier: s.unloadDossier })));
 
   const { searchOpen, toggleSearch, closeSearch, resetDossierState: resetUIState, showToast, panelSide } = useUIStore(useShallow((s) => ({ searchOpen: s.searchOpen, toggleSearch: s.toggleSearch, closeSearch: s.closeSearch, resetDossierState: s.resetDossierState, showToast: s.showToast, panelSide: s.panelSide })));
-  const { Icon: ThemeIcon, labelKey: themeLabelKey, toggle: toggleThemeMode } = useThemeToggle();
   // One selector per field: the viewport changes on every frame of a pan, and
   // subscribing to the whole store would re-render the page each time
   const displayMode = useViewStore((s) => s.displayMode);
@@ -197,23 +195,8 @@ export function DossierPage() {
   const [synthesisOpen, setSynthesisOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [tagManagerOpen, setTagManagerOpen] = useState(false);
-  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
-  const headerMenuRef = useRef<HTMLDivElement>(null);
-
-  // Close header overflow menu on click outside
-  useEffect(() => {
-    if (!headerMenuOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (headerMenuRef.current && !headerMenuRef.current.contains(e.target as Node)) {
-        setHeaderMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [headerMenuOpen]);
 
   const [collabLeaveWarning, setCollabLeaveWarning] = useState(false);
-  const headerPlugins = usePlugins('header:right');
 
   // Handle navigation back to home - show warning if in collab mode
   const handleGoHome = useCallback(() => {
@@ -731,116 +714,7 @@ export function DossierPage() {
             <Tags size={14} />
           </button>
 
-          {/* Secondary buttons — visible on large screens */}
-          <div className="hidden lg:flex items-center gap-1">
-            <div className="w-px h-4 bg-border-default mx-0.5" />
-            {/* Dark mode toggle */}
-            <button
-              onClick={toggleThemeMode}
-              className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary rounded transition-colors"
-              title={t(`dossier.viewToolbar.${themeLabelKey}`)}
-            >
-              <ThemeIcon size={14} />
-            </button>
-            <button
-              onClick={() => setShortcutsOpen(true)}
-              className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary rounded"
-              title={`${t('dossier.header.shortcuts')} (?)`}
-            >
-              <Keyboard size={14} />
-            </button>
-            <a
-              href="https://doc.zeroneurone.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary rounded"
-              title={t('dossier.header.documentation')}
-            >
-              <BookOpen size={14} />
-            </a>
-            <a
-              href="https://github.com/MeltingBot/zeroneurone"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary rounded"
-              title="GitHub"
-            >
-              <Github size={14} />
-            </a>
-            <a
-              href="https://ko-fi.com/yannpilpre"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary rounded"
-              title={t('dossier.header.supportKofi')}
-            >
-              <Coffee size={14} />
-            </a>
-          </div>
-
-          {/* Overflow menu — visible on small screens only */}
-          <div className="relative lg:hidden" ref={headerMenuRef}>
-            <button
-              onClick={() => setHeaderMenuOpen(v => !v)}
-              className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary rounded transition-colors"
-              title={t('dossier.header.more', 'Plus')}
-            >
-              <MoreVertical size={14} />
-            </button>
-            {headerMenuOpen && (
-              <div className="absolute right-0 top-full mt-1 bg-bg-primary border border-border-default rounded shadow-lg z-50 py-1 min-w-[180px]">
-                <button
-                  onClick={() => { toggleThemeMode(); setHeaderMenuOpen(false); }}
-                  className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-tertiary"
-                >
-                  <ThemeIcon size={14} />
-                  {t(`dossier.viewToolbar.${themeLabelKey}`)}
-                </button>
-                <div className="h-px bg-border-default my-1" />
-                <button
-                  onClick={() => { setShortcutsOpen(true); setHeaderMenuOpen(false); }}
-                  className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-tertiary"
-                >
-                  <Keyboard size={14} />
-                  {t('dossier.header.shortcuts')}
-                </button>
-                <a
-                  href="https://doc.zeroneurone.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-tertiary"
-                  onClick={() => setHeaderMenuOpen(false)}
-                >
-                  <BookOpen size={14} />
-                  {t('dossier.header.documentation')}
-                </a>
-                <a
-                  href="https://github.com/MeltingBot/zeroneurone"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-tertiary"
-                  onClick={() => setHeaderMenuOpen(false)}
-                >
-                  <Github size={14} />
-                  GitHub
-                </a>
-                <a
-                  href="https://ko-fi.com/yannpilpre"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-tertiary"
-                  onClick={() => setHeaderMenuOpen(false)}
-                >
-                  <Coffee size={14} />
-                  {t('dossier.header.supportKofi')}
-                </a>
-              </div>
-            )}
-          </div>
-
-          {headerPlugins.map((PluginComponent, i) => <PluginComponent key={`hp-${i}`} />)}
-
-          <LanguageSwitcher size="sm" />
+          <HeaderUtilities onShortcuts={() => setShortcutsOpen(true)} plugins />
         </div>
       </header>
 

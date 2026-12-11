@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Hash, Percent, Search } from 'lucide-react';
+import { Hash, Percent, Search, List } from 'lucide-react';
 import type { LakeStats } from '../../db/lakeStatsDoc';
 import { SideSection } from './SideSection';
 
@@ -20,7 +20,7 @@ export function DataLakeProfile({ stats }: { stats: LakeStats | null }) {
     </span>
   );
   return (
-    <SideSection title={t('dataLakePage.properties')}>
+    <SideSection id="properties" title={t('dataLakePage.properties')} icon={<List size={12} />}>
     <ul className="space-y-1.5" data-testid="datalake-profile">
       {stats.searchesLabel ? (
         <li className="flex items-center justify-between gap-2 text-xs" data-testid="datalake-profile-field" data-field="label">

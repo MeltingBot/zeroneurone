@@ -1128,7 +1128,10 @@
     "cardActions": "Akcje DataLake'a",
     "created": "Utworzono {{time}}",
     "open": "Otwórz",
-    "backToList": "Powrót do DataLake'ów"
+    "backToList": "Powrót do DataLake'ów",
+    "viewTable": "Tabela",
+    "viewMap": "Mapa",
+    "viewMapNone": "Brak lokalizacji"
   },
   "referentialAlign": {
     "title": "Kopie do ponownego wyrównania",
@@ -1224,8 +1227,9 @@
     "created": "Utworzono",
     "updated": "Ostatni import",
     "size": "Rozmiar na dysku",
-    "encrypted": "Zaszyfrowano",
-    "notEncrypted": "Bez szyfrowania",
+    "encrypted": "Zaszyfrowana (AES-256)",
+    "notEncrypted": "Skompresowana, bez szyfrowania",
+    "encryptionHint": "Szyfrowanie włącza się w ustawieniach ZN",
     "moreTags_one": "{{count}} inny tag, {{elements}} elementów",
     "moreTags_few": "{{count}} inne tagi, {{elements}} elementów",
     "moreTags_many": "{{count}} innych tagów, {{elements}} elementów",

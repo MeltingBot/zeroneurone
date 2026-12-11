@@ -1104,7 +1104,10 @@
     "cardActions": "DataLake actions",
     "created": "Created {{time}}",
     "open": "Open",
-    "backToList": "Back to DataLakes"
+    "backToList": "Back to DataLakes",
+    "viewTable": "Table",
+    "viewMap": "Map",
+    "viewMapNone": "No location"
   },
   "referentialAlign": {
     "title": "Copies to realign",
@@ -1188,8 +1191,9 @@
     "created": "Created",
     "updated": "Last import",
     "size": "Size on disk",
-    "encrypted": "Encrypted",
-    "notEncrypted": "Not encrypted",
+    "encrypted": "Encrypted (AES-256)",
+    "notEncrypted": "Compressed, not encrypted",
+    "encryptionHint": "Encryption is turned on in the ZN settings",
     "moreTags_one": "{{count}} more tag, {{elements}} elements",
     "moreTags_other": "{{count}} more tags, {{elements}} elements",
     "distinct": "Distinct values",

@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Code2, Download, Folder, Info, Merge, Shapes, Link2, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, Code2, Download, Folder, Info, Map as MapIcon, Merge, Shapes, Link2, Table2, Trash2, Upload } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { IconButton } from '../components/common';
+import { AccordionMemory, IconButton } from '../components/common';
+import { HeaderUtilities } from '../components/common/HeaderUtilities';
 import { DataLakeTable } from '../components/datalake/DataLakeTable';
 import { DataLakeTagBars } from '../components/datalake/DataLakeTagBars';
 import { DataLakeProfile } from '../components/datalake/DataLakeProfile';
 import { DataLakeInfo } from '../components/datalake/DataLakeInfo';
 import { LakeQueryPanel } from '../components/datalake/LakeQueryPanel';
 import { DataLakeSidePanel } from '../components/datalake/DataLakeSidePanel';
+import { DataLakeMap } from '../components/datalake/DataLakeMap';
+import { DataLakeRowCard } from '../components/datalake/DataLakeRowCard';
+import { DataLakePlaceList } from '../components/datalake/DataLakePlaceList';
+import { useLakeView } from '../components/datalake/useLakeView';
+import { useImportedFocus } from '../services/importedFocus';
+import { useImportedZone } from '../services/importedZone';
+import { useDossierMass } from '../hooks/useDossierMass';
+import type { ImportedHit } from '../services/importedPromotion';
 import { useQueryStore } from '../stores/queryStore';
 import { useMassQuery } from '../services/massQuery';
 import { lakeKey } from '../utils/dataLakeTarget';
@@ -84,6 +93,49 @@ export function DataLakePage() {
       }
     : null;
   const leaveQuery = useCallback(() => useQueryStore.getState().clear(), []);
+  // Table or map in place of the table; the map only when rows are placed on it (kept on this device)
+  const placed = useDossierMass(lakeId)?.geo ?? 0;
+  const [chosenView, setView] = useLakeView();
+  const view = chosenView === 'map' && placed > 0 ? 'map' : 'table';
+  // A row of the map opened in the Detail tab (a point clicked): its card above the DataLake's figures
+  const [cardState, setCardState] = useState<{ id: string; hit: ImportedHit } | null>(null);
+  const card = cardState?.id === id && view === 'map' ? cardState.hit : null;
+  const place = useImportedZone((s) => (view === 'map' && s.zone?.dossierId === lakeId && s.zone.kind === 'place' ? s.zone : null));
+  const showCard = useCallback((hit: ImportedHit | null) => {
+    setCardState(hit ? { id, hit } : null);
+    useImportedFocus.getState().setCurrent(hit?.id ?? null);
+  }, [id]);
+  // A point clicked on the map asks for its row (importedFocus.ts); rows drawn on top of each other open their list
+  useEffect(() => {
+    if (view !== 'map') return;
+    const take = (hit: ImportedHit | null) => {
+      if (!hit) return;
+      const focus = useImportedFocus.getState();
+      focus.taken();
+      focus.flown();
+      showCard(hit);
+      setSideTab('detail');
+    };
+    take(useImportedFocus.getState().hit);
+    const stopFocus = useImportedFocus.subscribe((st, prev) => {
+      if (st.hit !== prev.hit) take(st.hit);
+    });
+    const stopZone = useImportedZone.subscribe((st, prev) => {
+      if (st.zone !== prev.zone && st.zone?.kind === 'place') setSideTab('detail');
+    });
+    return () => {
+      stopFocus();
+      stopZone();
+    };
+  }, [view, showCard]);
+  // The map left (or another DataLake): the card, the place and the ring gone with it
+  useEffect(() => {
+    if (view !== 'map') return;
+    return () => {
+      useImportedFocus.setState({ hit: null, current: null, flyTo: null });
+      useImportedZone.getState().close();
+    };
+  }, [view, id]);
   // A tag chosen ends the query: it would replace the tag
   const setTag = (next: string | null) => {
     if (next !== null && asked) leaveQuery();
@@ -144,7 +196,7 @@ export function DataLakePage() {
   return (
     <div className="h-screen flex flex-col bg-bg-secondary" data-testid="datalake-page">
       <header className="h-10 flex items-center justify-between px-3 border-b border-border-default bg-bg-primary gap-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <IconButton onClick={() => navigate(LIST)} data-testid="datalake-back" aria-label={t('modals:referentials.backToList')} title={t('modals:referentials.backToList')}>
             <ArrowLeft size={16} />
           </IconButton>
@@ -166,20 +218,49 @@ export function DataLakePage() {
             data-testid="datalake-title"
           />
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+        {/* View switcher, as a dossier's */}
+        <div className="flex items-center gap-0.5 px-1 py-0.5 bg-bg-secondary rounded shrink-0" role="group">
+          {([
+            { mode: 'table' as const, icon: Table2, label: t('modals:referentials.viewTable'), disabled: false },
+            { mode: 'map' as const, icon: MapIcon, label: t('modals:referentials.viewMap'), disabled: placed === 0 },
+          ]).map((option) => {
+            const Icon = option.icon;
+            const isActive = view === option.mode;
+            return (
+              <button
+                key={option.mode}
+                type="button"
+                onClick={() => setView(option.mode)}
+                disabled={option.disabled}
+                aria-pressed={isActive}
+                data-testid={`datalake-view-${option.mode}`}
+                className={`flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                  isActive ? 'bg-bg-primary text-text-primary shadow-sm font-medium' : 'text-text-secondary hover:text-text-primary'
+                }`}
+                title={option.disabled ? t('modals:referentials.viewMapNone') : option.label}
+              >
+                <Icon size={14} />
+                <span>{option.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-0.5 shrink-0 flex-1 justify-end">
           {actions.busy ? <span className="text-xs text-text-secondary mr-1" role="status" aria-live="polite">{actions.busy}</span> : null}
-          <IconButton onClick={() => actions.pickFile({ id: lake.id, name: lake.name })} disabled={!idle} data-testid="referential-reimport" aria-label={t('modals:referentials.reimport')} title={t('modals:referentials.reimport')}>
-            <Download size={16} />
-          </IconButton>
-          <IconButton onClick={() => actions.openExport(lake)} disabled={!idle} data-testid="referential-export" aria-label={t('modals:referentialArchive.export')} title={t('modals:referentialArchive.export')}>
-            <Upload size={16} />
-          </IconButton>
-          <IconButton onClick={() => actions.openMerge(lake)} disabled={!idle || (rows?.length ?? 0) < 2} data-testid="referential-merge" aria-label={t('modals:referentialMerge.merge')} title={t('modals:referentialMerge.merge')}>
-            <Merge size={16} />
-          </IconButton>
-          <IconButton onClick={() => actions.openDelete(lake)} disabled={!idle} data-testid="referential-delete" aria-label={t('modals:referentialArchive.delete')} title={t('modals:referentialArchive.delete')}>
-            <Trash2 size={16} />
-          </IconButton>
+          <button type="button" onClick={() => actions.pickFile({ id: lake.id, name: lake.name })} disabled={!idle} data-testid="referential-reimport" aria-label={t('modals:referentials.reimport')} title={t('modals:referentials.reimport')} className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-tertiary rounded disabled:opacity-40 disabled:cursor-not-allowed">
+            <Download size={14} />
+          </button>
+          <button type="button" onClick={() => actions.openExport(lake)} disabled={!idle} data-testid="referential-export" aria-label={t('modals:referentialArchive.export')} title={t('modals:referentialArchive.export')} className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-tertiary rounded disabled:opacity-40 disabled:cursor-not-allowed">
+            <Upload size={14} />
+          </button>
+          <button type="button" onClick={() => actions.openMerge(lake)} disabled={!idle || (rows?.length ?? 0) < 2} data-testid="referential-merge" aria-label={t('modals:referentialMerge.merge')} title={t('modals:referentialMerge.merge')} className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-tertiary rounded disabled:opacity-40 disabled:cursor-not-allowed">
+            <Merge size={14} />
+          </button>
+          <button type="button" onClick={() => actions.openDelete(lake)} disabled={!idle} data-testid="referential-delete" aria-label={t('modals:referentialArchive.delete')} title={t('modals:referentialArchive.delete')} className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-tertiary rounded disabled:opacity-40 disabled:cursor-not-allowed">
+            <Trash2 size={14} />
+          </button>
+          <HeaderUtilities />
         </div>
       </header>
 
@@ -196,6 +277,9 @@ export function DataLakePage() {
                 }}
               />
             </div>
+          ) : view === 'map' ? (
+            // A query replaces the tag, as in the table
+            <DataLakeMap key={id} lake={lakeId} geoCount={placed} tag={asked ? null : tag} />
           ) : (
             <DataLakeTable id={id} version={version} tag={tag} onTag={setTag} total={lake.elements} tagTotal={tag === null ? undefined : statistics.stats?.tags?.find((x) => x.tag === tag)?.count} onCorrupt={onCorrupt} query={query} onLeaveQuery={leaveQuery} />
           )}
@@ -210,6 +294,9 @@ export function DataLakePage() {
               icon: Info,
               content: (
                 <div className="flex-1 min-h-0 overflow-auto" data-testid="datalake-detail">
+                <AccordionMemory scope="datalake">
+          {card ? <DataLakeRowCard lake={lakeId} hit={card} onClose={() => showCard(null)} /> : null}
+          {!card && place ? <DataLakePlaceList lake={lakeId} zone={place} onOpen={showCard} onClose={() => useImportedZone.getState().close()} /> : null}
           <p className="flex flex-wrap items-center gap-x-4 gap-y-0.5 px-3 py-2 border-b border-border-default text-sm text-text-secondary">
             <Count icon={Shapes} label={t('modals:referentials.elements')} value={count(lake.elements)} testId="referential-elements-count" />
             <Count icon={Link2} label={t('modals:referentials.links')} value={count(lake.links)} testId="referential-links-count" />
@@ -223,7 +310,7 @@ export function DataLakePage() {
             </>
           )}
           {list.length > 0 ? (
-            <SideSection title={t('modals:referentials.dossiers')}>
+            <SideSection id="dossiers" title={t('modals:referentials.dossiers')} icon={<Folder size={12} />}>
               <ul className="text-sm space-y-0.5" data-testid="datalake-uses">
                 {list.map((u) => (
                   <li key={u.dossierId} className="flex items-baseline gap-2">
@@ -243,6 +330,7 @@ export function DataLakePage() {
               </ul>
             </SideSection>
           ) : null}
+                </AccordionMemory>
                 </div>
               ),
             },
