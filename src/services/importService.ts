@@ -1,6 +1,14 @@
 import type { Table } from 'dexie';
 import JSZip from 'jszip';
-import { ZIP_LIMITS, ZipEntryTooLargeError, readZipEntryBuffer, readZipEntryText } from './zipLimits';
+import { ZIP_LIMITS, ZipEntryTooLargeError, readZipEntryBuffer, readZipEntryBytes, readZipEntryText } from './zipLimits';
+import { ArchiveIntegrityCheck } from './archiveIntegrity';
+
+/** Import warning for a file that does not match the SHA256SUMS of its archive. */
+const INTEGRITY_MESSAGES = {
+  changed: 'archive.integrityChanged',
+  missing: 'archive.integrityMissing',
+  added: 'archive.integrityAdded',
+} as const;
 import { selectZipTabs, zipTabsOverview, type ImportedTabPlan, type ZipTabSelection, type ZipTabsOverview } from './zipTabSelection';
 import { db } from '../db/database';
 import { getPlugins } from '../plugins/pluginRegistry';
@@ -238,10 +246,15 @@ export class ImportService {
         return result;
       }
 
+      // Fingerprints listed at the export (SHA256SUMS), checked as the files are read
+      const integrity = await ArchiveIntegrityCheck.load(zip, ZIP_LIMITS.MAX_JSON_SIZE);
+
       // ========== SECURITY CHECK: JSON size, enforced while decompressing ==========
       let jsonContent: string;
       try {
-        jsonContent = await readZipEntryText(jsonFile, ZIP_LIMITS.MAX_JSON_SIZE);
+        const jsonBytes = await readZipEntryBytes(jsonFile, ZIP_LIMITS.MAX_JSON_SIZE);
+        await integrity?.check(jsonFile.name, jsonBytes);
+        jsonContent = new TextDecoder().decode(jsonBytes);
       } catch (error) {
         if (!(error instanceof ZipEntryTooLargeError)) throw error;
         const maxMB = (ZIP_LIMITS.MAX_JSON_SIZE / 1024 / 1024).toFixed(0);
@@ -323,6 +336,7 @@ export class ImportService {
             let arrayBuffer: ArrayBuffer;
             try {
               arrayBuffer = await readZipEntryBuffer(assetFile, ZIP_LIMITS.MAX_FILE_SIZE_IN_ZIP);
+              await integrity?.check(assetMeta.archivePath, arrayBuffer);
             } catch (error) {
               if (!(error instanceof ZipEntryTooLargeError)) throw error;
               const maxMB = (ZIP_LIMITS.MAX_FILE_SIZE_IN_ZIP / 1024 / 1024).toFixed(0);
@@ -373,6 +387,14 @@ export class ImportService {
       if (signal?.aborted) {
         result.errors.push(importMessage('common.cancelled'));
         return result;
+      }
+
+      if (integrity) {
+        for (const problem of await integrity.finish(zip, ZIP_LIMITS.MAX_FILE_SIZE_IN_ZIP)) {
+          result.warnings.push(problem.kind === 'unreadable'
+            ? importMessage('archive.integrityUnreadable')
+            : importMessage(INTEGRITY_MESSAGES[problem.kind], { name: problem.path }));
+        }
       }
 
       // Import tag families and custom icons, remapping icon references

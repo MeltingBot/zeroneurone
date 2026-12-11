@@ -41,11 +41,18 @@ When the archive has tabs, merging lets you choose which ones to import (all tic
 - **Report** (ticked by default, shown when the archive has one): adds its sections; untick it for a partial import, its references to elements left out would lead nowhere.
 
 
+#### Integrity check
+
+When the archive contains `SHA256SUMS` (see [SHA-256 fingerprint]({{< relref "export#sha-256-fingerprint" >}})), the import checks each of its files and reports those **changed**, **removed** or **added** since the export. The import still takes place: it is up to you to judge. An archive without `SHA256SUMS` (earlier versions, other tools) is imported without a check.
+
+A dossier created by an import keeps the name of the imported file and its SHA-256 fingerprint: dossier panel (nothing selected), **Dates** section, **Imported from** line, with a button to copy the fingerprint. For an encrypted ZIP, it is the fingerprint of the `.znzip` file received. Compare it with the one written down at the export: if they match, the file received is the one that was exported. This information stays on the device: it goes neither into exports nor into sharing.
+
 ### Expected Content
 
 ```
 dossier.zip
 ├── dossier.json          # Required
+├── SHA256SUMS            # Optional (integrity check)
 └── assets/               # Optional
     └── ...
 ```

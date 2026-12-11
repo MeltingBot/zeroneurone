@@ -1,6 +1,6 @@
 import { useCallback, useState, useEffect, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileText, Settings, Calendar, Timer, Gauge, Eye, File as FileIcon, Image as ImageIcon, ArchiveRestore, Trash2 } from 'lucide-react';
+import { FileText, Settings, Calendar, Timer, Gauge, Eye, File as FileIcon, Image as ImageIcon, ArchiveRestore, Trash2, Copy, Check } from 'lucide-react';
 import { useDossierStore, useHistoryStore, useViewStore } from '../../stores';
 import type { Asset, Dossier, EvaluationModel, Property, PropertyDefinition } from '../../types';
 import { TagsEditor } from './TagsEditor';
@@ -260,6 +260,8 @@ export function DossierDetail({ dossier }: DossierDetailProps) {
               {formatDateDisplay(dossier.updatedAt, i18n.language)}
             </p>
           </div>
+
+          {dossier.importedFrom && <ImportedFromField importedFrom={dossier.importedFrom} />}
 
           {/* Time zone shown, correction of older imported dates */}
           <TimeZoneAndLegacyDates />
@@ -852,5 +854,34 @@ function TimeZoneAndLegacyDates() {
         {error && <p className="text-sm text-error">{t('dossier.labels.legacyError')}</p>}
       </div>
     </>
+  );
+}
+
+/** File the dossier was created from, with its SHA-256 to compare with the one noted at the export. */
+function ImportedFromField({ importedFrom }: { importedFrom: NonNullable<Dossier['importedFrom']> }) {
+  const { t } = useTranslation('panels');
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    navigator.clipboard.writeText(importedFrom.sha256).then(() => setCopied(true), () => {});
+  };
+  return (
+    <div className="space-y-1.5">
+      <label className="text-xs font-medium text-text-secondary">{t('dossier.labels.importedFrom')}</label>
+      <p className="text-sm text-text-primary break-all">{importedFrom.filename}</p>
+      <div className="flex items-start gap-1">
+        <code data-testid="dossier-imported-sha256" className="flex-1 text-xs font-mono text-text-secondary break-all select-all">
+          {importedFrom.sha256}
+        </code>
+        <button
+          type="button"
+          onClick={copy}
+          title={t('dossier.labels.copySha256')}
+          aria-label={t('dossier.labels.copySha256')}
+          className="p-1 rounded text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+        >
+          {copied ? <Check size={14} /> : <Copy size={14} />}
+        </button>
+      </div>
+    </div>
   );
 }

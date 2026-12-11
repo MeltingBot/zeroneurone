@@ -229,6 +229,10 @@
       "images": "Element images",
       "shownProperties": "Shown properties",
       "routes": "Link routes"
+    },
+    "fingerprint": {
+      "title": "SHA-256 fingerprint",
+      "copy": "Copy the fingerprint"
     }
   },
   "search": {

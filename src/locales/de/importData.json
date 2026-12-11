@@ -242,7 +242,11 @@
     "assetMissing": "Angehängte Datei im Archiv nicht gefunden: {{name}}",
     "assetTooLarge": "Angehängte Datei übersprungen (zu groß, max. {{max}} MB): {{name}}",
     "totalTooLarge": "Entpackte Gesamtgröße zu groß. Max.: {{max}} GB",
-    "suspiciousRatio": "Verdächtige Kompressionsrate (mögliche ZIP-Bombe)"
+    "suspiciousRatio": "Verdächtige Kompressionsrate (mögliche ZIP-Bombe)",
+    "integrityChanged": "Integritätsprüfung: {{name}} wurde nach dem Export geändert",
+    "integrityMissing": "Integritätsprüfung: {{name}} fehlt im Archiv",
+    "integrityAdded": "Integritätsprüfung: {{name}} wurde nach dem Export hinzugefügt",
+    "integrityUnreadable": "Integritätsprüfung nicht möglich: SHA256SUMS unlesbar"
   },
   "json": {
     "unrecognized": "JSON-Format nicht erkannt. Unterstützte Formate: {{formats}}"

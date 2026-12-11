@@ -242,7 +242,11 @@
     "assetMissing": "Attachment not found in the archive: {{name}}",
     "assetTooLarge": "Attachment skipped (too large, max {{max}} MB): {{name}}",
     "totalTooLarge": "Total uncompressed size too large. Max: {{max}} GB",
-    "suspiciousRatio": "Suspicious compression ratio (possible ZIP bomb)"
+    "suspiciousRatio": "Suspicious compression ratio (possible ZIP bomb)",
+    "integrityChanged": "Integrity check: {{name}} was changed after the export",
+    "integrityMissing": "Integrity check: {{name}} is missing from the archive",
+    "integrityAdded": "Integrity check: {{name}} was added after the export",
+    "integrityUnreadable": "Integrity check impossible: SHA256SUMS unreadable"
   },
   "json": {
     "unrecognized": "Unrecognized JSON format. Supported formats: {{formats}}"

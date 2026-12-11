@@ -244,7 +244,11 @@
     "assetMissing": "Nie znaleziono załącznika w archiwum: {{name}}",
     "assetTooLarge": "Pominięto załącznik (zbyt duży, maks. {{max}} MB): {{name}}",
     "totalTooLarge": "Łączny rozmiar po rozpakowaniu jest zbyt duży. Maks.: {{max}} GB",
-    "suspiciousRatio": "Podejrzany współczynnik kompresji (możliwa bomba ZIP)"
+    "suspiciousRatio": "Podejrzany współczynnik kompresji (możliwa bomba ZIP)",
+    "integrityChanged": "Kontrola integralności: {{name}} zmieniono po eksporcie",
+    "integrityMissing": "Kontrola integralności: brak {{name}} w archiwum",
+    "integrityAdded": "Kontrola integralności: {{name}} dodano po eksporcie",
+    "integrityUnreadable": "Kontrola integralności niemożliwa: nieczytelny SHA256SUMS"
   },
   "json": {
     "unrecognized": "Nierozpoznany format JSON. Obsługiwane formaty: {{formats}}"

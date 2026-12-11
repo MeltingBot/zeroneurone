@@ -17,6 +17,7 @@ import { emitExport } from '../plugins/pluginEventBus';
 import { replaceReportRefs } from '../utils/reportRefs';
 import { referencedAssets } from '../utils/assetReferences';
 import { downloadBlob } from '../utils/download';
+import { addIntegrityManifest, sha256Hex } from './archiveIntegrity';
 import { escapeXml } from '../utils/escapeHtml';
 import { escapeCsvField } from '../utils/csv';
 import { hexToRgb } from '../utils/themeColors';
@@ -43,6 +44,22 @@ export interface CSVExportOptions {
   excel?: boolean;
   /** Model the gradings of properties are written in ("<key> (cotation)" columns) */
   evaluationModel?: EvaluationModel;
+}
+
+/** A file downloaded by an export and its SHA-256, as `sha256sum` gives it. */
+export interface ExportedFile {
+  filename: string;
+  sha256: string;
+}
+
+/** The SHA-256 of a file already downloaded: none if it cannot be computed (the file is there anyway). */
+async function fingerprint(filename: string, data: Blob | Uint8Array): Promise<ExportedFile | undefined> {
+  try {
+    return { filename, sha256: await sha256Hex(data) };
+  } catch (error) {
+    console.warn('SHA-256 of the export failed:', error);
+    return undefined;
+  }
 }
 
 export type ExportFormat = 'json' | 'csv' | 'graphml' | 'gexf' | 'gml' | 'dot' | 'geojson' | 'anx' | 'obsidian' | 'zip';
@@ -269,6 +286,8 @@ class ExportService {
 
     reportExportProgress('compress', 0, 100);
     await yieldForPaint();
+    // Last, so the list covers every file, those of the plugins included
+    await addIntegrityManifest(zip);
     return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }, ({ percent }) => reportExportProgress('compress', percent, 100));
   }
 
@@ -948,7 +967,7 @@ ${edges}
     anxOptions?: ANXExportOptions,
     redact = false,
     jsonCompact = false,
-  ): Promise<void> {
+  ): Promise<ExportedFile | undefined> {
     if (redact) {
       ({ dossier, elements, links, assets, report, tabs, views, queries, queryHistory, comments } =
         redactExport({ dossier, elements, links, assets, report, tabs, views, queries, queryHistory, comments }));
@@ -957,15 +976,19 @@ ${edges}
     const timestamp = `${toLocalDateKey(now)}_${now.toTimeString().slice(0, 8).replace(/:/g, '-')}`;
     const baseName = `${redact ? REDACTED_FILE_BASE : dossier.name.replace(/[^a-z0-9]/gi, '_')}_${timestamp}`;
 
+    // Fingerprint of the archive downloaded (ZIP, JSON), to be kept apart from it
+    let exported: ExportedFile | undefined;
     switch (format) {
       case 'zip': {
         const zipBlob = await this.exportToZip(dossier, elements, links, assets || [], report, tabs, views, queries, queryHistory, comments, { pluginHooks: !redact });
         downloadBlob(zipBlob, `${baseName}.zip`);
+        exported = await fingerprint(`${baseName}.zip`, zipBlob);
         break;
       }
       case 'json': {
         const json = this.exportToJSON(dossier, elements, links, undefined, undefined, tabs, views, queries, queryHistory, comments, jsonCompact);
         this.download(json, `${baseName}.json`, 'application/json');
+        exported = await fingerprint(`${baseName}.json`, new TextEncoder().encode(json));
         break;
       }
       case 'csv': {
@@ -1013,6 +1036,7 @@ ${edges}
       }
     }
     emitExport(format, redact ? { redacted: true } : undefined, dossier.id);
+    return exported;
   }
 }
 

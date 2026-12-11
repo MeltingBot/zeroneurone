@@ -31,6 +31,8 @@
       "startDate": "Startdatum",
       "createdAt": "Erstellt am",
       "updatedAt": "Geändert am",
+      "importedFrom": "Importiert aus",
+      "copySha256": "SHA-256-Fingerabdruck kopieren",
       "retentionDays": "Dauer (Tage)",
       "retentionPolicy": "Bei Ablauf",
       "retentionUnlimited": "Unbegrenzt",

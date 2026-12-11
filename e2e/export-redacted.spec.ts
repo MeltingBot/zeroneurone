@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 import { writeFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -56,6 +57,12 @@ test('redacted export: confirmed first, then free of text and locations', async 
   const json = JSON.parse(text);
   expect(json.elements).toHaveLength(6);
   expect(json.elements[0].label).toBe('███ 1');
+
+  // The SHA-256 of the file downloaded stays shown until closed
+  const fingerprint = page.getByRole('dialog', { name: 'SHA-256 fingerprint' });
+  await expect(fingerprint.getByTestId('export-fingerprint')).toHaveText(createHash('sha256').update(text).digest('hex'));
+  await fingerprint.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // PNG: the canvas is shown anonymised only for the capture
   dialog = await openExport(page, 'Image', 'PNG (canvas image)');

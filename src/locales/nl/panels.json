@@ -31,6 +31,8 @@
       "startDate": "Startdatum",
       "createdAt": "Aangemaakt op",
       "updatedAt": "Gewijzigd op",
+      "importedFrom": "Geïmporteerd uit",
+      "copySha256": "SHA-256-vingerafdruk kopiëren",
       "retentionDays": "Duur (dagen)",
       "retentionPolicy": "Bij verlopen",
       "retentionUnlimited": "Onbeperkt",

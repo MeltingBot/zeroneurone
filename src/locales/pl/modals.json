@@ -233,6 +233,10 @@
       "images": "Obrazy elementów",
       "shownProperties": "Wyświetlane właściwości",
       "routes": "Przebieg powiązań"
+    },
+    "fingerprint": {
+      "title": "Skrót SHA-256",
+      "copy": "Kopiuj skrót"
     }
   },
   "search": {

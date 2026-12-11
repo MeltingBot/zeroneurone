@@ -301,6 +301,12 @@ export interface Dossier {
    * it is reopened; its opening date is `startDate`.
    */
   closedAt?: Date | null;
+  /**
+   * File this dossier was created from by an import, with its SHA-256 (as
+   * `sha256sum` gives it), to compare with the fingerprint noted at the
+   * export. Local only: it describes this device's import.
+   */
+  importedFrom?: { filename: string; sha256: string; importedAt: Date };
   /** Every past closure and its reopening, oldest first (the current closure stays in closedAt) */
   closureHistory?: { closedAt: Date; reopenedAt: Date }[];
   /**

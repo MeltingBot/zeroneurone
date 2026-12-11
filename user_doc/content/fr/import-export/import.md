@@ -41,11 +41,18 @@ Quand l'archive a des onglets, la fusion propose de choisir lesquels importer (t
 - **Rapport** (coché par défaut, affiché si l'archive en a un) : ajoute ses sections ; décochez-le pour un import partiel, ses références vers des éléments non importés ne mèneraient nulle part.
 
 
+#### Contrôle d'intégrité {#controle-integrite}
+
+Quand l'archive contient `SHA256SUMS` (voir [Empreinte SHA-256]({{< relref "export#empreinte-sha-256" >}})), l'import vérifie chacun de ses fichiers et signale ceux qui ont été **modifiés**, **retirés** ou **ajoutés** depuis l'export. L'import a lieu quand même : à vous de juger. Une archive sans `SHA256SUMS` (versions antérieures, autres outils) est importée sans contrôle.
+
+Un dossier créé par un import garde le nom du fichier importé et son empreinte SHA-256 : panneau du dossier (aucune sélection), section **Dates**, ligne **Importé de**, avec un bouton pour copier l'empreinte. Pour un ZIP chiffré, c'est l'empreinte du fichier `.znzip` reçu. Comparez-la à celle notée à l'export : identiques, le fichier reçu est bien celui qui a été exporté. Cette information reste sur l'appareil : elle ne part ni dans les exports, ni en partage.
+
 ### Contenu attendu
 
 ```
 enquete.zip
 ├── dossier.json          # Requis
+├── SHA256SUMS            # Optionnel (contrôle d'intégrité)
 └── assets/               # Optionnel
     └── ...
 ```

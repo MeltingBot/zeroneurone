@@ -31,6 +31,8 @@
       "startDate": "Hasiera data",
       "createdAt": "Sortze data",
       "updatedAt": "Aldaketa data",
+      "importedFrom": "Hemendik inportatua",
+      "copySha256": "Kopiatu SHA-256 aztarna",
       "retentionDays": "Iraupena (egunak)",
       "retentionPolicy": "Iraungi ondoren",
       "retentionUnlimited": "Mugagabea",

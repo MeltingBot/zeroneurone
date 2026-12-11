@@ -229,6 +229,10 @@
       "images": "Bilder der Elemente",
       "shownProperties": "Angezeigte Eigenschaften",
       "routes": "Linienführung"
+    },
+    "fingerprint": {
+      "title": "SHA-256-Fingerabdruck",
+      "copy": "Fingerabdruck kopieren"
     }
   },
   "search": {

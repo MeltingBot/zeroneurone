@@ -31,6 +31,8 @@
       "startDate": "Start date",
       "createdAt": "Created",
       "updatedAt": "Updated",
+      "importedFrom": "Imported from",
+      "copySha256": "Copy the SHA-256 fingerprint",
       "retentionDays": "Duration (days)",
       "retentionPolicy": "On expiration",
       "retentionUnlimited": "Unlimited",

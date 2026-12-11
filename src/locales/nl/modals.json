@@ -229,6 +229,10 @@
       "images": "Afbeeldingen van elementen",
       "shownProperties": "Getoonde eigenschappen",
       "routes": "Lijnvoering"
+    },
+    "fingerprint": {
+      "title": "SHA-256-vingerafdruk",
+      "copy": "Vingerafdruk kopiëren"
     }
   },
   "search": {

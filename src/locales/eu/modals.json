@@ -229,6 +229,10 @@
       "images": "Elementuen irudiak",
       "shownProperties": "Erakutsitako propietateak",
       "routes": "Loturen trazadura"
+    },
+    "fingerprint": {
+      "title": "SHA-256 aztarna",
+      "copy": "Kopiatu aztarna"
     }
   },
   "search": {

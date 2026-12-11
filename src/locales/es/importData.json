@@ -242,7 +242,11 @@
     "assetMissing": "Archivo adjunto no encontrado en el archivo comprimido: {{name}}",
     "assetTooLarge": "Archivo adjunto omitido (demasiado grande, máx. {{max}} MB): {{name}}",
     "totalTooLarge": "Tamaño total descomprimido demasiado grande. Máx.: {{max}} GB",
-    "suspiciousRatio": "Tasa de compresión sospechosa (posible bomba ZIP)"
+    "suspiciousRatio": "Tasa de compresión sospechosa (posible bomba ZIP)",
+    "integrityChanged": "Control de integridad: {{name}} se modificó después de la exportación",
+    "integrityMissing": "Control de integridad: falta {{name}} en el archivo",
+    "integrityAdded": "Control de integridad: {{name}} se añadió después de la exportación",
+    "integrityUnreadable": "Control de integridad imposible: SHA256SUMS ilegible"
   },
   "json": {
     "unrecognized": "Formato JSON no reconocido. Formatos admitidos: {{formats}}"

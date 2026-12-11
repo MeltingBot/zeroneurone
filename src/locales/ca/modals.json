@@ -229,6 +229,10 @@
       "images": "Imatges dels elements",
       "shownProperties": "Propietats mostrades",
       "routes": "Traçat dels vincles"
+    },
+    "fingerprint": {
+      "title": "Empremta SHA-256",
+      "copy": "Copia l'empremta"
     }
   },
   "search": {

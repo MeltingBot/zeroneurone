@@ -229,6 +229,10 @@
       "images": "Immagini degli elementi",
       "shownProperties": "Proprietà visualizzate",
       "routes": "Tracciato dei collegamenti"
+    },
+    "fingerprint": {
+      "title": "Impronta SHA-256",
+      "copy": "Copia l'impronta"
     }
   },
   "search": {

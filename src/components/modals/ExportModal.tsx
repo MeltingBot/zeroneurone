@@ -1,8 +1,9 @@
 import { useState, useCallback, useRef, useId } from 'react';
 import { withExportProgress } from '../../services/exportProgress';
 import { useTranslation } from 'react-i18next';
-import { X, FileSpreadsheet, FileArchive, Image, Eye, EyeOff, Network, NotebookText } from 'lucide-react';
-import { exportService, type CSVExportOptions, type ExportFormat } from '../../services/exportService';
+import { X, FileSpreadsheet, FileArchive, Image, Eye, EyeOff, Network, NotebookText, Copy, Check } from 'lucide-react';
+import { exportService, type CSVExportOptions, type ExportFormat, type ExportedFile } from '../../services/exportService';
+import { sha256Hex } from '../../services/archiveIntegrity';
 import type { ANXExportOptions } from '../../services/exportANX';
 import { buildSVGExport, computeNodeLayout, mediaImageHeight } from '../../services/svgExportService';
 import { buildPrintHtml, pageSize, printHtml, printImageDataUrl, printPixelsPerUnit, svgSize, PAPER_SIZES, type PaperOrientation, type PaperSize } from '../../services/printExportService';
@@ -109,6 +110,9 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
   // Redacted export: on by default while the dossier is shown anonymised
   const [redact, setRedact] = useState(() => useUIStore.getState().anonymousMode);
   const [confirmRedact, setConfirmRedact] = useState(false);
+  // Fingerprint of the archive just downloaded, shown until closed
+  const [exportedFile, setExportedFile] = useState<ExportedFile | null>(null);
+  const [fingerprintCopied, setFingerprintCopied] = useState(false);
 
   const { currentDossier, elements, links, comments } = useDossierStore(useShallow((s) => ({ currentDossier: s.currentDossier, elements: s.elements, links: s.links, comments: s.comments })));
 
@@ -162,9 +166,10 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
         : undefined;
 
       const build = () => exportService.exportDossier(format, currentDossier, elements, links, assets, report, tabs, views, queries, queryHistory, exportComments, obsidianLabels, obsidianFolderByTag, csvOptions, anxOptions, redact, jsonCompact);
-      await (format === 'zip' || format === 'obsidian' ? withExportProgress(build) : build());
+      const exported = await (format === 'zip' || format === 'obsidian' ? withExportProgress(build) : build());
       toast.success(t('export.successFormat', { format: format.toUpperCase() }));
-      onClose();
+      if (exported) setExportedFile(exported);
+      else onClose();
     } catch {
       toast.error(t('export.error'));
     } finally {
@@ -209,7 +214,9 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       toast.success(t('export.zip.success'));
       setZipPassword('');
       setZipPasswordConfirm('');
-      onClose();
+      const sha256 = await sha256Hex(encBlob).catch(() => null);
+      if (sha256) setExportedFile({ filename: `${baseName}.znzip`, sha256 });
+      else onClose();
     } catch {
       toast.error(t('export.error'));
     } finally {
@@ -394,6 +401,18 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
   const confirmTitleId = useId();
   const closeConfirm = useCallback(() => setConfirmRedact(false), []);
   useDialogA11y(isOpen && confirmRedact, confirmRef, closeConfirm);
+  const fingerprintRef = useRef<HTMLDivElement>(null);
+  const fingerprintTitleId = useId();
+  const closeFingerprint = useCallback(() => {
+    setExportedFile(null);
+    setFingerprintCopied(false);
+    onClose();
+  }, [onClose]);
+  useDialogA11y(isOpen && !!exportedFile, fingerprintRef, closeFingerprint);
+  const copyFingerprint = () => {
+    if (!exportedFile) return;
+    navigator.clipboard.writeText(exportedFile.sha256).then(() => setFingerprintCopied(true), () => {});
+  };
 
   if (!isOpen) return null;
 
@@ -744,6 +763,48 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
                 className="bg-accent text-white hover:bg-accent-hover px-3 py-1.5 text-sm font-medium rounded sketchy-border"
               >
                 {t('export.redactConfirm.action')}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {exportedFile && (
+        <>
+          <div className="fixed inset-0 z-[1001] bg-black/40" onClick={closeFingerprint} aria-hidden="true" />
+          <div
+            ref={fingerprintRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={fingerprintTitleId}
+            className="fixed z-[1001] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-md bg-bg-primary sketchy-border-soft modal-shadow flex flex-col"
+          >
+            <div className="px-4 py-3 border-b border-border-default">
+              <h2 id={fingerprintTitleId} className="text-sm font-semibold text-text-primary">
+                {t('export.fingerprint.title')}
+              </h2>
+              <p className="text-xs text-text-secondary break-all">{exportedFile.filename}</p>
+            </div>
+            <div className="flex items-start gap-2 px-4 py-3">
+              <code data-testid="export-fingerprint" className="flex-1 text-xs font-mono text-text-primary break-all select-all">
+                {exportedFile.sha256}
+              </code>
+              <button
+                type="button"
+                onClick={copyFingerprint}
+                title={t('export.fingerprint.copy')}
+                aria-label={t('export.fingerprint.copy')}
+                className="p-1 rounded text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+              >
+                {fingerprintCopied ? <Check size={16} /> : <Copy size={16} />}
+              </button>
+            </div>
+            <div className="flex justify-end px-4 py-3 border-t border-border-default bg-bg-secondary">
+              <button
+                onClick={closeFingerprint}
+                className="border border-border-default text-text-primary bg-bg-primary hover:bg-bg-secondary px-3 py-1.5 text-sm font-medium rounded sketchy-border"
+              >
+                {t('common:actions.close')}
               </button>
             </div>
           </div>

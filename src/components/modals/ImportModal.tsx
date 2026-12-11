@@ -4,6 +4,8 @@ import { X, AlertCircle, CheckCircle, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom';
 import { importService, isEncryptedZipFile, decryptZipFile, type ImportResult } from '../../services/importService';
 import { InvalidEncryptedZipError, WrongZipPasswordError } from '../../services/encryption/zipEncryption';
+import { sha256Hex } from '../../services/archiveIntegrity';
+import { db } from '../../db/database';
 import { importGEXF } from '../../services/importGephi';
 import { importANX, isANXFormat } from '../../services/importANX';
 import { importANB, isANBFormat } from '../../services/importANB';
@@ -65,7 +67,8 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
     navigate(`/dossier/${targetDossierId}`);
   }, [targetDossierId, setPendingDossierImport, onClose, navigate]);
 
-  const processFile = useCallback(async (file: File) => {
+  /** `source`: the file chosen, when `file` was derived from it (decrypted .znzip) */
+  const processFile = useCallback(async (file: File, source: File = file) => {
     setIsProcessing(true);
     setImportResult(null);
 
@@ -183,6 +186,11 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
       setImportResult(result);
 
       if (result.success) {
+        // Fingerprint of the file received, shown with the dossier
+        const sha256 = await sha256Hex(source).catch(() => null);
+        if (sha256) {
+          await db.dossiers.update(dossierId, { importedFrom: { filename: source.name, sha256, importedAt: new Date() } });
+        }
         emitImported(dossierId, importFormatOf(file.name), false,
           { elements: result.elementsImported, links: result.linksImported, assets: result.assetsImported });
         toast.success(t('import.success'));
@@ -231,7 +239,7 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
       const decryptedFile = await decryptZipFile(encFile, password);
       setPendingEncryptedFile(null);
       setZnzipPassword('');
-      await withImportProgress(() => processFile(decryptedFile));
+      await withImportProgress(() => processFile(decryptedFile, encFile));
     } catch (err) {
       setZnzipError(
         err instanceof WrongZipPasswordError ? t('import.wrongPassword')

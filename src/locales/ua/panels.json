@@ -31,6 +31,8 @@
       "startDate": "Дата початку",
       "createdAt": "Створено",
       "updatedAt": "Змінено",
+      "importedFrom": "Імпортовано з",
+      "copySha256": "Копіювати відбиток SHA-256",
       "retentionDays": "Тривалість (днів)",
       "retentionPolicy": "Після закінчення",
       "retentionUnlimited": "Необмежено",
