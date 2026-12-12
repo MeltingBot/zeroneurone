@@ -77,6 +77,8 @@ interface JsonMappingImportModalProps {
   initialJson?: string;
   /** File name of the initial content: a .csv/.tsv name reads it as CSV and names its table */
   initialName?: string;
+  /** File the initial content was read from: its SHA-256 is kept with the dossier */
+  initialFile?: File;
 }
 
 /**
@@ -177,9 +179,11 @@ function evalCond(raw: Record<string, unknown>, c: FilterCond): boolean {
   return c.op === 'equals' ? s === q : s.includes(q);
 }
 
-export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialName }: JsonMappingImportModalProps) {
+export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialName, initialFile }: JsonMappingImportModalProps) {
   const { t, i18n } = useTranslation('modals');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  /** File the content was read from (none for a paste): kept with the dossier once imported */
+  const sourceFileRef = useRef<File | null>(null);
 
   const [text, setText] = useState('');
   const [parsed, setParsed] = useState<unknown>(null);
@@ -585,6 +589,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   // Load content: above LARGE_TEXT, keep it OUT of the textarea (10 MB in a
   // controlled textarea freezes the UI) — show an info banner instead.
   const loadContent = useCallback((content: string, label: string | null, name?: string) => {
+    sourceFileRef.current = null;
     if (content.length > LARGE_TEXT) {
       setText('');
       setLoadedInfo(label ?? formatBytes(content.length, i18n.language));
@@ -621,6 +626,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     const file = converted.file;
     const content = await file.text();
     loadContent(content, `${file.name} — ${formatBytes(file.size, i18n.language)}`, file.name);
+    sourceFileRef.current = chosen;
   }, [loadContent, i18n.language, toCsv]);
 
   // Pre-fill from a paste when the modal opens
@@ -628,6 +634,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     if (isOpen && initialJson) {
       // A file shows its name rather than its content
       loadContent(initialJson, initialName ? `${initialName} — ${formatBytes(initialJson.length, i18n.language)}` : null, initialName);
+      sourceFileRef.current = initialFile ?? null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialJson, initialName]);
@@ -1493,6 +1500,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
             .map((el) => ({ elementId: el.id, events: el.events, properties: addedTo.get(el.id)?.properties, notes: addedTo.get(el.id)?.notes })),
         },
         dossierId: dossier.id,
+        sourceFile: sourceFileRef.current ?? undefined,
       });
       if (skippedEvents > 0) toast.warning(t('importJsonMapping.eventsSkipped', { count: skippedEvents }));
       if (skippedLinks > 0) toast.warning(t('importJsonMapping.linksSkipped', { count: skippedLinks }));

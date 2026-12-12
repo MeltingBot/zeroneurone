@@ -2,7 +2,7 @@ import { test, expect, type Page, type CDPSession } from '@playwright/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
+import { setupCleanEnvironment, waitForAppLoad, openImportedDossier } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
 
 /**
@@ -201,6 +201,7 @@ test('interaction performance on a heavy dossier', async ({ page }) => {
   await page.click('[data-testid="import-button"]');
   await expect(page.locator('[data-testid="import-modal"]')).toBeVisible();
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node', { timeout: 5 * 60 * 1000 });
   // Initial edge rendering, insights and the post-import Dexie copy.
   await page.waitForTimeout(8000);

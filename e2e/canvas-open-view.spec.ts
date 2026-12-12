@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, openImportedDossier } from './fixtures/test-utils';
 
 const CSV = ['type,label', 'element,Jean Martin', 'element,Paul Durand'].join('\n');
 
@@ -28,6 +28,7 @@ async function openImported(page: Page) {
   await page.locator('[data-testid="import-file-input"]').setInputFiles({
     name: 'personnes.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV, 'utf-8'),
   });
+  await openImportedDossier(page);
   await expect(page.locator('.react-flow__node')).toHaveCount(2, { timeout: 15000 });
   return page.url().match(/dossier\/([^/?#]+)/)![1];
 }

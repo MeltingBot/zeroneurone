@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next';
 import { useDossierStore, useSelectionStore, useViewStore, useUIStore, useTabStore, useQueryStore, useSuggestionsStore, toast } from '../../stores';
 import type { useInsightsStore } from '../../stores';
 import type { TabMembershipSnapshot } from '../../stores/historyStore';
-import type { Element, Link, Asset } from '../../types';
+import type { Element, Link } from '../../types';
 import { generateUUID } from '../../utils';
 import { computeElementDimensions } from '../../utils/elementDimensions';
 import { displayedIcon } from '../../utils/elementIcon';
@@ -19,7 +19,7 @@ import { emitExport } from '../../plugins/pluginEventBus';
 import { withDossierLinkDefaults } from '../../utils/dossierOptions';
 import { linksTouching } from './overview/overviewHitTest';
 import type { OverviewScene } from './overview/overviewTypes';
-import type { CanvasMenuPosition, ContextMenuState, DeleteElementsWithHistory, DossierStore, HistoryStore, SelectionStore, TabStore, UIStore, ViewStore, WriteClipboard } from './canvasHookTypes';
+import type { CanvasMenuPosition, ContextMenuState, PreviewState, DeleteElementsWithHistory, DossierStore, HistoryStore, SelectionStore, TabStore, UIStore, ViewStore, WriteClipboard } from './canvasHookTypes';
 import { routeOfCopiedLink } from '../../utils/routeFollow';
 
 type InsightsStore = ReturnType<typeof useInsightsStore.getState>;
@@ -37,7 +37,7 @@ export interface CanvasSelectionActionsParams {
   closeContextMenu: () => void;
   canvasContextMenu: CanvasMenuPosition | null;
   setMergeElements: Dispatch<SetStateAction<Element[] | null>>;
-  setPreviewAsset: Dispatch<SetStateAction<Asset | null>>;
+  setPreview: Dispatch<SetStateAction<PreviewState | null>>;
   overviewActiveRef: RefObject<boolean>;
   overviewSceneRef: RefObject<OverviewScene | null>;
   selectedElementIds: SelectionStore['selectedElementIds'];
@@ -94,7 +94,7 @@ export function useCanvasSelectionActions({
   closeContextMenu,
   canvasContextMenu,
   setMergeElements,
-  setPreviewAsset,
+  setPreview,
   overviewActiveRef,
   overviewSceneRef,
   selectedElementIds,
@@ -561,9 +561,9 @@ export function useCanvasSelectionActions({
 
   const handleContextMenuPreview = useCallback(() => {
     if (contextMenu?.previewAsset) {
-      setPreviewAsset(contextMenu.previewAsset);
+      setPreview({ asset: contextMenu.previewAsset, list: contextMenu.previewAssets });
     }
-  }, [contextMenu, setPreviewAsset]);
+  }, [contextMenu, setPreview]);
 
   const handleContextMenuCopy = useCallback(() => {
     const selectedEls = getSelectedElementIds();

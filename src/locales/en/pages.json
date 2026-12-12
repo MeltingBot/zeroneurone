@@ -195,7 +195,10 @@
       "selectLinkEnds": "Select both ends",
       "selectAllLinks": "Select all links",
       "suggestLinks": "Suggest links",
-      "openDetail": "Open details"
+      "openDetail": "Open details",
+      "downloadMedia": "Download media ({{count}})",
+      "downloadingMedia": "Downloading {{count}} URLs…",
+      "downloadMediaResult": "Media attached: {{ok}} · not media: {{skipped}} · failed: {{failed}}"
     },
     "linkSegmentHandle": "Drag: move · Double-click: split",
     "linkBendPoint": "Drag: move · Double-click: remove",

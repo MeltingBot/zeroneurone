@@ -195,7 +195,10 @@
       "selectLinkEnds": "Muturrak hautatu",
       "selectAllLinks": "Lotura guztiak hautatu",
       "suggestLinks": "Loturak iradoki",
-      "openDetail": "Ireki xehetasuna"
+      "openDetail": "Ireki xehetasuna",
+      "downloadMedia": "Deskargatu multimedia ({{count}})",
+      "downloadingMedia": "{{count}} URL deskargatzen…",
+      "downloadMediaResult": "Erantsitako multimedia: {{ok}} · ez da multimedia: {{skipped}} · hutsegiteak: {{failed}}"
     },
     "linkSegmentHandle": "Arrastatu: mugitu · Klik bikoitza: zatitu",
     "linkBendPoint": "Arrastatu: mugitu · Klik bikoitza: kendu",

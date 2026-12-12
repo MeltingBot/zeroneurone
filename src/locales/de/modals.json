@@ -64,6 +64,7 @@
     "customIconSkipped": "Benutzerdefiniertes Symbol übersprungen: {{name}}",
     "warnings": "Warnungen:",
     "andMore": "... und {{count}} weitere",
+    "openDossier": "Dossier öffnen",
     "fec": {
       "optionsTitle": "FEC-Importoptionen",
       "summary": "{{lines}} Zeilen · {{entries}} Buchungen · {{aux}} Dritte · vom {{from}} bis {{to}}",
@@ -190,6 +191,7 @@
     "zip": {
       "standard": "Standard",
       "encrypted": "Mit Passwort verschlüsselt",
+      "integrity": "SHA-Fingerabdruck einschließen",
       "password": "Passwort",
       "confirm": "Passwort bestätigen",
       "mismatch": "Die Passwörter stimmen nicht überein",
@@ -229,6 +231,10 @@
       "images": "Bilder der Elemente",
       "shownProperties": "Angezeigte Eigenschaften",
       "routes": "Linienführung"
+    },
+    "fingerprint": {
+      "title": "SHA-256-Fingerabdruck",
+      "copy": "Fingerabdruck kopieren"
     }
   },
   "search": {
@@ -649,7 +655,7 @@
     "serverHelp": "Verwenden Sie einen y-websocket-kompatiblen Server. Sie können Ihren eigenen hosten mit",
     "shareDescription": "Teilen Sie diese Akte für Echtzeit-Zusammenarbeit. Jeder Teilnehmer sieht Änderungen sofort.",
     "asyncMode": "Asynchrone Zusammenarbeit",
-    "asyncModeHelp": "Ermöglicht Mitarbeitern, zu unterschiedlichen Zeiten zu arbeiten. Änderungen werden 7 Tage auf dem Server gespeichert.",
+    "asyncModeHelp": "Ermöglicht Mitarbeitern, zu unterschiedlichen Zeiten zu arbeiten. Der Relay-Server speichert Änderungen für eine begrenzte, in seiner Konfiguration festgelegte Dauer.",
     "serverRequired": "Konfigurieren Sie zuerst einen Synchronisierungsserver, um das Teilen zu aktivieren.",
     "share": "Teilen",
     "sharing": "Wird geteilt...",

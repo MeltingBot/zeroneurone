@@ -242,7 +242,11 @@
     "assetMissing": "No s'ha trobat el fitxer adjunt a l'arxiu: {{name}}",
     "assetTooLarge": "Fitxer adjunt omès (massa gran, màx. {{max}} MB): {{name}}",
     "totalTooLarge": "Mida total descomprimida massa gran. Màx.: {{max}} GB",
-    "suspiciousRatio": "Taxa de compressió sospitosa (possible bomba ZIP)"
+    "suspiciousRatio": "Taxa de compressió sospitosa (possible bomba ZIP)",
+    "integrityChanged": "Control d'integritat: {{name}} s'ha modificat després de l'exportació",
+    "integrityMissing": "Control d'integritat: falta {{name}} a l'arxiu",
+    "integrityAdded": "Control d'integritat: {{name}} s'ha afegit després de l'exportació",
+    "integrityUnreadable": "Control d'integritat impossible: SHA256SUMS il·legible"
   },
   "json": {
     "unrecognized": "Format JSON no reconegut. Formats admesos: {{formats}}"

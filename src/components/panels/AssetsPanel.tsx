@@ -423,6 +423,7 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
       {previewAsset && (
         <AssetPreviewModal
           asset={previewAsset}
+          assets={elementAssets}
           onClose={() => setPreviewAsset(null)}
         />
       )}

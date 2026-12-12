@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { existsSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
+import { setupCleanEnvironment, waitForAppLoad, openImportedDossier } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
 
 /**
@@ -41,6 +41,7 @@ test('an .anb imported into the open dossier is placed, then filed in the open t
   writeFileSync(file, buildLargeDossierJson(3));
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
   await page.waitForTimeout(1000);
 

@@ -346,4 +346,91 @@ async function extractMetadata(file: File, arrayBuffer: ArrayBuffer): Promise<Ex
   }
 }
 
-export const metadataService = { extractMetadata };
+/** One block of tags read from a file (EXIF, GPS, IPTC, XMP...), values as text */
+export interface TagGroup {
+  name: string;
+  tags: [string, string][];
+}
+
+/** What an image says of itself: camera, shooting date, position */
+export interface ImageTags {
+  camera?: string;
+  taken?: Date;
+  gps?: { lat: number; lng: number };
+  groups: TagGroup[];
+}
+
+const GROUP_NAMES: Record<string, string> = {
+  ifd0: 'IFD0', exif: 'EXIF', gps: 'GPS', interop: 'Interop', iptc: 'IPTC',
+  xmp: 'XMP', icc: 'ICC', jfif: 'JFIF', ihdr: 'IHDR',
+};
+
+const pad = (n: number) => String(n).padStart(2, '0');
+function localStamp(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function tagText(value: unknown): string | null {
+  if (value == null || value === '') return null;
+  // EXIF dates carry no zone: exifr reads them as local time, shown as written
+  if (value instanceof Date) return isNaN(value.getTime()) ? null : localStamp(value);
+  if (ArrayBuffer.isView(value)) return `${value.byteLength} B`;
+  if (Array.isArray(value)) {
+    return value.length > 16 ? `[${value.length}]` : value.map((v) => tagText(v) ?? '').join(', ');
+  }
+  if (typeof value === 'number') return String(Number.isInteger(value) ? value : Number(value.toFixed(7)));
+  return String(value);
+}
+
+/** Nested values (XMP) flattened to dotted keys */
+function flattenTags(prefix: string, value: unknown, out: [string, string][]): void {
+  if (value && typeof value === 'object' && !(value instanceof Date) && !Array.isArray(value) && !ArrayBuffer.isView(value)) {
+    for (const [k, v] of Object.entries(value)) flattenTags(prefix ? `${prefix}.${k}` : k, v, out);
+    return;
+  }
+  const text = tagText(value);
+  if (text !== null) out.push([prefix, text]);
+}
+
+/**
+ * Every tag exifr finds in an image, block by block, for reading (nothing is
+ * written to the element). Null when the file holds none or cannot be read.
+ */
+async function readImageTags(file: File): Promise<ImageTags | null> {
+  try {
+    const exifr = await import('exifr');
+    const raw = await exifr.default.parse(file, {
+      tiff: true, exif: true, gps: true, interop: true, ifd1: false,
+      iptc: true, xmp: true, icc: true, jfif: true, ihdr: true,
+      userComment: true, makerNote: false, mergeOutput: false,
+    }) as Record<string, unknown> | undefined;
+    if (!raw) return null;
+    const groups: TagGroup[] = [];
+    for (const [key, block] of Object.entries(raw)) {
+      const tags: [string, string][] = [];
+      if (block && typeof block === 'object' && !ArrayBuffer.isView(block)) flattenTags('', block, tags);
+      else flattenTags(key, block, tags);
+      if (tags.length > 0) groups.push({ name: GROUP_NAMES[key] ?? key, tags });
+    }
+    if (groups.length === 0) return null;
+    const ifd0 = (raw.ifd0 ?? {}) as Record<string, unknown>;
+    const exif = (raw.exif ?? {}) as Record<string, unknown>;
+    const gps = (raw.gps ?? {}) as Record<string, unknown>;
+    const camera = [ifd0.Make, ifd0.Model].filter((v) => v != null && v !== '').join(' ') || undefined;
+    const takenRaw = exif.DateTimeOriginal ?? exif.CreateDate;
+    const taken = takenRaw instanceof Date && !isNaN(takenRaw.getTime()) ? takenRaw : undefined;
+    const lat = gps.latitude, lng = gps.longitude;
+    return {
+      camera,
+      taken,
+      gps: typeof lat === 'number' && typeof lng === 'number'
+        ? { lat: Number(lat.toFixed(7)), lng: Number(lng.toFixed(7)) } : undefined,
+      groups,
+    };
+  } catch (error) {
+    console.warn('Image tags unreadable:', error);
+    return null;
+  }
+}
+
+export const metadataService = { extractMetadata, readImageTags, localStamp };

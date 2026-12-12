@@ -195,7 +195,10 @@
       "selectLinkEnds": "Виділити обидва кінці",
       "selectAllLinks": "Виділити всі зв'язки",
       "suggestLinks": "Запропонувати зв'язки",
-      "openDetail": "Відкрити деталі"
+      "openDetail": "Відкрити деталі",
+      "downloadMedia": "Завантажити медіа ({{count}})",
+      "downloadingMedia": "Завантаження {{count}} URL…",
+      "downloadMediaResult": "Медіа додано: {{ok}} · не медіа: {{skipped}} · невдало: {{failed}}"
     },
     "linkSegmentHandle": "Перетягніть: перемістити · Подвійний клік: розділити",
     "linkBendPoint": "Перетягніть: перемістити · Подвійний клік: видалити",

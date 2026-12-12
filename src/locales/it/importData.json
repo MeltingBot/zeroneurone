@@ -242,7 +242,11 @@
     "assetMissing": "File allegato non trovato nell'archivio: {{name}}",
     "assetTooLarge": "File allegato ignorato (troppo grande, max {{max}} MB): {{name}}",
     "totalTooLarge": "Dimensione totale decompressa eccessiva. Max: {{max}} GB",
-    "suspiciousRatio": "Rapporto di compressione sospetto (possibile ZIP bomb)"
+    "suspiciousRatio": "Rapporto di compressione sospetto (possibile ZIP bomb)",
+    "integrityChanged": "Controllo di integrità: {{name}} è stato modificato dopo l'esportazione",
+    "integrityMissing": "Controllo di integrità: {{name}} manca nell'archivio",
+    "integrityAdded": "Controllo di integrità: {{name}} è stato aggiunto dopo l'esportazione",
+    "integrityUnreadable": "Controllo di integrità impossibile: SHA256SUMS illeggibile"
   },
   "json": {
     "unrecognized": "Formato JSON non riconosciuto. Formati supportati: {{formats}}"

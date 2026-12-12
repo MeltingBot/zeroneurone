@@ -8,14 +8,14 @@
  */
 
 import type { Property } from '../types';
-import { dateFromText, textColumnType, type TextColumnType } from '../utils/textColumnType';
+import { dateFromText, textColumnType, urlsOf, type TextColumnType } from '../utils/textColumnType';
 import { importMessage } from './importMessages';
 
 export { textColumnType, type TextColumnType };
 
-/** Property of a recognised column: its text as a date, or the URL itself. */
+/** Property of a recognised column: its text as a date, or its URLs, one per line. */
 export function typedTextValue(text: string, column: TextColumnType): Pick<Property, 'value' | 'type'> {
-  if (column.type === 'link') return { value: text.trim(), type: 'link' };
+  if (column.type === 'link') return { value: urlsOf(text)?.join('\n') ?? text.trim(), type: 'link' };
   return { value: dateFromText(text, column.order) ?? text, type: column.type };
 }
 

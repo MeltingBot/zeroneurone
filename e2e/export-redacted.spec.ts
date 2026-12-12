@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { test, expect, type Page } from '@playwright/test';
 import { writeFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
+import { setupCleanEnvironment, waitForAppLoad, openImportedDossier } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
 
 /** A small dossier whose first element has a multi-line source and a location */
@@ -16,6 +17,7 @@ async function openDossier(page: Page) {
   writeFileSync(file, JSON.stringify(data));
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
   await page.waitForTimeout(1000);
 }
@@ -56,6 +58,11 @@ test('redacted export: confirmed first, then free of text and locations', async 
   const json = JSON.parse(text);
   expect(json.elements).toHaveLength(6);
   expect(json.elements[0].label).toBe('███ 1');
+
+  // The export window stays open on the SHA-256 of the file downloaded
+  await expect(dialog.getByTestId('export-fingerprint')).toHaveText(createHash('sha256').update(text).digest('hex'));
+  await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // PNG: the canvas is shown anonymised only for the capture
   dialog = await openExport(page, 'Image', 'PNG (canvas image)');

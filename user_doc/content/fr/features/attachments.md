@@ -47,6 +47,17 @@ Attachez des documents, images et fichiers à vos éléments, et à vos liens, p
 > Tout ajout de fichier (collage, glisser-déposer, bouton) est annulable avec **Ctrl+Z** ; **Ctrl+Y** le rétablit.
 
 
+### Télécharger les médias des liens
+
+Clic droit sur un élément → **Télécharger les médias** : ZeroNeurone télécharge chaque URL de ses propriétés de type **lien** et joint à l'élément ce qui revient comme image, vidéo, son ou PDF. Une page web n'est pas jointe ; elle est pourtant demandée comme les autres URL, car seule la réponse dit ce qu'est l'adresse. La plupart des sites refusent cette demande venue d'une autre page (CORS) : l'adresse d'un post ou d'un profil compte alors parmi les échecs. Avec plusieurs éléments sélectionnés, le menu de la sélection (clic droit sur l'un d'eux, sur le cadre du lasso ou sur le fond) propose l'action pour tous. Le nombre d'URL figure dans le menu ; à la fin, un message compte les médias joints, les URL qui ne sont pas des médias et les échecs.
+
+Un échec vient le plus souvent d'un lien expiré (les adresses des médias des réseaux sociaux sont signées et ne durent que quelques jours) ou d'un serveur qui refuse les téléchargements depuis une autre page web (CORS). Dans ce cas, ouvrez le lien et enregistrez le fichier à la main. Au-delà de 50 Mo, un fichier n'est pas téléchargé.
+
+{{< hint warning >}}
+**Discrétion.** Chaque URL des propriétés lien est demandée, directement depuis votre navigateur, y compris l'adresse du post ou du profil sur le site de la plateforme : celle-ci (Meta pour Instagram et Facebook, par exemple) voit l'adresse IP publique de votre connexion (celle du VPN ou du proxy s'il y en a un) et l'URL de l'instance ZeroNeurone ouverte dans votre navigateur (en-tête `Origin`, que le navigateur envoie toujours), et peut rapprocher ces requêtes du post. ZeroNeurone n'envoie ni la page d'origine (`Referer`) ni cookie. Si l'enquête ne doit pas laisser cette trace, téléchargez depuis un poste ou une connexion prévus pour cela.
+{{< /hint >}}
+
+
 ### Fichiers sur un lien
 
 Une pièce peut prouver la relation elle-même plutôt que l'une des deux parties : l'acte de vente d'une transaction, un ordre de virement, un relevé d'appels. Sélectionnez le lien : son panneau de détail a lui aussi une section **Fichiers**, avec le même glisser-déposer, le même bouton et le même collage (**Ctrl+V** avec le lien sélectionné).
@@ -75,6 +86,10 @@ Les images s'affichent en miniature sur le canvas. Lorsque vous zoomez ou redime
 **Médias floutés à l'ouverture** — pour un dossier sensible, activez **Médias floutés à l'ouverture** dans le panneau **Vues** (section Affichage du canvas) : les médias sont floutés à chaque ouverture du dossier, et dès que l'option est activée (y compris par un collaborateur en session partagée). Le bouton « flouter les médias » de la barre d'outils les rend visibles le temps de la session.
 
 **Aperçu plein écran** — l'icône œil de la ligne du fichier ouvre l'image avec des contrôles de zoom, de 40 % à 300 %. L'image s'ouvre ajustée à la largeur et la fenêtre défile autour d'elle une fois agrandie : utile pour lire un document scanné ou examiner un détail sur une photo de scène. Les mêmes contrôles s'appliquent à l'aperçu PDF.
+
+**Plusieurs fichiers** — quand l'élément en a plusieurs, l'aperçu passe de l'un à l'autre : flèches de l'en-tête (le compteur indique la position) ou touches ← →. Depuis le canvas, clic droit sur l'élément → **Aperçu** parcourt ses images, PDF, vidéos et sons ; depuis le panneau **Fichiers**, tous ses fichiers. Les vidéos et les sons se lisent dans l'aperçu.
+
+**Métadonnées** — le bouton **i** de l'en-tête ouvre, à droite de l'image, tout ce que le fichier dit de lui-même : EXIF, GPS, IPTC, XMP, profil couleur, en-tête PNG. En tête figurent l'appareil, la date de prise de vue et la position ; l'icône de copie copie l'ensemble en texte. Le volet suit le passage d'une image à l'autre. Rien n'est écrit dans l'élément : pour en faire des propriétés, utilisez **Extraire les métadonnées** dans le panneau **Fichiers**. Une date EXIF n'a pas de fuseau : elle s'affiche telle qu'écrite par l'appareil. Les photos publiées sur les réseaux sociaux (Instagram, Facebook…) sont en général dépouillées de leurs métadonnées par la plateforme.
 
 
 ### PDF

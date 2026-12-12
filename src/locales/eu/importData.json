@@ -242,7 +242,11 @@
     "assetMissing": "Erantsitako fitxategia ez da artxiboan aurkitu: {{name}}",
     "assetTooLarge": "Erantsitako fitxategia baztertua (handiegia, gehienez {{max}} MB): {{name}}",
     "totalTooLarge": "Deskonprimatutako tamaina osoa handiegia da. Gehienez: {{max}} GB",
-    "suspiciousRatio": "Konpresio-tasa susmagarria (ZIP bonba izan daiteke)"
+    "suspiciousRatio": "Konpresio-tasa susmagarria (ZIP bonba izan daiteke)",
+    "integrityChanged": "Osotasun-egiaztapena: {{name}} esportazioaren ondoren aldatu da",
+    "integrityMissing": "Osotasun-egiaztapena: {{name}} falta da artxiboan",
+    "integrityAdded": "Osotasun-egiaztapena: {{name}} esportazioaren ondoren gehitu da",
+    "integrityUnreadable": "Ezin da osotasuna egiaztatu: SHA256SUMS irakurtezina"
   },
   "json": {
     "unrecognized": "JSON formatua ez da ezagutu. Onartutako formatuak: {{formats}}"

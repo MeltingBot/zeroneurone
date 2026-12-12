@@ -64,6 +64,7 @@
     "customIconSkipped": "Icône personnalisée ignorée : {{name}}",
     "warnings": "Avertissements:",
     "andMore": "... et {{count}} autres",
+    "openDossier": "Ouvrir le dossier",
     "fec": {
       "optionsTitle": "Options d'import FEC",
       "summary": "{{lines}} lignes · {{entries}} écritures · {{aux}} tiers · du {{from}} au {{to}}",
@@ -190,6 +191,7 @@
     "zip": {
       "standard": "Standard",
       "encrypted": "Chiffré avec mot de passe",
+      "integrity": "Inclure l'empreinte SHA",
       "password": "Mot de passe",
       "confirm": "Confirmer le mot de passe",
       "mismatch": "Les mots de passe ne correspondent pas",
@@ -229,6 +231,10 @@
       "images": "Images des éléments",
       "shownProperties": "Propriétés affichées",
       "routes": "Tracé des liens"
+    },
+    "fingerprint": {
+      "title": "Empreinte SHA-256",
+      "copy": "Copier l'empreinte"
     }
   },
   "search": {
@@ -649,7 +655,7 @@
     "serverHelp": "Utilisez un serveur y-websocket compatible. Vous pouvez héberger le vôtre avec",
     "shareDescription": "Partagez ce dossier pour collaborer en temps réel. Chaque participant verra les modifications instantanément.",
     "asyncMode": "Collaboration asynchrone",
-    "asyncModeHelp": "Permet aux collaborateurs de travailler en décalé. Les modifications sont conservées 7 jours sur le serveur.",
+    "asyncModeHelp": "Permet aux collaborateurs de travailler en décalé. Le relais conserve les modifications pendant une durée limitée, fixée dans sa configuration.",
     "serverRequired": "Configurez d'abord un serveur de synchronisation pour activer le partage.",
     "share": "Partager",
     "sharing": "Partage...",

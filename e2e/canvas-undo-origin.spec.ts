@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
+import { setupCleanEnvironment, waitForAppLoad, openImportedDossier } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
 
 /**
@@ -18,6 +18,7 @@ test('Ctrl+Z on the canvas marks the replayed events as undo', async ({ page }) 
   writeFileSync(file, buildLargeDossierJson(3));
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
   await page.waitForTimeout(1000);
 
@@ -52,6 +53,7 @@ test('cut, undo and redo restore then remove elements, links and tab membership'
   writeFileSync(file, buildLargeDossierJson(20));
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
   await page.waitForTimeout(1000);
 
@@ -97,6 +99,7 @@ test('an undo right after a cut, before the tab cleanup ends, still restores the
   writeFileSync(file, buildLargeDossierJson(20));
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
   await page.waitForTimeout(1000);
 

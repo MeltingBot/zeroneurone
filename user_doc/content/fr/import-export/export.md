@@ -37,6 +37,18 @@ Les tags restent : un tag nominatif (« Famille Dupont ») apparaît donc dans l
 
 ---
 
+## Empreinte SHA-256
+
+Après un export ZIP, ZIP chiffré ou JSON, la fenêtre d'export reste ouverte et affiche l'**empreinte SHA-256** du fichier téléchargé, avec un bouton pour la copier. Depuis la liste des dossiers, l'empreinte s'affiche dans une petite fenêtre.
+
+- Notez-la à part (procès-verbal, rapport, courriel). À l'import, ZeroNeurone affiche celle du fichier reçu (voir [Importer]({{< relref "import#controle-integrite" >}})). N'importe qui peut aussi la recalculer sans ZeroNeurone et vérifier que le fichier n'a pas changé : `sha256sum fichier.zip` sous Linux, `shasum -a 256 fichier.zip` sous macOS, `Get-FileHash fichier.zip` sous Windows.
+- L'empreinte vaut pour **ce fichier-là**. Deux exports du même dossier, même sans aucune modification entre les deux, donnent deux empreintes différentes (date d'export, noms des fichiers joints dans l'archive) : conservez et transmettez le fichier dont vous avez noté l'empreinte.
+- L'archive ZIP contient aussi `SHA256SUMS`, l'empreinte de chacun de ses fichiers (option **Inclure l'empreinte SHA** du ZIP, cochée par défaut). Une fois l'archive décompressée, `sha256sum -c SHA256SUMS` les vérifie ; l'import les vérifie aussi (voir [Importer]({{< relref "import" >}})).
+
+{{< hint warning >}}
+`SHA256SUMS` repère un fichier abîmé ou modifié après l'export, pas une modification volontaire : qui modifie un fichier peut aussi réécrire la liste. Seule l'empreinte notée à part permet de le démontrer.
+{{< /hint >}}
+
 ## Formats disponibles
 
 ### ZIP (Recommandé)
@@ -55,6 +67,7 @@ Structure de l'archive :
 ```
 enquete_2024-01-15.zip
 ├── dossier.json          # Métadonnées complètes
+├── SHA256SUMS            # Empreinte de chaque fichier
 └── assets/               # Fichiers joints
     ├── a1b2c3.pdf
     ├── d4e5f6.png

@@ -195,7 +195,10 @@
       "selectLinkEnds": "Beide uiteinden selecteren",
       "selectAllLinks": "Alle verbindingen selecteren",
       "suggestLinks": "Verbindingen voorstellen",
-      "openDetail": "Details openen"
+      "openDetail": "Details openen",
+      "downloadMedia": "Media downloaden ({{count}})",
+      "downloadingMedia": "{{count}} URL's downloaden…",
+      "downloadMediaResult": "Media bijgevoegd: {{ok}} · geen media: {{skipped}} · mislukt: {{failed}}"
     },
     "linkSegmentHandle": "Slepen: verplaatsen · Dubbelklik: splitsen",
     "linkBendPoint": "Slepen: verplaatsen · Dubbelklik: verwijderen",

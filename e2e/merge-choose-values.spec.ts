@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, openImportedDossier } from './fixtures/test-utils';
 
 // The same person, from two cases: a tag and a city differ, the phone is the same
 const CSV = [
@@ -31,6 +31,7 @@ test('merging keeps only the tags and property values left checked; undo and red
   await page.locator('[data-testid="import-file-input"]').setInputFiles({
     name: 'affaires.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV, 'utf-8'),
   });
+  await openImportedDossier(page);
   await expect(page.locator('.react-flow__node')).toHaveCount(2, { timeout: 15000 });
 
   const ids = await page.evaluate(async () => {

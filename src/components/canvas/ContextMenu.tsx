@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Eye, EyeOff, Trash2, X, Copy, CopyPlus, Scissors, Image, Layers, ArrowRight, ArrowDownLeft, Plus, ExternalLink, Link2,
+  Eye, EyeOff, Trash2, X, Copy, CopyPlus, Scissors, Image, Layers, ArrowRight, ArrowDownLeft, Plus, ExternalLink, Link2, Download,
 } from 'lucide-react';
 import type { CanvasTab, TabId } from '../../types';
 import type { ContextMenuExtension, MenuContext } from '../../types/plugins';
@@ -87,6 +87,9 @@ interface ContextMenuProps {
   urls?: { key: string; url: string }[];
   onOpenUrl?: (url: string) => void;
   onCopyUrl?: (url: string) => void;
+  /** URLs of the link properties of the elements: download them and attach the media */
+  mediaUrlCount?: number;
+  onDownloadMedia?: () => void;
   // Plugin extensions
   pluginExtensions?: readonly ContextMenuExtension[];
   menuContext?: MenuContext;
@@ -151,6 +154,8 @@ function ContextMenuComponent({
   urls,
   onOpenUrl,
   onCopyUrl,
+  mediaUrlCount = 0,
+  onDownloadMedia,
   pluginExtensions,
   menuContext,
   onClose,
@@ -165,7 +170,7 @@ function ContextMenuComponent({
   if (urls && urls.length === 1 && onOpenUrl) {
     urlItems = [
       { id: 'open-url', label: cm('openUrl'), icon: ExternalLink, title: urls[0].url, onSelect: () => onOpenUrl(urls[0].url) },
-      onCopyUrl && { id: 'copy-url', label: cm('copyUrl'), icon: Link2, title: urls[0].url, onSelect: () => onCopyUrl(urls[0].url) },
+      onCopyUrl && { id: 'copy-url', label: cm('copyUrl'), icon: Link2, onSelect: () => onCopyUrl(urls[0].url) },
     ].filter(Boolean) as MenuItem[];
   } else if (urls && urls.length > 1 && onOpenUrl) {
     urlItems = [{
@@ -174,8 +179,8 @@ function ContextMenuComponent({
       icon: Link2,
       children: urls.flatMap((u, i) => [
         { id: `url-${i}-key`, label: u.key, title: u.url, kind: 'header' as const },
-        { id: `url-${i}-open`, label: cm('openUrl'), icon: ExternalLink, title: u.url, onSelect: () => onOpenUrl(u.url) },
-        ...(onCopyUrl ? [{ id: `url-${i}-copy`, label: cm('copyUrl'), icon: Link2, title: u.url, onSelect: () => onCopyUrl(u.url) }] : []),
+        { id: `url-${i}-open`, label: cm('openUrl'), icon: ExternalLink, onSelect: () => onOpenUrl(u.url) },
+        ...(onCopyUrl ? [{ id: `url-${i}-copy`, label: cm('copyUrl'), icon: Link2, onSelect: () => onCopyUrl(u.url) }] : []),
       ]),
     }];
   }
@@ -280,6 +285,12 @@ function ContextMenuComponent({
         [
           hasPreviewableAsset && onPreview && { id: 'preview', label: cm('preview'), icon: Image, onSelect: onPreview },
           ...urlItems,
+          mediaUrlCount > 0 && onDownloadMedia && {
+            id: 'download-media',
+            label: t('dossier.contextMenu.downloadMedia', { count: mediaUrlCount }),
+            icon: Download,
+            onSelect: onDownloadMedia,
+          },
         ],
         [
           { id: 'copy', label: cm('copy'), icon: Copy, shortcut: 'Ctrl+C', onSelect: onCopy },

@@ -242,7 +242,11 @@
     "assetMissing": "Fichier joint introuvable dans l'archive : {{name}}",
     "assetTooLarge": "Fichier joint ignoré (trop volumineux, max {{max}} Mo) : {{name}}",
     "totalTooLarge": "Taille totale décompressée trop importante. Max : {{max}} Go",
-    "suspiciousRatio": "Taux de compression suspect (archive piégée possible)"
+    "suspiciousRatio": "Taux de compression suspect (archive piégée possible)",
+    "integrityChanged": "Contrôle d'intégrité : {{name}} a été modifié depuis l'export",
+    "integrityMissing": "Contrôle d'intégrité : {{name}} manque dans l'archive",
+    "integrityAdded": "Contrôle d'intégrité : {{name}} a été ajouté depuis l'export",
+    "integrityUnreadable": "Contrôle d'intégrité impossible : SHA256SUMS illisible"
   },
   "json": {
     "unrecognized": "Format JSON non reconnu. Formats pris en charge : {{formats}}"

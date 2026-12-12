@@ -22,7 +22,7 @@ interface ImportIntoCurrentModalProps {
   onClose: () => void;
   /** Open the column mapping modal (closes this one first), with a CSV
    *  file the native import does not understand */
-  onOpenJsonMapping?: (initial?: { content: string; name: string }) => void;
+  onOpenJsonMapping?: (initial?: { content: string; name: string; file?: File }) => void;
   /** File chosen elsewhere (home page): processed as soon as the modal opens. */
   initialFile?: File | null;
 }
@@ -168,7 +168,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
           if (fileInputRef.current) fileInputRef.current.value = '';
           return;
         }
-        enterImportPlacementMode({ boundingBox, file, dossierId, onComplete: () => setError(null) });
+        enterImportPlacementMode({ boundingBox, file, sourceFile: chosen, dossierId, onComplete: () => setError(null) });
         onClose();
         return;
       }
@@ -176,7 +176,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
       // DOT (Graphviz) → built in memory, then placement mode
       if (/\.(dot|gv)$/i.test(file.name)) {
         const content = await importService.readFileAsText(file);
-        const res = startDotPlacement(content, dossierId);
+        const res = startDotPlacement(content, dossierId, chosen);
         if (res.ok) onClose();
         else setError(res.error);
         return;
@@ -185,7 +185,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
       // Mermaid (.mmd / .mermaid, or Markdown with a ```mermaid block) → built in memory, then placement mode
       if (/\.(mmd|mermaid|md|markdown)$/i.test(file.name)) {
         const content = await importService.readFileAsText(file);
-        const res = startMermaidPlacement(content, dossierId);
+        const res = startMermaidPlacement(content, dossierId, chosen);
         if (res.ok) onClose();
         else setError(res.error);
         return;
@@ -210,6 +210,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
           enterImportPlacementMode({
             boundingBox: parseResult.boundingBox,
             file,
+            sourceFile: chosen,
             dossierId,
             onComplete: () => setError(null),
           });
@@ -245,7 +246,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
         setIsProcessing(false);
         if (fileInputRef.current) fileInputRef.current.value = '';
         onClose();
-        onOpenJsonMapping({ content, name: file.name });
+        onOpenJsonMapping({ content, name: file.name, file: chosen });
         return;
       }
 
@@ -286,6 +287,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
           elementCount,
         },
         file,
+        sourceFile: chosen,
         dossierId,
         fileContent: content,
         onComplete: () => setError(null),

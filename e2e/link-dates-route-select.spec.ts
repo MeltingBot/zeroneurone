@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
+import { setupCleanEnvironment, waitForAppLoad, openImportedDossier } from './fixtures/test-utils';
 
 declare global {
   interface Window {
@@ -57,6 +57,7 @@ async function openDossier(page: Page) {
   writeFileSync(file, dossierJson());
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
   await expect.poll(() => page.evaluate(async () => {
     const { useDossierStore } = await window.__znImport('/src/stores/dossierStore.ts');

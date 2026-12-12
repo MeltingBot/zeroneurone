@@ -231,15 +231,12 @@ export const elementRepository = {
   },
 
   async addAsset(id: ElementId, assetId: string): Promise<void> {
-    const element = await db.elements.get(id);
-    if (!element) return;
-
-    if (!element.assetIds.includes(assetId)) {
-      await db.elements.update(id, {
-        assetIds: [...element.assetIds, assetId],
-        updatedAt: new Date(),
-      });
-    }
+    // One write transaction: files attached at the same time to one element all stay
+    await db.transaction('rw', db.elements, async () => {
+      const element = await db.elements.get(id);
+      if (!element || element.assetIds.includes(assetId)) return;
+      await db.elements.update(id, { assetIds: [...element.assetIds, assetId], updatedAt: new Date() });
+    });
   },
 
   async removeAsset(id: ElementId, assetId: string): Promise<void> {

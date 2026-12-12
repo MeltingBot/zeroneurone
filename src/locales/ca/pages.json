@@ -195,7 +195,10 @@
       "selectLinkEnds": "Selecciona els extrems",
       "selectAllLinks": "Selecciona tots els enllaços",
       "suggestLinks": "Suggerir enllaços",
-      "openDetail": "Obre el detall"
+      "openDetail": "Obre el detall",
+      "downloadMedia": "Baixa els mèdia ({{count}})",
+      "downloadingMedia": "S'estan baixant {{count}} URL…",
+      "downloadMediaResult": "Mèdia adjuntats: {{ok}} · no són mèdia: {{skipped}} · fallits: {{failed}}"
     },
     "linkSegmentHandle": "Arrossegar: moure · Doble clic: dividir",
     "linkBendPoint": "Arrossegar: moure · Doble clic: treure",

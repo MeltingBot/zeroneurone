@@ -135,11 +135,13 @@ export const linkRepository = {
   },
 
   async addAsset(id: LinkId, assetId: string): Promise<void> {
-    const link = await db.links.get(id);
-    if (!link) return;
-    const current = link.assetIds ?? [];
-    if (current.includes(assetId)) return;
-    await db.links.update(id, { assetIds: [...current, assetId], updatedAt: new Date() });
+    // One write transaction: files attached at the same time to one link all stay
+    await db.transaction('rw', db.links, async () => {
+      const link = await db.links.get(id);
+      const current = link?.assetIds ?? [];
+      if (!link || current.includes(assetId)) return;
+      await db.links.update(id, { assetIds: [...current, assetId], updatedAt: new Date() });
+    });
   },
 
   async removeAsset(id: LinkId, assetId: string): Promise<void> {

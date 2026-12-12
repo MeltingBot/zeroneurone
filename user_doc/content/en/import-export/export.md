@@ -37,6 +37,18 @@ Tags are kept: a tag holding a name ("Smith family") therefore appears in the ex
 
 ---
 
+## SHA-256 fingerprint
+
+After a ZIP, encrypted ZIP or JSON export, the export window stays open and shows the **SHA-256 fingerprint** of the downloaded file, with a button to copy it. From the dossier list, the fingerprint is shown in a small window.
+
+- Write it down elsewhere (official report, document, email). At the import, ZeroNeurone shows the one of the file received (see [Import]({{< relref "import#integrity-check" >}})). Anyone can also compute it again without ZeroNeurone and check that the file has not changed: `sha256sum file.zip` on Linux, `shasum -a 256 file.zip` on macOS, `Get-FileHash file.zip` on Windows.
+- The fingerprint applies to **that file only**. Two exports of the same dossier, even with no change in between, give two different fingerprints (export date, names of the attached files in the archive): keep and hand over the file whose fingerprint you wrote down.
+- The ZIP archive also contains `SHA256SUMS`, the fingerprint of each of its files (ZIP option **Include the SHA fingerprint**, checked by default). Once the archive is unzipped, `sha256sum -c SHA256SUMS` checks them; the import checks them too (see [Import]({{< relref "import" >}})).
+
+{{< hint warning >}}
+`SHA256SUMS` detects a file damaged or changed after the export, not a deliberate change: whoever changes a file can rewrite the list too. Only the fingerprint written down elsewhere can show it.
+{{< /hint >}}
+
 ## Available Formats
 
 ### ZIP (Recommended)
@@ -55,6 +67,7 @@ Archive structure:
 ```
 dossier_2024-01-15.zip
 ├── dossier.json          # Complete metadata
+├── SHA256SUMS            # Fingerprint of each file
 └── assets/               # Attached files
     ├── a1b2c3.pdf
     ├── d4e5f6.png

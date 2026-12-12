@@ -3,9 +3,9 @@ import { parseLatLngPair } from './geo';
 import { fromZonedWallClock, isDayOnly, parseDateWithPrecision, toLocalDateKey, toLocalTimeKey } from './dates';
 import type { DatePrecision, DateRange, ElementEvent, GeoData, Property } from '../types';
 import { isNumericColumn, parseNumericText } from './numericText';
-import { dateFromText, dayOrderOf, isNumericDate, isUrl, textColumnType, type DayOrder } from './textColumnType';
+import { dateFromText, dayOrderOf, isNumericDate, isUrl, textColumnType, urlsOf, type DayOrder } from './textColumnType';
 
-export { isUrl };
+export { isUrl, urlsOf };
 
 /**
  * Pure helpers for the "Import JSON (mapping)" feature: turn an arbitrary JSON
@@ -211,9 +211,9 @@ function coordinatesIn(records: Record<string, unknown>[], key: string, max: num
   }).has(key);
 }
 
-/** Detect fields whose values are mostly URLs (→ link properties). */
+/** Detect fields whose values are mostly URLs, or lists of URLs (→ link properties). */
 export function detectLinkFields(records: Record<string, unknown>[], fields: FieldInfo[]): Set<string> {
-  return detectByValue(records, fields, isUrl);
+  return detectByValue(records, fields, (v) => urlsOf(v) !== null);
 }
 
 /**
@@ -732,6 +732,9 @@ export function coerceForTarget(
     case 'number':
       // A value that is no number stays as its text rather than being lost
       return typeof value === 'number' ? value : (parseNumericText(valueToString(value)) ?? valueToString(value));
+    case 'link':
+      // One URL per line, whether the field holds a list or an array of them
+      return urlsOf(value)?.join('\n') ?? valueToString(value);
     default:
       return valueToString(value);
   }

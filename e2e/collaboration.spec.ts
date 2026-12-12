@@ -4,7 +4,7 @@ import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { connect } from 'node:net';
-import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
+import { setupCleanEnvironment, waitForAppLoad, openImportedDossier } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
 
 /**
@@ -85,6 +85,7 @@ test('two peers editing at once converge', async ({ browser }) => {
   writeFileSync(file, buildLargeDossierJson(ELEMENTS));
   await a.click('[data-testid="import-button"]');
   await a.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(a);
   await a.waitForSelector('.react-flow__node', { timeout: 120_000 });
   await a.waitForTimeout(3000);
   // B must write: the link with the write key in clear (as the mobile QR code)

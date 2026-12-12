@@ -195,7 +195,10 @@
       "selectLinkEnds": "Sélectionner les extrémités",
       "selectAllLinks": "Sélectionner tous les liens",
       "suggestLinks": "Suggérer des liens",
-      "openDetail": "Ouvrir le détail"
+      "openDetail": "Ouvrir le détail",
+      "downloadMedia": "Télécharger les médias ({{count}})",
+      "downloadingMedia": "Téléchargement de {{count}} URL…",
+      "downloadMediaResult": "Médias joints : {{ok}} · pas un média : {{skipped}} · échecs : {{failed}}"
     },
     "linkSegmentHandle": "Glisser : déplacer · Double-clic : couper",
     "linkBendPoint": "Glisser : déplacer · Double-clic : supprimer",

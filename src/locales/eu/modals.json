@@ -64,6 +64,7 @@
     "customIconSkipped": "Ikono pertsonalizatua baztertu da: {{name}}",
     "warnings": "Abisuak:",
     "andMore": "... eta beste {{count}}",
+    "openDossier": "Ireki espedientea",
     "fec": {
       "optionsTitle": "FEC inportazio-aukerak",
       "summary": "{{lines}} lerro · {{entries}} idazpen · {{aux}} hirugarren · {{from}}tik {{to}}ra",
@@ -190,6 +191,7 @@
     "zip": {
       "standard": "Estandarra",
       "encrypted": "Pasahitzarekin zifratua",
+      "integrity": "Sartu SHA aztarna",
       "password": "Pasahitza",
       "confirm": "Berretsi pasahitza",
       "mismatch": "Pasahitzak ez datoz bat",
@@ -229,6 +231,10 @@
       "images": "Elementuen irudiak",
       "shownProperties": "Erakutsitako propietateak",
       "routes": "Loturen trazadura"
+    },
+    "fingerprint": {
+      "title": "SHA-256 aztarna",
+      "copy": "Kopiatu aztarna"
     }
   },
   "search": {
@@ -649,7 +655,7 @@
     "serverHelp": "Erabili y-websocket bateragarria den zerbitzari bat. Zurea ostatatu dezakezu honekin",
     "shareDescription": "Partekatu espediente hau denbora errealean lankidetzan aritzeko. Partaide bakoitzak aldaketak berehala ikusiko ditu.",
     "asyncMode": "Lankidetza asinkronoa",
-    "asyncModeHelp": "Lankideei une ezberdinetan lan egitea ahalbidetzen die. Aldaketak zerbitzarian 7 egunez gordetzen dira.",
+    "asyncModeHelp": "Lankideei une ezberdinetan lan egitea ahalbidetzen die. Erreleak aldaketak denbora mugatu batez gordetzen ditu, bere konfigurazioan ezarritakoa.",
     "serverRequired": "Lehenik sinkronizazio zerbitzari bat konfiguratu partekatzea aktibatzeko.",
     "share": "Partekatu",
     "sharing": "Partekatzen...",

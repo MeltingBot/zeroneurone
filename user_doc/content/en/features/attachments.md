@@ -47,6 +47,17 @@ Attach documents, images, and files to your elements, and to your links, to enri
 > Any file addition (paste, drag-and-drop, button) can be undone with **Ctrl+Z**; **Ctrl+Y** redoes it.
 
 
+### Download the media of links
+
+Right-click an element → **Download media**: ZeroNeurone downloads every URL of its **link** properties and attaches to the element whatever comes back as an image, video, audio or PDF. A web page is not attached; it is still requested like the other URLs, since only the response tells what the address is. Most sites refuse such a request coming from another page (CORS): the address of a post or a profile then counts among the failures. With several elements selected, the selection menu (right-click one of them, the lasso frame or the background) offers the action for all of them. The menu shows the number of URLs; at the end, a message counts the attached media, the URLs that are not media and the failures.
+
+A failure most often comes from an expired link (social media addresses are signed and only last a few days) or from a server that refuses downloads from another web page (CORS). In that case, open the link and save the file by hand. A file over 50 MB is not downloaded.
+
+{{< hint warning >}}
+**Discretion.** Every URL of the link properties is requested, straight from your browser, including the address of the post or the profile on the platform's own site: the platform (Meta for Instagram and Facebook, for instance) sees the public IP address of your connection (that of the VPN or proxy if there is one) and the URL of the ZeroNeurone instance open in your browser (the `Origin` header, which the browser always sends), and can tie these requests to the post. ZeroNeurone sends neither the originating page (`Referer`) nor any cookie. If the investigation must not leave this trace, download from a machine or a connection meant for it.
+{{< /hint >}}
+
+
 ### Files on a link
 
 A document may prove the relationship itself rather than either party: the deed of a sale, a transfer order, a call record. Select the link: its detail panel also has a **Files** section, with the same drag-and-drop, button and paste (**Ctrl+V** with the link selected).
@@ -76,6 +87,10 @@ Images display as thumbnails on the canvas. When you zoom in or resize a node be
 
 
 **Full-screen preview** — the eye icon on the file row opens the image with zoom controls, from 40% to 300%. It opens fitted to width and the window scrolls around it once enlarged: useful for reading a scanned document or examining a detail on a scene photograph. The same controls apply to the PDF preview.
+
+**Several files** — when the element has several, the preview moves from one to the next: arrows in the header (the counter shows the position) or the ← → keys. From the canvas, right-click the element → **Preview** browses its images, PDFs, videos and audio; from the **Files** panel, all its files. Videos and audio play in the preview.
+
+**Metadata** — the **i** button in the header opens, beside the image, everything the file says about itself: EXIF, GPS, IPTC, XMP, colour profile, PNG header. Camera, shooting date and position come first; the copy icon copies it all as text. The pane follows from one image to the next. Nothing is written to the element: to turn them into properties, use **Extract metadata** in the **Files** panel. An EXIF date has no time zone: it shows as the camera wrote it. Photos posted on social media (Instagram, Facebook…) are usually stripped of their metadata by the platform.
 
 
 ### PDF

@@ -57,6 +57,26 @@ describe('dates and URLs of imported properties', () => {
     expect(result.warnings.some((w) => w.includes('vu'))).toBe(false);
   });
 
+  it('CSV and GraphML: a list of URLs gives a link property, one URL per line', async () => {
+    await importService.importFromCSV(
+      'label,media\n'
+      + 'A,"https://cdn.example/1.jpg, https://cdn.example/2.jpg"\n'
+      + 'B,https://cdn.example/3.jpg\n',
+      D,
+    );
+    expect(prop(await byLabel('A'), 'media')).toMatchObject({ type: 'link', value: 'https://cdn.example/1.jpg\nhttps://cdn.example/2.jpg' });
+    expect(prop(await byLabel('B'), 'media')).toMatchObject({ type: 'link', value: 'https://cdn.example/3.jpg' });
+    await importService.importFromGraphML(`<?xml version="1.0" encoding="UTF-8"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns">
+  <key id="n0" for="node" attr.name="label" attr.type="string"/>
+  <key id="n12" for="node" attr.name="Media" attr.type="string"/>
+  <graph edgedefault="directed">
+    <node id="c"><data key="n0">C</data><data key="n12">https://cdn.example/a.jpg?x=1&amp;y=2, https://cdn.example/b.jpg?x=3</data></node>
+  </graph>
+</graphml>`, D);
+    expect(prop(await byLabel('C'), 'media')).toMatchObject({ type: 'link', value: 'https://cdn.example/a.jpg?x=1&y=2\nhttps://cdn.example/b.jpg?x=3' });
+  });
+
   it('GeoJSON: feature properties', async () => {
     await importService.importFromGeoJSON(JSON.stringify({
       type: 'FeatureCollection',
