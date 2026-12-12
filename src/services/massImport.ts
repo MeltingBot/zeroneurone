@@ -1224,6 +1224,8 @@ export class MassNoRoom extends Error {
 
 /** Rows written before the room is first measured, then between two measures. */
 const ROOM_FIRST = 50_000;
+/** Element batches sent to the engine and not yet taken: one written while the next is made. */
+const MASS_INFLIGHT = 2;
 const ROOM_EVERY = 1_000_000;
 /**
  * Rows the engine merges at once at the end of a bulk load (its `mergeMaxDocs`, by default): the room
@@ -1235,22 +1237,31 @@ const MERGE_ROWS = 1_000_000;
  * Room check of a bulk load: the bytes a row takes, measured on what is written so far, times the
  * rows still to come, plus one merge; MassNoRoom when that passes the storage left (a tenth kept aside).
  */
-function roomWatch(gauge: StorageGauge, total: number) {
+function roomWatch(gauge: StorageGauge, total: number, persist: () => Promise<boolean> = ensurePersistence) {
   let start: number | null = null;
   let next = ROOM_FIRST;
+  const due = (rows: number) => start !== null && rows >= next && rows < total;
   return {
     async begin(): Promise<void> {
       start = (await gauge())?.usage ?? null;
     },
+    /** Whether the room is to be measured once `rows` are written. */
+    due,
+    /** Measured with `done` rows written and nothing on its way (bytes per row from what is on disk). */
     async check(done: number): Promise<void> {
-      if (start === null || done < next || done >= total) return;
+      if (start === null || !due(done)) return;
       next = done + ROOM_EVERY;
       const now = await gauge();
       if (now === null || now.usage <= start) return;
       const perRow = (now.usage - start) / done;
       const needed = Math.ceil(perRow * (total - done + Math.min(total, MERGE_ROWS)));
-      const free = Math.max(0, now.quota - now.usage);
-      if (needed > 0.9 * free) throw new MassNoRoom(Math.ceil(perRow * (total + Math.min(total, MERGE_ROWS))), Math.max(0, now.quota - start));
+      const fits = (q: { usage: number; quota: number }) => needed <= 0.9 * Math.max(0, q.quota - q.usage);
+      if (fits(now)) return;
+      // Short of room: the answer to the persistent storage (a larger quota) awaited only now, then measured again
+      const later = (await persist()) ? await gauge() : null;
+      if (later !== null && fits(later)) return;
+      const last = later ?? now;
+      throw new MassNoRoom(Math.ceil(perRow * (total + Math.min(total, MERGE_ROWS))), Math.max(0, last.quota - start));
     },
   };
 }
@@ -1389,30 +1400,47 @@ export async function writeMass(
   const elements = await sinkFor(base, IMPORTED_ELEMENTS, null);
   // The rows of an empty DataLake all go through here: counted as they go (anything else: scanned at the end)
   const acc = opts.stats && elements.bulk ? new StatsAccumulator() : null;
-  // A bulk load is published only at its end: its room checked as it goes, the persistent storage
-  // (a larger quota) asked first, so that a load that cannot fit stops early instead of after hours
+  // A bulk load is published only at its end: its room checked as it goes, so that a load that cannot
+  // fit stops early instead of after hours. The persistent storage is asked at its start (not awaited:
+  // a prompt left unanswered would hold the import); its answer is awaited only when room is short.
   const room = elements.bulk ? roomWatch(opts.gauge ?? browserGauge, records) : null;
-  if (room) {
-    await ensurePersistence();
-    await room.begin();
-  }
+  await room?.begin();
   // Storage full during the final merge of a bulk load: the load is published (the engine says so),
   // only partly merged; its rows are kept and the import goes on (`mergeIncomplete`)
   let mergeIncomplete = false;
+  const inflight: Promise<void>[] = [];
+  let chain: Promise<void> = Promise.resolve();
+  let sentRows = 0;
   try {
     // Loading an empty collection: nothing to look up there (duplicates are told by `known`)
     for await (const batch of elementBatches(tables, ctx, elements.bulk ? async () => new Set() : present, rowsOf, elements.bulk ? undefined : byValue)) {
-      if (batch.elements.length > 0) {
-        await elements.add(stamped(batch.elements), (step) => onProgress('elements', Math.min(done, total), total, { ...step, links: false }));
-        if (acc) for (const d of batch.elements) acc.add(d as unknown as Record<string, unknown>);
-      }
-      done += batch.records;
-      onProgress('elements', Math.min(done, total), total);
+      // Sent without waiting: the next batch is made while the engine writes this one; `done` counts the
+      // batches it has taken
+      const records = batch.records;
+      const els = batch.elements.length > 0 ? stamped(batch.elements) : null;
+      // One after the other whatever the base (a base in this thread takes no two loads' batches at once);
+      // after a failure, the batches behind it are not sent
+      const sent = chain.then(() => (els ? elements.add(els, (step) => onProgress('elements', Math.min(done, total), total, { ...step, links: false })) : undefined));
+      chain = sent;
+      const taken = sent.then(() => {
+        done += records;
+        onProgress('elements', Math.min(done, total), total);
+      });
+      taken.catch(() => {}); // told when awaited below
+      inflight.push(taken);
+      if (acc) for (const d of batch.elements) acc.add(d as unknown as Record<string, unknown>);
+      if (inflight.length >= MASS_INFLIGHT) await inflight.shift();
       await breathe();
       // Cancelled between two batches: a bulk load is dropped whole (nothing written), batches written stay
       if (opts.signal?.aborted) throw new MassCancelled();
-      await room?.check(done);
+      sentRows += records;
+      if (room?.due(sentRows)) {
+        // Measured with nothing on its way: a batch the engine is still writing would count bytes, not rows
+        while (inflight.length > 0) await inflight.shift();
+        await room.check(done);
+      }
     }
+    while (inflight.length > 0) await inflight.shift();
     onProgress('finishing', Math.min(done, total), total);
     try {
       await elements.finish((step) => onProgress('finishing', Math.min(done, total), total, { ...step, links: false }));
@@ -1423,6 +1451,8 @@ export async function writeMass(
       mergeIncomplete = true;
     }
   } catch (err) {
+    // The batches still on their way to the engine end first (taken or failed), then the load is dropped
+    await Promise.allSettled(inflight);
     await elements.abort().catch(() => {});
     // Cancelled while a file was read: the reading's own error says no more
     throw opts.signal?.aborted ? new MassCancelled() : err;

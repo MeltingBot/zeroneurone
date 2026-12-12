@@ -432,6 +432,122 @@ describe('placement helpers', () => {
   });
 });
 
+describe('batches sent while the next is made', () => {
+  const rows = Array.from({ length: 25_000 }, (_, i) => ({ reference: `R${i}`, titre: `Ligne ${i}` }));
+  const table: MassTable = { key: 'array:r', records: rows, labelTemplate: '{titre}', mapping: { reference: on('id'), titre: on('property') } };
+  /** The base, its bulk load's add slowed down and watched (order, batches at once), failing at `failAt`. */
+  const watched = async (failAt = -1, onAdd?: (k: number) => void) => {
+    const real = await memoryBase();
+    const seen = { order: [] as string[], busy: 0, most: 0, aborts: 0 };
+    const base = new Proxy(real, {
+      get(target, prop, receiver) {
+        if (prop !== 'bulkLoad') return Reflect.get(target, prop, receiver);
+        return async (...a: unknown[]) => {
+          const load = await (target.bulkLoad as (...x: unknown[]) => Promise<{ add(d: { id: string }[], o?: unknown): Promise<void>; abort(): Promise<void> }>)(...a);
+          const add = load.add.bind(load);
+          const abort = load.abort.bind(load);
+          let n = 0;
+          load.add = async (d, o) => {
+            const k = n++;
+            onAdd?.(k);
+            seen.busy++;
+            seen.most = Math.max(seen.most, seen.busy);
+            try {
+              await new Promise((r) => setTimeout(r, 5));
+              if (k === failAt) throw Object.assign(new Error('full'), { code: 'QUOTA' });
+              seen.order.push(d[0]!.id);
+              await add(d, o);
+            } finally {
+              seen.busy--;
+            }
+          };
+          load.abort = async () => {
+            seen.aborts++;
+            await abort();
+          };
+          return load;
+        };
+      },
+    });
+    return { real, base, seen };
+  };
+
+  /** The table read batch by batch, counting the batches read while the engine writes one. */
+  const streamed = (seen: { busy: number }, count = rows.length) => {
+    const read = { whileBusy: 0 };
+    const t: MassTable = {
+      ...table,
+      records: rows.slice(0, 100),
+      count,
+      rows: async function* () {
+        for (let a = 0; a < count; a += 5_000) {
+          if (seen.busy > 0) read.whileBusy++;
+          yield Array.from({ length: Math.min(5_000, count - a) }, (_, j) => ({ reference: `R${a + j}`, titre: `Ligne ${a + j}` }));
+        }
+      },
+    };
+    return { t, read };
+  };
+
+  it('the next batch made while one is written; in order, one at a time in the engine, all rows written', async () => {
+    const { real, base, seen } = await watched();
+    const { t, read } = streamed(seen);
+    try {
+      const r = await writeMass(base, [t], { noLabel: '?', included: new Set(['array:r']), gauge: async () => null });
+      expect(r.counts.elements).toBe(25_000);
+      expect(read.whileBusy).toBeGreaterThan(0);
+      expect(seen.most).toBeLessThanOrEqual(1);
+      expect(seen.order).toEqual([...seen.order].sort((a, b) => Number(a.slice(a.indexOf('R') + 1)) - Number(b.slice(b.indexOf('R') + 1))));
+      expect((await real.stats()).collections[IMPORTED_ELEMENTS]?.docs).toBe(25_000);
+    } finally {
+      real.close();
+    }
+  });
+
+  it('a batch failing on its way: the error comes out, the load is dropped once, nothing kept', async () => {
+    const { real, base, seen } = await watched(1);
+    try {
+      const err = await writeMass(base, [table], { noLabel: '?', included: new Set(['array:r']), gauge: async () => null }).catch((e: unknown) => e);
+      expect(err).toMatchObject({ code: 'QUOTA' });
+      expect(seen.aborts).toBe(1);
+      expect((await real.stats()).collections[IMPORTED_ELEMENTS]?.docs ?? 0).toBe(0);
+    } finally {
+      real.close();
+    }
+  });
+
+  it('cancelled while a batch is on its way: cancelled, the load dropped once, nothing kept', async () => {
+    const ac = new AbortController();
+    const { real, base, seen } = await watched(-1, (k) => { if (k === 1) ac.abort(); });
+    try {
+      const err = await writeMass(base, [table], { noLabel: '?', included: new Set(['array:r']), gauge: async () => null, signal: ac.signal }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(MassCancelled);
+      expect(seen.aborts).toBe(1);
+      expect(seen.busy).toBe(0);
+      expect((await real.stats()).collections[IMPORTED_ELEMENTS]?.docs ?? 0).toBe(0);
+    } finally {
+      real.close();
+    }
+  });
+
+  it('the room measured with no batch on its way', async () => {
+    const { real, base, seen } = await watched();
+    const { t } = streamed(seen, 60_000);
+    const busyAtMeasure: number[] = [];
+    try {
+      const r = await writeMass(base, [t], {
+        noLabel: '?', included: new Set(['array:r']),
+        gauge: async () => { busyAtMeasure.push(seen.busy); return { usage: 1_000_000 + busyAtMeasure.length, quota: 1e12 }; },
+      });
+      expect(r.counts.elements).toBe(60_000);
+      // begin, then the check at 50 000 rows
+      expect(busyAtMeasure).toEqual([0, 0]);
+    } finally {
+      real.close();
+    }
+  });
+});
+
 describe('room check of a bulk load', () => {
   const rows = Array.from({ length: 70_000 }, (_, i) => ({ reference: `R${i}`, titre: `Ligne ${i}` }));
   const table: MassTable = { key: 'array:r', records: rows, labelTemplate: '{titre}', mapping: { reference: on('id'), titre: on('property') } };
