@@ -109,7 +109,7 @@ A CSV imported without the native format's columns (see [CSV](#csv)), like a `.j
 - a **label template** (e.g. `{first_name} {last_name}`);
 - **date**, **country**, **latitude/longitude** (geo point, compound names such as `borne_lat`, `cellLng` included) and **identifier** fields;
 - **numeric** columns → **number** property (see below);
-- a single combined **`lat, lng`** field → geo point;
+- coordinates in **metres**: once the latitude and longitude fields are chosen, the **projection** next to them switches by itself to **Lambert 93** (`EPSG:2154`) or **Web Mercator** (`EPSG:3857`) when the values are not degrees. It picks the one that places the sample in France, and can be changed by hand. Two columns named x/y (`imb_x`, `imb_y`) whose values fall in France are taken as longitude and latitude from the start. The points are converted to degrees at import;
 - **URLs** → **link**-typed property;
 - **references**: a field holding the ids of other records creates the matching **links** (directed; reciprocal → bidirectional);
 - **pivot nodes**: a field can be turned into a **shared node** — each distinct value becomes a single node linking every record that has it (e.g. a shared email/phone reveals connections), deduplicated within the batch. The **Attached to** column links the pivot to the element of another column (the other end of a link, another pivot) rather than to the row's element: useful when a row describes two people, each with their own phone;
@@ -168,7 +168,7 @@ Example, an xBRL-JSON financial report (ESEF filings from filings.xbrl.org): tab
 Events go on elements the import creates. To add events to an element already in the dossier, use the [native CSV](#csv) with `type` = `event` (the `de` column gives the element's label), or import, then **merge** the created element with the existing one.
 
 **Rows as links:** with **Each row creates** = *a link*, each row becomes a directed link between two elements (a transfer, a payment, a call):
-- **From** and **To**: the columns of the two ends. One element is created per distinct value, and gets the tag. Name columns are offered by default; check them. A row missing one end is skipped and counted in a message. A row with the same value at both ends (a transfer to oneself) becomes an **event** of that element, with the row's label, date and properties; without a valid date, it is skipped and counted;
+- **From** and **To**: the columns of the two ends. One element is created per distinct value, and gets the tag of its side: **From tag** or **To tag** (empty: no tag). In a DataLake, an element already there without a tag gets the tag of its side too; a tag it already has is kept. Name columns are offered by default; check them. A row missing one end is skipped and counted in a message. A row with the same value at both ends (a transfer to oneself) becomes an **event** of that element, with the row's label, date and properties; without a valid date, it is skipped and counted;
 - **Start date**, **Start time**, **End date** and **End time** (optional), and the time zone of the hours, as for events: the period of the link, shown on the timeline. With no end, the link is dated at its start;
 - the **link label** comes from the label template (`{amount} {currency}`); left empty, the link takes the tag;
 - **properties**, **notes** and **source** go on the link; a link has no id, reference, media or place;

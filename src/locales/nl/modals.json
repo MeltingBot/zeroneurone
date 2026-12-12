@@ -11,8 +11,6 @@
     "deleting": "Verwijderen...",
     "deleteDossier": "Dossier verwijderen",
     "deleteDossierMessage": "\"{{name}}\" verwijderen? Deze actie is onomkeerbaar.",
-    "deleteDossierMass": "De DataLake bevat {{elements}} elementen en {{links}} koppelingen: zonder export zijn ze niet te herstellen.",
-    "exportFirst": "Eerst exporteren",
     "purgeIncomplete": "Onvolledige verwijdering: een deel van de gegevens van het dossier blijft in de browser."
   },
   "rename": {
@@ -409,7 +407,8 @@
     },
     "spaceUsed": "Gebruikte ruimte",
     "breakdown": {
-      "opfs": "Bestanden (OPFS)",
+      "opfs": "Bijlagen",
+      "neuronedb": "NeuroneDB",
       "indexedDB": "IndexedDB",
       "yjs": "Y.js-geschiedenis",
       "measured": "Gemeten gegevens"
@@ -429,6 +428,7 @@
       "supported": "Ondersteund",
       "notSupported": "Niet ondersteund",
       "databases": "{{count}} database(s)",
+      "neuronedbBases": "NeuroneDB-databases",
       "tableSizes": "Grootte per tabel (schatting)"
     },
     "content": {
@@ -731,7 +731,8 @@
       "downloadTemplate": "CSV-sjabloon downloaden",
       "propertyTypesTitle": "Eigendomstypen",
       "propertyTypesChoiceDesc": "Voor meerkeuze:"
-    }
+    },
+    "withoutLook": "Zonder uiterlijk"
   },
   "merge": {
     "title": "Elementen samenvoegen",
@@ -884,6 +885,8 @@
     "ignoreEmpty": "Lege waarden negeren",
     "field": "Veld",
     "sample": "Voorbeeld",
+    "samplePrev": "Vorige",
+    "sampleNext": "Volgende",
     "target": "Doel",
     "propKey": "Eigenschapssleutel",
     "willCreate": "{{count}} element(en) worden aangemaakt",
@@ -893,6 +896,8 @@
     "recordAsLink": "een verbinding",
     "linkFrom": "Van",
     "linkTo": "Naar",
+    "linkFromTag": "Tag Van",
+    "linkToTag": "Tag Naar",
     "fieldTime": "Begintijd",
     "fieldEndTime": "Eindtijd",
     "linkLabelTemplate": "Label van de verbinding",
@@ -953,6 +958,7 @@
     "childLabel": "Onderliggend label",
     "linkLabel": "Koppelingslabel",
     "coordOrder": "Coördinatenvolgorde",
+    "coordCrs": "Projectie",
     "layout": "Indeling",
     "template": "Sjabloon",
     "loadTemplate": "Een sjabloon laden…",
@@ -977,6 +983,7 @@
     "importTemplatesError": "Ongeldig sjabloonbestand",
     "clear": "Wissen",
     "largeNotice": "Detectie op basis van de eerste {{sample}} records; alle {{count}} worden geïmporteerd.",
+    "largeNoticeCounting": "Detectie op basis van de eerste {{sample}} records; alle worden geïmporteerd.",
     "filter": "Filter",
     "filterNone": "(geen)",
     "filterContains": "bevat",
@@ -1038,18 +1045,22 @@
     "massFinishing": "Schrijven wordt afgerond…",
     "massFinishWrite": "Afronden: laatste batch schrijven…",
     "massFinishIndex": "Afronden: index {{done}} / {{total}}",
+    "massFinishCheck": "Afronden: id’s controleren {{done}} / {{total}}",
     "massFinishMerge": "Afronden: samenvoegen {{done}} / {{total}}",
     "massFinishMergeIndex": "Afronden: samengevoegde indexen {{done}} / {{total}}",
     "massBatchWrite": "batch schrijven…",
     "massBatchIndex": "index {{done}} / {{total}}",
     "willCreateMass": "{{count}} record(s) naar het DataLake",
+    "willCreateMassCounting": "Records naar het DataLake: tellen…",
     "massImport": "In bulk importeren",
     "massDone": "Geïmporteerd: {{elements}} elementen, {{links}} koppelingen",
     "massExisting": "{{count}} al aanwezig, genegeerd",
+    "massRetagged": "{{count}} bestaand(e) element(en) getagd",
     "massReplace": "Reeds aanwezige elementen vervangen (zelfde id)",
     "massReplaced": "{{count}} al aanwezig, vervangen",
     "massRefsNotFound": "{{count}} verwijzing(en) niet gevonden",
     "massQuota": "Opslag vol: import gestopt, geschreven deel bewaard",
+    "massMergeIncomplete": "Opslag vol: import behouden, samenvoegen onvolledig",
     "massFailed": "Import gestopt: {{message}} (geschreven deel bewaard)",
     "massSearchedNone": "Zoeken: alleen label",
     "massGeo": "Coördinaten: {{fields}}",
@@ -1063,9 +1074,12 @@
     "massLabelField": "label",
     "massDateBy": "Dateren met…",
     "massRunning": "Importeren in het DataLake",
+    "massRemaining": "Geschatte resterende tijd",
     "massCancel": "Annuleren",
     "massCancelLate": "Kan in deze stap niet meer worden geannuleerd",
-    "massCancelled": "Import geannuleerd"
+    "massCancelled": "Import geannuleerd",
+    "massCancelling": "Bezig met annuleren…",
+    "counting": "tellen…"
   },
   "storageMove": {
     "title": "Migratie naar NeuroneDB",
@@ -1142,7 +1156,6 @@
     "importing": "Bezig met importeren…",
     "exporting": "Bezig met exporteren…",
     "exportTitle": "Gedeelde DataLake exporteren",
-    "exportOf": "Archief van de gedeelde DataLake “{{name}}”: zijn rijen en hun koppelingen.",
     "cancel": "Annuleren",
     "deleteTitle": "Gedeelde DataLake verwijderen",
     "deleteMessage": "“{{name}}” verwijderen?",
@@ -1150,8 +1163,6 @@
     "deleteUses_other": "{{count}} dossiers gebruiken het:",
     "deleteUse_one": "{{name}}: {{count}} kopie",
     "deleteUse_other": "{{name}}: {{count}} kopieën",
-    "deleteCopiesStay": "De kopieën blijven in de grafen, zonder hun gedeelde DataLake.",
-    "deleteLost": "Het bevat {{elements}} elementen en {{links}} koppelingen: zonder export zijn ze niet terug te halen.",
     "passwordTitle": "Versleuteld archief",
     "unlock": "Openen",
     "replaceTitle": "Gedeelde DataLake vervangen",
@@ -1185,6 +1196,7 @@
     "clear": "Wissen",
     "removeTag": "Tagfilter verwijderen",
     "tags": "Tags",
+    "tagLook": "Uiterlijk van {{tag}}",
     "properties": "Eigenschappen",
     "info": "Info",
     "untagged": "Zonder tag",

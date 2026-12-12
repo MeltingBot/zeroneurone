@@ -417,7 +417,6 @@
     "dataLakeLayout_grid": "Raster",
     "dataLakeLayout_geo": "Geografisch",
     "dataLakeLayout_links": "Verbindungen",
-    "dataLakeLayout_linksHint": "Die am stärksten verbundenen Elemente in der Mitte, ihre Nachbarn in Ringen darum, von zwei Zentren geteilte Elemente dazwischen. Auf Anfrage berechnet.",
     "dataLakeLayout_islands": "Inseln",
     "linksLayoutComputing": "Anordnung: {{percent}} %",
     "linksLayoutCancel": "Abbrechen",

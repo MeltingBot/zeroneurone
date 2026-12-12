@@ -107,3 +107,48 @@ test('a ZeroNeurone Parquet export imported again: date_only rows are days, inst
   expect(inst.tDay).toBeUndefined();
   for (const d of docs) expect(Object.keys((d.properties as object) ?? {})).not.toContain('date_only');
 });
+
+test('a filter on a file read again: the Sample column searches the whole file, the import keeps the rows past the sample', async ({ page }) => {
+  test.setTimeout(240_000);
+  // Past the canvas: read again at the import; the rows with a code only at the end, never in the sample
+  const n = 101_000;
+  const rows = Array.from({ length: n }, (_, i) => i);
+  const buffer = Buffer.from(parquetWriteBuffer({
+    columnData: [
+      { name: 'id', data: rows.map((i) => `r${i}`), type: 'STRING' },
+      { name: 'label', data: rows.map((i) => `Row ${i}`), type: 'STRING' },
+      { name: 'code', data: rows.map((i) => (i >= 100_000 ? `C${i}` : null)), type: 'STRING' },
+    ],
+  }));
+  await setupCleanEnvironment(page);
+  await page.click('[data-testid="import-button"]');
+  await page.locator('[data-testid="import-file-input"]').setInputFiles({ name: 'late.parquet', mimeType: 'application/octet-stream', buffer });
+  const modal = page.locator('[data-testid="json-mapping-modal"]');
+  await expect(modal).toBeVisible({ timeout: 60_000 });
+  // Empty all over the sample: not mapped until checked
+  await modal.getByTestId('json-mapping-enabled-code').check();
+  await modal.getByTestId('json-mapping-filter-add').click();
+  await modal.getByTestId('json-mapping-filter-field').selectOption('code');
+  await modal.getByTestId('json-mapping-filter-op').selectOption('nonempty');
+  await expect(modal.getByTestId('json-mapping-sample-at')).toHaveText('1/1000', { timeout: 60_000 });
+  await expect(modal.getByTestId('json-mapping-sample-code')).toHaveText('C100000');
+  // The count is that of the rows passing, over the whole file
+  await expect(modal).toContainText(/\b1[\s,. ]?000 record/);
+  await expect(modal).not.toContainText(/101[\s,. ]?000 record/);
+  await modal.getByTestId('json-mapping-sample-next').click();
+  await expect(modal.getByTestId('json-mapping-sample-label')).toHaveText('Row 100001');
+  // The fields searched read on the rows found, not on the sample's start (no code there)
+  await expect(modal.getByTestId('json-mapping-mass-searched')).toContainText('code');
+  await modal.locator('[data-testid="json-mapping-import"]').click();
+  await expect(modal).toBeHidden({ timeout: 180_000 });
+  const docs = await page.evaluate(async () => {
+    const id = location.pathname.split('/dossier/')[1]!.split('/')[0]!;
+    const [{ withExistingDossierBase }, d] = await Promise.all([import('/src/db/storageSelect.ts'), import('/src/db/importedData.ts')]);
+    return withExistingDossierBase(id as never, async (base) => (await base.stats()).collections[d.IMPORTED_ELEMENTS]?.docs ?? 0);
+  });
+  expect(docs).toBe(1000);
+  // Found by its code
+  await page.locator('button[title="DataLake"]').first().click();
+  await page.getByTestId('imported-search').fill('C100500');
+  await expect(page.getByTestId('imported-hit')).toHaveCount(1);
+});

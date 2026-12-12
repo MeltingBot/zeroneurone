@@ -66,7 +66,7 @@ test('the map shows the rows placed, kept to the tag and the query, and a point 
   // Three rows on a line: the framing puts the middle one (a town hall) under the middle of the map
   await seed(page, 'Carte', [
     { id: '1', label: 'Antenne Glenay', kind: 'Antenne', properties: { ville: 'Glenay' }, geo: { lat: 46, lng: 0 } },
-    { id: '2', label: 'Mairie Faye', kind: 'Mairie', properties: { ville: 'Faye' }, geo: { lat: 46, lng: 0.001 } },
+    { id: '2', label: 'Mairie Faye', kind: 'Mairie', properties: { ville: 'Faye', maj: '2026-10-22T14:10:11.000Z' }, geo: { lat: 46, lng: 0.001 } },
     { id: '3', label: 'Antenne Thouars', kind: 'Antenne', properties: { ville: 'Thouars' }, geo: { lat: 46, lng: 0.002 } },
     { id: '4', label: 'Sans lieu', kind: 'Mairie', properties: { ville: 'Nulle part' } },
   ]);
@@ -94,12 +94,28 @@ test('the map shows the rows placed, kept to the tag and the query, and a point 
   await expect(page.getByTestId('datalake-row-card-tag')).toHaveText('Mairie');
   await expect(page.getByTestId('datalake-row-card-fields')).toContainText('Faye');
   await expect(page.getByTestId('datalake-row-card-fields')).toContainText('46.00000, 0.00100');
+  // A date property as the table shows it, not its stored form
+  await expect(page.getByTestId('datalake-row-card-fields')).toContainText('2026');
+  await expect(page.getByTestId('datalake-row-card-fields')).not.toContainText('2026-10-22T');
   await expect(page.getByTestId('datalake-tab-detail')).toHaveAttribute('aria-selected', 'true');
   // The card takes the place of the DataLake's figures; the trail leads back to them
   await expect(page.getByTestId('referential-elements-count')).toHaveCount(0);
   await page.getByTestId('datalake-selection-back').click();
   await expect(card).toHaveCount(0);
   await expect(page.getByTestId('referential-elements-count')).toBeVisible();
+
+  // A tag's dot opens its TagSet, made with the tag's name when missing: its colour is the dot's
+  const look = page.locator('[data-testid="datalake-tag-look"][data-tag="Mairie"]');
+  await look.click();
+  const editor = page.getByRole('dialog');
+  await expect(editor.locator('input').first()).toHaveValue('Mairie');
+  const swatch = editor.locator('button[title^="#"]').first();
+  const chosen = (await swatch.getAttribute('title'))!;
+  await swatch.click();
+  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(look).toHaveAttribute('style', /background-color/);
+  expect(chosen).toMatch(/^#/);
 
   // The tag chosen under the Detail tab keeps the map to its rows: the middle one is gone
   await page.getByTestId('datalake-tag-bar').filter({ hasText: 'Antenne' }).click();
@@ -131,6 +147,20 @@ test('the map shows the rows placed, kept to the tag and the query, and a point 
   const thouars = await pointOf(page, 'Antenne Thouars');
   await page.mouse.click(thouars.x, thouars.y);
   await expect(page.getByTestId('datalake-row-card-label')).toHaveText('Antenne Thouars');
+
+  // The card stays from one view to another; the map and the graph open on its row
+  await page.getByTestId('datalake-view-table').click();
+  await expect(page.getByTestId('datalake-row-card-label')).toHaveText('Antenne Thouars');
+  // In the table, its row pinned under the header and marked where it stands
+  await expect(page.getByTestId('datalake-row-pinned')).toContainText('Antenne Thouars');
+  await expect(page.locator('[data-testid="datalake-row"][data-pinned]')).toContainText('Antenne Thouars');
+  await page.getByTestId('datalake-view-graph').click();
+  await expect(page.getByTestId('datalake-row-card-label')).toHaveText('Antenne Thouars');
+  await expect(page.getByTestId('canvas-mass-layer')).toHaveAttribute('data-mass-current', '3', { timeout: 30_000 });
+  await page.getByTestId('datalake-view-map').click();
+  await expect(page.getByTestId('datalake-row-card-label')).toHaveText('Antenne Thouars');
+  await expect(map).toHaveAttribute('data-mass-mode', 'detail', { timeout: 30_000 });
+  await expect.poll(() => hovered(page), { timeout: 20_000 }).toBe('Antenne Thouars');
 
   // The choice is kept on this device, back to the table with its button
   await page.reload();

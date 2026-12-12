@@ -44,8 +44,7 @@ import { WriteLockBanner } from '../components/common/WriteLockBanner';
 import { useShallow } from 'zustand/react/shallow';
 import { useThemeToggle } from '../components/common/useThemeToggle';
 import { useDossierMass } from '../hooks/useDossierMass';
-import { exportDossierZip, exportReady, type DeleteExportState } from '../services/dossierZipExport';
-import { DeleteExportChoice } from '../components/home/DeleteExportChoice';
+import { exportDossierZip } from '../services/dossierZipExport';
 
 type ViewMode = 'landing' | 'list';
 type SortMode = 'updated' | 'created' | 'name';
@@ -55,7 +54,7 @@ type SortMode = 'updated' | 'created' | 'name';
 const EXAMPLE_ID_KEY = 'zeroneurone:onboarding-example-id';
 
 export function HomePage() {
-  const { t, i18n } = useTranslation('pages');
+  const { t } = useTranslation('pages');
   const navigate = useNavigate();
   const {
     dossiers,
@@ -249,12 +248,7 @@ export function HomePage() {
 
   // The DataLake of the dossier about to be deleted (null: none)
   const deleteMass = useDossierMass(deleteTarget ?? undefined);
-  // How the export offered first is written: encrypted by default when ZN's own storage is
-  const [deleteExport, setDeleteExport] = useState<DeleteExportState>({ encrypted: false, password: '', confirm: '' });
-  const openDelete = useCallback((id: string) => {
-    setDeleteExport({ encrypted: isEncryptionEnabled, password: '', confirm: '' });
-    setDeleteTarget(id);
-  }, [isEncryptionEnabled]);
+  const openDelete = useCallback((id: string) => setDeleteTarget(id), []);
 
   const handleDelete = async () => {
     if (deleteTarget) {
@@ -787,24 +781,12 @@ export function HomePage() {
         onConfirm={handleDelete}
         title={t('modals:confirmDelete.deleteDossier')}
         message={t('modals:confirmDelete.deleteDossierMessage', { name: targetDossier?.name })}
-        // A DataLake: what would be lost, and its export first (the only way back)
-        detail={deleteMass ? (
-          <DeleteExportChoice
-            lost={t('modals:confirmDelete.deleteDossierMass', {
-              elements: deleteMass.elements.toLocaleString(i18n.language),
-              links: deleteMass.links.toLocaleString(i18n.language),
-            })}
-            value={deleteExport}
-            onChange={setDeleteExport}
-          />
-        ) : undefined}
-        secondary={deleteMass && targetDossier ? {
-          label: t('modals:confirmDelete.exportFirst'),
-          testId: 'confirm-delete-export',
-          disabled: !exportReady(deleteExport),
-          onClick: async () => {
+        // A DataLake: its export offered first (the only way back), its format chosen once asked
+        exportFirst={deleteMass && targetDossier ? {
+          encryptedFirst: isEncryptionEnabled,
+          onExport: async (password) => {
             try {
-              await exportDossierZip(targetDossier, deleteExport.encrypted ? deleteExport.password : undefined);
+              await exportDossierZip(targetDossier, password);
               toast.success(t('home.card.exportSuccess'));
             } catch (error) {
               console.error('[HomePage] Export before delete:', error);

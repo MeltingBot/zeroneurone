@@ -1,7 +1,8 @@
 import { useState, useMemo, useEffect, useCallback, useRef, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from '../../utils/formatBytes';
-import { X, FileJson, AlertCircle, Save, FolderOpen, Check, HardDrive } from 'lucide-react';
+import { storageErrorText } from '../../utils/storageErrorText';
+import { X, FileJson, AlertCircle, Save, FolderOpen, Check, HardDrive, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { useMoveOpenDossier } from '../../hooks/useMoveOpenDossier';
 import { dossierBaseState } from '../../db/storageSelect';
 import { useDossierStore, useTagSetStore, useJsonMappingStore, useTabStore, toast } from '../../stores';
@@ -15,7 +16,7 @@ import { featureCollectionRecords, isFeatureCollection } from '../../services/ge
 import { guessEndHolders } from '../../utils/endHolders';
 import { isParquetName, openParquet, type StreamedRows } from '../../services/parquetTable';
 import { openBigCsv } from '../../services/csvFile';
-import { CANVAS_LIMIT, MASS_SUGGEST, MASS_UNSUPPORTED_TARGETS, searchableFields, timeFieldOf, viewportFor, writeMass, MassCancelled, type MassFinishDetail, type MassPhase, type MassTable } from '../../services/massImport';
+import { CANVAS_LIMIT, MASS_SUGGEST, MASS_UNSUPPORTED_TARGETS, searchableFields, timeFieldOf, viewportFor, writeMass, MassCancelled, MassNoRoom, type MassFinishDetail, type MassPhase, type MassTable } from '../../services/massImport';
 import type { Element, ElementVisual, Property, GeoData, Link } from '../../types';
 import {
   findRecordSources,
@@ -68,6 +69,9 @@ import {
   guessLabelTemplate,
   linkDates,
   sameValue,
+  coordsToDegrees,
+  guessCoordCrs,
+  type CoordCrs,
 } from '../../utils/jsonMapping';
 import { computePolygonCenter, parseLatLngPair } from '../../utils/geo';
 import { layoutService, CIRCULAR_MAX_ELEMENTS, type LayoutType } from '../../services/layoutService';
@@ -230,6 +234,67 @@ function evalCond(raw: Record<string, unknown>, c: FilterCond): boolean {
   return c.op === 'equals' ? s === q : s.includes(q);
 }
 
+/** h:mm:ss, or m:ss under an hour. */
+const clock = (sec: number): string => {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const ss = String(sec % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+};
+
+/** Seconds rounded so the count does not flicker: 5 s under a minute, 10 s under an hour, then the minute. */
+const steady = (sec: number): number => {
+  const step = sec < 60 ? 5 : sec < 3600 ? 10 : 60;
+  return Math.round(sec / step) * step;
+};
+
+/**
+ * Time left, estimated from the pace of the current phase: recomputed only when the progress moves
+ * (it moves by batches), smoothed with the previous estimate, and counted down second by second in
+ * between. A dash until the pace is known (3 s and 1 % into the phase), and once `stopped` (cancelled).
+ * Fixed width: the window keeps its size as the digits change.
+ */
+function Remaining({ phase, fraction, stopped, title }: { phase: string; fraction: number; stopped: boolean; title: string }) {
+  const [shown, setShown] = useState<number | null>(null);
+  const latest = useRef({ phase, fraction });
+  useEffect(() => {
+    latest.current = { phase, fraction };
+  }, [phase, fraction]);
+  useEffect(() => {
+    if (stopped) return;
+    let base = { phase: latest.current.phase, at: Date.now(), from: latest.current.fraction };
+    let last = latest.current.fraction;
+    let est: { left: number; at: number } | null = null;
+    const id = setInterval(() => {
+      const now = Date.now();
+      const { phase: ph, fraction: f } = latest.current;
+      if (ph !== base.phase || f < base.from) {
+        base = { phase: ph, at: now, from: f };
+        last = f;
+        est = null;
+      } else if (f !== last) {
+        last = f;
+        const spent = (now - base.at) / 1000;
+        const gained = f - base.from;
+        if (spent >= 3 && gained >= 0.01) {
+          const fresh = (spent * (1 - f)) / gained;
+          const counted = est === null ? fresh : Math.max(0, est.left - (now - est.at) / 1000);
+          est = { left: est === null ? fresh : 0.6 * counted + 0.4 * fresh, at: now };
+        }
+      }
+      setShown(est === null ? null : steady(Math.max(0, est.left - (now - est.at) / 1000)));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [stopped]);
+  const value = stopped ? null : shown;
+  return (
+    <span className="inline-flex items-center justify-end gap-1 w-20 shrink-0 text-xs text-text-secondary tabular-nums" title={title} data-testid="json-mapping-mass-remaining">
+      <Clock size={12} aria-hidden="true" />
+      {value === null ? '–' : clock(value)}
+    </span>
+  );
+}
+
 export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialName, initialFile, onInitialTaken, referential, onImported }: JsonMappingImportModalProps) {
   const { t, i18n } = useTranslation('modals');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -277,6 +342,9 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   // Large imports: on the canvas (working graph) or in the dossier's imported mass, outside it
   const [massChoice, setMassChoice] = useState<'canvas' | 'mass' | null>(null);
   const massAbortRef = useRef<AbortController | null>(null);
+  /** Cancel asked: the time left stops (the import ends its batch first) */
+  const [massCancelled, setMassCancelled] = useState(false);
+  // The import waiting for the count of a big CSV
   const [massProgress, setMassProgress] = useState<{ phase: MassPhase; done: number; total: number; detail?: MassFinishDetail } | null>(null);
   // Whether a dossier has a NeuroneDB base for the mass
   const [massBase, setMassBase] = useState<{ dossierId: string; found: boolean; docs: number } | null>(null);
@@ -364,6 +432,19 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   const rawRecords = useMemo(() => rawRecordsForSource(parsed, selectedSource), [parsed, selectedSource]);
   const streamedHere = streamed !== null && selectedSource !== undefined && streamed.key === sourceKey(selectedSource);
   const recordCount = streamedHere ? streamed.count : rawRecords.length;
+  // A big CSV counted after its mapping is shown: its count in place once read
+  const counting = streamed?.counted;
+  useEffect(() => {
+    if (!counting) return;
+    let live = true;
+    counting.then(
+      (n) => { if (live) setStreamed((cur) => (cur?.counted === counting ? { ...cur, count: n, counted: undefined } : cur)); },
+      (err: unknown) => console.warn('[ZN] File not counted', err),
+    );
+    return () => { live = false; };
+  }, [counting]);
+  // While the file is read, the number held is only what was seen: "counting…" shown instead
+  const countingHere = streamedHere && !!counting;
   const records = useMemo(() => rawRecords.slice(0, SAMPLE).map((r) => flattenRecord(r)), [rawRecords]);
 
   // Import filter (multi-condition, ET/OU) + cap. Field discovery stays on the
@@ -375,12 +456,72 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       filterMode === 'all' ? active.every((c) => evalCond(raw, c)) : active.some((c) => evalCond(raw, c)),
     );
   }, [rawRecords, filters, filterMode]);
-  // A table read again at the import: its filters apply then, its size is the file's (no cap: in mass)
-  const matchedCount = streamedHere ? streamed.count : filteredRaw.length;
+  // The Sample column: the values of one record, the filter applied, browsed one by one. A table read again
+  // at the import, filtered: the records that pass, searched through the whole file (the sample is only its start)
+  const filterSig = streamedHere ? JSON.stringify([streamed.key, filterMode, filters.filter(condActive)]) : '';
+  // `matched`: how many records of the whole file pass (all of them read)
+  // `matched`: how many records of the whole file pass, null while it is read (the first ones found already shown)
+  const [found, setFound] = useState<{ sig: string; records: Record<string, unknown>[]; matched: number | null } | null>(null);
+  /**
+   * The records of a table read again at the import that pass its filters, searched through the whole file
+   * (null: none searched for these filters); they stand for the import where the sample's start holds none
+   */
+  const foundFor = useCallback(
+    (key: string, cfg: Pick<SourceConfig, 'filters' | 'filterMode'>) =>
+      streamed?.key === key && found?.sig === JSON.stringify([key, cfg.filterMode, cfg.filters.filter(condActive)]) ? found : null,
+    [streamed, found],
+  );
+  useEffect(() => {
+    if (!streamedHere || !filters.some(condActive)) return;
+    const active = filters.filter(condActive);
+    const keep = (r: Record<string, unknown>) => (filterMode === 'all' ? active.every((c) => evalCond(r, c)) : active.some((c) => evalCond(r, c)));
+    const stop = new AbortController();
+    const timer = setTimeout(() => {
+      void (async () => {
+        const records: Record<string, unknown>[] = [];
+        // Read to the end: the sample kept, every record passing counted
+        let matched = 0;
+        try {
+          for await (const batch of streamed.rows(stop.signal)) {
+            if (stop.signal.aborted) return;
+            const before = records.length;
+            for (const r of batch) {
+              if (!keep(r)) continue;
+              matched++;
+              if (records.length < SAMPLE) records.push(r);
+            }
+            // The first ones found shown at once, and the sample once full: the count goes on
+            if ((before === 0 && records.length > 0) || (before < SAMPLE && records.length === SAMPLE)) setFound({ sig: filterSig, records: [...records], matched: null });
+          }
+        } catch (err) {
+          if (!stop.signal.aborted) console.warn('[ZN] Sample not searched', err);
+          return;
+        }
+        if (!stop.signal.aborted) setFound({ sig: filterSig, records, matched });
+      })();
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, [filterSig, streamedHere, streamed, filters, filterMode]);
+  // A table read again at the import: its filters apply then, its size is the file's, or the count of its records passing them once read (no cap: in mass)
+  const matchedCount = streamedHere ? (filters.some(condActive) && found?.sig === filterSig ? found.matched ?? streamed.count : streamed.count) : filteredRaw.length;
+  // The count of a filtered big table not known yet (its file being read)
+  const filterCounting = streamedHere && filters.some(condActive) && (found?.sig !== filterSig || found.matched === null);
   // The cap keeps the canvas usable: events add no element, so it does not apply to them
   const importCount = !streamedHere && maxImport > 0 && !eventMapping ? Math.min(matchedCount, maxImport) : matchedCount;
 
   const fields = useMemo(() => collectFields(records), [records]);
+  const browsed = useMemo(
+    () => (streamedHere && filters.some(condActive) ? (found?.sig === filterSig ? found.records : []) : filteredRaw),
+    [streamedHere, filters, found, filterSig, filteredRaw],
+  );
+  const [sampleAt, setSampleAt] = useState(0);
+  const sampleCount = Math.min(browsed.length, SAMPLE);
+  const sampleIndex = Math.min(sampleAt, Math.max(0, sampleCount - 1));
+  const sampleRecord = useMemo(() => (sampleCount > 0 ? flattenRecord(browsed[sampleIndex]!) : null), [browsed, sampleIndex, sampleCount]);
+  const sampleOf = (key: string) => (sampleRecord ? valueToString(sampleRecord[key]).slice(0, 300) : '');
   // Scalar fields map to the parent element; array-of-objects fields can become linked children.
   const scalarFields = useMemo(() => fields.filter((f) => f.kind === 'scalar'), [fields]);
   const childArrayFields = useMemo(() => fields.filter((f) => f.kind === 'objectArray'), [fields]);
@@ -861,7 +1002,23 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   }, [filteredRaw, labelTemplate, linkMapping, tagName, t]);
 
   const setFieldTarget = (key: string, target: MappingTarget) =>
-    setMapping((m) => ({ ...m, [key]: { ...m[key], target } }));
+    setMapping((m) => {
+      const next = { ...m, [key]: { ...m[key], target } };
+      // A lat and a lng both mapped: their system guessed on the sample (degrees, or a projection), unless chosen
+      const lat = Object.keys(next).find((k) => next[k]?.enabled && next[k]?.target === 'lat');
+      const lng = Object.keys(next).find((k) => next[k]?.enabled && next[k]?.target === 'lng');
+      if (lat && lng && !next[lat]!.crs && !next[lng]!.crs) {
+        const crs = guessCoordCrs(records, lat, lng);
+        if (crs !== 'wgs84') {
+          next[lat] = { ...next[lat]!, crs };
+          next[lng] = { ...next[lng]!, crs };
+        }
+      }
+      return next;
+    });
+  // The system of the lat/lng fields: the same on both
+  const setCoordCrs = (crs: CoordCrs) =>
+    setMapping((m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v && (v.target === 'lat' || v.target === 'lng') ? { ...v, crs: crs === 'wgs84' ? undefined : crs } : v])));
   const setFieldKey = (key: string, propKey: string) =>
     setMapping((m) => ({ ...m, [key]: { ...m[key], propKey } }));
   const setFieldEnabled = (key: string, enabled: boolean) =>
@@ -983,11 +1140,12 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       const rows = active.length === 0 ? read : async function* (signal?: AbortSignal) {
         for await (const batch of read(signal)) yield batch.filter(keep);
       };
-      return { key, src, cfg, raw: filtered, count: streamed.count, rows, cappedOut: 0 };
+      const hit = active.length > 0 ? foundFor(key, cfg) : null;
+      return { key, src, cfg, raw: filtered.length > 0 || !hit ? filtered : hit.records, count: hit?.matched ?? streamed.count, rows, cappedOut: 0 };
     }
     const capped = !uncapped && cfg.maxImport > 0 && !cfg.events ? filtered.slice(0, cfg.maxImport) : filtered;
     return { key, src, cfg, raw: capped, count: undefined as number | undefined, rows: undefined as StreamedRows['rows'] | undefined, cappedOut: filtered.length - capped.length };
-  }, [sources, parsed, streamed]);
+  }, [sources, parsed, streamed, foundFor]);
 
   // How many elements the checked tables give (the open one as edited)
   const includedCounts = useMemo(() => {
@@ -1088,9 +1246,10 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   // the default Max); the canvas refused by what would go on it (after the cap)
   const totalMatchedCount = [...includedMatched.entries()].reduce((sum, [key, n]) => sum + (mergedTables.has(key) ? 0 : n), 0);
   // A referential holds a DataLake only: always in mass
-  const massOffered = referential ? totalMatchedCount > 0 : totalMatchedCount > MASS_SUGGEST;
-  // A table read again at the import goes in mass only (only a sample of it is held)
-  const canvasRefused = totalImportCount > CANVAS_LIMIT || (streamed !== null && included.has(streamed.key));
+  // A table read again at the import goes in mass only (only a sample of it is held), however few of its records pass the filter
+  const streamedIncluded = streamed !== null && included.has(streamed.key);
+  const massOffered = referential || streamedIncluded ? totalMatchedCount > 0 : totalMatchedCount > MASS_SUGGEST;
+  const canvasRefused = totalImportCount > CANVAS_LIMIT || streamedIncluded;
   // Past what the canvas holds, the mass is chosen unless the canvas is (the cap then applies)
   const massActive = massOffered && (!!referential || canvasRefused || massChoice === 'mass' || (massChoice === null && totalMatchedCount > CANVAS_LIMIT));
 
@@ -1143,10 +1302,14 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       const key = sourceKey(src);
       if (!included.has(key)) continue;
       const cfg = key === activeKey
-        ? { mapping, labelTemplate, events: eventMapping, links: linkMapping }
+        ? { mapping, labelTemplate, events: eventMapping, links: linkMapping, filters, filterMode }
         : configs[key] ?? autoConfigFor(key);
       if (!cfg || cfg.events) continue;
-      const records = rawRecordsForSource(parsed, src);
+      // The records imported: the filter applied (found through the whole file when the sample's start has none)
+      const all = rawRecordsForSource(parsed, src);
+      const active = cfg.filters.filter(condActive);
+      const kept = active.length === 0 ? all : all.filter((r) => (cfg.filterMode === 'all' ? active.every((c) => evalCond(r, c)) : active.some((c) => evalCond(r, c))));
+      const records = kept.length > 0 || active.length === 0 ? kept : foundFor(key, cfg)?.records ?? kept;
       // A table of links: the fields it puts on its ends are searched on their elements
       if (cfg.links?.fromField && cfg.links.toField) {
         for (const f of searchableFields({ records, mapping: cfg.mapping, links: cfg.links }, included)) if (!searched.includes(f.propKey)) searched.push(f.propKey);
@@ -1164,7 +1327,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       if (read >= 100 && labels.size * 10 < read) repeated.push({ table: sourceName(src, wholeObject), distinct: labels.size, sample: read });
     }
     return { searched, geo, dated, repeated, keyed };
-  }, [massActive, tableSources, included, activeKey, mapping, labelTemplate, eventMapping, linkMapping, configs, autoConfigFor, parsed, wholeObject]);
+  }, [massActive, tableSources, included, activeKey, mapping, labelTemplate, eventMapping, linkMapping, filters, filterMode, configs, autoConfigFor, parsed, wholeObject, foundFor]);
 
   // Nothing dated in the DataLake: the columns of the open table that read as dates, one to choose
   const dateColumns = useMemo(() => {
@@ -1245,10 +1408,14 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
    * graph; the new block framed on the canvas once written.
    */
   const importInMass = useCallback(async (dossierId: string | null, plans: NonNullable<ReturnType<typeof planFor>>[]) => {
+    // A big CSV still being counted: not waited for, its count estimated from the file's size (the new
+    // block is laid out by it); counted already: `streamed.count` is exact
+    const estimated = streamed?.counted ? (streamed.estimated ?? null) : null;
     const tables: MassTable[] = plans.map((p) => ({
       key: p.key,
       records: p.raw,
-      ...(p.rows ? { count: p.count, rows: p.rows } : {}),
+      // Not filtered (its count the lower bound seen): the file's
+      ...(p.rows ? { count: estimated !== null && p.key === streamed?.key && p.count === streamed.count ? estimated : p.count, rows: p.rows } : {}),
       mapping: p.cfg.mapping,
       labelTemplate: p.cfg.labelTemplate,
       kind: p.cfg.tagName,
@@ -1264,6 +1431,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     setError(null);
     setCreating(true);
     setMassProgress({ phase: 'elements', done: 0, total: 0 });
+    setMassCancelled(false);
     const abort = new AbortController();
     massAbortRef.current = abort;
     let shown = 0;
@@ -1317,9 +1485,11 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         if (result.rect) useViewStore.getState().requestViewportChange(viewportFor(result.rect, window.innerWidth, window.innerHeight));
       }
       toast.success(t('importJsonMapping.massDone', { elements: c.elements.toLocaleString(), links: c.links.toLocaleString() }));
+      if (result.mergeIncomplete) toast.warning(t('importJsonMapping.massMergeIncomplete'));
       const cappedOut = plans.reduce((n, p) => n + p.cappedOut, 0);
       if (cappedOut > 0) toast.warning(t('importJsonMapping.cappedOut', { count: cappedOut }));
       if (c.existing > 0) toast.info(t('importJsonMapping.massExisting', { count: c.existing }));
+      if (c.retagged > 0) toast.info(t('importJsonMapping.massRetagged', { count: c.retagged }));
       if (c.replaced > 0) toast.info(t('importJsonMapping.massReplaced', { count: c.replaced }));
       if (c.skippedLinks > 0) toast.warning(t('importJsonMapping.linksSkipped', { count: c.skippedLinks }));
       if (c.unmatchedEnds > 0) toast.warning(t('importJsonMapping.linkEndsNotFound', { count: c.unmatchedEnds }));
@@ -1338,8 +1508,9 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         return;
       }
       console.error('Mass import failed', e);
+      // A load stopped before it fills the storage: its figures (nothing written); full otherwise
       setError((e as { code?: string })?.code === 'QUOTA'
-        ? t('importJsonMapping.massQuota')
+        ? (e instanceof MassNoRoom ? storageErrorText(e) : t('importJsonMapping.massQuota'))
         : t('importJsonMapping.massFailed', { message: e instanceof Error ? e.message : String(e) }));
       // What was written before the error is in the mass: shown as it is
       changed();
@@ -1349,7 +1520,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       setCreating(false);
       setMassProgress(null);
     }
-  }, [t, included, importSource, massReplace, handleClose, referential, onImported, importTimeZone]);
+  }, [t, included, importSource, massReplace, handleClose, referential, onImported, importTimeZone, streamed]);
 
   const handleImport = useCallback(async () => {
     const dossier = useDossierStore.getState().currentDossier;
@@ -1360,7 +1531,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       .map((src) => sourceKey(src))
       .filter((key) => included.has(key))
       .map((key) => { const cfg = all[key] ?? autoConfigFor(key); return cfg ? planFor(key, cfg, massActive) : null; })
-      .filter((p): p is NonNullable<typeof p> => !!p && p.raw.length > 0);
+      // A table read again at the import counts even when no record of its sample passes the filter
+      .filter((p): p is NonNullable<typeof p> => !!p && (p.rows !== undefined || p.raw.length > 0));
     if (plans.length === 0) return;
     // Tables folded into another one come after it: their records look up
     // the elements it created
@@ -1469,6 +1641,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         let source = '';
         const notesParts: { key: string; text: string }[] = [];
         let lat: number | null = null, lng: number | null = null;
+        // The system of the lat/lng fields (absent: degrees)
+        let crs: CoordCrs | undefined;
         for (const f of fieldList) {
           const m = getMap(f.key);
           if (!m || !m.enabled) continue;
@@ -1490,8 +1664,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
             case 'ref': case 'polygon': case 'latlng': case 'asset': case 'pivot': break; // handled separately
             case 'source': source = source ? `${source} | ${coerced}` : String(coerced); break;
             case 'notes': notesParts.push({ key: propKey, text: String(coerced) }); break;
-            case 'lat': lat = coerced as number; break;
-            case 'lng': lng = coerced as number; break;
+            case 'lat': lat = coerced as number; crs ??= m.crs; break;
+            case 'lng': lng = coerced as number; crs ??= m.crs; break;
             case 'date': properties.push({ key: propKey, value: coerced as Date, type: 'date' }); break;
             case 'number': properties.push({ key: propKey, value: coerced, type: typeof coerced === 'number' ? 'number' : 'text' }); break;
             case 'country': properties.push({ key: propKey, value: coerced as string, type: 'country' }); break;
@@ -1505,7 +1679,9 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         const notes = notesParts
           .map((p) => (notesFields > 1 ? `**${p.key}** : ${p.text}` : p.text))
           .join('\n\n');
-        return { properties, source, notes, lat, lng };
+        // Degrees, a projection converted; no place when out of range
+        const place = lat !== null && lng !== null ? coordsToDegrees(lat, lng, crs) : null;
+        return { properties, source, notes, lat: place?.lat ?? null, lng: place?.lng ?? null };
       };
 
       const mkElement = (partial: Partial<Element> & { label: string; visual: ElementVisual; position: { x: number; y: number } }): Element => ({
@@ -1579,6 +1755,9 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         const { scalarFields: scalar, childArrayFields: childArrays } = fieldsOf(rawRecordsForSource(parsed, plan.src));
         const tn = cfg.tagName.trim();
         const parentVisual = await ensureVisual(tn);
+        // The tag of each end of a link: its own when given, else the table's
+        const endTags = { from: lk?.fromTag !== undefined ? lk.fromTag.trim() : tn, to: lk?.toTag !== undefined ? lk.toTag.trim() : tn };
+        const endVisuals = { from: endTags.from === tn ? parentVisual : await ensureVisual(endTags.from), to: endTags.to === tn ? parentVisual : await ensureVisual(endTags.to) };
 
         // Resolve visuals for each enabled child-array field's tag.
         const enabledChildren = childArrays.filter((f) => cfg.childMappings[f.key]?.enabled && (cfg.childMappings[f.key]?.asEvents || cfg.childMappings[f.key]?.tag.trim()));
@@ -1713,13 +1892,13 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         // End of a link: one element per distinct value (or the dossier's own)
         // `key`: the value and its identifying fields (endIdentityKey); `identity`:
         // the properties those fields make, to find the dossier's element
-        const endOf = (val: string, key = keyOf(val), identity?: Property[]): Element => {
+        const endOf = (val: string, key = keyOf(val), identity?: Property[], tag = tn, visual = parentVisual): Element => {
           const k = key;
           let el = byValue.get(k) ?? existingFor(keyOf(val), identity);
-          if (el) { withTag(el, tn); byValue.set(k, el); return el; }
+          if (el) { withTag(el, tag); byValue.set(k, el); return el; }
           const n = byValue.size;
           el = mkElement({
-            label: val, tags: tn ? [tn] : [], visual: { ...parentVisual },
+            label: val, tags: tag ? [tag] : [], visual: { ...visual },
             position: { x: (n % cols) * 380, y: originY + Math.floor(n / cols) * 320 },
           });
           elements.push(el);
@@ -1791,8 +1970,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
             const toKey = endIdentityKey(toVal, flat, toIdFields);
             const identityOf = (fields: string[]) => (fields.length === 0 ? undefined
               : buildProps(flat, scalar, (k) => (fields.includes(k) ? mapping[k] : undefined)).properties);
-            const fromEnd = () => endOf(fromVal, fromKey, identityOf(fromIdFields));
-            const toEnd = () => endOf(toVal, toKey, identityOf(toIdFields));
+            const fromEnd = () => endOf(fromVal, fromKey, identityOf(fromIdFields), endTags.from, endVisuals.from);
+            const toEnd = () => endOf(toVal, toKey, identityOf(toIdFields), endTags.to, endVisuals.to);
             // The same element at both ends (a transfer to oneself): no link
             // can be drawn, the row becomes an event of that element
             if (fromRef && toRef ? fromRef === toRef : !fromRef && !toRef && fromKey === toKey) {
@@ -1991,6 +2170,12 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   const titleId = useId();
   // A mass import writing cannot be left halfway from the form: it closes once done
   const massWriting = massProgress !== null;
+  /** Share of the current phase done (the bar, and the pace of the time left) */
+  const massFraction = massProgress === null
+    ? 0
+    : Math.min(1, massProgress.detail && massProgress.phase === 'finishing'
+      ? (massProgress.detail.total > 0 ? massProgress.detail.done / massProgress.detail.total : 0)
+      : massProgress.total > 0 ? massProgress.done / massProgress.total : 0);
   const closeIfIdle = useCallback(() => { if (!massWriting) handleClose(); }, [massWriting, handleClose]);
 
   if (!isOpen) return null;
@@ -2013,6 +2198,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     switch (d.step) {
       case 'write': return t('importJsonMapping.massFinishWrite');
       case 'index': return t('importJsonMapping.massFinishIndex', { done: d.done + 1, total: d.total });
+      case 'check': return t('importJsonMapping.massFinishCheck', n);
       case 'merge': return t('importJsonMapping.massFinishMerge', n);
       case 'mergeIndex': return t('importJsonMapping.massFinishMergeIndex', { done: d.done + 1, total: d.total });
       default: return t('importJsonMapping.massFinishing');
@@ -2023,6 +2209,9 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     d.step === 'index' ? t('importJsonMapping.massBatchIndex', { done: d.done + 1, total: d.total }) : t('importJsonMapping.massBatchWrite');
   const massProgressText = massProgress === null
     ? null
+    : massCancelled
+      // Cancel asked: the batch being written ends, what was written is removed, then the window closes
+      ? t('importJsonMapping.massCancelling')
     : massProgress.phase === 'index'
       ? t('importJsonMapping.massIndexing')
       : massProgress.phase === 'finishing' && massProgress.detail
@@ -2220,7 +2409,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                             className={`px-1 ${active ? 'text-text-primary font-medium' : 'text-text-secondary hover:text-text-primary'}`}
                           >
                             {sourceName(src, wholeObject)}
-                            <span className="text-text-tertiary"> — {on ? (includedCounts.get(key) ?? 0) : src.length}</span>
+                            <span className="text-text-tertiary"> — {countingHere && streamed?.key === key && !filters.some(condActive) ? t('importJsonMapping.counting') : on ? (includedCounts.get(key) ?? 0) : src.length}</span>
                           </button>
                         </div>
                       );
@@ -2331,6 +2520,24 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
 
               {/* Tag + options */}
               <div className="flex flex-wrap items-center gap-3">
+                {linkMapping ? (
+                  // Links: a tag for the elements of each end
+                  (['from', 'to'] as const).map((end) => {
+                    const key = end === 'from' ? 'fromTag' : 'toTag';
+                    const label = t(end === 'from' ? 'importJsonMapping.linkFromTag' : 'importJsonMapping.linkToTag');
+                    return (
+                      <div key={end} className="flex items-center gap-2">
+                        <label className="text-xs font-medium text-text-secondary">{label}</label>
+                        <TagCombobox
+                          value={linkMapping[key] ?? tagName}
+                          onChange={(value) => setLinkMapping({ ...linkMapping, [key]: value })}
+                          aria-label={label}
+                          className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                        />
+                      </div>
+                    );
+                  })
+                ) : (
                 <div className="flex items-center gap-2">
                   <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.tag')}</label>
                   <TagCombobox
@@ -2341,6 +2548,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                     className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
                   />
                 </div>
+                )}
                 <div className="flex items-center gap-2">
                   <label htmlFor={importSourceId} className="text-xs font-medium text-text-secondary">{t('importJsonMapping.importSource')}</label>
                   <input
@@ -2408,7 +2616,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                       <option value="any">{t('importJsonMapping.filterAny')}</option>
                     </select>
                   )}
-                  <button onClick={addFilter} className="text-xs text-text-secondary hover:text-accent">+ {t('importJsonMapping.addCondition')}</button>
+                  <button onClick={addFilter} className="text-xs text-text-secondary hover:text-accent" data-testid="json-mapping-filter-add">+ {t('importJsonMapping.addCondition')}</button>
                   {!eventMapping && <div className="flex items-center gap-1.5 ml-auto">
                     <label className="text-xs font-medium text-text-secondary">{t('importJsonMapping.max')}</label>
                     <input
@@ -2425,6 +2633,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                     <select
                       value={c.field}
                       onChange={(e) => updateFilter(i, { field: e.target.value })}
+                      data-testid="json-mapping-filter-field"
                       className="px-2 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary max-w-[180px]"
                     >
                       <option value="">{t('importJsonMapping.filterField')}</option>
@@ -2433,6 +2642,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                     <select
                       value={c.op}
                       onChange={(e) => updateFilter(i, { op: e.target.value as FilterOp })}
+                      data-testid="json-mapping-filter-op"
                       className="px-1 py-1 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
                     >
                       <option value="contains">{t('importJsonMapping.filterContains')}</option>
@@ -2463,7 +2673,36 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                     title={t('importJsonMapping.toggleAll')}
                   />
                   <span>{t('importJsonMapping.field')}</span>
-                  <span>{t('importJsonMapping.sample')}</span>
+                  <span className="flex items-center gap-1 normal-case">
+                    <span className="uppercase">{t('importJsonMapping.sample')}</span>
+                    {sampleCount > 1 ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setSampleAt(Math.max(0, sampleIndex - 1))}
+                          disabled={sampleIndex === 0}
+                          aria-label={t('importJsonMapping.samplePrev')}
+                          title={t('importJsonMapping.samplePrev')}
+                          className="p-0.5 rounded hover:bg-bg-tertiary disabled:opacity-40"
+                          data-testid="json-mapping-sample-prev"
+                        >
+                          <ChevronLeft size={12} />
+                        </button>
+                        <span className="tabular-nums font-normal" data-testid="json-mapping-sample-at">{sampleIndex + 1}/{sampleCount}</span>
+                        <button
+                          type="button"
+                          onClick={() => setSampleAt(Math.min(sampleCount - 1, sampleIndex + 1))}
+                          disabled={sampleIndex >= sampleCount - 1}
+                          aria-label={t('importJsonMapping.sampleNext')}
+                          title={t('importJsonMapping.sampleNext')}
+                          className="p-0.5 rounded hover:bg-bg-tertiary disabled:opacity-40"
+                          data-testid="json-mapping-sample-next"
+                        >
+                          <ChevronRight size={12} />
+                        </button>
+                      </>
+                    ) : null}
+                  </span>
                   <span>{t('importJsonMapping.target')}</span>
                   {showAttach && <span>{t('importJsonMapping.pivotOwner')}</span>}
                   <span>{t('importJsonMapping.propKey')}</span>
@@ -2482,7 +2721,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                         <div key={f.key} className={`grid ${gridCols} gap-2 px-2 py-1 items-center`}>
                           <span />
                           <span className="text-xs font-mono text-text-primary truncate" title={f.key}>{f.key}</span>
-                          <span className="text-xs text-text-tertiary truncate" title={f.sample}>{f.sample}</span>
+                          <span className="text-xs text-text-tertiary truncate" title={sampleOf(f.key)} data-testid={`json-mapping-sample-${f.key}`}>{sampleOf(f.key)}</span>
                           <div className={`flex items-center gap-2 min-w-0 ${showAttach ? 'col-span-3' : 'col-span-2'}`}>
                             <span className="text-xs text-text-secondary" data-testid={`json-mapping-role-${f.key}`}>{t(`importJsonMapping.${role}`)}</span>
                             {(role === 'linkFrom' || role === 'linkTo' || role === 'eventHost') && endTables.length > 0 && (
@@ -2514,9 +2753,10 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                           checked={m.enabled}
                           onChange={(e) => setFieldEnabled(f.key, e.target.checked)}
                           className="rounded border-border-default"
+                          data-testid={`json-mapping-enabled-${f.key}`}
                         />
                         <span className="text-xs font-mono text-text-primary truncate" title={f.key}>{f.key}</span>
-                        <span className="text-xs text-text-tertiary truncate" title={f.sample}>{f.sample}</span>
+                        <span className="text-xs text-text-tertiary truncate" title={sampleOf(f.key)} data-testid={`json-mapping-sample-${f.key}`}>{sampleOf(f.key)}</span>
                         <select
                           value={m.target}
                           disabled={!m.enabled}
@@ -2559,7 +2799,20 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                           ) : <span />
                         )}
                         <div className="flex flex-col gap-1 min-w-0">
-                        {m.enabled && m.target === 'polygon' ? (
+                        {m.enabled && (m.target === 'lat' || m.target === 'lng') ? (
+                          <select
+                            value={m.crs ?? 'wgs84'}
+                            onChange={(e) => setCoordCrs(e.target.value as CoordCrs)}
+                            className="px-1 py-0.5 text-xs bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent text-text-primary"
+                            title={t('importJsonMapping.coordCrs')}
+                            aria-label={t('importJsonMapping.coordCrs')}
+                            data-testid={`json-mapping-crs-${f.key}`}
+                          >
+                            <option value="wgs84">WGS 84</option>
+                            <option value="lambert93">Lambert 93</option>
+                            <option value="webmercator">Web Mercator</option>
+                          </select>
+                        ) : m.enabled && m.target === 'polygon' ? (
                           <select
                             value={m.coordOrder ?? 'latlng'}
                             onChange={(e) => setFieldOrder(f.key, e.target.value as CoordOrder)}
@@ -2676,7 +2929,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
 
               {/* "All will be imported" is true only without the cap */}
               {recordCount > SAMPLE && importCount >= matchedCount && (
-                <p className="text-[10px] text-warning">{t('importJsonMapping.largeNotice', { sample: SAMPLE, count: recordCount })}</p>
+                <p className="text-[10px] text-warning">{countingHere ? t('importJsonMapping.largeNoticeCounting', { sample: SAMPLE }) : t('importJsonMapping.largeNotice', { sample: SAMPLE, count: recordCount })}</p>
               )}
 
               {/* Large imports: the working graph or the imported mass, outside it */}
@@ -2796,14 +3049,16 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
               {/* Preview */}
               <div className="text-xs text-text-secondary">
                 {massActive
-                  ? t('importJsonMapping.willCreateMass', { count: totalMatchedCount })
+                  ? filterCounting || (countingHere && !filters.some(condActive))
+                    ? t('importJsonMapping.willCreateMassCounting')
+                    : t('importJsonMapping.willCreateMass', { count: totalMatchedCount })
                   : eventMapping && included.size <= 1
                   ? t('importJsonMapping.willCreateEvents', { count: importCount })
                   : linkMapping && included.size <= 1
                     ? t('importJsonMapping.willCreateLinks', { count: importCount })
                     : t('importJsonMapping.willCreate', { count: included.size > 1 ? totalImportCount : importCount })}
                 {included.size > 1 && <span className="text-text-tertiary"> ({t('importJsonMapping.fromTables', { count: included.size })})</span>}
-                {matchedCount !== recordCount && <span className="text-text-tertiary"> ({t('importJsonMapping.matchedOf', { matched: matchedCount, total: recordCount })})</span>}
+                {matchedCount !== recordCount && !countingHere && <span className="text-text-tertiary"> ({t('importJsonMapping.matchedOf', { matched: matchedCount, total: recordCount })})</span>}
                 {!massActive && importCount < matchedCount && <span className="text-warning"> — {t('importJsonMapping.cappedLeft', { max: maxImport, left: matchedCount - importCount })}</span>}
                 {previewLabel && (
                   <span className="text-text-tertiary"> — {t('importJsonMapping.previewLabel')} <span className="text-text-primary font-medium">{previewLabel}</span></span>
@@ -2837,18 +3092,22 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
             <h2 id={`${titleId}-mass`} className="text-sm font-semibold text-text-primary">{t('importJsonMapping.massRunning')}</h2>
           </div>
           <div className="px-4 py-3 space-y-2">
-            <p className="text-xs text-text-primary" role="status" aria-live="polite" data-testid="json-mapping-mass-progress">{massProgressText}</p>
+            <div className="flex items-start justify-between gap-3">
+              {/* Two lines kept, whatever the text: the window does not change size */}
+              <p className="h-8 text-xs leading-4 text-text-primary line-clamp-2" title={massProgressText ?? undefined} role="status" aria-live="polite" data-testid="json-mapping-mass-progress">{massProgressText}</p>
+              <Remaining stopped={massCancelled} phase={massProgress.phase === 'finishing' ? `${massProgress.phase}:${massProgress.detail?.step ?? ''}` : massProgress.phase} fraction={massFraction} title={t('importJsonMapping.massRemaining')} />
+            </div>
             <div className="h-1.5 rounded bg-bg-tertiary overflow-hidden">
-              <div
-                className="h-full bg-accent transition-[width]"
-                style={{ width: `${Math.round(100 * (massProgress.detail && massProgress.phase === 'finishing' ? (massProgress.detail.total > 0 ? massProgress.detail.done / massProgress.detail.total : 0) : massProgress.total > 0 ? massProgress.done / massProgress.total : 0))}%` }}
-              />
+              <div className="h-full bg-accent transition-[width]" style={{ width: `${Math.round(100 * massFraction)}%` }} />
             </div>
           </div>
           <div className="flex justify-end gap-2 px-4 py-3 border-t border-border-default bg-bg-secondary">
             <button
-              onClick={() => massAbortRef.current?.abort()}
-              disabled={massProgress.phase !== 'elements' || massAbortRef.current?.signal.aborted === true}
+              onClick={() => {
+                massAbortRef.current?.abort();
+                setMassCancelled(true);
+              }}
+              disabled={massProgress.phase !== 'elements' || massCancelled}
               title={massProgress.phase !== 'elements' ? t('importJsonMapping.massCancelLate') : undefined}
               className="px-3 py-1.5 text-sm font-medium rounded border border-border-default text-text-primary bg-bg-primary hover:bg-bg-secondary disabled:opacity-40"
               data-testid="json-mapping-mass-cancel"

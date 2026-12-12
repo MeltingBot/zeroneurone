@@ -419,7 +419,6 @@
     "dataLakeLayout_grid": "Сітка",
     "dataLakeLayout_geo": "Географічне",
     "dataLakeLayout_links": "Зв'язки",
-    "dataLakeLayout_linksHint": "Найбільш пов'язані елементи в центрі, їхні сусіди кільцями навколо, спільні для двох центрів — між ними. Обчислюється на запит.",
     "dataLakeLayout_islands": "Острови",
     "linksLayoutComputing": "Розташування: {{percent}} %",
     "linksLayoutCancel": "Скасувати",

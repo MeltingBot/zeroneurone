@@ -38,7 +38,12 @@ describe('a CSV file read slice by slice', () => {
     const big = (await openBigCsv(file, 'gros.csv', '', 2000))!;
     expect(big.detected).toBe(';');
     expect(big.table.gros).toEqual(whole.records.slice(0, 2000));
-    expect(big.streamed.count).toBe(160_000);
+    // Opened without reading it all: past what the canvas holds, then the exact count once read
+    expect(big.streamed.count).toBe(CANVAS_LIMIT + 1);
+    // Estimated from the file's size meanwhile (what an import started before the count uses): a little over
+    expect(big.streamed.estimated).toBeGreaterThanOrEqual(160_000);
+    expect(big.streamed.estimated).toBeLessThanOrEqual(1.1 * 160_000);
+    expect(await big.streamed.counted).toBe(160_000);
     let n = 0;
     let same = true;
     let biggest = 0;

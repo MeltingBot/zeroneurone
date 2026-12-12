@@ -944,6 +944,8 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
     if (!dossierId || !size || framedRef.current === dossierId) return;
     framedRef.current = dossierId;
     if (useTabStore.getState().dataLakeViewport !== null || useImportedFocus.getState().flyTo !== null) return;
+    // On a page of its own, a row already shown in the panel: flown to, not framed over
+    if (standalone && useImportedFocus.getState().current !== null) return;
     frameOn(layout);
     // Once per dossier, when its mass is known
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1043,7 +1045,6 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
               onClick={() => switchLayout(l)}
               disabled={computing !== null}
               className={`px-2 py-1 disabled:opacity-60 ${layout === l ? 'bg-bg-secondary text-text-primary font-medium' : 'text-text-secondary hover:bg-bg-secondary'}`}
-              title={l === 'links' ? t('dossier.dataLakeLayout_linksHint') : undefined}
             >
               {t(`dossier.dataLakeLayout_${l}`)}
             </button>

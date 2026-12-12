@@ -11,8 +11,6 @@
     "deleting": "Deleting...",
     "deleteDossier": "Delete dossier",
     "deleteDossierMessage": "Delete \"{{name}}\"? This action is irreversible.",
-    "deleteDossierMass": "Its DataLake holds {{elements}} elements and {{links}} links: without an export, they cannot be recovered.",
-    "exportFirst": "Export first",
     "purgeIncomplete": "Incomplete deletion: some of the dossier's data remains in the browser."
   },
   "rename": {
@@ -409,7 +407,8 @@
     },
     "spaceUsed": "Space used",
     "breakdown": {
-      "opfs": "Files (OPFS)",
+      "opfs": "Attached files",
+      "neuronedb": "NeuroneDB",
       "indexedDB": "IndexedDB",
       "yjs": "Y.js history",
       "measured": "Measured data"
@@ -429,6 +428,7 @@
       "supported": "Supported",
       "notSupported": "Not supported",
       "databases": "{{count}} database(s)",
+      "neuronedbBases": "NeuroneDB bases",
       "tableSizes": "Size per table (estimate)"
     },
     "content": {
@@ -731,7 +731,8 @@
       "downloadTemplate": "Download CSV template",
       "propertyTypesTitle": "Property types",
       "propertyTypesChoiceDesc": "For multiple choices:"
-    }
+    },
+    "withoutLook": "Without a look"
   },
   "merge": {
     "title": "Merge elements",
@@ -884,6 +885,8 @@
     "ignoreEmpty": "Ignore empty values",
     "field": "Field",
     "sample": "Sample",
+    "samplePrev": "Previous",
+    "sampleNext": "Next",
     "target": "Target",
     "propKey": "Property key",
     "willCreate": "{{count}} element(s) will be created",
@@ -893,6 +896,8 @@
     "recordAsLink": "a link",
     "linkFrom": "From",
     "linkTo": "To",
+    "linkFromTag": "From tag",
+    "linkToTag": "To tag",
     "fieldTime": "Start time",
     "fieldEndTime": "End time",
     "linkLabelTemplate": "Link label",
@@ -953,6 +958,7 @@
     "childLabel": "Child label",
     "linkLabel": "Link label",
     "coordOrder": "Coordinate order",
+    "coordCrs": "Projection",
     "layout": "Layout",
     "template": "Template",
     "loadTemplate": "Load a template…",
@@ -977,6 +983,7 @@
     "importTemplatesError": "Invalid templates file",
     "clear": "Clear",
     "largeNotice": "Detection based on the first {{sample}} records; all {{count}} will be imported.",
+    "largeNoticeCounting": "Detection based on the first {{sample}} records; all will be imported.",
     "filter": "Filter",
     "filterNone": "(none)",
     "filterContains": "contains",
@@ -1038,18 +1045,22 @@
     "massFinishing": "Finishing the write…",
     "massFinishWrite": "Finishing: writing the last batch…",
     "massFinishIndex": "Finishing: index {{done}} / {{total}}",
+    "massFinishCheck": "Finishing: checking ids {{done}} / {{total}}",
     "massFinishMerge": "Finishing: merging {{done}} / {{total}}",
     "massFinishMergeIndex": "Finishing: merged indexes {{done}} / {{total}}",
     "massBatchWrite": "writing a batch…",
     "massBatchIndex": "index {{done}} / {{total}}",
     "willCreateMass": "{{count}} record(s) to the DataLake",
+    "willCreateMassCounting": "Records to the DataLake: counting…",
     "massImport": "Import in bulk",
     "massDone": "Imported: {{elements}} elements, {{links}} links",
     "massExisting": "{{count}} already present, ignored",
+    "massRetagged": "{{count}} existing element(s) tagged",
     "massReplace": "Replace the elements already present (same id)",
     "massReplaced": "{{count}} already present, replaced",
     "massRefsNotFound": "{{count}} reference(s) not found",
     "massQuota": "Storage full: import stopped, written part kept",
+    "massMergeIncomplete": "Storage full: import kept, merge incomplete",
     "massFailed": "Import stopped: {{message}} (written part kept)",
     "massSearchedNone": "Search: label only",
     "massGeo": "Coordinates: {{fields}}",
@@ -1063,9 +1074,12 @@
     "massLabelField": "label",
     "massDateBy": "Date with…",
     "massRunning": "Importing into the DataLake",
+    "massRemaining": "Estimated time left",
     "massCancel": "Cancel",
     "massCancelLate": "Can no longer be cancelled at this step",
-    "massCancelled": "Import cancelled"
+    "massCancelled": "Import cancelled",
+    "massCancelling": "Cancelling…",
+    "counting": "counting…"
   },
   "storageMove": {
     "title": "Migration to NeuroneDB",
@@ -1142,7 +1156,6 @@
     "importing": "Importing…",
     "exporting": "Exporting…",
     "exportTitle": "Export the shared DataLake",
-    "exportOf": "Archive of the shared DataLake “{{name}}”: its rows and their links.",
     "cancel": "Cancel",
     "deleteTitle": "Delete the shared DataLake",
     "deleteMessage": "Delete “{{name}}”?",
@@ -1150,8 +1163,6 @@
     "deleteUses_other": "{{count}} dossiers use it:",
     "deleteUse_one": "{{name}}: {{count}} copy",
     "deleteUse_other": "{{name}}: {{count}} copies",
-    "deleteCopiesStay": "The copies stay in the graphs, without their shared DataLake.",
-    "deleteLost": "It holds {{elements}} elements and {{links}} links: without an export, they cannot be recovered.",
     "passwordTitle": "Encrypted archive",
     "unlock": "Open",
     "replaceTitle": "Replace the shared DataLake",
@@ -1185,6 +1196,7 @@
     "clear": "Clear",
     "removeTag": "Remove tag filter",
     "tags": "Tags",
+    "tagLook": "Look of {{tag}}",
     "properties": "Properties",
     "info": "Info",
     "untagged": "No tag",

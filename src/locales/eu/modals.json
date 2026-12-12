@@ -11,8 +11,6 @@
     "deleting": "Ezabatzen...",
     "deleteDossier": "Espediente ezabatu",
     "deleteDossierMessage": "\"{{name}}\" ezabatu? Ekintza hau itzulezina da.",
-    "deleteDossierMass": "Bere DataLake-ak {{elements}} elementu eta {{links}} lotura ditu: esportaziorik gabe, ezin dira berreskuratu.",
-    "exportFirst": "Esportatu lehenik",
     "purgeIncomplete": "Ezabatze osatugabea: espedientearen datu batzuk nabigatzailean geratzen dira."
   },
   "rename": {
@@ -409,7 +407,8 @@
     },
     "spaceUsed": "Erabilitako espazioa",
     "breakdown": {
-      "opfs": "Fitxategiak (OPFS)",
+      "opfs": "Erantsitako fitxategiak",
+      "neuronedb": "NeuroneDB",
       "indexedDB": "IndexedDB",
       "yjs": "Y.js historia",
       "measured": "Neurtutako datuak"
@@ -429,6 +428,7 @@
       "supported": "Onartua",
       "notSupported": "Ez onartua",
       "databases": "{{count}} datu-base",
+      "neuronedbBases": "NeuroneDB datu-baseak",
       "tableSizes": "Taula bakoitzeko tamaina (estimazioa)"
     },
     "content": {
@@ -731,7 +731,8 @@
       "downloadTemplate": "CSV txantiloia deskargatu",
       "propertyTypesTitle": "Propietate motak",
       "propertyTypesChoiceDesc": "Aukera anitzetarako:"
-    }
+    },
+    "withoutLook": "Itxurarik gabe"
   },
   "merge": {
     "title": "Elementuak batu",
@@ -884,6 +885,8 @@
     "ignoreEmpty": "Ez ikusi balio hutsak",
     "field": "Eremua",
     "sample": "Adibidea",
+    "samplePrev": "Aurrekoa",
+    "sampleNext": "Hurrengoa",
     "target": "Helburua",
     "propKey": "Propietate-gakoa",
     "willCreate": "{{count}} elementu sortuko dira",
@@ -893,6 +896,8 @@
     "recordAsLink": "lotura bat",
     "linkFrom": "Nondik",
     "linkTo": "Nora",
+    "linkFromTag": "Nondik etiketa",
+    "linkToTag": "Nora etiketa",
     "fieldTime": "Hasiera-ordua",
     "fieldEndTime": "Amaiera-ordua",
     "linkLabelTemplate": "Loturaren etiketa",
@@ -953,6 +958,7 @@
     "childLabel": "Umearen etiketa",
     "linkLabel": "Estekaren etiketa",
     "coordOrder": "Koordenatuen ordena",
+    "coordCrs": "Proiekzioa",
     "layout": "Antolaketa",
     "template": "Txantiloia",
     "loadTemplate": "Kargatu txantiloi bat…",
@@ -977,6 +983,7 @@
     "importTemplatesError": "Txantiloi-fitxategi baliogabea",
     "clear": "Garbitu",
     "largeNotice": "Detekzioa lehen {{sample}} erregistroetan oinarrituta; {{count}} guztiak inportatuko dira.",
+    "largeNoticeCounting": "Detekzioa lehen {{sample}} erregistroetan oinarrituta; guztiak inportatuko dira.",
     "filter": "Iragazkia",
     "filterNone": "(bat ere ez)",
     "filterContains": "dauka",
@@ -1038,18 +1045,22 @@
     "massFinishing": "Idazketa amaitzen…",
     "massFinishWrite": "Amaiera: azken sorta idazten…",
     "massFinishIndex": "Amaiera: indizea {{done}} / {{total}}",
+    "massFinishCheck": "Amaiera: identifikatzaileak egiaztatzea {{done}} / {{total}}",
     "massFinishMerge": "Amaiera: bateratzea {{done}} / {{total}}",
     "massFinishMergeIndex": "Amaiera: bateratutako indizeak {{done}} / {{total}}",
     "massBatchWrite": "sorta bat idazten…",
     "massBatchIndex": "indizea {{done}} / {{total}}",
     "willCreateMass": "{{count}} erregistro DataLakera",
+    "willCreateMassCounting": "DataLakera erregistroak: zenbatzen…",
     "massImport": "Masan inportatu",
     "massDone": "Inportatuta: {{elements}} elementu, {{links}} lotura",
     "massExisting": "{{count}} lehendik zeuden, baztertuta",
+    "massRetagged": "Lehendik zeuden {{count}} elementu etiketatuta",
     "massReplace": "Lehendik dauden elementuak ordezkatu (id bera)",
     "massReplaced": "{{count}} lehendik zeuden, ordezkatuta",
     "massRefsNotFound": "{{count}} erreferentzia ez dira aurkitu",
     "massQuota": "Biltegia beteta: inportazioa etenda, idatzitako zatia gordeta",
+    "massMergeIncomplete": "Biltegia beteta: inportazioa gordeta, bateratzea osatu gabe",
     "massFailed": "Inportazioa etenda: {{message}} (idatzitako zatia gordeta)",
     "massSearchedNone": "Bilaketa: etiketa soilik",
     "massGeo": "Koordenatuak: {{fields}}",
@@ -1063,9 +1074,12 @@
     "massLabelField": "etiketa",
     "massDateBy": "Datatu honekin…",
     "massRunning": "DataLakera inportatzen",
+    "massRemaining": "Geratzen den denbora (zenbatespena)",
     "massCancel": "Utzi",
     "massCancelLate": "Urrats honetan ezin da bertan behera utzi",
-    "massCancelled": "Inportazioa bertan behera utzita"
+    "massCancelled": "Inportazioa bertan behera utzita",
+    "massCancelling": "Bertan behera uzten…",
+    "counting": "zenbatzen…"
   },
   "storageMove": {
     "title": "NeuroneDB-rako migrazioa",
@@ -1142,7 +1156,6 @@
     "importing": "Inportatzen…",
     "exporting": "Esportatzen…",
     "exportTitle": "Esportatu DataLake partekatua",
-    "exportOf": "«{{name}}» DataLake partekatuaren artxiboa: bere errenkadak eta haien loturak.",
     "cancel": "Utzi",
     "deleteTitle": "Ezabatu DataLake partekatua",
     "deleteMessage": "«{{name}}» ezabatu?",
@@ -1150,8 +1163,6 @@
     "deleteUses_other": "{{count}} dosierrek erabiltzen dute:",
     "deleteUse_one": "{{name}}: kopia {{count}}",
     "deleteUse_other": "{{name}}: {{count}} kopia",
-    "deleteCopiesStay": "Kopiak grafoetan geratzen dira, beren DataLake partekaturik gabe.",
-    "deleteLost": "{{elements}} elementu eta {{links}} lotura ditu: esportatu gabe, ezin dira berreskuratu.",
     "passwordTitle": "Artxibo zifratua",
     "unlock": "Ireki",
     "replaceTitle": "Ordeztu DataLake partekatua",
@@ -1185,6 +1196,7 @@
     "clear": "Garbitu",
     "removeTag": "Kendu tag iragazkia",
     "tags": "Tagak",
+    "tagLook": "{{tag}}: itxura",
     "properties": "Propietateak",
     "info": "Informazioa",
     "untagged": "Tagik gabe",

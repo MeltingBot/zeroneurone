@@ -419,7 +419,6 @@
     "dataLakeLayout_grid": "Siatka",
     "dataLakeLayout_geo": "Geograficzny",
     "dataLakeLayout_links": "Powiązania",
-    "dataLakeLayout_linksHint": "Najbardziej powiązane elementy w środku, ich sąsiedzi w pierścieniach wokół, elementy wspólne dla dwóch centrów między nimi. Obliczany na żądanie.",
     "dataLakeLayout_islands": "Wyspy",
     "linksLayoutComputing": "Układ: {{percent}} %",
     "linksLayoutCancel": "Anuluj",

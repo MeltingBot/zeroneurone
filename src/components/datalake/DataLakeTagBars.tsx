@@ -1,5 +1,7 @@
 import { Tags } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { useTagSetStore } from '../../stores/tagSetStore';
+import { TagSetEditorModal } from '../modals/TagSetEditorModal';
 import { useTranslation } from 'react-i18next';
 import type { LakeStats } from '../../db/lakeStatsDoc';
 import { SideSection } from './SideSection';
@@ -15,10 +17,30 @@ interface DataLakeTagBarsProps {
   onTag: (tag: string | null) => void;
 }
 
+/** A tag's colour (its TagSet's, shared by every dossier), as a dot that opens its TagSet to change it (made when missing). */
+function TagLook({ tag, onEdit }: { tag: string; onEdit: () => void }) {
+  const { t } = useTranslation('modals');
+  const color = useTagSetStore((s) => s.getByName(tag)?.defaultVisual.color ?? null);
+  return (
+    <button
+      type="button"
+      onClick={onEdit}
+      aria-label={t('dataLakePage.tagLook', { tag })}
+      title={t('dataLakePage.tagLook', { tag })}
+      className={`w-2.5 h-2.5 rounded-full shrink-0 hover:ring-2 hover:ring-border-strong ${color ? '' : 'border border-text-tertiary'}`}
+      style={color ? { backgroundColor: color } : undefined}
+      data-testid="datalake-tag-look"
+      data-tag={tag}
+    />
+  );
+}
+
 /** The elements per tag, as horizontal bars; a click limits the table to the tag, a second click lifts it. */
 export function DataLakeTagBars({ stats, tag, onTag }: DataLakeTagBarsProps) {
   const { t, i18n } = useTranslation('modals');
   const num = (n: number) => n.toLocaleString(i18n.language);
+  const [editing, setEditing] = useState<string | null>(null);
+  const editedSet = useTagSetStore((s) => (editing ? s.getByName(editing) : undefined));
   const data = useMemo(() => {
     const all = stats?.tags ?? [];
     const left = all.slice(TAGS_MAX);
@@ -37,13 +59,14 @@ export function DataLakeTagBars({ stats, tag, onTag }: DataLakeTagBarsProps) {
       {data.tags.map((x) => {
         const active = x.tag === tag;
         return (
-          <li key={x.tag}>
+          <li key={x.tag} className="flex items-start gap-1.5">
+            <span className="pt-[3px]"><TagLook tag={x.tag} onEdit={() => setEditing(x.tag)} /></span>
             <button
               type="button"
               onClick={() => onTag(active ? null : x.tag)}
               aria-pressed={active}
               title={`${x.tag} (${num(x.count)})`}
-              className="block w-full text-left text-xs group"
+              className="block flex-1 min-w-0 text-left text-xs group"
               data-testid="datalake-tag-bar"
               data-tag={x.tag}
             >
@@ -71,6 +94,9 @@ export function DataLakeTagBars({ stats, tag, onTag }: DataLakeTagBarsProps) {
         </li>
       ) : null}
     </ul>
+    {editing !== null ? (
+      <TagSetEditorModal key={editing} isOpen onClose={() => setEditing(null)} tagSet={editedSet} initialName={editing} />
+    ) : null}
     </SideSection>
   );
 }

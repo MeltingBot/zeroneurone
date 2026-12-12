@@ -11,8 +11,6 @@
     "deleting": "Suppression...",
     "deleteDossier": "Supprimer le dossier",
     "deleteDossierMessage": "Supprimer \"{{name}}\" ? Cette action est irréversible.",
-    "deleteDossierMass": "Son DataLake contient {{elements}} éléments et {{links}} liens : sans export, ils ne se récupèrent pas.",
-    "exportFirst": "Exporter d'abord",
     "purgeIncomplete": "Suppression incomplète : des données du dossier restent dans le navigateur."
   },
   "rename": {
@@ -409,7 +407,8 @@
     },
     "spaceUsed": "Espace utilisé",
     "breakdown": {
-      "opfs": "Fichiers (OPFS)",
+      "opfs": "Fichiers joints",
+      "neuronedb": "NeuroneDB",
       "indexedDB": "IndexedDB",
       "yjs": "Historique Y.js",
       "measured": "Données mesurées"
@@ -429,6 +428,7 @@
       "supported": "Supporté",
       "notSupported": "Non supporté",
       "databases": "{{count}} base(s)",
+      "neuronedbBases": "Bases NeuroneDB",
       "tableSizes": "Taille par table (estimation)"
     },
     "content": {
@@ -731,7 +731,8 @@
       "downloadTemplate": "Télécharger le modèle CSV",
       "propertyTypesTitle": "Types de propriétés",
       "propertyTypesChoiceDesc": "Pour les choix multiples:"
-    }
+    },
+    "withoutLook": "Sans apparence"
   },
   "merge": {
     "title": "Fusionner les éléments",
@@ -884,6 +885,8 @@
     "ignoreEmpty": "Ignorer les valeurs vides",
     "field": "Champ",
     "sample": "Exemple",
+    "samplePrev": "Précédent",
+    "sampleNext": "Suivant",
     "target": "Cible",
     "propKey": "Clé propriété",
     "willCreate": "{{count}} élément(s) seront créés",
@@ -893,6 +896,8 @@
     "recordAsLink": "un lien",
     "linkFrom": "De",
     "linkTo": "Vers",
+    "linkFromTag": "Tag De",
+    "linkToTag": "Tag Vers",
     "fieldTime": "Heure début",
     "fieldEndTime": "Heure fin",
     "linkLabelTemplate": "Libellé du lien",
@@ -953,6 +958,7 @@
     "childLabel": "Libellé enfant",
     "linkLabel": "Libellé du lien",
     "coordOrder": "Ordre des coordonnées",
+    "coordCrs": "Projection",
     "layout": "Disposition",
     "template": "Modèle",
     "loadTemplate": "Charger un modèle…",
@@ -977,6 +983,7 @@
     "importTemplatesError": "Fichier de modèles invalide",
     "clear": "Effacer",
     "largeNotice": "Détection basée sur les {{sample}} premiers enregistrements ; les {{count}} seront tous importés.",
+    "largeNoticeCounting": "Détection basée sur les {{sample}} premiers enregistrements ; tous seront importés.",
     "filter": "Filtre",
     "filterNone": "(aucun)",
     "filterContains": "contient",
@@ -1038,18 +1045,22 @@
     "massFinishing": "Finalisation de l'écriture…",
     "massFinishWrite": "Finalisation : écriture du dernier lot…",
     "massFinishIndex": "Finalisation : index {{done}} / {{total}}",
+    "massFinishCheck": "Finalisation : contrôle des identifiants {{done}} / {{total}}",
     "massFinishMerge": "Finalisation : fusion {{done}} / {{total}}",
     "massFinishMergeIndex": "Finalisation : index fusionnés {{done}} / {{total}}",
     "massBatchWrite": "écriture d'un lot…",
     "massBatchIndex": "index {{done}} / {{total}}",
     "willCreateMass": "{{count}} enregistrement(s) vers le DataLake",
+    "willCreateMassCounting": "Enregistrements vers le DataLake : comptage…",
     "massImport": "Importer en masse",
     "massDone": "Importés : {{elements}} éléments, {{links}} liens",
     "massExisting": "{{count}} déjà présent(s), ignoré(s)",
+    "massRetagged": "{{count}} élément(s) existant(s) tagué(s)",
     "massReplace": "Remplacer les éléments déjà présents (même id)",
     "massReplaced": "{{count}} déjà présent(s), remplacé(s)",
     "massRefsNotFound": "{{count}} référence(s) introuvable(s)",
     "massQuota": "Stockage plein : import interrompu, partie écrite conservée",
+    "massMergeIncomplete": "Stockage plein : import gardé, fusion incomplète",
     "massFailed": "Import interrompu : {{message}} (partie écrite conservée)",
     "massSearchedNone": "Recherche : libellé seul",
     "massGeo": "Coordonnées : {{fields}}",
@@ -1063,9 +1074,12 @@
     "massLabelField": "libellé",
     "massDateBy": "Dater avec…",
     "massRunning": "Import dans le DataLake",
+    "massRemaining": "Temps restant estimé",
     "massCancel": "Annuler",
     "massCancelLate": "Ne peut plus être annulé à cette étape",
-    "massCancelled": "Import annulé"
+    "massCancelled": "Import annulé",
+    "massCancelling": "Annulation en cours…",
+    "counting": "comptage…"
   },
   "storageMove": {
     "title": "Migration vers NeuroneDB",
@@ -1142,7 +1156,6 @@
     "importing": "Import en cours…",
     "exporting": "Export en cours…",
     "exportTitle": "Exporter le DataLake partagé",
-    "exportOf": "Archive du DataLake partagé « {{name}} » : ses lignes et leurs liens.",
     "cancel": "Annuler",
     "deleteTitle": "Supprimer le DataLake partagé",
     "deleteMessage": "Supprimer « {{name}} » ?",
@@ -1150,8 +1163,6 @@
     "deleteUses_other": "{{count}} dossiers l'utilisent :",
     "deleteUse_one": "{{name}} : {{count}} copie",
     "deleteUse_other": "{{name}} : {{count}} copies",
-    "deleteCopiesStay": "Les copies restent dans les graphes, sans leur DataLake partagé.",
-    "deleteLost": "Il contient {{elements}} éléments et {{links}} liens : sans export, ils ne se récupèrent pas.",
     "passwordTitle": "Archive chiffrée",
     "unlock": "Ouvrir",
     "replaceTitle": "Remplacer le DataLake partagé",
@@ -1185,6 +1196,7 @@
     "clear": "Effacer",
     "removeTag": "Retirer le filtre de tag",
     "tags": "Tags",
+    "tagLook": "Apparence de {{tag}}",
     "properties": "Propriétés",
     "info": "Infos",
     "untagged": "Sans tag",

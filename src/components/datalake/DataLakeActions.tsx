@@ -73,7 +73,6 @@ export function DataLakeActions({ actions: a }: { actions: DataLakeActionsApi })
       >
         <div className="text-sm" data-testid="referential-export-modal">
           <DeleteExportChoice
-            lost={t('referentialArchive.exportOf', { name: exporting?.name ?? '' })}
             value={exportChoice}
             onChange={setExportChoice}
             testPrefix="referential-export"
@@ -176,22 +175,11 @@ export function DataLakeActions({ actions: a }: { actions: DataLakeActionsApi })
                     <li key={u.dossierId}>{t('referentialArchive.deleteUse', { name: dossierLabel(u), count: u.copies })}</li>
                   ))}
                 </ul>
-                <p className="mt-1 text-xs text-text-secondary">{t('referentialArchive.deleteCopiesStay')}</p>
               </div>
             ) : null}
-            <DeleteExportChoice
-              lost={t('referentialArchive.deleteLost', { elements: num(deleting.ref.elements ?? 0), links: num(deleting.ref.links ?? 0) })}
-              value={exportChoice}
-              onChange={setExportChoice}
-            />
           </div>
         ) : undefined}
-        secondary={deleting ? {
-          label: t('modals:confirmDelete.exportFirst'),
-          testId: 'confirm-delete-export',
-          disabled: !a.exportReady,
-          onClick: a.exportBeforeDelete,
-        } : undefined}
+        exportFirst={deleting ? { onExport: a.exportBeforeDelete, encryptedFirst: a.encryptedStorage } : undefined}
       />
 
       <Modal

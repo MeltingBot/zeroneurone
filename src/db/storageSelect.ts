@@ -861,6 +861,37 @@ export async function setReferentialCounts(id: string, counts: { elements: numbe
   await storageDb.referentials.update(id, opts.touch === false ? counts : { ...counts, updatedAt: Date.now() });
 }
 
+/** A NeuroneDB base on the disk, with what it holds: a dossier, a shared DataLake, or neither (a safety copy, a leftover). */
+export interface StoredBase {
+  name: string;
+  bytes: number;
+  dossierId?: string;
+  referential?: { id: string; name: string };
+}
+
+/** The NeuroneDB bases on the disk (read from their files, none opened), the largest first; none when unreadable. */
+export async function storedBases(): Promise<StoredBase[]> {
+  try {
+    const [listed, dossiers, referentials] = await Promise.all([
+      (await engine()).list(),
+      storageDb.storageBases.toArray(),
+      storageDb.referentials.toArray(),
+    ]);
+    const ofDossier = new Map(dossiers.map((d) => [d.base, d.dossierId]));
+    const ofReferential = new Map(referentials.map((r) => [r.base, { id: r.id, name: r.name }]));
+    return listed
+      .map((b) => {
+        const dossierId = ofDossier.get(b.name);
+        const referential = ofReferential.get(b.name);
+        return { name: b.name, bytes: b.bytes ?? 0, ...(dossierId ? { dossierId } : {}), ...(referential ? { referential } : {}) };
+      })
+      .sort((a, b) => b.bytes - a.bytes);
+  } catch (err) {
+    console.warn('[ZN] NeuroneDB bases not listed', err);
+    return [];
+  }
+}
+
 /** Bytes a referential's base takes on disk (read from its files, without opening it); null when unknown. */
 export async function referentialBaseSize(id: string): Promise<number | null> {
   const rec = await storageDb.referentials.get(id);

@@ -417,7 +417,6 @@
     "dataLakeLayout_grid": "Quadrícula",
     "dataLakeLayout_geo": "Geogràfica",
     "dataLakeLayout_links": "Vincles",
-    "dataLakeLayout_linksHint": "Els elements més vinculats al centre, els veïns en anells al voltant, els compartits per dos centres entre ells. Calculada a petició.",
     "dataLakeLayout_islands": "Illots",
     "linksLayoutComputing": "Disposició: {{percent}} %",
     "linksLayoutCancel": "Cancel·la",

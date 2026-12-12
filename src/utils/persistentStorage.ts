@@ -24,6 +24,28 @@ export function requestPersistence(): void {
   })();
 }
 
+/**
+ * The same request, awaited (at most `timeoutMs`): a long import measures the room it has after the
+ * answer, the quota of a persistent site being larger (Firefox: up to half the disk, instead of 10 GiB).
+ * True when the storage is persistent; false where it is not offered, refused, or not answered in time.
+ */
+export async function ensurePersistence(timeoutMs = 30_000): Promise<boolean> {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.storage?.persist) return false;
+    if (await navigator.storage.persisted()) return true;
+    askedThisSession = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), timeoutMs); });
+    try {
+      return await Promise.race([navigator.storage.persist(), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return false;
+  }
+}
+
 /** For the tests: as at the start of a session */
 export function resetPersistenceAsked(): void {
   askedThisSession = false;

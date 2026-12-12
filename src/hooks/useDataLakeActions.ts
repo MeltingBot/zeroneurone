@@ -158,10 +158,10 @@ export function useDataLakeActions(options: { onGone?: (id: string, into?: strin
       throw err;
     }
   };
-  const exportBeforeDelete = async () => {
+  const exportBeforeDelete = async (password?: string) => {
     if (!deleting) return;
     try {
-      await exportOne(deleting.ref, exportChoice);
+      await exportOne(deleting.ref, { encrypted: password !== undefined, password: password ?? '', confirm: password ?? '' });
     } catch (err) {
       failed(err);
     }
@@ -288,7 +288,7 @@ export function useDataLakeActions(options: { onGone?: (id: string, into?: strin
     // state and handlers shown by <DataLakeActions>
     mapping, closeMapping, onImported: () => picked?.onImported?.(),
     exporting, exportChoice, setExportChoice, closeExport, runExport, exportReady: exportReady(exportChoice),
-    deleting, closeDelete, confirmDelete, exportBeforeDelete,
+    deleting, closeDelete, confirmDelete, exportBeforeDelete, encryptedStorage,
     merging, setMerging, confirmMerge,
     locked, password, setPassword, passwordError, closeLocked, unlock,
     replacing, setReplacing, confirmReplace,

@@ -241,3 +241,50 @@ test('CSV delimiter: a pipe is detected, any other character can be chosen', asy
   await expect(modal.locator('[data-testid="json-mapping-target-appele"]')).toBeVisible();
   await expect(modal.locator('[data-testid="json-mapping-target-appelant"]')).toBeVisible();
 });
+
+test('the Sample column browses the records one by one, the filter applied', async ({ page }) => {
+  await setupCleanEnvironment(page);
+  await page.click('[data-testid="import-button"]');
+  await page.locator('[data-testid="import-file-input"]').setInputFiles({
+    name: 'fadette.csv', mimeType: 'text/csv', buffer: Buffer.from(FADETTE, 'utf-8'),
+  });
+  const modal = page.locator('[data-testid="json-mapping-modal"]');
+  await expect(modal).toBeVisible({ timeout: 15000 });
+
+  const at = modal.getByTestId('json-mapping-sample-at');
+  const date = modal.getByTestId('json-mapping-sample-date');
+  await expect(at).toHaveText('1/5');
+  await expect(date).toHaveText('14/03/2020 08:30');
+  await expect(modal.getByTestId('json-mapping-sample-prev')).toBeDisabled();
+  await modal.getByTestId('json-mapping-sample-next').click();
+  await modal.getByTestId('json-mapping-sample-next').click();
+  await modal.getByTestId('json-mapping-sample-next').click();
+  await expect(at).toHaveText('4/5');
+  await expect(date).toHaveText('pas de date');
+  await expect(modal.getByTestId('json-mapping-sample-appele').first()).toHaveText('0603030303');
+});
+
+test('coordinates in Web Mercator metres: x/y mapped as longitude/latitude with their projection, the places in degrees', async ({ page }) => {
+  await setupCleanEnvironment(page);
+  const csv = [
+    'imb_code;imb_x;imb_y;commune',
+    'IMB/61391/X/00QO;-63457.490106547186;6234556.336672695;Saint-Georges-des-Groseillers',
+    'IMB/61391/X/00SW;-64251.786493132546;6234179.697614059;Saint-Georges-des-Groseillers',
+  ].join('\n');
+  await page.click('[data-testid="import-button"]');
+  await page.locator('[data-testid="import-file-input"]').setInputFiles({ name: 'imb.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf-8') });
+  const modal = page.locator('[data-testid="json-mapping-modal"]');
+  await expect(modal).toBeVisible({ timeout: 15000 });
+  // Named x/y and placed in France by Web Mercator: mapped as such when the import opens
+  await expect(modal.locator('[data-testid="json-mapping-target-imb_x"]')).toHaveValue('lng');
+  await expect(modal.locator('[data-testid="json-mapping-target-imb_y"]')).toHaveValue('lat');
+  await expect(modal.getByTestId('json-mapping-crs-imb_y')).toHaveValue('webmercator');
+  await expect(modal.getByTestId('json-mapping-crs-imb_x')).toHaveValue('webmercator');
+  await modal.locator('[data-testid="json-mapping-import"]').click();
+  await expect(modal).toBeHidden();
+  await page.locator('.react-flow__pane').click({ position: { x: 400, y: 300 } });
+  await expect.poll(async () => {
+    const els = await readStore<{ geo?: { lat: number; lng: number } | null }>(page, 'elements');
+    return els.map((e) => (e.geo ? `${e.geo.lat.toFixed(2)} ${e.geo.lng.toFixed(2)}` : null)).sort();
+  }, { timeout: 10000 }).toEqual(['48.76 -0.57', '48.76 -0.58']);
+});

@@ -87,28 +87,32 @@ export async function* csvFileLines(file: Blob, signal?: AbortSignal): AsyncGene
 /** Blank bytes: space, tab, carriage return. */
 const blank = (b: number) => b === 0x20 || b === 0x09 || b === 0x0d;
 
-const counted = new WeakMap<Blob, number>();
+const counted = new WeakMap<Blob, Promise<number>>();
 
-/** How many non-blank records a CSV file holds, header included; read once per file. */
-export async function csvFileCount(file: Blob, signal?: AbortSignal): Promise<number> {
+/** How many non-blank records a CSV file holds, header included; read once per file (a count under way shared). */
+export function csvFileCount(file: Blob): Promise<number> {
   const known = counted.get(file);
-  if (known !== undefined) return known;
-  let n = 0;
-  for await (const found of scan(file, signal)) {
-    for (const f of found) {
-      if ('plain' in f) n += plainLines(f.plain).length;
-      else {
-        for (let i = f.start; i < f.end; i++) {
-          if (!blank(f.buf[i]!)) {
-            n++;
-            break;
+  if (known) return known;
+  const run = (async () => {
+    let n = 0;
+    for await (const found of scan(file)) {
+      for (const f of found) {
+        if ('plain' in f) n += plainLines(f.plain).length;
+        else {
+          for (let i = f.start; i < f.end; i++) {
+            if (!blank(f.buf[i]!)) {
+              n++;
+              break;
+            }
           }
         }
       }
     }
-  }
-  counted.set(file, n);
-  return n;
+    return n;
+  })();
+  counted.set(file, run);
+  run.catch(() => counted.delete(file));
+  return run;
 }
 
 /**
@@ -118,17 +122,22 @@ export async function csvFileCount(file: Blob, signal?: AbortSignal): Promise<nu
  * Null when the canvas could hold it: it is then read whole.
  */
 export async function openBigCsv(file: Blob, name: string, delimiter: string, sample: number): Promise<{ table: Record<string, Record<string, string>[]>; streamed: StreamedRows; detected: string } | null> {
-  const count = (await csvFileCount(file)) - 1;
-  if (count <= CANVAS_LIMIT) return null;
+  // Read up to what tells the canvas could not hold it, not to the end: the whole file is counted afterwards
   let head: string | null = null;
   const firsts: string[] = [];
-  const lines = csvFileLines(file);
-  for await (const line of lines) {
+  let seen = 0;
+  // Characters read (a byte each when ASCII; more bytes otherwise, the estimate then too high, not too low)
+  let chars = 0;
+  for await (const line of csvFileLines(file)) {
+    chars += line.length + 1;
     if (head === null) head = line;
-    else firsts.push(line);
-    if (firsts.length >= sample) break;
+    else {
+      seen++;
+      if (firsts.length < sample) firsts.push(line);
+      if (seen > CANVAS_LIMIT) break;
+    }
   }
-  if (head === null) return null;
+  if (head === null || seen <= CANVAS_LIMIT) return null;
   const detected = detectCSVDelimiter(head);
   const delim = delimiter || detected;
   const header = head;
@@ -136,7 +145,10 @@ export async function openBigCsv(file: Blob, name: string, delimiter: string, sa
     table: { [name.replace(/\.[^.]+$/, '') || 'csv']: csvLinesToRecords(header, delim, firsts).records },
     detected,
     streamed: {
-      count,
+      count: seen,
+      counted: csvFileCount(file).then((n) => n - 1),
+      // The lines read so far tell their average size: the rest of the file in proportion, a little over
+      estimated: Math.max(seen, Math.ceil(((file.size * (seen + 1)) / chars - 1) * 1.05)),
       rows: async function* (signal?: AbortSignal) {
         let skipped = false;
         let held: string[] = [];

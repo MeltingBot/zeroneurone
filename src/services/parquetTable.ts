@@ -22,7 +22,12 @@ export async function parquetAsTable(file: Blob, name: string): Promise<Record<s
 
 /** A table too big to hold: its first rows, its size, and the file read again by batches. */
 export interface StreamedRows {
+  /** Its records; while `counted` is pending, those seen so far (a lower bound) */
   count: number;
+  /** The exact count, once the whole file is read (a big CSV is counted after its mapping is shown) */
+  counted?: Promise<number>;
+  /** While `counted` is pending: the count estimated from the file's size (an import does not wait for the count) */
+  estimated?: number;
   rows: (signal?: AbortSignal) => AsyncIterable<Record<string, unknown>[]>;
 }
 

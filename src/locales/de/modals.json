@@ -11,8 +11,6 @@
     "deleting": "Wird gelöscht...",
     "deleteDossier": "Akte löschen",
     "deleteDossierMessage": "\"{{name}}\" löschen? Diese Aktion ist unwiderruflich.",
-    "deleteDossierMass": "Sein DataLake enthält {{elements}} Elemente und {{links}} Verbindungen: ohne Export sind sie nicht wiederherstellbar.",
-    "exportFirst": "Zuerst exportieren",
     "purgeIncomplete": "Unvollständige Löschung: Einige Daten des Dossiers verbleiben im Browser."
   },
   "rename": {
@@ -409,7 +407,8 @@
     },
     "spaceUsed": "Verwendeter Speicherplatz",
     "breakdown": {
-      "opfs": "Dateien (OPFS)",
+      "opfs": "Angehängte Dateien",
+      "neuronedb": "NeuroneDB",
       "indexedDB": "IndexedDB",
       "yjs": "Y.js-Verlauf",
       "measured": "Gemessene Daten"
@@ -429,6 +428,7 @@
       "supported": "Unterstützt",
       "notSupported": "Nicht unterstützt",
       "databases": "{{count}} Datenbank(en)",
+      "neuronedbBases": "NeuroneDB-Datenbanken",
       "tableSizes": "Größe pro Tabelle (Schätzung)"
     },
     "content": {
@@ -731,7 +731,8 @@
       "downloadTemplate": "CSV-Vorlage herunterladen",
       "propertyTypesTitle": "Eigenschaftstypen",
       "propertyTypesChoiceDesc": "Für Mehrfachauswahl:"
-    }
+    },
+    "withoutLook": "Ohne Darstellung"
   },
   "merge": {
     "title": "Elemente zusammenführen",
@@ -884,6 +885,8 @@
     "ignoreEmpty": "Leere Werte ignorieren",
     "field": "Feld",
     "sample": "Beispiel",
+    "samplePrev": "Zurück",
+    "sampleNext": "Weiter",
     "target": "Ziel",
     "propKey": "Eigenschaftsschlüssel",
     "willCreate": "{{count}} Element(e) werden erstellt",
@@ -893,6 +896,8 @@
     "recordAsLink": "eine Verbindung",
     "linkFrom": "Von",
     "linkTo": "Nach",
+    "linkFromTag": "Tag Von",
+    "linkToTag": "Tag Nach",
     "fieldTime": "Startzeit",
     "fieldEndTime": "Endzeit",
     "linkLabelTemplate": "Verbindungsbezeichnung",
@@ -953,6 +958,7 @@
     "childLabel": "Kind-Bezeichnung",
     "linkLabel": "Verknüpfungsbezeichnung",
     "coordOrder": "Koordinatenreihenfolge",
+    "coordCrs": "Projektion",
     "layout": "Anordnung",
     "template": "Vorlage",
     "loadTemplate": "Vorlage laden…",
@@ -977,6 +983,7 @@
     "importTemplatesError": "Ungültige Vorlagendatei",
     "clear": "Löschen",
     "largeNotice": "Erkennung anhand der ersten {{sample}} Datensätze; alle {{count}} werden importiert.",
+    "largeNoticeCounting": "Erkennung anhand der ersten {{sample}} Datensätze; alle werden importiert.",
     "filter": "Filter",
     "filterNone": "(keiner)",
     "filterContains": "enthält",
@@ -1038,18 +1045,22 @@
     "massFinishing": "Schreiben wird abgeschlossen…",
     "massFinishWrite": "Abschluss: letzter Stapel wird geschrieben…",
     "massFinishIndex": "Abschluss: Index {{done}} / {{total}}",
+    "massFinishCheck": "Abschluss: Prüfung der IDs {{done}} / {{total}}",
     "massFinishMerge": "Abschluss: Zusammenführung {{done}} / {{total}}",
     "massFinishMergeIndex": "Abschluss: zusammengeführte Indizes {{done}} / {{total}}",
     "massBatchWrite": "Stapel wird geschrieben…",
     "massBatchIndex": "Index {{done}} / {{total}}",
     "willCreateMass": "{{count}} Datensatz/Datensätze in den DataLake",
+    "willCreateMassCounting": "Datensätze in den DataLake: Zählung…",
     "massImport": "Als Masse importieren",
     "massDone": "Importiert: {{elements}} Elemente, {{links}} Verbindungen",
     "massExisting": "{{count}} bereits vorhanden, ignoriert",
+    "massRetagged": "{{count}} vorhandene(s) Element(e) getaggt",
     "massReplace": "Bereits vorhandene Elemente ersetzen (gleiche ID)",
     "massReplaced": "{{count}} bereits vorhanden, ersetzt",
     "massRefsNotFound": "{{count}} Verweis(e) nicht gefunden",
     "massQuota": "Speicher voll: Import abgebrochen, geschriebener Teil bleibt erhalten",
+    "massMergeIncomplete": "Speicher voll: Import behalten, Zusammenführung unvollständig",
     "massFailed": "Import abgebrochen: {{message}} (geschriebener Teil bleibt erhalten)",
     "massSearchedNone": "Suche: nur Bezeichnung",
     "massGeo": "Koordinaten: {{fields}}",
@@ -1063,9 +1074,12 @@
     "massLabelField": "Bezeichnung",
     "massDateBy": "Datieren mit…",
     "massRunning": "Import in den DataLake",
+    "massRemaining": "Geschätzte Restzeit",
     "massCancel": "Abbrechen",
     "massCancelLate": "In diesem Schritt nicht mehr abbrechbar",
-    "massCancelled": "Import abgebrochen"
+    "massCancelled": "Import abgebrochen",
+    "massCancelling": "Wird abgebrochen…",
+    "counting": "Zählung…"
   },
   "storageMove": {
     "title": "Migration zu NeuroneDB",
@@ -1142,7 +1156,6 @@
     "importing": "Import läuft…",
     "exporting": "Export läuft…",
     "exportTitle": "Geteilten DataLake exportieren",
-    "exportOf": "Archiv des geteilten DataLakes „{{name}}“: seine Zeilen und deren Verknüpfungen.",
     "cancel": "Abbrechen",
     "deleteTitle": "Geteilten DataLake löschen",
     "deleteMessage": "„{{name}}“ löschen?",
@@ -1150,8 +1163,6 @@
     "deleteUses_other": "{{count}} Dossiers verwenden ihn:",
     "deleteUse_one": "{{name}}: {{count}} Kopie",
     "deleteUse_other": "{{name}}: {{count}} Kopien",
-    "deleteCopiesStay": "Die Kopien bleiben in den Graphen, ohne ihren geteilten DataLake.",
-    "deleteLost": "Er enthält {{elements}} Elemente und {{links}} Verknüpfungen: ohne Export sind sie nicht wiederherstellbar.",
     "passwordTitle": "Verschlüsseltes Archiv",
     "unlock": "Öffnen",
     "replaceTitle": "Geteilten DataLake ersetzen",
@@ -1185,6 +1196,7 @@
     "clear": "Leeren",
     "removeTag": "Tag-Filter entfernen",
     "tags": "Tags",
+    "tagLook": "Aussehen von {{tag}}",
     "properties": "Eigenschaften",
     "info": "Info",
     "untagged": "Ohne Tag",

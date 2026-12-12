@@ -417,7 +417,6 @@
     "dataLakeLayout_grid": "Cuadrícula",
     "dataLakeLayout_geo": "Geográfica",
     "dataLakeLayout_links": "Vínculos",
-    "dataLakeLayout_linksHint": "Los elementos más vinculados en el centro, sus vecinos en anillos alrededor, los compartidos por dos centros entre ellos. Calculada a petición.",
     "dataLakeLayout_islands": "Islotes",
     "linksLayoutComputing": "Disposición: {{percent}} %",
     "linksLayoutCancel": "Cancelar",

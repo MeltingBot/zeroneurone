@@ -13,7 +13,7 @@ Pour l'ouvrir : icône **disque dur** dans la barre d'outils de la page d'accuei
 
 ## Onglet Stockage
 
-- **Espace utilisé** — place occupée et quota accordé par le navigateur, avec la répartition entre fichiers joints (OPFS), base de données (IndexedDB) et historique Y.js.
+- **Espace utilisé** — place occupée et quota accordé par le navigateur, avec la répartition entre bases NeuroneDB et fichiers joints (tous deux dans OPFS), base de données (IndexedDB) et historique Y.js.
 - **Stockage persistant** — indique si le navigateur s'engage à ne pas effacer les données quand l'espace disque vient à manquer. Si la protection n'est pas active, le bouton la demande. Un refus est fréquent sur un site peu utilisé : ajoutez-le aux favoris et réessayez plus tard.
 - **Contenu stocké** — nombre de dossiers, éléments, liens et fichiers.
 
@@ -35,7 +35,7 @@ Le navigateur reste un stockage fragile (vidage du cache, réinstallation). Une 
 
 ### Détails du stockage
 
-Prise en charge d'IndexedDB et d'OPFS par le navigateur, taille estimée de l'historique Y.js et taille estimée de chaque table de la base. Ces chiffres sont des estimations, calculées sur un échantillon.
+Prise en charge d'IndexedDB et d'OPFS par le navigateur, place des bases NeuroneDB et leur liste (chaque dossier et chaque DataLake partagé a la sienne ; une base sans nom est une copie de sécurité ou un reste), taille estimée de l'historique Y.js et taille estimée de chaque table de la base. Hors bases NeuroneDB, lues sur le disque, ces chiffres sont des estimations, calculées sur un échantillon.
 
 ### Historique Y.js par dossier
 

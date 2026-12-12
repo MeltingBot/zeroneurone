@@ -143,6 +143,22 @@ test('the graph shows the rows and links, in the layouts of the canvas, and a po
   await expect(layer).not.toHaveAttribute("data-mass-active", /.*/, { timeout: 30_000 });
 
   // The choice is kept on this device, back to the table with its button
+  // Zoom in, zoom out, and the view back on the whole DataLake
+  const zoom = () => page.evaluate(() => Number(/matrix\(([-\d.e]+)/.exec(getComputedStyle(document.querySelector('[data-testid="datalake-graph"] .react-flow__viewport')!).transform)![1]));
+  await page.getByTestId('datalake-graph-reset').click();
+  await page.waitForTimeout(500);
+  const framed = await zoom();
+  await page.getByTestId('datalake-graph-zoom-in').click();
+  await expect.poll(zoom).toBeGreaterThan(framed * 1.1);
+  // Each step once the one before has ended (a click during the animation zooms from where it stands)
+  await page.waitForTimeout(400);
+  await page.getByTestId('datalake-graph-zoom-out').click();
+  await page.waitForTimeout(400);
+  await page.getByTestId('datalake-graph-zoom-out').click();
+  await expect.poll(zoom).toBeLessThan(framed * 0.9);
+  await page.getByTestId('datalake-graph-reset').click();
+  await expect.poll(zoom).toBeCloseTo(framed, 2);
+
   await page.reload();
   await expect(page.getByTestId('datalake-view-graph')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('canvas-mass-layer')).toHaveAttribute('data-mass-total', '4', { timeout: 60_000 });

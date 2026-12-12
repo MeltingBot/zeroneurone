@@ -417,7 +417,6 @@
     "dataLakeLayout_grid": "Raster",
     "dataLakeLayout_geo": "Geografisch",
     "dataLakeLayout_links": "Koppelingen",
-    "dataLakeLayout_linksHint": "De meest gekoppelde elementen in het midden, hun buren in ringen eromheen, door twee centra gedeelde elementen ertussen. Op verzoek berekend.",
     "dataLakeLayout_islands": "Eilanden",
     "linksLayoutComputing": "Indeling: {{percent}} %",
     "linksLayoutCancel": "Annuleren",

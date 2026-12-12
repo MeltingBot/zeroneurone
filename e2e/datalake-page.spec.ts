@@ -50,6 +50,16 @@ test('a card opens the page: preview, dossiers using it, title renamed in place,
   await expect(page.getByTestId('referential-elements-count')).toHaveText('2');
   const uses = page.getByTestId('datalake-uses');
   await expect(uses).toContainText('Enquête antennes');
+  // The tags managed from the page, as in a dossier
+  // Its tags without a look listed apart: one opens the editor under its name
+  await page.getByTestId('datalake-tag-manager').click();
+  await expect(page.getByTestId('tagset-bare')).toHaveText(['Antenne', 'Mairie']);
+  await page.getByTestId('tagset-bare').first().click();
+  await expect(page.getByRole('dialog').getByRole('textbox').first()).toHaveValue('Antenne');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // The title is the rename: Enter confirms, Escape gives up
   const title = page.getByTestId('datalake-title');

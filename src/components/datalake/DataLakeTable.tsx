@@ -7,6 +7,8 @@ import { DataLakeColumnsMenu } from './DataLakeColumnsMenu';
 import { useLakeRows } from './useLakeRows';
 import { useLakeTableSettings } from './useLakeTableSettings';
 import { formatCellValue } from './cellFormat';
+import { withReferentialBase } from '../../db/storageSelect';
+import { browseRowsOf, type BrowseRow } from '../../services/referentialBrowse';
 import {
   DEFAULT_KIND_WIDTH, DEFAULT_LABEL_WIDTH, HEADER_HEIGHT, ROW_HEIGHT, availableColumns, moveColumn, orderColumns, pageCount, pageOf, rowWindow, visibleRows,
 } from './tableWindow';
@@ -30,6 +32,8 @@ interface DataLakeTableProps {
   query?: { ids: readonly string[] | undefined; key: string; partial: boolean } | null;
   /** Typing in the search ends the query */
   onLeaveQuery?: () => void;
+  /** The row open in the panel: shown first, under the header, and marked where it stands */
+  pinned?: string | null;
 }
 
 const DEBOUNCE_MS = 300;
@@ -42,7 +46,7 @@ const DEBOUNCE_MS = 300;
  * through the pool and releases the base. Columns shown, their order and widths, and the page size are kept in
  * the DataLake's own base.
  */
-export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorrupt, query, onLeaveQuery }: DataLakeTableProps) {
+export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorrupt, query, onLeaveQuery, pinned = null }: DataLakeTableProps) {
   const { t, i18n } = useTranslation('modals');
   const num = (n: number) => n.toLocaleString(i18n.language);
   const [typed, setTyped] = useState('');
@@ -96,8 +100,25 @@ export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorr
     scroller.current?.scrollTo({ top: 0 });
   }, [key]);
 
+  // The row open in the panel, read on its own (wherever it stands in the table)
+  const [pinRead, setPinRead] = useState<{ id: string; version: string; row: BrowseRow | null } | null>(null);
+  useEffect(() => {
+    if (!pinned) return;
+    let alive = true;
+    withReferentialBase(id, (base) => browseRowsOf(base, { ids: [pinned], after: null })).then(
+      (page) => {
+        if (alive) setPinRead({ id: pinned, version, row: page?.rows[0] ?? null });
+      },
+      (err: unknown) => console.warn('[ZN] DataLake pinned row not read', err),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id, version, pinned]);
+  const pinRow = pinned && pinRead?.id === pinned && pinRead.version === version ? pinRead.row : null;
+
   const known = rows.known;
-  const view = visibleRows(scroll.top, scroll.height, known);
+  const view = visibleRows(scroll.top, scroll.height, known, ROW_HEIGHT, HEADER_HEIGHT + (pinRow ? ROW_HEIGHT : 0));
   const { setView } = rows;
   const first = view?.first ?? 0;
   const last = view?.last ?? 0;
@@ -147,6 +168,15 @@ export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorr
     : '';
 
   const dateOf = format;
+  /** The cells of a row, as the table draws them (label, then the columns shown) */
+  const cells = (row: BrowseRow): { text: string; title?: string; strong?: boolean; muted?: boolean }[] => [
+    { text: row.label, title: row.label, strong: true },
+    ...visible.map((k) => {
+      if (k === KIND_COLUMN) return { text: row.kind ?? '', title: row.kind ?? undefined, muted: true };
+      const raw = row.properties[k];
+      return { text: raw === undefined ? '' : dateOf(raw), title: raw };
+    }),
+  ];
   const rowsDrawn = [];
   for (let i = win.start; i < win.end; i++) rowsDrawn.push(i);
   const colSpan = 1 + visible.length;
@@ -239,6 +269,13 @@ export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorr
                 <HeadCell key={k} k={k} name={nameOf(k)} width={widths[i]} onWidth={setWidth} onMove={reorder} onShift={(dir) => shift(visible, k, dir)} resizeLabel={t('dataLakePage.resizeColumn')} />
               ))}
             </tr>
+            {pinRow ? (
+              <tr className="text-text-primary" style={{ height: ROW_HEIGHT }} data-testid="datalake-row-pinned">
+                {cells(pinRow).map((c, i) => (
+                  <td key={i} title={c.title} style={{ top: HEADER_HEIGHT }} className={`sticky z-10 px-2 bg-accent-light border-b border-border-default whitespace-nowrap overflow-hidden text-ellipsis ${c.strong ? 'font-medium' : ''} ${c.muted ? 'text-text-secondary' : ''}`}>{c.text}</td>
+                ))}
+              </tr>
+            ) : null}
           </thead>
           <tbody>
             {win.before > 0 ? <tr aria-hidden="true" style={{ height: win.before }}><td colSpan={colSpan} /></tr> : null}
@@ -246,7 +283,7 @@ export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorr
               const row = rows.rowAt(i);
               if (!row) return <tr key={`g${i}`} aria-hidden="true" style={{ height: ROW_HEIGHT }}><td colSpan={colSpan} /></tr>;
               return (
-                <tr key={row.id} aria-rowindex={i + 2} className="text-text-primary hover:bg-bg-secondary" style={{ height: ROW_HEIGHT }} data-testid="datalake-row" data-rank={i}>
+                <tr key={row.id} aria-rowindex={i + 2} className={`text-text-primary ${row.id === pinned ? 'bg-accent-light' : 'hover:bg-bg-secondary'}`} style={{ height: ROW_HEIGHT }} data-testid="datalake-row" data-rank={i} data-pinned={row.id === pinned ? '' : undefined}>
                   <Td title={row.label} strong>{row.label}</Td>
                   {visible.map((k) => {
                     if (k === KIND_COLUMN) return <Td key={k} title={row.kind ?? undefined} muted>{row.kind ?? ''}</Td>;

@@ -13,7 +13,7 @@ To open it: **hard drive** icon in the home page toolbar.
 
 ## Storage tab
 
-- **Space used** — space taken and quota granted by the browser, split between attached files (OPFS), database (IndexedDB) and Y.js history.
+- **Space used** — space taken and quota granted by the browser, split between NeuroneDB bases and attached files (both in OPFS), database (IndexedDB) and Y.js history.
 - **Persistent storage** — whether the browser commits to keeping the data when disk space runs low. If protection is not active, the button requests it. Browsers often refuse for a site used rarely: bookmark it and try again later.
 - **Stored content** — number of dossiers, elements, links and files.
 
@@ -35,7 +35,7 @@ The browser remains fragile storage (cache clearing, reinstallation). A regular 
 
 ### Storage details
 
-IndexedDB and OPFS support in the browser, estimated size of the Y.js history and estimated size of each database table. These figures are estimates, computed from a sample.
+IndexedDB and OPFS support in the browser, the space of the NeuroneDB bases and their list (each dossier and each shared DataLake has its own; a base without a name is a safety copy or a leftover), estimated size of the Y.js history and estimated size of each database table. Apart from the NeuroneDB bases, read on the disk, these figures are estimates, computed from a sample.
 
 ### Y.js history per dossier
 

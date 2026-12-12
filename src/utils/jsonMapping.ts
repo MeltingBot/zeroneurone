@@ -1,6 +1,7 @@
 import { parseFlexibleDate } from './index';
 import { dayStampOf } from './dayStamp';
-import { parseLatLngPair } from './geo';
+import { isValidLngLat, parseLatLngPair } from './geo';
+import { lambert93ToWgs84 } from './lambert93';
 import { fromZonedWallClock, parseDateWithPrecision, toLocalDateKey, toLocalTimeKey } from './dates';
 import type { DatePrecision, DateRange, ElementEvent, GeoData, Property } from '../types';
 import { isNumericColumn, parseNumericText } from './numericText';
@@ -40,6 +41,9 @@ export type MappingTarget =
 
 export type CoordOrder = 'latlng' | 'lnglat';
 
+/** What the fields mapped as lat/lng hold: degrees, or the metres of a projection (Lambert 93, Web Mercator) */
+export type CoordCrs = 'wgs84' | 'lambert93' | 'webmercator';
+
 export interface FieldMapping {
   /** Whether this field is imported at all (unchecked = excluded). */
   enabled: boolean;
@@ -48,6 +52,8 @@ export interface FieldMapping {
   propKey: string;
   /** Coordinate order for 'polygon' targets. */
   coordOrder?: CoordOrder;
+  /** 'lat'/'lng' targets: the system of their values (absent: degrees) */
+  crs?: CoordCrs;
   /** 'ref' targets: key of the record source (table) the ids point into; absent = the same table. */
   refSource?: string;
   /** 'pivot' targets: field whose element the pivot links to (the link ends,
@@ -108,6 +114,9 @@ export interface LinkMapping {
   endTimeField?: string;
   /** Time zone (IANA) the file writes its hours in; absent = the system one */
   timeZone?: string;
+  /** Tag of the elements each end makes; absent = the table's tag (templates made before) */
+  fromTag?: string;
+  toTag?: string;
 }
 
 export type FilterOp = 'contains' | 'equals' | 'nonempty';
@@ -993,6 +1002,13 @@ export function autoFieldMappings(
       mapping[f.key] = { enabled: g !== 'ignore' && !empty, target: g === 'ignore' ? 'property' : g, propKey: lastSegment(f.key) };
     }
   }
+  // Coordinates in metres: a pair named x/y (imb_x, imb_y) or lat/lng whose values a projection places in France
+  for (const [yKey, xKey] of projectedPairs(scalarFields)) {
+    const crs = projectedCrs(records, yKey, xKey);
+    if (!crs) continue;
+    mapping[yKey] = { enabled: true, target: 'lat', propKey: lastSegment(yKey), crs };
+    mapping[xKey] = { enabled: true, target: 'lng', propKey: lastSegment(xKey), crs };
+  }
   // Child (linked sub-element) config per array-of-objects field — disabled by default.
   const childMappings: Record<string, ChildMapping> = {};
   for (const f of childArrayFields) {
@@ -1241,4 +1257,94 @@ export function buildEvent(
   if (extra.geo) event.geo = extra.geo;
   if (extra.properties.length > 0) event.properties = extra.properties;
   return event;
+}
+
+/** Web Mercator metres (EPSG:3857) [x, y] → WGS 84 [lng, lat] degrees */
+export function webMercatorToWgs84([x, y]: [number, number]): [number, number] {
+  const R = 6378137;
+  return [(x / R) * (180 / Math.PI), (2 * Math.atan(Math.exp(y / R)) - Math.PI / 2) * (180 / Math.PI)];
+}
+
+/** A place from the values of the lat and lng fields read in `crs` (y and x for a projection); null when none */
+export function coordsToDegrees(lat: number, lng: number, crs: CoordCrs | undefined): { lat: number; lng: number } | null {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (crs === 'lambert93' || crs === 'webmercator') {
+    const [lo, la] = (crs === 'lambert93' ? lambert93ToWgs84 : webMercatorToWgs84)([lng, lat]);
+    return isValidLngLat(lo, la) ? { lat: la, lng: lo } : null;
+  }
+  return isValidLngLat(lng, lat) ? { lat, lng } : null;
+}
+
+// Where a projection's points are expected: metropolitan France (a rough outline: the two projections overlap
+// over a box of it), Corsica, and the overseas departments (Web Mercator)
+const METROPOLE: readonly [number, number][] = [
+  [-4.8, 48.4], [-1.8, 49.7], [1.6, 50.9], [2.6, 51.1], [4.2, 49.9], [6.4, 49.5], [8.2, 49.0], [7.6, 47.6], [6.8, 47.4], [6.0, 46.4],
+  [7.0, 45.9], [7.7, 44.2], [7.5, 43.7], [6.2, 43.0], [4.4, 43.4], [3.1, 42.4], [1.5, 42.4], [-1.8, 43.4], [-1.2, 44.6], [-1.2, 46.0],
+  [-2.2, 47.0], [-4.8, 47.8],
+];
+const BOXES: readonly [number, number, number, number][] = [
+  [41.3, 43.1, 8.5, 9.6], [15.8, 16.6, -61.9, -60.9], [14.3, 14.95, -61.3, -60.75], [2, 6, -54.7, -51.5], [-21.5, -20.8, 55.1, 55.9], [-13.1, -12.6, 44.9, 45.4],
+];
+const inOutline = (lng: number, lat: number) => {
+  let inside = false;
+  for (let i = 0, j = METROPOLE.length - 1; i < METROPOLE.length; j = i++) {
+    const [xi, yi] = METROPOLE[i]!;
+    const [xj, yj] = METROPOLE[j]!;
+    if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+const inFrance = (p: { lat: number; lng: number } | null) => !!p && (inOutline(p.lng, p.lat) || BOXES.some(([s, n, w, e]) => p.lat >= s && p.lat <= n && p.lng >= w && p.lng <= e));
+
+/**
+ * The system of the values of a lat and a lng field, read on a sample: degrees when they fit, else the projection
+ * that places most of them in France (Lambert 93 holds metropolitan France only), Web Mercator by default.
+ */
+export function guessCoordCrs(records: readonly Record<string, unknown>[], latKey: string, lngKey: string): CoordCrs {
+  const pairs: [number, number][] = [];
+  for (const r of records) {
+    const lat = parseFloat(valueToString(r[latKey]).replace(',', '.'));
+    const lng = parseFloat(valueToString(r[lngKey]).replace(',', '.'));
+    if (Number.isFinite(lat) && Number.isFinite(lng)) pairs.push([lat, lng]);
+    if (pairs.length >= 500) break;
+  }
+  if (pairs.length === 0 || pairs.every(([lat, lng]) => isValidLngLat(lng, lat))) return 'wgs84';
+  const hits = (crs: CoordCrs) => pairs.filter(([lat, lng]) => inFrance(coordsToDegrees(lat, lng, crs))).length;
+  // A tie: Lambert 93, the projection of French public data
+  return hits('lambert93') >= hits('webmercator') && hits('lambert93') > 0 ? 'lambert93' : 'webmercator';
+}
+
+/** Pairs of fields [y, x] that may hold projected coordinates: named the same but for x/y, or lat/lng */
+function projectedPairs(fields: readonly FieldInfo[]): [string, string][] {
+  const keys = fields.map((f) => f.key);
+  const pairs: [string, string][] = [];
+  for (const k of keys) {
+    const m = /^(.*?)(y)$/i.exec(k);
+    if (!m) continue;
+    const x = keys.find((o) => o.toLowerCase() === (m[1]! + 'x').toLowerCase());
+    if (x && (m[1] === '' || /[\s_\-.]$/.test(m[1]!))) pairs.push([k, x]);
+  }
+  const lat = fields.find((f) => guessTarget(f.key) === 'lat')?.key;
+  const lng = fields.find((f) => guessTarget(f.key) === 'lng')?.key;
+  if (lat && lng) pairs.push([lat, lng]);
+  return pairs;
+}
+
+/** The projection placing in France the most of a sample's pairs of metres, at least 4 in 5 (none for degrees, or no such) */
+function projectedCrs(records: readonly Record<string, unknown>[], yKey: string, xKey: string): CoordCrs | null {
+  const pairs: [number, number][] = [];
+  for (const r of records) {
+    if (isBlank(r[yKey]) || isBlank(r[xKey])) continue;
+    const y = parseFloat(valueToString(r[yKey]).replace(',', '.'));
+    const x = parseFloat(valueToString(r[xKey]).replace(',', '.'));
+    if (Number.isFinite(y) && Number.isFinite(x)) pairs.push([y, x]);
+    if (pairs.length >= 500) break;
+  }
+  if (pairs.length === 0 || pairs.every(([y, x]) => isValidLngLat(x, y))) return null;
+  // The two overlap over France: the one placing the most there, if it places nearly all
+  const hits = (crs: CoordCrs) => pairs.filter(([y, x]) => inFrance(coordsToDegrees(y, x, crs))).length;
+  const mercator = hits('webmercator');
+  const lambert = hits('lambert93');
+  const [crs, n] = lambert >= mercator ? (['lambert93', lambert] as const) : (['webmercator', mercator] as const);
+  return n * 5 >= pairs.length * 4 ? crs : null;
 }

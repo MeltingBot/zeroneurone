@@ -818,6 +818,8 @@ export function DossierPage() {
       <TagSetManagerModal
         isOpen={tagManagerOpen}
         onClose={() => setTagManagerOpen(false)}
+        // The tags of the dossier, read once opened
+        usedTags={tagManagerOpen ? (() => { const { elements, links } = useDossierStore.getState(); return [...elements, ...links].flatMap((x) => x.tags ?? []); })() : undefined}
       />
 
       {/* Warning when leaving a collaborative session */}

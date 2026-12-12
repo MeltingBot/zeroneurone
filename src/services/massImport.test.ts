@@ -22,6 +22,7 @@ import {
   writeMass,
   MassCancelled,
   type MassBase,
+  MassNoRoom,
   type MassBatch,
   type MassOptions,
   type MassTable,
@@ -280,6 +281,25 @@ describe('mass conversion: link tables', () => {
     expect(ctx.counts.endConflicts).toBe(1);
   });
 
+  it('gives each end the tag of its side when the mapping gives one, else the tag of the table', async () => {
+    const table = (links: MassTable['links']): MassTable => ({ key: 'array:mandats', records: [{ nom: 'ARMANDO', commune: 'Faye' }], mapping: { nom: on('property'), commune: on('property') }, labelTemplate: '', kind: 'Élu', links });
+    const kinds = async (t: MassTable) => (await all(linkBatches([t], massContext(opts()), none)))[0]!.elements.map((e) => e.kind);
+    expect(await kinds(table({ fromField: 'nom', toField: 'commune', fromTag: 'Élu', toTag: 'Commune' }))).toEqual(['Élu', 'Commune']);
+    // A side left empty: no tag on that side
+    expect(await kinds(table({ fromField: 'nom', toField: 'commune', toTag: '' }))).toEqual(['Élu', undefined]);
+    // A template made before: the table's tag on both
+    expect(await kinds(table({ fromField: 'nom', toField: 'commune' }))).toEqual(['Élu', 'Élu']);
+  });
+
+  it('asks the tag of its side for an end that was in the mass before, once', async () => {
+    const t: MassTable = { key: 'array:mandats', records: [{ nom: 'ARMANDO', commune: 'Faye' }, { nom: 'ARMANDO', commune: 'Thouars' }], mapping: { nom: on('property'), commune: on('property') }, labelTemplate: '', links: { fromField: 'nom', toField: 'commune', fromTag: 'Élu', toTag: 'Commune' } };
+    // ARMANDO is in the mass already (an earlier import), the towns are not
+    const there = async (ids: string[]) => new Set(ids.filter((id) => id === 'ARMANDO'));
+    const [batch] = await all(linkBatches([t], massContext(opts()), there));
+    expect(batch!.retag).toEqual([{ id: 'ARMANDO', kind: 'Élu' }]);
+    expect(batch!.elements.map((e) => [e.label, e.kind])).toEqual([['Faye', 'Commune'], ['Thouars', 'Commune']]);
+  });
+
   it('without identifying fields, an end stays named by its value alone (as before)', async () => {
     const ctx = massContext(opts());
     const [batch] = await all(linkBatches([calls], ctx, none));
@@ -409,6 +429,72 @@ describe('placement helpers', () => {
   it('prefixes ids with the table path', () => {
     expect(tablePrefix('array:data.people')).toBe('data.people#');
     expect(tablePrefix('single:')).toBe('root#');
+  });
+});
+
+describe('room check of a bulk load', () => {
+  const rows = Array.from({ length: 70_000 }, (_, i) => ({ reference: `R${i}`, titre: `Ligne ${i}` }));
+  const table: MassTable = { key: 'array:r', records: rows, labelTemplate: '{titre}', mapping: { reference: on('id'), titre: on('property') } };
+  /** A storage that grows by `perRow` bytes for each row written (as the progress tells), out of `quota`. */
+  const storage = (perRow: number, quota: number) => {
+    let written = 0;
+    return {
+      progress: (phase: string, done: number) => { if (phase === 'elements') written = done; },
+      gauge: async () => ({ usage: 1_000_000 + perRow * written, quota }),
+    };
+  };
+
+  it('stops early, nothing kept, when the rows left and the final merge will not fit', async () => {
+    const base = await memoryBase();
+    try {
+      const s = storage(500, 1_000_000 + 50_000_000);
+      // 70 000 rows of 500 bytes: 35 MB, and as much again for the merge: more than 90 % of 50 MB
+      const err = await writeMass(base, [table], { noLabel: '?', included: new Set(['array:r']), gauge: s.gauge }, s.progress).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(MassNoRoom);
+      expect(err).toMatchObject({ code: 'QUOTA', neededBytes: 70_000_000, freeBytes: 50_000_000 });
+      expect((await base.stats()).collections[IMPORTED_ELEMENTS]?.docs ?? 0).toBe(0);
+    } finally {
+      base.close();
+    }
+  });
+
+  it('storage full during the final merge: the load is kept, the import goes on, told by mergeIncomplete', async () => {
+    const real = await memoryBase();
+    // The engine publishes the load, then its merge fills the storage (QUOTA, committed)
+    const base = new Proxy(real, {
+      get(target, prop, receiver) {
+        if (prop !== 'bulkLoad') return Reflect.get(target, prop, receiver);
+        return async (...a: unknown[]) => {
+          const load = await (target.bulkLoad as (...x: unknown[]) => Promise<{ commit(o?: unknown): Promise<unknown> }>)(...a);
+          const commit = load.commit.bind(load);
+          load.commit = async (o?: unknown) => {
+            await commit(o);
+            throw Object.assign(new Error('full'), { code: 'QUOTA', info: { committed: true } });
+          };
+          return load;
+        };
+      },
+    });
+    try {
+      const small: MassTable = { ...table, records: rows.slice(0, 300) };
+      const r = await writeMass(base, [small], { noLabel: '?', included: new Set(['array:r']), gauge: async () => null });
+      expect(r.mergeIncomplete).toBe(true);
+      expect((await real.stats()).collections[IMPORTED_ELEMENTS]?.docs).toBe(300);
+    } finally {
+      real.close();
+    }
+  });
+
+  it('goes on when it fits', async () => {
+    const base = await memoryBase();
+    try {
+      const s = storage(500, 1_000_000 + 100_000_000);
+      const r = await writeMass(base, [table], { noLabel: '?', included: new Set(['array:r']), gauge: s.gauge }, s.progress);
+      expect(r.counts.elements).toBe(70_000);
+      expect(r.mergeIncomplete).toBeUndefined();
+    } finally {
+      base.close();
+    }
   });
 });
 

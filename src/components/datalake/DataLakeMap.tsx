@@ -3,12 +3,16 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useUIStore } from '../../stores';
 import { withLakeBase } from '../../db/storageSelect';
+import { IMPORTED_ELEMENTS } from '../../db/importedData';
 import { dataLakeGeoBounds } from '../../services/massView';
 import { DATALAKE_MIN_ZOOM } from '../../services/massGeoLayout';
 import { useDataLakeTagFilter } from '../../services/dataLakeTagFilter';
 import { buildMapStyle, resolveLayerId } from '../map/mapStyles';
 import { useMapMass } from '../map/useMapMass';
 import { useMapSelectionZone } from '../map/useMapSelectionZone';
+
+/** The zoom the map opens at on a row open in the panel: a street's scale */
+const FOCUS_ZOOM = 16;
 
 /**
  * The map of a shared DataLake's page: the DataLake's layer of a dossier's map (useMapMass: the rows one by one when
@@ -17,7 +21,7 @@ import { useMapSelectionZone } from '../map/useMapSelectionZone';
  * the layer to the rows found. A point
  * clicked is asked of the page through the focus store (importedFocus.ts), as in a dossier.
  */
-export function DataLakeMap({ lake, geoCount, tag }: { lake: string; geoCount: number; tag: string | null }) {
+export function DataLakeMap({ lake, geoCount, tag, focus = null }: { lake: string; geoCount: number; tag: string | null; focus?: string | null }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const loaded = useRef(false);
@@ -75,16 +79,23 @@ export function DataLakeMap({ lake, geoCount, tag }: { lake: string; geoCount: n
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baseLayer, themeMode, variant]);
 
-  // Framed on the rows placed, once the map is there
+  // Framed on the rows placed, once the map is there; on the row open in the panel when the map opens
   const framed = useRef(false);
+  const openedOn = useRef(focus);
   useEffect(() => {
     const map = mapRef.current;
     if (framed.current || !map || !loaded.current || geoCount === 0) return;
     framed.current = true;
     const size = map.getContainer().getBoundingClientRect();
-    void withLakeBase(lake, (base) => dataLakeGeoBounds(base, size.width, size.height, DATALAKE_MIN_ZOOM))
-      .then((b) => {
-        if (b && mapRef.current === map) map.fitBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: 50, maxZoom: 16, duration: 0 });
+    // A row open in the panel: the map on it, at a street's scale (its points one by one, clickable); else on them all
+    void withLakeBase(lake, async (base) => {
+      const doc = openedOn.current ? ((await base.getMany(IMPORTED_ELEMENTS, [openedOn.current]))[0] as { geo?: { lat: number; lng: number } } | null | undefined) : null;
+      return { at: doc?.geo ?? null, bounds: doc?.geo ? null : await dataLakeGeoBounds(base, size.width, size.height, DATALAKE_MIN_ZOOM) };
+    })
+      .then((read) => {
+        if (!read || mapRef.current !== map) return;
+        if (read.at) map.jumpTo({ center: [read.at.lng, read.at.lat], zoom: FOCUS_ZOOM });
+        else if (read.bounds) map.fitBounds([[read.bounds.minX, read.bounds.minY], [read.bounds.maxX, read.bounds.maxY]], { padding: 50, maxZoom: 16, duration: 0 });
       })
       .catch((err) => console.warn('[ZN] DataLake map not framed', err));
   }, [lake, geoCount, version]);

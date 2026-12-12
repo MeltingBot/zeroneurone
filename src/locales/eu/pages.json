@@ -417,7 +417,6 @@
     "dataLakeLayout_grid": "Sareta",
     "dataLakeLayout_geo": "Geografikoa",
     "dataLakeLayout_links": "Loturak",
-    "dataLakeLayout_linksHint": "Lotura gehien dituzten elementuak erdian, auzokideak eraztunetan inguruan, bi zentrok partekatutakoak haien artean. Eskatuta kalkulatua.",
     "dataLakeLayout_islands": "Uharteak",
     "linksLayoutComputing": "Antolamendua: % {{percent}}",
     "linksLayoutCancel": "Utzi",

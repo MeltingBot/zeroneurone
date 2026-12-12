@@ -11,8 +11,6 @@
     "deleting": "Видалення...",
     "deleteDossier": "Видалити справа",
     "deleteDossierMessage": "Видалити \"{{name}}\"? Ця дія незворотна.",
-    "deleteDossierMass": "Його DataLake містить {{elements}} елементів і {{links}} зв'язків: без експорту їх не відновити.",
-    "exportFirst": "Спершу експортувати",
     "purgeIncomplete": "Неповне видалення: частина даних справи залишається в браузері."
   },
   "rename": {
@@ -413,7 +411,8 @@
     },
     "spaceUsed": "Використаний простір",
     "breakdown": {
-      "opfs": "Файли (OPFS)",
+      "opfs": "Вкладені файли",
+      "neuronedb": "NeuroneDB",
       "indexedDB": "IndexedDB",
       "yjs": "Історія Y.js",
       "measured": "Виміряні дані"
@@ -433,6 +432,7 @@
       "supported": "Підтримується",
       "notSupported": "Не підтримується",
       "databases": "{{count}} баз",
+      "neuronedbBases": "Бази NeuroneDB",
       "tableSizes": "Розмір за таблицею (оцінка)"
     },
     "content": {
@@ -747,7 +747,8 @@
       "downloadTemplate": "Завантажити шаблон CSV",
       "propertyTypesTitle": "Типи властивостей",
       "propertyTypesChoiceDesc": "Для множинного вибору:"
-    }
+    },
+    "withoutLook": "Без вигляду"
   },
   "merge": {
     "title": "Об'єднати елементи",
@@ -906,6 +907,8 @@
     "ignoreEmpty": "Ігнорувати порожні значення",
     "field": "Поле",
     "sample": "Приклад",
+    "samplePrev": "Попередній",
+    "sampleNext": "Наступний",
     "target": "Призначення",
     "propKey": "Ключ властивості",
     "willCreate": "Буде створено {{count}} елемент(ів)",
@@ -915,6 +918,8 @@
     "recordAsLink": "зв'язок",
     "linkFrom": "Від",
     "linkTo": "До",
+    "linkFromTag": "Тег Від",
+    "linkToTag": "Тег До",
     "fieldTime": "Час початку",
     "fieldEndTime": "Час завершення",
     "linkLabelTemplate": "Назва зв'язку",
@@ -975,6 +980,7 @@
     "childLabel": "Підпис дочірнього",
     "linkLabel": "Підпис зв'язку",
     "coordOrder": "Порядок координат",
+    "coordCrs": "Проєкція",
     "layout": "Розташування",
     "template": "Шаблон",
     "loadTemplate": "Завантажити шаблон…",
@@ -999,6 +1005,7 @@
     "importTemplatesError": "Недійсний файл шаблонів",
     "clear": "Очистити",
     "largeNotice": "Виявлення на основі перших {{sample}} записів; буде імпортовано всі {{count}}.",
+    "largeNoticeCounting": "Виявлення на основі перших {{sample}} записів; буде імпортовано всі.",
     "filter": "Фільтр",
     "filterNone": "(немає)",
     "filterContains": "містить",
@@ -1060,18 +1067,22 @@
     "massFinishing": "Завершення запису…",
     "massFinishWrite": "Завершення: запис останньої партії…",
     "massFinishIndex": "Завершення: індекс {{done}} / {{total}}",
+    "massFinishCheck": "Завершення: перевірка ідентифікаторів {{done}} / {{total}}",
     "massFinishMerge": "Завершення: об'єднання {{done}} / {{total}}",
     "massFinishMergeIndex": "Завершення: об'єднані індекси {{done}} / {{total}}",
     "massBatchWrite": "запис партії…",
     "massBatchIndex": "індекс {{done}} / {{total}}",
     "willCreateMass": "Записів до DataLake: {{count}}",
+    "willCreateMassCounting": "Записи до DataLake: підрахунок…",
     "massImport": "Імпортувати масово",
     "massDone": "Імпортовано: елементів — {{elements}}, зв'язків — {{links}}",
     "massExisting": "Уже наявні, пропущено: {{count}}",
+    "massRetagged": "Позначено тегом наявних елементів: {{count}}",
     "massReplace": "Замінити вже наявні елементи (той самий id)",
     "massReplaced": "Уже наявні, замінено: {{count}}",
     "massRefsNotFound": "Не знайдено посилань: {{count}}",
     "massQuota": "Сховище заповнене: імпорт перервано, записану частину збережено",
+    "massMergeIncomplete": "Сховище заповнене: імпорт збережено, злиття не завершено",
     "massFailed": "Імпорт перервано: {{message}} (записану частину збережено)",
     "massSearchedNone": "Пошук: лише назва",
     "massGeo": "Координати: {{fields}}",
@@ -1085,9 +1096,12 @@
     "massLabelField": "мітка",
     "massDateBy": "Датувати за…",
     "massRunning": "Імпорт у DataLake",
+    "massRemaining": "Орієнтовний час, що залишився",
     "massCancel": "Скасувати",
     "massCancelLate": "На цьому етапі вже не можна скасувати",
-    "massCancelled": "Імпорт скасовано"
+    "massCancelled": "Імпорт скасовано",
+    "massCancelling": "Скасування…",
+    "counting": "підрахунок…"
   },
   "storageMove": {
     "title": "Міграція до NeuroneDB",
@@ -1172,7 +1186,6 @@
     "importing": "Імпорт…",
     "exporting": "Експорт…",
     "exportTitle": "Експортувати спільний DataLake",
-    "exportOf": "Архів спільного DataLake «{{name}}»: його рядки та їхні зв'язки.",
     "cancel": "Скасувати",
     "deleteTitle": "Видалити спільний DataLake",
     "deleteMessage": "Видалити «{{name}}»?",
@@ -1184,8 +1197,6 @@
     "deleteUse_few": "{{name}}: {{count}} копії",
     "deleteUse_many": "{{name}}: {{count}} копій",
     "deleteUse_other": "{{name}}: {{count}} копій",
-    "deleteCopiesStay": "Копії залишаються в графах, без свого спільного DataLake.",
-    "deleteLost": "Він містить {{elements}} елементів і {{links}} зв'язків: без експорту їх не відновити.",
     "passwordTitle": "Зашифрований архів",
     "unlock": "Відкрити",
     "replaceTitle": "Замінити спільний DataLake",
@@ -1221,6 +1232,7 @@
     "clear": "Очистити",
     "removeTag": "Прибрати фільтр тегу",
     "tags": "Теги",
+    "tagLook": "Вигляд: {{tag}}",
     "properties": "Властивості",
     "info": "Інформація",
     "untagged": "Без тегу",

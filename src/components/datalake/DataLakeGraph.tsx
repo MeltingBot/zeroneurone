@@ -1,15 +1,47 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ReactFlow, ReactFlowProvider, SelectionMode, useReactFlow } from '@xyflow/react';
+import { ReactFlow, ReactFlowProvider, SelectionMode, useReactFlow, useStore as useFlowStore } from '@xyflow/react';
+import { useTranslation } from 'react-i18next';
+import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
+import { IconButton } from '../common';
 import { useUIStore, useTabStore, useViewStore } from '../../stores';
 import { withLakeBase } from '../../db/storageSelect';
 import { planeOf } from '../../services/dataLakePlanes';
-import { pickMassGeoOnCanvas, pickMassOnCanvas } from '../../services/massView';
+import { dataLakeViewport, pickMassGeoOnCanvas, pickMassOnCanvas } from '../../services/massView';
 import { pickMassLink } from '../../services/massLinkPick';
 import { DATALAKE_MIN_ZOOM } from '../../services/massGeoLayout';
 import { useDataLakeTagFilter } from '../../services/dataLakeTagFilter';
 import { useImportedFocus } from '../../services/importedFocus';
 import { useImportedZone } from '../../services/importedZone';
 import { MassLayer } from '../canvas/mass/MassLayer';
+
+/** Zoom out, zoom in, and the view back on the whole DataLake in the layout shown, as the canvas toolbar of a dossier. */
+function ZoomControls({ lake }: { lake: string }) {
+  const { t } = useTranslation('pages');
+  const { zoomIn, zoomOut, setViewport } = useReactFlow();
+  const { width, height } = useFlowStore(useShallow((s) => ({ width: s.width, height: s.height })));
+  const reset = useCallback(() => {
+    const layout = useTabStore.getState().dataLakeLayout;
+    void withLakeBase(lake, (base) => dataLakeViewport(base, layout, width, height, DATALAKE_MIN_ZOOM))
+      .then((view) => {
+        if (view) setViewport(view, { duration: 300 });
+      })
+      .catch((err: unknown) => console.warn('[ZN] DataLake graph not framed', err));
+  }, [lake, width, height, setViewport]);
+  return (
+    <div className="absolute top-2 right-2 z-10 flex flex-col rounded border border-border-default bg-bg-primary" data-testid="datalake-graph-zoom">
+      <IconButton size="sm" onClick={() => zoomIn({ duration: 200 })} aria-label={t('dossier.toolbar.zoomIn')} title={t('dossier.toolbar.zoomIn')} data-testid="datalake-graph-zoom-in">
+        <ZoomIn size={14} />
+      </IconButton>
+      <IconButton size="sm" onClick={() => zoomOut({ duration: 200 })} aria-label={t('dossier.toolbar.zoomOut')} title={t('dossier.toolbar.zoomOut')} data-testid="datalake-graph-zoom-out">
+        <ZoomOut size={14} />
+      </IconButton>
+      <IconButton size="sm" onClick={reset} aria-label={t('dossier.toolbar.resetView')} title={t('dossier.toolbar.resetView')} data-testid="datalake-graph-reset">
+        <RotateCcw size={14} />
+      </IconButton>
+    </div>
+  );
+}
 
 /** Takes the view changes the layer asks for (viewStore.requestViewportChange), as the canvas does. */
 function ViewportController() {
@@ -117,6 +149,7 @@ function Inner({ lake, tag, onTag }: { lake: string; tag: string | null; onTag: 
       >
         <MassLayer dossierId={lake} themeMode={themeMode} toolbarSlot={toolbar} standalone />
         <ViewportController />
+        <ZoomControls lake={lake} />
       </ReactFlow>
       <div ref={setToolbar} className="absolute top-2 left-2 z-10 flex items-center gap-2 px-1.5 py-1 rounded border border-border-default bg-bg-primary text-xs" data-testid="datalake-graph-toolbar" />
     </div>

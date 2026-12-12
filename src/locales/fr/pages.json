@@ -417,7 +417,6 @@
     "dataLakeLayout_grid": "Grille",
     "dataLakeLayout_geo": "Géographique",
     "dataLakeLayout_links": "Liens",
-    "dataLakeLayout_linksHint": "Les éléments les plus reliés au centre, leurs voisins en anneaux autour, les éléments partagés entre deux centres placés entre eux. Calculée à la demande.",
     "dataLakeLayout_islands": "Îlots",
     "linksLayoutComputing": "Disposition : {{percent}} %",
     "linksLayoutCancel": "Annuler",

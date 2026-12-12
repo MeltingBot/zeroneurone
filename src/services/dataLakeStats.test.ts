@@ -327,6 +327,27 @@ describe('the statistics an import writes', () => {
     }
   });
 
+  it('count the tags a second import of links gives the ends already there without one', async () => {
+    const raw = await memoryBase();
+    try {
+      const links = (fromTag?: string, toTag?: string): MassTable => ({
+        key: 'array:m', records: [{ nom: 'ARMANDO', commune: 'Faye' }, { nom: 'BERNARD', commune: 'Faye' }],
+        mapping: { nom: on('property'), commune: on('property') }, labelTemplate: '',
+        links: { fromField: 'nom', toField: 'commune', ...(fromTag !== undefined ? { fromTag } : {}), ...(toTag !== undefined ? { toTag } : {}) },
+      });
+      const included = new Set(['array:m']);
+      // First without tags, then with: the three ends were there, untagged
+      await writeMass(staleOnWrite(raw) as unknown as MassBase, [links()], { noLabel: '?', included, stats: true });
+      const counts = (await writeMass(staleOnWrite(raw) as unknown as MassBase, [links('Élu', 'Commune')], { noLabel: '?', included, stats: true })).counts;
+      expect(counts.retagged).toBe(3);
+      const doc = (await readStatsDoc(raw))!;
+      expect(doc.tags).toEqual([{ tag: 'Élu', count: 2 }, { tag: 'Commune', count: 1 }]);
+      expect(await stored(raw)).toEqual(await scanned(raw));
+    } finally {
+      raw.close();
+    }
+  });
+
   it('write none without the option (a dossier\'s DataLake)', async () => {
     const raw = await memoryBase();
     try {

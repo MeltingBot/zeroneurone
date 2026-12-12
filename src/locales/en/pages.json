@@ -417,7 +417,6 @@
     "dataLakeLayout_grid": "Grid",
     "dataLakeLayout_geo": "Geographic",
     "dataLakeLayout_links": "Links",
-    "dataLakeLayout_linksHint": "The most linked elements in the middle, their neighbours in rings around them, those shared by two centres between them. Computed on demand.",
     "dataLakeLayout_islands": "Islands",
     "linksLayoutComputing": "Layout: {{percent}} %",
     "linksLayoutCancel": "Cancel",

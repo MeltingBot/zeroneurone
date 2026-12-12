@@ -4,6 +4,7 @@ import { TagDot } from '../panels/TagDot';
 import { withLakeBase } from '../../db/storageSelect';
 import { importedDetails, type ImportedDetails, type ImportedHit } from '../../services/importedPromotion';
 import { formatTime } from '../../utils/dayStamp';
+import { formatCellValue } from './cellFormat';
 
 /**
  * A row of a DataLake read only, on the page of a shared DataLake (a point of its map): its label and tag, its
@@ -32,7 +33,8 @@ export function DataLakeRowCard({ lake, hit }: { lake: string; hit: ImportedHit 
     if (d.geo) fields.push([t('imported.position'), `${d.geo.lat.toFixed(5)}, ${d.geo.lng.toFixed(5)}`]);
     if (d.source) fields.push([t('imported.source'), d.source]);
     if (d.notes) fields.push([t('imported.notes'), d.notes]);
-    for (const [k, v] of Object.entries(d.properties ?? {})) fields.push([k, typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v)]);
+    // Dates as the table shows them (local time, a day alone as that day)
+    for (const [k, v] of Object.entries(d.properties ?? {})) fields.push([k, typeof v === 'object' && v !== null ? JSON.stringify(v) : formatCellValue(String(v), i18n.language)]);
   }
   return (
     <section className="border-b border-border-default" data-testid="datalake-row-card">

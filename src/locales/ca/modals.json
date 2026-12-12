@@ -11,8 +11,6 @@
     "deleting": "Eliminant...",
     "deleteDossier": "Eliminar l'expedient",
     "deleteDossierMessage": "Eliminar \"{{name}}\"? Aquesta acció és irreversible.",
-    "deleteDossierMass": "El seu DataLake conté {{elements}} elements i {{links}} enllaços: sense una exportació, no es poden recuperar.",
-    "exportFirst": "Exporta primer",
     "purgeIncomplete": "Supressió incompleta: algunes dades del dossier queden al navegador."
   },
   "rename": {
@@ -409,7 +407,8 @@
     },
     "spaceUsed": "Espai utilitzat",
     "breakdown": {
-      "opfs": "Fitxers (OPFS)",
+      "opfs": "Fitxers adjunts",
+      "neuronedb": "NeuroneDB",
       "indexedDB": "IndexedDB",
       "yjs": "Historial Y.js",
       "measured": "Dades mesurades"
@@ -429,6 +428,7 @@
       "supported": "Suportat",
       "notSupported": "No suportat",
       "databases": "{{count}} base(s)",
+      "neuronedbBases": "Bases NeuroneDB",
       "tableSizes": "Mida per taula (estimació)"
     },
     "content": {
@@ -731,7 +731,8 @@
       "downloadTemplate": "Descarregar plantilla CSV",
       "propertyTypesTitle": "Tipus de propietats",
       "propertyTypesChoiceDesc": "Per a eleccions múltiples:"
-    }
+    },
+    "withoutLook": "Sense aparença"
   },
   "merge": {
     "title": "Fusionar elements",
@@ -884,6 +885,8 @@
     "ignoreEmpty": "Ignora els valors buits",
     "field": "Camp",
     "sample": "Exemple",
+    "samplePrev": "Anterior",
+    "sampleNext": "Següent",
     "target": "Destinació",
     "propKey": "Clau de propietat",
     "willCreate": "Es crearan {{count}} element(s)",
@@ -893,6 +896,8 @@
     "recordAsLink": "un vincle",
     "linkFrom": "De",
     "linkTo": "A",
+    "linkFromTag": "Etiqueta De",
+    "linkToTag": "Etiqueta A",
     "fieldTime": "Hora d'inici",
     "fieldEndTime": "Hora de fi",
     "linkLabelTemplate": "Etiqueta del vincle",
@@ -953,6 +958,7 @@
     "childLabel": "Etiqueta del fill",
     "linkLabel": "Etiqueta de l'enllaç",
     "coordOrder": "Ordre de coordenades",
+    "coordCrs": "Projecció",
     "layout": "Disposició",
     "template": "Plantilla",
     "loadTemplate": "Carrega una plantilla…",
@@ -977,6 +983,7 @@
     "importTemplatesError": "Fitxer de plantilles no vàlid",
     "clear": "Esborra",
     "largeNotice": "Detecció basada en els primers {{sample}} registres; s'importaran tots els {{count}}.",
+    "largeNoticeCounting": "Detecció basada en els primers {{sample}} registres; s'importaran tots.",
     "filter": "Filtre",
     "filterNone": "(cap)",
     "filterContains": "conté",
@@ -1038,18 +1045,22 @@
     "massFinishing": "S'està acabant l'escriptura…",
     "massFinishWrite": "Finalització: escriptura de l'últim lot…",
     "massFinishIndex": "Finalització: índex {{done}} / {{total}}",
+    "massFinishCheck": "Finalització: control dels identificadors {{done}} / {{total}}",
     "massFinishMerge": "Finalització: fusió {{done}} / {{total}}",
     "massFinishMergeIndex": "Finalització: índexs fusionats {{done}} / {{total}}",
     "massBatchWrite": "escriptura d'un lot…",
     "massBatchIndex": "índex {{done}} / {{total}}",
     "willCreateMass": "{{count}} registre(s) cap al DataLake",
+    "willCreateMassCounting": "Registres cap al DataLake: comptant…",
     "massImport": "Importar en massa",
     "massDone": "Importats: {{elements}} elements, {{links}} enllaços",
     "massExisting": "{{count}} ja present(s), ignorat(s)",
+    "massRetagged": "{{count}} element(s) existent(s) etiquetat(s)",
     "massReplace": "Substituir els elements ja presents (mateix id)",
     "massReplaced": "{{count}} ja present(s), substituït(s)",
     "massRefsNotFound": "{{count}} referència(es) no trobada(es)",
     "massQuota": "Emmagatzematge ple: importació interrompuda, part escrita conservada",
+    "massMergeIncomplete": "Emmagatzematge ple: importació conservada, fusió incompleta",
     "massFailed": "Importació interrompuda: {{message}} (part escrita conservada)",
     "massSearchedNone": "Cerca: només l'etiqueta",
     "massGeo": "Coordenades: {{fields}}",
@@ -1063,9 +1074,12 @@
     "massLabelField": "etiqueta",
     "massDateBy": "Datar amb…",
     "massRunning": "Importació al DataLake",
+    "massRemaining": "Temps restant estimat",
     "massCancel": "Cancel·lar",
     "massCancelLate": "Ja no es pot cancel·lar en aquest pas",
-    "massCancelled": "Importació cancel·lada"
+    "massCancelled": "Importació cancel·lada",
+    "massCancelling": "S’està cancel·lant…",
+    "counting": "comptant…"
   },
   "storageMove": {
     "title": "Migració a NeuroneDB",
@@ -1142,7 +1156,6 @@
     "importing": "Important…",
     "exporting": "Exportant…",
     "exportTitle": "Exporta el DataLake compartit",
-    "exportOf": "Arxiu del DataLake compartit «{{name}}»: les seves files i els seus enllaços.",
     "cancel": "Cancel·la",
     "deleteTitle": "Suprimeix el DataLake compartit",
     "deleteMessage": "Voleu suprimir «{{name}}»?",
@@ -1150,8 +1163,6 @@
     "deleteUses_other": "{{count}} dossiers l'utilitzen:",
     "deleteUse_one": "{{name}}: {{count}} còpia",
     "deleteUse_other": "{{name}}: {{count}} còpies",
-    "deleteCopiesStay": "Les còpies es queden als grafs, sense el seu DataLake compartit.",
-    "deleteLost": "Conté {{elements}} elements i {{links}} enllaços: sense exportació, no es poden recuperar.",
     "passwordTitle": "Arxiu xifrat",
     "unlock": "Obre",
     "replaceTitle": "Substitueix el DataLake compartit",
@@ -1185,6 +1196,7 @@
     "clear": "Esborra",
     "removeTag": "Treu el filtre de tag",
     "tags": "Tags",
+    "tagLook": "Aspecte de {{tag}}",
     "properties": "Propietats",
     "info": "Informació",
     "untagged": "Sense tag",

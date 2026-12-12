@@ -1,13 +1,14 @@
 import { CANVAS_INDEX, FACETS_DOC, GEO_FIELDS, GEO_INDEX, IMPORTED_META, TIME_FIELDS, TIME_INDEX, IMPORTED_EDGES, type ImportedFacets, IMPORTED_ELEMENTS, IMPORTED_LINKS, IMPORTED_TEXT, type ImportedElement, type ImportedLink, REV_FIELD } from '../db/importedData';
 import { computeStatsIn, saveStats, StatsAccumulator } from './dataLakeStats';
-import { isValidLngLat, parseLatLngPair } from '../utils/geo';
+import { parseLatLngPair } from '../utils/geo';
 import type { FinishStep, NeuroneDBHandle } from '../db/neuronedbStorage';
-import { requestPersistence } from '../utils/persistentStorage';
+import { ensurePersistence, requestPersistence } from '../utils/persistentStorage';
 import { keepCorrections, type Doc } from './dataLakeEdit';
 import { dayKeyOf, ELEMENT_DAY_FIELD, LINK_DAY_FIELD } from '../utils/dayStamp';
 import {
   applyTemplate,
   coerceForTarget,
+  coordsToDegrees,
   lakeDate,
   lakeDateText,
   lakeDateTime,
@@ -20,6 +21,7 @@ import {
   lastSegment,
   linkDates,
   valueToString,
+  type CoordCrs,
   type FieldMapping,
   type LinkMapping,
   type MappingTarget,
@@ -117,6 +119,8 @@ export interface MassCounts {
   links: number;
   /** Elements already in the mass, kept as they were. */
   existing: number;
+  /** Elements already in the mass that a link end of this import tagged (they had none) */
+  retagged: number;
   /** Elements already in the mass, rewritten from the record (`replace`). */
   replaced: number;
   /** Link ends naming an id no table has: an element named after the value instead. */
@@ -183,6 +187,8 @@ export interface MassBatch {
   records: number;
   elements: ImportedElement[];
   links: ImportedLink[];
+  /** Link ends already in the mass before this import, and the tag of their side: given it when they have none (writeMass) */
+  retag?: { id: string; kind: string }[];
 }
 
 /** State shared by the conversion passes of one import. */
@@ -207,6 +213,10 @@ export interface MassContext {
   box: { minX: number; minY: number; maxX: number; maxY: number } | null;
   /** Element ids known to be in the mass: written by this import or found there. */
   known: Set<string>;
+  /** Of those, the ones found there (in the mass before this import). */
+  found: Set<string>;
+  /** Link ends found there already asked to take a tag (once each). */
+  retagAsked: Set<string>;
   /** Ids named by a link end and found nowhere (counted once each). */
   unmatched: Set<string>;
   /** Link end values naming elements of several earlier tables (counted once each). */
@@ -223,7 +233,7 @@ export interface MassContext {
 export function massContext(opts: MassOptions): MassContext {
   return {
     opts,
-    counts: { elements: 0, links: 0, existing: 0, replaced: 0, unmatchedEnds: 0, skippedLinks: 0, refsNotFound: 0, unreadDates: 0, geo: 0, endConflicts: 0, pivotAmbiguous: 0, pivotNotFound: 0, endAmbiguous: 0 },
+    counts: { elements: 0, links: 0, existing: 0, retagged: 0, replaced: 0, unmatchedEnds: 0, skippedLinks: 0, refsNotFound: 0, unreadDates: 0, geo: 0, endConflicts: 0, pivotAmbiguous: 0, pivotNotFound: 0, endAmbiguous: 0 },
     placed: 0,
     islandOf: new Map(),
     islands: [],
@@ -234,6 +244,8 @@ export function massContext(opts: MassOptions): MassContext {
     pivotLinks: [],
     box: null,
     known: new Set(),
+    found: new Set(),
+    retagAsked: new Set(),
     unmatched: new Set(),
     ambiguous: new Set(),
     refLinks: new Set(),
@@ -314,19 +326,22 @@ function propertyRules(mapping: Record<string, FieldMapping>, skip: ReadonlySet<
   return rules;
 }
 
-/** Fields of a table's mapping that give the place on the map. */
-function geoFieldsOf(mapping: Record<string, FieldMapping>): { lat?: string; lng?: string; latlng?: string } {
-  const out: { lat?: string; lng?: string; latlng?: string } = {};
+/** Fields of a table's mapping that give the place on the map, and the system of the lat/lng ones. */
+function geoFieldsOf(mapping: Record<string, FieldMapping>): GeoFields {
+  const out: GeoFields = {};
   for (const [key, m] of Object.entries(mapping)) {
     if (!m?.enabled || !GEO_TARGETS.has(m.target)) continue;
     const t = m.target as 'lat' | 'lng' | 'latlng';
     if (out[t] === undefined) out[t] = key;
+    if ((t === 'lat' || t === 'lng') && m.crs && !out.crs) out.crs = m.crs;
   }
   return out;
 }
 
+interface GeoFields { lat?: string; lng?: string; latlng?: string; crs?: CoordCrs }
+
 /** An element's place on the map from its record, as the canvas import reads it; undefined when none. */
-export function geoOf(flat: Record<string, unknown>, f: { lat?: string; lng?: string; latlng?: string }): { lat: number; lng: number } | undefined {
+export function geoOf(flat: Record<string, unknown>, f: GeoFields): { lat: number; lng: number } | undefined {
   if (f.latlng && !isBlank(flat[f.latlng])) {
     const p = parseLatLngPair(valueToString(flat[f.latlng]));
     if (p) return p;
@@ -334,7 +349,7 @@ export function geoOf(flat: Record<string, unknown>, f: { lat?: string; lng?: st
   if (f.lat && f.lng) {
     const lat = coerceForTarget(flat[f.lat], 'lat');
     const lng = coerceForTarget(flat[f.lng], 'lng');
-    if (isValidLngLat(lng, lat)) return { lat: lat as number, lng: lng as number };
+    if (typeof lat === 'number' && typeof lng === 'number') return coordsToDegrees(lat, lng, f.crs) ?? undefined;
   }
   return undefined;
 }
@@ -597,7 +612,10 @@ async function lookUp(ids: Iterable<string>, ctx: MassContext, present: Present)
   const ask = [...new Set(ids)].filter((id) => !ctx.known.has(id));
   if (ask.length === 0) return new Set();
   const found = await present(ask);
-  for (const id of found) ctx.known.add(id);
+  for (const id of found) {
+    ctx.known.add(id);
+    ctx.found.add(id);
+  }
   return found;
 }
 
@@ -725,12 +743,17 @@ export async function* elementBatches(tables: readonly MassTable[], ctx: MassCon
           return;
         }
         // An id already taken by this import: a record of its own all the same
+        const own = id;
         if (old === null && (id === null || taken.has(id) || ctx.known.has(id))) id = ctx.newId();
         // Rewritten once: a second record of the same id is one of its own
         else if (old !== null && taken.has(old)) id = ctx.newId();
         const replacing = old !== null && id === old;
-        taken.add(id!);
-        ctx.known.add(id!);
+        // Kept only when it comes from the id field (a duplicate, a link's end may name it): a generated
+        // id (randomUUID) is never asked for, and 27 M of them would hold about 2 GB of memory
+        if (id === own) {
+          taken.add(id!);
+          ctx.known.add(id!);
+        }
         const label = applyTemplate(table.labelTemplate, flat) || (idField ? valueToString(flat[idField]).trim() : '') || ctx.opts.noLabel;
         // A replaced element stays where it was on the canvas
         const el: ImportedElement = { id: id!, label, position: (replacing ? kept!.get(old)?.position : undefined) ?? place(ctx) };
@@ -854,6 +877,9 @@ export async function* linkBatches(tables: readonly MassTable[], ctx: MassContex
       return { ...(properties ? { properties } : {}), ...meta };
     };
     const kind = table.kind?.trim() || undefined;
+    // Each end its own tag when the mapping gives one, else the table's
+    const fromKind = lk.fromTag !== undefined ? lk.fromTag.trim() || undefined : kind;
+    const toKind = lk.toTag !== undefined ? lk.toTag.trim() || undefined : kind;
     const fromTable = refTableOf(mapping[lk.fromField], table.key, included);
     const toTable = refTableOf(mapping[lk.toField], table.key, included);
     // An end by value may be the element of an element table imported before (its id: prefix + value)
@@ -881,6 +907,7 @@ export async function* linkBatches(tables: readonly MassTable[], ctx: MassContex
       await lookUp([...refs, ...values], ctx, present);
       const elements: ImportedElement[] = [];
       const links: ImportedLink[] = [];
+      const retag: { id: string; kind: string }[] = [];
       for (const flat of flats) {
         const fromVal = valueToString(flat[lk.fromField]).trim();
         const toVal = valueToString(flat[lk.toField]).trim();
@@ -912,8 +939,15 @@ export async function* linkBatches(tables: readonly MassTable[], ctx: MassContex
         // An end made here goes in the island of the other end (placeNear)
         // Both new: the centre of their island is kept for the second end (the one rows share, a town)
         const bothNew = f.byValue && to.byValue && !ctx.known.has(f.id) && !ctx.known.has(to.id);
-        const fromId = f.byValue ? byValue(f.id, fromVal, kind, ctx, elements, endData(flat, 'from'), to.id, bothNew) : f.id;
-        const toId = to.byValue ? byValue(to.id, toVal, kind, ctx, elements, endData(flat, 'to'), fromId) : to.id;
+        const fromId = f.byValue ? byValue(f.id, fromVal, fromKind, ctx, elements, endData(flat, 'from'), to.id, bothNew) : f.id;
+        const toId = to.byValue ? byValue(to.id, toVal, toKind, ctx, elements, endData(flat, 'to'), fromId) : to.id;
+        // An end that was in the mass before: given the tag of its side if it has none (read and written by writeMass)
+        for (const [id, k] of [[fromId, fromKind], [toId, toKind]] as const) {
+          if (k && ctx.found.has(id) && !ctx.retagAsked.has(id)) {
+            ctx.retagAsked.add(id);
+            retag.push({ id, kind: k });
+          }
+        }
         const link: ImportedLink = { id: ctx.newId(), fromId, toId };
         if (!lk.timeField && !lk.endField) dayOfFlag(flat, lk.dateField);
         const { range, unread } = linkDates(flat, lk.timeZone || !ctx.opts.timeZone ? lk : { ...lk, timeZone: ctx.opts.timeZone });
@@ -939,7 +973,7 @@ export async function* linkBatches(tables: readonly MassTable[], ctx: MassContex
       }
       ctx.counts.elements += elements.length;
       ctx.counts.links += links.length;
-      yield { records: flats.length, elements, links };
+      yield { records: flats.length, elements, links, ...(retag.length > 0 ? { retag } : {}) };
     }
   }
 
@@ -1147,6 +1181,8 @@ export interface MassResult {
   counts: MassCounts;
   /** Rectangle of the new elements on the canvas, null when none was placed. */
   rect: { minX: number; minY: number; maxX: number; maxY: number } | null;
+  /** The storage filled up during the final merge of a bulk load: all rows are in, in more segments (slower reads). */
+  mergeIncomplete?: true;
 }
 
 /** Raised when an import is cancelled (MassOptions' signal) while its elements are written. */
@@ -1155,6 +1191,68 @@ export class MassCancelled extends Error {
     super('cancelled');
     this.name = 'MassCancelled';
   }
+}
+
+/** The storage used and allowed for the site, for the room check of a load; null where it is not told. */
+export type StorageGauge = () => Promise<{ usage: number; quota: number } | null>;
+
+const browserGauge: StorageGauge = async () => {
+  try {
+    const e = typeof navigator === 'undefined' ? undefined : await navigator.storage?.estimate?.();
+    return e && typeof e.usage === 'number' && typeof e.quota === 'number' && e.quota > 0 ? { usage: e.usage, quota: e.quota } : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Raised when the rows still to load into an empty DataLake, and its final merge, will not fit in the
+ * storage left: the load is dropped whole (nothing written). `code`, `neededBytes` and `freeBytes` as an
+ * engine's refused copy (storageErrorText says them).
+ */
+export class MassNoRoom extends Error {
+  readonly code = 'QUOTA';
+  readonly neededBytes: number;
+  readonly freeBytes: number;
+  constructor(neededBytes: number, freeBytes: number) {
+    super(`No room: ${neededBytes} bytes needed, ${freeBytes} free`);
+    this.name = 'MassNoRoom';
+    this.neededBytes = neededBytes;
+    this.freeBytes = freeBytes;
+  }
+}
+
+/** Rows written before the room is first measured, then between two measures. */
+const ROOM_FIRST = 50_000;
+const ROOM_EVERY = 1_000_000;
+/**
+ * Rows the engine merges at once at the end of a bulk load (its `mergeMaxDocs`, by default): the room
+ * a merge takes on top of what is written, its sources being removed only once it is published.
+ */
+const MERGE_ROWS = 1_000_000;
+
+/**
+ * Room check of a bulk load: the bytes a row takes, measured on what is written so far, times the
+ * rows still to come, plus one merge; MassNoRoom when that passes the storage left (a tenth kept aside).
+ */
+function roomWatch(gauge: StorageGauge, total: number) {
+  let start: number | null = null;
+  let next = ROOM_FIRST;
+  return {
+    async begin(): Promise<void> {
+      start = (await gauge())?.usage ?? null;
+    },
+    async check(done: number): Promise<void> {
+      if (start === null || done < next || done >= total) return;
+      next = done + ROOM_EVERY;
+      const now = await gauge();
+      if (now === null || now.usage <= start) return;
+      const perRow = (now.usage - start) / done;
+      const needed = Math.ceil(perRow * (total - done + Math.min(total, MERGE_ROWS)));
+      const free = Math.max(0, now.quota - now.usage);
+      if (needed > 0.9 * free) throw new MassNoRoom(Math.ceil(perRow * (total + Math.min(total, MERGE_ROWS))), Math.max(0, now.quota - start));
+    },
+  };
 }
 
 /** Hands the tab back between batches, so that the page paints and answers. */
@@ -1219,6 +1317,8 @@ export async function writeMass(
      * an empty DataLake, else (or if the count does not match the base's) by a scan of the whole.
      */
     stats?: boolean;
+    /** The storage used and allowed, for the room check of a bulk load (the browser's by default; tests give theirs). */
+    gauge?: StorageGauge;
   },
   onProgress: (phase: MassPhase, done: number, total: number, detail?: MassFinishDetail) => void = () => {},
 ): Promise<MassResult> {
@@ -1289,6 +1389,16 @@ export async function writeMass(
   const elements = await sinkFor(base, IMPORTED_ELEMENTS, null);
   // The rows of an empty DataLake all go through here: counted as they go (anything else: scanned at the end)
   const acc = opts.stats && elements.bulk ? new StatsAccumulator() : null;
+  // A bulk load is published only at its end: its room checked as it goes, the persistent storage
+  // (a larger quota) asked first, so that a load that cannot fit stops early instead of after hours
+  const room = elements.bulk ? roomWatch(opts.gauge ?? browserGauge, records) : null;
+  if (room) {
+    await ensurePersistence();
+    await room.begin();
+  }
+  // Storage full during the final merge of a bulk load: the load is published (the engine says so),
+  // only partly merged; its rows are kept and the import goes on (`mergeIncomplete`)
+  let mergeIncomplete = false;
   try {
     // Loading an empty collection: nothing to look up there (duplicates are told by `known`)
     for await (const batch of elementBatches(tables, ctx, elements.bulk ? async () => new Set() : present, rowsOf, elements.bulk ? undefined : byValue)) {
@@ -1301,9 +1411,17 @@ export async function writeMass(
       await breathe();
       // Cancelled between two batches: a bulk load is dropped whole (nothing written), batches written stay
       if (opts.signal?.aborted) throw new MassCancelled();
+      await room?.check(done);
     }
     onProgress('finishing', Math.min(done, total), total);
-    await elements.finish((step) => onProgress('finishing', Math.min(done, total), total, { ...step, links: false }));
+    try {
+      await elements.finish((step) => onProgress('finishing', Math.min(done, total), total, { ...step, links: false }));
+    } catch (err) {
+      const e = err as { code?: string; info?: { committed?: boolean } } | null;
+      if (e?.code !== 'QUOTA' || e.info?.committed !== true) throw err;
+      console.warn('[ZN] DataLake loaded, its final merge stopped (storage full)', err);
+      mergeIncomplete = true;
+    }
   } catch (err) {
     await elements.abort().catch(() => {});
     // Cancelled while a file was read: the reading's own error says no more
@@ -1321,6 +1439,18 @@ export async function writeMass(
           await base.putMany(IMPORTED_ELEMENTS, stamped(batch.elements) as never);
           if (acc) for (const d of batch.elements) acc.add(d as unknown as Record<string, unknown>);
         }
+        // Ends that were there before, without a tag: their side's tag (a tag of their own is kept)
+        if (batch.retag) {
+          const docs = await base.getMany(IMPORTED_ELEMENTS, batch.retag.map((r) => r.id));
+          const tagged = batch.retag.flatMap((r, i) => {
+            const d = docs[i] as (ImportedElement & Record<string, unknown>) | null | undefined;
+            return d && (typeof d.kind !== 'string' || d.kind.trim() === '') ? [{ ...d, kind: r.kind }] : [];
+          });
+          if (tagged.length > 0) {
+            await base.putMany(IMPORTED_ELEMENTS, stamped(tagged) as never);
+            ctx.counts.retagged += tagged.length;
+          }
+        }
         if (batch.links.length > 0) await links.add(batch.links);
         done += batch.records;
         onProgress('links', Math.min(done, total), total);
@@ -1337,11 +1467,11 @@ export async function writeMass(
   const info = (await base.collections()).find((c) => c.name === IMPORTED_ELEMENTS);
   const text = info?.indexes.find((x) => x.kind === 'text' && x.name === IMPORTED_TEXT) as { paths: string[] } | undefined;
   await saveFacets(base, ctx.facets, new Set((text?.paths ?? []).filter((p) => p.startsWith('properties.')).map((p) => p.slice('properties.'.length))));
-  // The tags given at this import, added to those of the DataLake (its whole list, not a sample's)
-  await saveTags(base, tables.flatMap((t) => (t.kind?.trim() ? [t.kind.trim()] : [])));
+  // The tags given at this import, added to those of the DataLake (its whole list, not a sample's): a table's, a link end's
+  await saveTags(base, tables.flatMap((t) => [t.kind, t.links?.fromTag, t.links?.toTag].flatMap((k) => (k?.trim() ? [k.trim()] : []))));
   // The element tables whose elements have an id of their own, for the link ends of later imports
   await saveElementTables(base, tables.flatMap((t) => (!t.links && idFieldOf(effectiveMapping(t, opts.included)) ? [tablePrefix(t.key)] : [])));
   if (opts.stats) await writeStats(base, acc, opts.signal, (d, t) => onProgress('finishing', d, t));
   onProgress('done', total, total);
-  return { counts: ctx.counts, rect: ctx.box };
+  return { counts: ctx.counts, rect: ctx.box, ...(mergeIncomplete ? { mergeIncomplete } : {}) };
 }
