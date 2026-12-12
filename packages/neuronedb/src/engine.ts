@@ -26,11 +26,10 @@ import { PointIndex, writePointIndex, type Rect } from './storage/points';
 import { canonical as canonicalVector, cosineRow, dotRow, MAX_DIMS, quantize, readVector, rowValue, setVector, stripVectors, VectorIndex, writeVectorIndex, type VectorPath } from './storage/vectors';
 import { NgramIndex, writeNgramIndex } from './storage/ngrams';
 import { fuzzyGroups, gramsNeeded, regexGrams, type GramGroup } from './indexes/ngrams';
-import { mergeSegments } from './storage/compact';
+import { findDuplicateId, mergeSegments } from './storage/compact';
 import { allowedTypos, boundedDistance, compileQuery, haversineKm, MAX_ID_IN, matches as matchesQuery, words, type Compiled, type CompiledLeaf, type QueryExpr } from './planner/query';
 import { compileValue, type ValuePick } from './planner/values';
 import { nearCover } from './indexes/spatial/geo';
-import { BloomFilter } from './storage/bloom';
 import { Dictionary } from './storage/dictionary';
 import { DEFAULT_EDGE_FIELDS, ENTRIES_LIMIT, ENTRIES_MAX, ENTRIES_REQUESTS_MAX, MAX_DATE, UNDATED, unpackAdjacent, type PackedAdjacent } from './shared';
 
@@ -106,6 +105,14 @@ export interface EngineOptions {
    */
   maxSegments?: number;
   /**
+   * Taille au plus, en documents, d'une fusion automatique (1 000 000 par défaut) : la fusion finale d'un
+   * chargement en masse réunit ses lots en segments d'au plus cette taille, et la compaction par niveaux
+   * ne fusionne plus un segment de plus de la moitié (segment « clos »). L'espace en plus au pic, la
+   * mémoire et la durée d'une fusion ne dépendent donc plus de la taille de la collection.
+   * `compact()` sans `maxDocs` réunit toujours tout.
+   */
+  mergeMaxDocs?: number;
+  /**
    * Blocs compressés à l'écriture (vrai par défaut). Faux : gardés bruts, au même format (bancs de
    * comparaison). Réglage du processus (storage/writer.ts) : la dernière base ouverte le fixe.
    */
@@ -142,6 +149,7 @@ export const DEFAULT_DELTA_MAX_BYTES = 16 * 2 ** 20;
 export const DEFAULT_BULK_CHUNK_DOCS = 500_000;
 export const DEFAULT_BULK_CHUNK_BYTES = 32 * 2 ** 20;
 export const DEFAULT_MAX_SEGMENTS = 8;
+export const DEFAULT_MERGE_MAX_DOCS = 1_000_000;
 /** Lignes mortes à partir desquelles le journal ou un segment est récupéré (avec plus de morts que de vivants). */
 const RECLAIM_ROWS = 512;
 
@@ -742,6 +750,7 @@ export class Engine {
     private readonly afterFlushPublish: (() => void) | undefined,
     private readonly bulkChunk: { docs: number; bytes: number },
     private readonly maxSegments: number,
+    private readonly mergeMaxDocs: number,
     private journal: Journal | null = null,
   ) {}
 
@@ -833,7 +842,9 @@ export class Engine {
     const maxSegments = opts.maxSegments ?? DEFAULT_MAX_SEGMENTS;
     setBlockCompression(opts.compress !== false);
     if (!(maxSegments >= 1)) throw new NeuroneDBError('INVALID', 'Nombre maximal de segments invalide');
-    const engine = new Engine(dir, manifest, body, cache, cacheBytes, opts.nameCacheEntries ?? NAME_CACHE_ENTRIES, deltaMaxRows, opts.afterFlushPublish, { docs: chunk, bytes: chunkBytes }, maxSegments);
+    const mergeMaxDocs = opts.mergeMaxDocs ?? DEFAULT_MERGE_MAX_DOCS;
+    if (!Number.isInteger(mergeMaxDocs) || mergeMaxDocs < 2) throw new NeuroneDBError('INVALID', 'Taille maximale de fusion invalide');
+    const engine = new Engine(dir, manifest, body, cache, cacheBytes, opts.nameCacheEntries ?? NAME_CACHE_ENTRIES, deltaMaxRows, opts.afterFlushPublish, { docs: chunk, bytes: chunkBytes }, maxSegments, mergeMaxDocs);
     engine.deltaMaxBytes = opts.deltaMaxBytes ?? DEFAULT_DELTA_MAX_BYTES;
     engine.idSetMax = opts.idSetMax ?? ID_SET_MAX;
     try {
@@ -1553,8 +1564,8 @@ export class Engine {
   }
 
   /**
-   * Compaction par niveaux, après un vidage : le niveau d'un segment est le logarithme, en base
-   * `maxSegments`, de sa taille rapportée à `deltaMaxRows`. Dès qu'un niveau compte `maxSegments`
+   * Compaction par niveaux, après un vidage : niveau 0 jusqu'à `deltaMaxRows` documents, au-delà 1 plus
+   * le logarithme, en base `maxSegments`, de la taille rapportée à `deltaMaxRows`. Dès qu'un niveau compte `maxSegments`
    * segments, eux seuls sont fusionnés (le résultat monte d'un niveau). Le gros segment d'un
    * chargement en masse n'est donc réécrit qu'après beaucoup d'écritures ; la compaction complète
    * reste à `compact()`. Ensuite, les segments dont la moitié des lignes sont supprimées sont réécrits.
@@ -1562,10 +1573,20 @@ export class Engine {
   private async autoCompact(name: string): Promise<void> {
     const c = this.colls.get(name)!;
     const fanout = Math.max(2, Math.floor(this.maxSegments));
-    const level = (seg: Segment) => (seg.meta.docs <= this.deltaMaxRows ? 0 : Math.floor(Math.log(seg.meta.docs / this.deltaMaxRows) / Math.log(fanout) + 1e-9));
+    // Jamais sous deux vidages : un segment de vidage (au plus deltaMaxRows) reste fusionnable par niveaux
+    const cap = Math.max(this.mergeMaxDocs, 2 * this.deltaMaxRows);
+    // Niveau 0 : au plus deltaMaxRows documents ; niveau l ≥ 1 : (deltaMaxRows·fanout^(l-1), deltaMaxRows·fanout^l].
+    // La fusion de `fanout` segments d'un niveau l ≥ 1 en passe la borne haute : son résultat monte, il
+    // n'est pas refusionné au même niveau. Seul le niveau 0 se refusionne (vidages plus petits que
+    // deltaMaxRows, par deltaMaxBytes), et une telle fusion réécrit au plus fanout·deltaMaxRows documents.
+    const level = (seg: Segment) => (seg.meta.docs <= this.deltaMaxRows ? 0 : 1 + Math.floor(Math.log(seg.meta.docs / this.deltaMaxRows) / Math.log(fanout) - 1e-9));
     for (;;) {
       const byLevel = new Map<number, Segment[]>();
       for (const seg of c.segments) {
+        // Segment clos (plus de la moitié du plafond) : plus fusionné par les niveaux. Sans cette borne,
+        // les segments d'un gros chargement (fusionnés par paquets de `mergeMaxDocs`) se retrouveraient
+        // au même niveau et seraient réunis en un seul au vidage suivant (décision 43).
+        if (2 * seg.meta.docs > cap) continue;
         const l = level(seg);
         let list = byLevel.get(l);
         if (list === undefined) byLevel.set(l, (list = []));
@@ -1575,13 +1596,21 @@ export class Engine {
       if (full === undefined) break;
       // Points de pause comme compact() : l'écriture qui a vidé le delta est validée et publiée, les
       // lectures servies la voient (décision 23)
-      await this.mergeMembers(name, c, full[1], undefined, this.pausePoint);
+      // Les plus anciens du niveau tant que leur somme tient dans le plafond : au moins deux (chacun en
+      // fait au plus la moitié) ; coupé avant `fanout`, le résultat dépasse la moitié et devient clos.
+      await this.mergeMembers(name, c, runsOf(full[1], cap)[0]!, undefined, this.pausePoint);
     }
     // Place des suppressions : les segments surtout masqués sont réécrits sans leurs lignes mortes,
-    // avec les segments de masques seuls (sans document), dont les masques visent surtout ceux-là.
-    const doomed = c.segments.filter((seg) => this.reclaimable(c, seg));
-    if (doomed.length === 0) return;
-    await this.mergeMembers(name, c, [...doomed, ...c.segments.filter((seg) => seg.meta.docs === 0 && !doomed.includes(seg))], undefined, this.pausePoint);
+    // avec les segments de masques seuls (sans document), dont les masques visent surtout ceux-là ; par
+    // paquets d'au plus `mergeMaxDocs` lignes vivantes, un paquet par tour (un segment réécrit n'a plus
+    // de masque : il n'est plus récupérable, la boucle finit).
+    for (;;) {
+      const doomed = c.segments.filter((seg) => this.reclaimable(c, seg));
+      if (doomed.length === 0) return;
+      const first = runsOf(doomed, cap, (seg) => seg.meta.docs - (c.masks.get(seg.meta.id)?.size ?? 0))[0]!;
+      const maskOnly = c.segments.filter((seg) => seg.meta.docs === 0 && !doomed.includes(seg));
+      await this.mergeMembers(name, c, [...first, ...maskOnly], undefined, this.pausePoint);
+    }
   }
 
   /**
@@ -1634,19 +1663,50 @@ export class Engine {
    * (le delta est vidé d'abord). Mémoire bornée par des tableaux typés (8 octets par arête, 4 par
    * nœud et par segment) ; durée proportionnelle à la taille de la collection. Un crash avant la
    * publication laisse des fichiers orphelins, purgés à l'ouverture.
+   *
+   * Avec `maxDocs` : par paquets de segments voisins d'au plus `maxDocs` documents, chacun publié (et ses
+   * sources supprimées) avant le suivant ; l'espace en plus au pic est celui d'un paquet. Un segment seul
+   * sans ligne masquée est laissé tel quel : rappelée sur son résultat, la compaction n'écrit rien (une
+   * compaction interrompue, par un stockage plein, se reprend ainsi). Décision 43.
    */
-  async compact(collection: string, opts: { onProgress?: ProgressFn } = {}): Promise<void> {
+  async compact(collection: string, opts: { onProgress?: ProgressFn; maxDocs?: number } = {}): Promise<void> {
     const c = this.existing(collection);
     if (this.loading.has(collection)) throw new NeuroneDBError('INVALID', `Chargement en masse en cours : ${collection}`);
+    if (opts.maxDocs !== undefined && !(Number.isInteger(opts.maxDocs) && opts.maxDocs >= 1)) throw new NeuroneDBError('INVALID', 'Taille maximale de fusion invalide');
     if (this.deltaRows > 0) await this.flush();
     if (c.segments.length <= 1 && c.maskCount === 0) return;
     try {
-      await this.mergeMembers(collection, c, [...c.segments], opts.onProgress, this.pausePoint);
+      if (opts.maxDocs === undefined) {
+        await this.mergeMembers(collection, c, [...c.segments], opts.onProgress, this.pausePoint);
+        c.masks = new Map();
+        return;
+      }
+      // Paquets calculés une fois ; un membre retiré entre-temps (compaction par niveaux d'une écriture
+      // servie à un point de pause) est sauté. Les masques des segments laissés tels quels restent.
+      const masked = (seg: Segment) => (c.masks.get(seg.meta.id)?.size ?? 0) > 0;
+      // Segment de masques seuls, laissé seul : réécrit seulement s'il porte des masques sur un segment
+      // disparu (sinon, réécrit à l'identique à chaque appel)
+      const stale = (seg: Segment) => seg.meta.docs === 0 && seg.masks.some((m) => !c.segments.some((x) => x.meta.id === m.seg));
+      const runs = runsOf(c.segments, opts.maxDocs);
+      const todo = (run: Segment[]) => {
+        const g = run.filter((seg) => c.segments.includes(seg));
+        return g.length >= 2 || (g.length === 1 && (masked(g[0]!) || stale(g[0]!))) ? g : null;
+      };
+      // Avancement de `merge` sur l'ensemble des paquets (une barre qui ne repart pas de zéro)
+      const total = runs.reduce((n, run) => (todo(run) === null ? n : n + run.reduce((m, seg) => m + seg.meta.docs, 0)), 0);
+      let before = 0;
+      const onProgress = opts.onProgress;
+      for (const run of runs) {
+        const g = todo(run);
+        if (g === null) continue;
+        const progress: ProgressFn | undefined = onProgress && ((p) => onProgress(p.step === 'merge' ? { ...p, done: before + p.done, total } : p));
+        await this.mergeMembers(collection, c, g, progress, this.pausePoint);
+        before += g.reduce((m, seg) => m + seg.meta.docs, 0);
+      }
     } catch (err) {
       await this.sweep();
       throw err;
     }
-    c.masks = new Map();
   }
 
   // ---------- parcours ----------
@@ -4244,6 +4304,16 @@ export class Engine {
     this.pauseHook = fn;
   }
 
+  /** @internal Taille au plus d'une fusion automatique (`mergeMaxDocs`), pour la fusion finale d'un chargement en masse. */
+  get mergeMax(): number {
+    return this.mergeMaxDocs;
+  }
+
+  /** @internal Le point de pause, pour la vérification des ids d'un chargement en masse (`BulkLoader`). */
+  get pauseAt(): () => Promise<void> {
+    return this.pausePoint;
+  }
+
   private readonly pausePoint = async (): Promise<void> => {
     if (this.pauseHook === null || this.inPause) return;
     this.inPause = true;
@@ -4509,18 +4579,42 @@ async function bidirectional<T>(a: T, b: T, maxDepth: number, cost: (frontier: T
 
 /**
  * Avancement d'une validation de chargement en masse (`commit({ onProgress })`) : `write`, le
- * dernier lot écrit en segment ; `index`, ses index (n sur total) ; `merge`, la fusion des lots en un
+ * dernier lot écrit en segment ; `index`, ses index (n sur total) ; `check`, les ids de tous les lots
+ * comparés (ids lus sur total), pour refuser un doublon avant de publier ; `merge`, la fusion des lots en un
  * segment (documents relus sur total, versions masquées comprises) ; `mergeIndex`, les index du
  * segment fusionné (n sur total).
  */
 export interface CommitProgress {
   /** `recover` : documents traités par `Engine.recover` (recopiés, écartés ou perdus) sur ceux à lire. */
-  step: 'write' | 'index' | 'merge' | 'mergeIndex' | 'recover';
+  step: 'write' | 'index' | 'check' | 'merge' | 'mergeIndex' | 'recover';
   done: number;
   total: number;
 }
 
 export type ProgressFn = (p: CommitProgress) => void;
+
+/**
+ * Découpe une suite de segments en paquets de voisins (dans l'ordre donné) dont la somme des poids
+ * (documents par défaut) tient dans `cap` ; un segment plus lourd que `cap` fait un paquet seul.
+ * Déterministe : rappelée sur la même suite, elle rend les mêmes paquets.
+ */
+export function runsOf(segs: readonly Segment[], cap: number, weight: (seg: Segment) => number = (seg) => seg.meta.docs): Segment[][] {
+  const out: Segment[][] = [];
+  let run: Segment[] = [];
+  let sum = 0;
+  for (const seg of segs) {
+    const w = weight(seg);
+    if (run.length > 0 && sum + w > cap) {
+      out.push(run);
+      run = [];
+      sum = 0;
+    }
+    run.push(seg);
+    sum += w;
+  }
+  if (run.length > 0) out.push(run);
+  return out;
+}
 
 export class BulkLoader {
   private names = new Dictionary();
@@ -4528,8 +4622,8 @@ export class BulkLoader {
   private ids: string[] = [];
   private bodies: string[] = [];
   private builders: IndexBuilder[];
-  /** Segments déjà écrits (pas encore publiés), avec le filtre et les bornes de leurs ids. */
-  private written: { seg: Segment; bloom: BloomFilter; min: string; max: string }[] = [];
+  /** Segments déjà écrits (pas encore publiés). Leurs ids sont vérifiés ensemble à la validation. */
+  private written: { seg: Segment }[] = [];
   private total = 0;
   /** Texte du lot en cours (ids et corps, en unités UTF-16). */
   private chars = 0;
@@ -4582,26 +4676,15 @@ export class BulkLoader {
     return this.total;
   }
 
-  /** Écrit le lot en cours comme un segment (non publié), après avoir vérifié ses ids contre les lots précédents. */
+  /**
+   * Écrit le lot en cours comme un segment (non publié). Ses ids ne sont pas comparés à ceux des lots
+   * précédents ici (un coût qui grandissait avec le nombre de lots quand les ids ne viennent pas dans
+   * l'ordre) : tous le sont en une passe à la validation (`findDuplicateId`).
+   */
   private async spill(onProgress?: ProgressFn): Promise<void> {
     const ids = this.ids;
-    let min = ids[0] ?? '';
-    let max = min;
-    for (const id of ids) {
-      if (id < min) min = id;
-      if (id > max) max = id;
-    }
-    // Ids en double d'un lot à l'autre : bornes disjointes (ids croissants : rien à faire), sinon filtre puis vérification.
-    for (const w of this.written) {
-      if (ids.length === 0 || min > w.max || max < w.min) continue;
-      const candidates = ids.filter((id) => w.bloom.mayContain(id));
-      if (candidates.length === 0) continue;
-      const pos = await w.seg.positions(candidates);
-      const dup = candidates.find((_, i) => pos[i]! >= 0);
-      if (dup !== undefined) throw new NeuroneDBError('INVALID', `Id en double dans le chargement : ${dup}`);
-    }
     const seg = await this.engine.writeBulkSegment(this.names.values, this.edges, ids, this.bodies, this.builders, onProgress);
-    this.written.push({ seg, bloom: BloomFilter.build(ids), min, max });
+    this.written.push({ seg });
     this.chars = 0;
     this.names = new Dictionary();
     this.edges = new EdgeBuffer();
@@ -4621,6 +4704,14 @@ export class BulkLoader {
     const onProgress = opts.onProgress;
     try {
       if (this.ids.length > 0 || this.written.length === 0) await this.spill(onProgress);
+      // Ids en double d'un lot à l'autre : une passe sur tous leurs ids triés, avant de rien publier
+      if (this.written.length > 1) {
+        const dup = await findDuplicateId(
+          this.written.map((w) => w.seg),
+          { onProgress: onProgress ? (done, total) => onProgress({ step: 'check', done, total }) : undefined, pause: this.engine.pauseAt },
+        );
+        if (dup !== null) throw new NeuroneDBError('INVALID', `Id en double dans le chargement : ${dup}`);
+      }
       await this.engine.publishBulk(
         this.collection,
         this.written.map((w) => w.seg),
@@ -4638,11 +4729,13 @@ export class BulkLoader {
     }
     const chunks = this.written.length;
     this.written = [];
-    // Plusieurs lots : réunis en un seul segment (chemin rapide des parcours). Le chargement est publié :
-    // un stockage plein ici le laisse en plusieurs segments (QUOTA, opération validée).
+    // Plusieurs lots : réunis en segments d'au plus `mergeMaxDocs` documents (un seul, chemin rapide des
+    // parcours, quand tout y tient), chacun publié avant le suivant : l'espace en plus au pic est celui
+    // d'un paquet, pas de tout le chargement (décision 43). Le chargement est publié : un stockage plein
+    // ici le laisse en partie en lots (QUOTA, opération validée ; `compact` avec `maxDocs` le reprend).
     if (chunks > 1) {
       try {
-        await this.engine.compact(this.collection, { onProgress });
+        await this.engine.compact(this.collection, { onProgress, maxDocs: this.engine.mergeMax });
       } catch (err) {
         throw isQuota(err) ? quotaAfterCommit(err) : err;
       }

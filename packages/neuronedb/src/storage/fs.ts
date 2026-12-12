@@ -9,7 +9,7 @@ export interface SyncFile {
   size(): number;
   /** Lit `buf.length` octets à partir de `at` ; rend le nombre d'octets lus. */
   read(buf: Uint8Array, at: number): number;
-  /** Écrit `buf` à partir de `at` ; rend le nombre d'octets écrits. */
+  /** Écrit `buf` à partir de `at` ; rend le nombre d'octets écrits (peut être moins : voir `writeFully`). */
   write(buf: Uint8Array, at: number): number;
   truncate(size: number): void;
   flush(): void;
@@ -150,6 +150,20 @@ export class MemoryDir implements Dir {
   }
 }
 
+/**
+ * Écrit tout `buf` à partir de `at`, en reprenant après une écriture partielle. Une écriture qui
+ * n'avance pas est un stockage plein : Firefox, quota atteint, ne lève pas d'erreur mais rend 0
+ * octet écrit, et une boucle « jusqu'à tout écrire » tournerait alors sans fin.
+ */
+export function writeFully(file: SyncFile, buf: Uint8Array, at: number): void {
+  let w = 0;
+  while (w < buf.length) {
+    const n = file.write(buf.subarray(w), at + w);
+    if (!(n > 0)) throw quotaError(file.name);
+    w += n;
+  }
+}
+
 // ---------- OPFS (navigateur, dans un Worker) ----------
 
 /** QuotaExceededError d'OPFS : erreur typée QUOTA ; toute autre erreur telle quelle. */
@@ -250,6 +264,6 @@ export function readAll(f: SyncFile): Uint8Array {
 /** Remplace le contenu d'un fichier, puis le force sur le disque. */
 export function writeAll(f: SyncFile, data: Uint8Array): void {
   f.truncate(0);
-  if (f.write(data, 0) !== data.length) throw new Error(`${f.name} : écriture courte`);
+  writeFully(f, data, 0);
   f.flush();
 }

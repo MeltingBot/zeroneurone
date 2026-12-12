@@ -104,7 +104,9 @@ describe('Chargement en masse par lots', () => {
     const seen: CommitProgress[] = [];
     await l.commit({ onProgress: (p) => seen.push({ ...p }) });
     const steps = [...new Set(seen.map((p) => p.step))];
-    expect(steps).toEqual(['write', 'index', 'merge', 'mergeIndex']);
+    expect(steps).toEqual(['write', 'index', 'check', 'merge', 'mergeIndex']);
+    // Les ids de tous les lots comparés en une passe, avant de publier
+    expect(seen.filter((p) => p.step === 'check').at(-1)).toEqual({ step: 'check', done: N, total: N });
     // Chaque étape avance sans reculer, dans ses bornes ; la fusion relit les 12 000 documents des 3 lots
     for (const step of steps) {
       const of = seen.filter((p) => p.step === step);

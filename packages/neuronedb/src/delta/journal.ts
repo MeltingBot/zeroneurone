@@ -21,7 +21,7 @@ import { crc32 } from '../crypto/crc32';
 import type { BlockCipher } from '../crypto/cipher';
 import type { KeyRing } from '../crypto/keys';
 import { NeuroneDBError } from '../errors';
-import type { Dir, SyncFile } from '../storage/fs';
+import { writeFully, type Dir, type SyncFile } from '../storage/fs';
 
 export const JOURNAL_VERSION = 1;
 const MAGIC = [0x4e, 0x44, 0x42, 0x4a]; // NDBJ
@@ -279,8 +279,7 @@ export class Journal {
     new DataView(frame.buffer).setUint32(0, body.length, true);
     frame.set(body, 4);
     try {
-      let w = 0;
-      while (w < frame.length) w += this.file.write(frame.subarray(w), this.size + w);
+      writeFully(this.file, frame, this.size);
       this.file.flush();
     } catch (err) {
       // Trame à moitié écrite (stockage plein) : coupée tout de suite, la suivante s'écrira à sa place.

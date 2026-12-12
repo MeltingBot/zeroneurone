@@ -151,6 +151,30 @@ describe('Compaction', () => {
     db.close();
   });
 
+  it('compaction par niveaux : vidages plus petits que deltaMaxRows, le segment fusionné monte d’un niveau', async () => {
+    // Vidages de 30 documents (deltaMaxRows 100) : quatre font un segment de 120, au niveau 1. Il n'est
+    // plus réécrit avant que quatre segments de ce niveau soient réunis (auparavant : refusionné avec les
+    // trois vidages suivants, tant qu'il restait sous deltaMaxRows·maxSegments, d'où un coût quadratique).
+    const db = await Engine.open(new MemoryDir(), { deltaMaxRows: 100, maxSegments: 4 });
+    type Internal = { colls: Map<string, { segments: { meta: { id: string; docs: number } }[] }> };
+    const segs = () => (db as unknown as Internal).colls.get('s')!.segments;
+    const flushOf = async (k: number) => {
+      await db.putMany('s', Array.from({ length: 30 }, (_, i) => ({ id: `d${k}-${i}`, v: i })));
+      await db.flush();
+    };
+    for (let k = 0; k < 4; k++) await flushOf(k);
+    expect(segs().map((x) => x.meta.docs)).toEqual([120]);
+    const first = segs()[0]!.meta.id;
+    for (let k = 4; k < 16; k++) {
+      await flushOf(k);
+      if (k < 15) expect(segs()[0]!.meta.id).toBe(first);
+    }
+    // Quatre segments de 120 : réunis en un de 480, au niveau 2
+    expect(segs().map((x) => x.meta.docs)).toEqual([480]);
+    expect((await db.scan('s', { limit: 1000 })).docs).toHaveLength(480);
+    db.close();
+  });
+
   it('documents simples ; collection entièrement supprimée', async () => {
     const dir = new MemoryDir();
     const opts: EngineOptions = { key: KEY, deltaMaxRows: 10 };

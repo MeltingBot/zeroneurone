@@ -3,7 +3,7 @@ import { FOOTER_BYTES } from '../../src/crypto/blocks';
 import { CHECKSUM, type BlockCipher } from '../../src/crypto/cipher';
 import { KeyRing } from '../../src/crypto/keys';
 import { BlockCache } from '../../src/storage/cache';
-import { MemoryDir } from '../../src/storage/fs';
+import { MemoryDir, writeFully, type SyncFile } from '../../src/storage/fs';
 import { setBlockCompression, StreamWriter } from '../../src/storage/writer';
 
 const B = 1024; // au moins MIN_COMPRESS_BYTES : les blocs pleins sont compressés
@@ -47,6 +47,71 @@ describe('StreamWriter (format scellé 3)', () => {
           }
         }
       }
+    }
+  });
+
+  it('panne d’écriture avec des blocs en cours : rejetée à l’écriture ou à la fermeture, rien d’écrit ensuite, sans rejet orphelin', async () => {
+    const { ring } = await KeyRing.create(Uint8Array.from({ length: 32 }, (_, i) => i));
+    const orphans: unknown[] = [];
+    const onRejection = (e: unknown) => orphans.push(e);
+    process.on('unhandledRejection', onRejection);
+    try {
+      for (const keyed of [true, false]) {
+        for (const budget of [0, 10, 3 * B, 7 * B]) {
+          const dir = new MemoryDir();
+          const name = `panne-${keyed}-${budget}`;
+          const w = await StreamWriter.create(dir, keyed ? ring : null, B, name);
+          dir.writeBudget = budget;
+          let failed = false;
+          try {
+            for (let k = 0; k < 40; k++) await w.write(noise(B));
+            await w.close();
+          } catch {
+            failed = true;
+            w.abort();
+          }
+          expect(failed, name).toBe(true);
+          // Les blocs encore en cours finissent sans rien écrire après l'abandon
+          const size = dir.bytes(name).length;
+          await new Promise((r) => setTimeout(r, 20));
+          expect(dir.bytes(name).length, name).toBe(size);
+        }
+      }
+      await new Promise((r) => setTimeout(r, 20));
+      expect(orphans).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onRejection);
+    }
+  });
+
+  it('stockage plein sans erreur (Firefox : 0 octet écrit) : QUOTA, sans boucle sans fin', async () => {
+    // Le fichier accepte `room` octets, par morceaux d'au plus 100, puis n'écrit plus rien sans lever d'erreur.
+    const starved = (dir: MemoryDir, room: number): MemoryDir => {
+      const open = dir.open.bind(dir);
+      dir.open = async (name: string, create: boolean): Promise<SyncFile> => {
+        const f = await open(name, create);
+        const write = f.write.bind(f);
+        f.write = (buf: Uint8Array, at: number) => {
+          const n = Math.min(buf.length, 100, Math.max(0, room));
+          room -= n;
+          return n === 0 ? 0 : write(buf.subarray(0, n), at);
+        };
+        return f;
+      };
+      return dir;
+    };
+    const f = await starved(new MemoryDir(), 250).open('a', true);
+    writeFully(f, data(250), 0); // trois écritures partielles, reprises
+    expect(() => writeFully(f, data(1), 250)).toThrow(expect.objectContaining({ code: 'QUOTA' }));
+    for (const room of [0, 3 * B]) {
+      const dir = starved(new MemoryDir(), room);
+      const w = await StreamWriter.create(dir, null, B, `plein-${room}`);
+      const run = (async () => {
+        for (let k = 0; k < 40; k++) await w.write(noise(B));
+        await w.close();
+      })();
+      await expect(run).rejects.toMatchObject({ code: 'QUOTA' });
+      w.abort();
     }
   });
 

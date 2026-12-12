@@ -7,7 +7,7 @@
 // onglet fermé) est vidée par la tentative suivante.
 
 import { NeuroneDBError, quotaError } from '../errors';
-import { FileBusyError, type Dir } from './fs';
+import { FileBusyError, writeFully, type Dir } from './fs';
 
 /** Espace libre annoncé par le navigateur, en octets (null : inconnu). */
 export type FreeBytes = () => Promise<number | null>;
@@ -48,8 +48,7 @@ export async function copyBase(src: Dir, dst: Dir, free: FreeBytes = async () =>
           for (let at = 0; at < size; ) {
             const part = buf.subarray(0, Math.min(CHUNK, size - at));
             if (from.read(part, at) !== part.length) throw new NeuroneDBError('CORRUPT', `Copie : lecture courte de ${name}`);
-            let w = 0;
-            while (w < part.length) w += to.write(part.subarray(w), at + w);
+            writeFully(to, part, at);
             at += part.length;
           }
           to.flush();

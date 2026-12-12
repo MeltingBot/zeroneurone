@@ -36,6 +36,16 @@ export interface MergeSource {
   masks?: MergeMasks;
 }
 
+/**
+ * Taille des paquets lus par source pour une fusion de `k` sources : CHUNK jusqu'à 8 sources, puis en
+ * proportion inverse (au moins 64). Les paquets de toutes les sources sont en mémoire à la fois : la
+ * fusion finale d'un gros chargement en masse (des centaines de lots) garde ainsi la mémoire d'une
+ * fusion de 8 segments (les corps des documents surtout).
+ */
+function stepFor(k: number): number {
+  return k <= 8 ? CHUNK : Math.max(64, Math.floor((8 * CHUNK) / k));
+}
+
 /** Lecture par paquets d'une suite de `total` éléments. */
 class Cursor<T> {
   private buf: T[] = [];
@@ -45,6 +55,8 @@ class Cursor<T> {
   constructor(
     private readonly total: number,
     private readonly fetch: (from: number, to: number) => Promise<T[]>,
+    /** Éléments lus par paquet (moins quand les sources sont nombreuses : voir `stepFor`). */
+    private readonly step = CHUNK,
   ) {}
 
   /** Vrai s'il faut lire un paquet avant `head`. */
@@ -53,7 +65,7 @@ class Cursor<T> {
   }
 
   async fill(): Promise<void> {
-    const to = Math.min(this.total, this.pos + CHUNK);
+    const to = Math.min(this.total, this.pos + this.step);
     this.buf = await this.fetch(this.pos, to);
     this.i = 0;
     this.pos = to;
@@ -71,6 +83,95 @@ class Cursor<T> {
 
 async function fillAll(cs: Cursor<unknown>[]): Promise<void> {
   for (const c of cs) if (c.empty) await c.fill();
+}
+
+/** Vrai si un curseur doit lire un paquet (`fillAll` alors, sans attente sinon). */
+function anyEmpty(cs: Cursor<unknown>[]): boolean {
+  for (const c of cs) if (c.empty) return true;
+  return false;
+}
+
+/**
+ * Tas binaire des curseurs non vides, par tête croissante, puis par rang de curseur (le plus ancien
+ * segment d'abord à clé égale). `replaceTop` après avoir avancé le curseur du sommet.
+ */
+class SourceHeap {
+  private readonly h: number[] = [];
+
+  constructor(private readonly cur: readonly Cursor<string>[]) {
+    cur.forEach((c, s) => {
+      if (c.head !== undefined) this.h.push(s);
+    });
+    for (let i = (this.h.length >> 1) - 1; i >= 0; i--) this.down(i);
+  }
+
+  /** Curseur de plus petite tête (-1 : tous épuisés). */
+  get top(): number {
+    return this.h.length === 0 ? -1 : this.h[0]!;
+  }
+
+  private less(a: number, b: number): boolean {
+    const x = this.cur[a]!.head!;
+    const y = this.cur[b]!.head!;
+    return x < y || (x === y && a < b);
+  }
+
+  replaceTop(): void {
+    if (this.cur[this.h[0]!]!.head === undefined) {
+      const last = this.h.pop()!;
+      if (this.h.length === 0) return;
+      this.h[0] = last;
+    }
+    this.down(0);
+  }
+
+  private down(i: number): void {
+    const h = this.h;
+    const n = h.length;
+    for (;;) {
+      const l = 2 * i + 1;
+      if (l >= n) return;
+      const r = l + 1;
+      const m = r < n && this.less(h[r]!, h[l]!) ? r : l;
+      if (!this.less(h[m]!, h[i]!)) return;
+      [h[i], h[m]] = [h[m]!, h[i]!];
+      i = m;
+    }
+  }
+}
+
+/**
+ * Premier id présent dans deux de ces segments (null s'il n'y en a pas) : une passe sur leurs ids triés,
+ * fusionnés par un tas (coût par id indépendant du nombre de segments). Sert à la validation d'un
+ * chargement en masse, avant de publier ses lots (un id en double ferait deux versions visibles).
+ * `onProgress` : ids lus sur le total, tous les 65 536 ; `pause` : point de pause (aucune lecture en cours).
+ */
+export async function findDuplicateId(segs: readonly Segment[], opts: { onProgress?: (done: number, total: number) => void; pause?: () => Promise<void> } = {}): Promise<string | null> {
+  const step = stepFor(segs.length);
+  const cur = segs.map((seg) => new Cursor<string>(seg.meta.docs, (a, b) => seg.idsAt(a, b), step));
+  await fillAll(cur);
+  const heap = new SourceHeap(cur);
+  const total = segs.reduce((n, seg) => n + seg.meta.docs, 0);
+  let prev: string | null = null;
+  let done = 0;
+  opts.onProgress?.(0, total);
+  for (;;) {
+    const from = heap.top;
+    if (from < 0) break;
+    const c = cur[from]!;
+    const id = c.head!;
+    if (id === prev) return id;
+    prev = id;
+    c.next();
+    if (c.empty) await c.fill();
+    heap.replaceTop();
+    if ((++done & 0xffff) === 0) {
+      opts.onProgress?.(done, total);
+      if (opts.pause !== undefined) await opts.pause();
+    }
+  }
+  opts.onProgress?.(total, total);
+  return null;
 }
 
 /** Ouvre les écrivains d'une compaction et sait les abandonner. */
@@ -138,11 +239,16 @@ class NumStream<T extends Uint32Array | Uint16Array | Float64Array> {
   }
 }
 
+/** Octets de chaînes gardés avant écriture (le tampon grandit pour une chaîne plus longue). */
+const STRING_FLUSH_BYTES = 1 << 18;
+
 /** Chaînes écrites en flux : octets, offsets cumulés (le premier vaut 0), une chaîne sur FENCE gardée. */
 class StringStream {
   readonly fence: string[] = [];
   count = 0;
-  private parts: Uint8Array[] = [];
+  // Octets encodés en attente d'écriture : un seul tampon, écrit d'un coup (pas un tableau par chaîne)
+  private buf = new Uint8Array(STRING_FLUSH_BYTES);
+  private at = 0;
   private total = 0;
   private readonly offs: NumStream<Float64Array>;
 
@@ -163,21 +269,38 @@ class StringStream {
   }
 
   get full(): boolean {
-    return this.parts.length >= CHUNK || this.offs.full;
+    return this.at >= STRING_FLUSH_BYTES || this.offs.full;
   }
 
   push(s: string): void {
     if (this.count % FENCE === 0) this.fence.push(s);
-    const b = encoder.encode(s);
-    this.parts.push(b);
-    this.total += b.length;
+    let at = this.at;
+    // Au plus 3 octets par unité UTF-16
+    if (at + 3 * s.length > this.buf.length) {
+      const grown = new Uint8Array(Math.max(at + 3 * s.length, 2 * this.buf.length));
+      grown.set(this.buf.subarray(0, at));
+      this.buf = grown;
+    }
+    const buf = this.buf;
+    let k = 0;
+    // Chemin ASCII : un octet par caractère
+    for (; k < s.length; k++) {
+      const c = s.charCodeAt(k);
+      if (c >= 0x80) break;
+      buf[at + k] = c;
+    }
+    if (k === s.length) at += k;
+    else at += k + encoder.encodeInto(s.slice(k), buf.subarray(at + k)).written;
+    this.total += at - this.at;
+    this.at = at;
     this.offs.push(this.total);
     this.count++;
   }
 
   async flush(): Promise<void> {
-    for (const p of this.parts) await this.bytes.write(p);
-    this.parts = [];
+    if (this.at > 0) await this.bytes.write(this.buf.subarray(0, this.at));
+    this.buf.fill(0, 0, this.at);
+    this.at = 0;
     await this.offs.flush();
   }
 
@@ -232,20 +355,24 @@ export interface MergeOptions {
 /** Éléments (noms, entrées, documents, clés) traités entre deux points de pause. */
 const PAUSE_EVERY = 4096;
 
-/** Un compteur qui appelle `pause` tous les PAUSE_EVERY éléments (rien sans pause). */
-function pauser(pause: (() => Promise<void>) | undefined): (n?: number) => Promise<void> {
+/**
+ * Un compteur qui rend la promesse de `pause` tous les PAUSE_EVERY éléments, undefined sinon (rien sans
+ * pause) : l'appelant n'attend que quand il y a lieu.
+ */
+function pauser(pause: (() => Promise<void>) | undefined): (n?: number) => Promise<void> | undefined {
   let count = 0;
-  return async (n = 1) => {
-    if (pause === undefined) return;
+  return (n = 1) => {
+    if (pause === undefined) return undefined;
     count += n;
-    if (count < PAUSE_EVERY) return;
+    if (count < PAUSE_EVERY) return undefined;
     count = 0;
-    await pause();
+    return pause();
   };
 }
 
 async function merge(ws: Writers, sources: MergeSource[], opts: MergeOptions): Promise<SegmentMeta> {
   const k = sources.length;
+  const step = stepFor(k);
   // Bornes hautes (versions masquées comprises), vérifiées avant toute écriture.
   checkRows(
     sources.reduce((a, { seg }) => a + seg.meta.docs, 0),
@@ -270,10 +397,10 @@ async function merge(ws: Writers, sources: MergeSource[], opts: MergeOptions): P
           const names = await seg.sortedNamesAt(a, b);
           const ids = await seg.sortedIdsAt(a, b);
           return names.map((name, i) => ({ name, id: ids[i]! }));
-        }),
+        }, step),
     );
     for (;;) {
-      await fillAll(cur);
+      if (anyEmpty(cur)) await fillAll(cur);
       let min: string | undefined;
       for (const c of cur) {
         const h = c.head;
@@ -294,7 +421,7 @@ async function merge(ws: Writers, sources: MergeSource[], opts: MergeOptions): P
       n++;
       if (dict.full || sorted.full) await Promise.all([dict.flush(), sorted.flush()]);
       if (sortedIds.full) await sortedIds.flush();
-      await tick();
+      { const p = tick(); if (p !== undefined) await p; }
     }
   }
   await dict.close();
@@ -326,7 +453,7 @@ async function merge(ws: Writers, sources: MergeSource[], opts: MergeOptions): P
   let maxKey = -Infinity;
   if (opts.edges) {
     // Anciens ids, par segment, dans l'ordre trié : leur rang croît.
-    const cur = sources.map(({ seg }) => new Cursor(seg.meta.n, async (a, b) => Array.from(await seg.sortedIdsAt(a, b))));
+    const cur = sources.map(({ seg }) => new Cursor(seg.meta.n, async (a, b) => Array.from(await seg.sortedIdsAt(a, b)), step));
     let r = 0;
     while (r < n) {
       // Lot de rangs [r, r1) dont les plages copiées tiennent dans MAX_ENTRIES.
@@ -334,7 +461,7 @@ async function merge(ws: Writers, sources: MergeSource[], opts: MergeOptions): P
       let total = 0;
       let r1 = r;
       while (r1 < n) {
-        await fillAll(cur);
+        if (anyEmpty(cur)) await fillAll(cur);
         const here: { s: number; u: number; rank: number }[] = [];
         let len = 0;
         for (let s = 0; s < k; s++) {
@@ -413,7 +540,7 @@ async function merge(ws: Writers, sources: MergeSource[], opts: MergeOptions): P
         offsets[rank + 1] = entries;
       }
       for (const c of copies.values()) (c.nbr.fill(0), c.t.fill(0));
-      await tick(total);
+      { const p = tick(total); if (p !== undefined) await p; }
       r = r1;
     }
   }
@@ -447,7 +574,7 @@ async function merge(ws: Writers, sources: MergeSource[], opts: MergeOptions): P
           rows.push(idx instanceof VectorIndex ? await idx.range(a, b) : null);
         }
         return i.map((id, j) => ({ id, body: bo[j]!, pos: pos?.[j] ?? 0, at: a + j, rows, j }));
-      }),
+      }, step),
   );
   // Index de points et de morceaux de mots : reconstruits sur les documents fusionnés (leurs valeurs ne
   // sont pas des champs d'arête), en mémoire comme à l'écriture d'un segment.
@@ -470,7 +597,7 @@ async function merge(ws: Writers, sources: MergeSource[], opts: MergeOptions): P
   let read = 0;
   opts.onProgress?.({ step: 'merge', done: 0, total: toRead });
   for (;;) {
-    await fillAll(cur);
+    if (anyEmpty(cur)) await fillAll(cur);
     let min: string | undefined;
     for (const c of cur) {
       const h = c.head;
@@ -541,7 +668,7 @@ async function merge(ws: Writers, sources: MergeSource[], opts: MergeOptions): P
     docs++;
     if (ids.full || bodies?.full) await Promise.all([ids.flush(), bodies?.flush()]);
     if (docPos.full) await docPos.flush();
-    await tick();
+    { const p = tick(); if (p !== undefined) await p; }
   }
   if (opts.edges && entries !== 2 * docs) throw new NeuroneDBError('CORRUPT', `Compaction : ${entries} entrées pour ${docs} arêtes`);
   await ids.close();
@@ -592,22 +719,30 @@ async function merge(ws: Writers, sources: MergeSource[], opts: MergeOptions): P
       const f = seg.meta.indexes?.[key] as IndexFiles | undefined;
       maxSpan = Math.max(maxSpan, f?.maxSpan ?? 0);
       for (const [id, st, en] of f?.long ?? []) if (!masks?.has(id)) longs.add(id, st, en);
-      return new Cursor(idx.count, (a, b) => idx.read(a, b));
+      return new Cursor(idx.count, (a, b) => idx.read(a, b), step);
     });
+    // Tas des segments par clé de tête (à égalité, le plus ancien d'abord, comme un parcours dans l'ordre) :
+    // le coût d'une clé ne dépend pas du nombre de segments ; seul le curseur avancé est relu, à sec.
+    await fillAll(icur);
+    const heap = new SourceHeap(icur);
+    let since = 0;
     for (;;) {
-      await fillAll(icur);
-      let min: string | undefined;
-      let from = -1;
-      for (let s = 0; s < k; s++) {
-        const h = icur[s]!.head;
-        if (h !== undefined && (min === undefined || h < min)) (min = h), (from = s);
+      const from = heap.top;
+      if (from < 0) break;
+      const c = icur[from]!;
+      const key = c.head!;
+      c.next();
+      if (c.empty) await c.fill();
+      heap.replaceTop();
+      if (sources[from]!.masks?.has(idOfKey(key)) !== true) {
+        out.push(key);
+        if (out.full) await out.flush();
       }
-      if (min === undefined) break;
-      icur[from]!.next();
-      if (sources[from]!.masks?.has(idOfKey(min))) continue;
-      out.push(min);
-      if (out.full) await out.flush();
-      await tick();
+      // Point de pause hors de toute lecture du cache (tous les PAUSE_EVERY clés)
+      if (opts.pause !== undefined && ++since >= PAUSE_EVERY) {
+        since = 0;
+        await opts.pause();
+      }
     }
     await out.close();
     const [bytes, offs] = out.names;

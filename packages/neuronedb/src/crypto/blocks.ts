@@ -23,6 +23,7 @@
 // acceptée, du type CRIME : DESIGN décision 18).
 
 import { DecryptError, type BlockCipher } from './cipher';
+import { compressElsewhere } from './deflatePool';
 
 export const SEALED_FORMAT_VERSION = 2;
 /** Taille de bloc par défaut : celle des segments du moteur (DESIGN, décision 2). */
@@ -227,7 +228,11 @@ export const MIN_COMPRESS_BYTES = 1024;
 /** Clair compressé (deflate brut), ou null quand il est trop petit ou n'y gagne rien. */
 export async function deflateBlock(plain: Uint8Array): Promise<Uint8Array | null> {
   if (plain.length < MIN_COMPRESS_BYTES) return null;
-  const out = await collect(new Blob([plain as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new CompressionStream('deflate-raw')));
+  // Dans un Worker auxiliaire quand c'est possible (le thread du moteur reste libre), sinon sur place
+  let out: Uint8Array | null = null;
+  const elsewhere = compressElsewhere(plain);
+  if (elsewhere !== null) out = await elsewhere.catch(() => null);
+  out ??= await collect(new Blob([plain as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new CompressionStream('deflate-raw')));
   return out.length < plain.length ? out : null;
 }
 
