@@ -14,6 +14,8 @@ Integrate external data or restore a saved dossier.
 
 Menu **⋯** → **Import**
 
+From the dossier list, once the import is over, the window stays open on the result: imported elements, errors and warnings (those of the integrity check first), SHA-256 fingerprint of the file with a button to copy it. **Open the dossier** shows it.
+
 ---
 
 ## Supported Formats
@@ -45,7 +47,11 @@ When the archive has tabs, merging lets you choose which ones to import (all tic
 
 When the archive contains `SHA256SUMS` (see [SHA-256 fingerprint]({{< relref "export#sha-256-fingerprint" >}})), the import checks each of its files and reports those **changed**, **removed** or **added** since the export. The import still takes place: it is up to you to judge. An archive without `SHA256SUMS` (earlier versions, other tools) is imported without a check.
 
-A dossier created by an import keeps the name of the imported file and its SHA-256 fingerprint: dossier panel (nothing selected), **Dates** section, **Imported from** line, with a button to copy the fingerprint. For an encrypted ZIP, it is the fingerprint of the `.znzip` file received. Compare it with the one written down at the export: if they match, the file received is the one that was exported. This information stays on the device: it goes neither into exports nor into sharing.
+The SHA-256 fingerprint of the chosen file is shown after each import: in the import result for a new dossier, in a small window after a merge into the open dossier or an import by column mapping. The dossier keeps the list of its imported files, with their date and fingerprint: dossier panel (nothing selected), **Dates** section, **Imported files**, with a button to copy each fingerprint. For an encrypted ZIP, it is the fingerprint of the `.znzip` file received; for a workbook, that of the workbook. Pasted content has no fingerprint. Compare it with the one written down at the export: if they match, the file received is the one that was exported.
+
+{{< hint warning >}}
+The **Imported files** list stays on this device: it is not in exports, nor in the full backup, nor shared in collaboration. After restoring a backup, switching computers or clearing the browser data, it is empty. It is therefore not enough as a record: write down the fingerprint of the file received in the official report or the case report, next to the one written down at the export.
+{{< /hint >}}
 
 ### Expected Content
 
@@ -206,7 +212,11 @@ A CSV is imported directly when it follows the native format: a `type` column ho
 
 **Numbers:** a column whose every value is a number gives **number** properties (sorted and compared as numbers); a decimal comma is accepted (`12,5`). Values that only look like numbers stay text: a leading zero (phone numbers, postcodes, ids), spaces (`06 39 98 33 17`), more than 12 digits (IMEI, IMSI, account numbers). A column whose commas may separate thousands (`1,234`, `25,000`, or commas next to decimal points) also stays text rather than giving wrong numbers. In the mapping, the **Property (number)** target can be picked by hand.
 
-**Dates and links:** a column whose every value is a date gives **date** properties (or **date-time** when a time is written), a column whose every value is a URL **link** properties. The same goes for the attributes of GraphML, GEXF, Gephi Lite, GML, DOT and GeoJSON imports, and the JSON mapping offers the **Date** target for such a column. Whole dates are recognised: `2024-03-15`, `2024-03-15T10:30` (with or without a time zone) and `15/03/2024` (also with `.` or `-`, four-digit year); a value holding a date among other characters, an IP address or a version number stays text, and a single value of another kind leaves the whole column as text.
+**Dates and links:** a column whose every value is a date gives **date** properties (or **date-time** when a time is written), a column whose every value is a URL **link** properties. A value may hold several URLs, separated by a comma, a semicolon or a line break (a carousel's media in a SocialLinks export, an array of URLs in JSON): the link property keeps them, one per line, each with its open button. The same goes for the attributes of GraphML, GEXF, Gephi Lite, GML, DOT and GeoJSON imports, and the JSON mapping offers the **Date** target for such a column. Whole dates are recognised: `2024-03-15`, `2024-03-15T10:30` (with or without a time zone) and `15/03/2024` (also with `.` or `-`, four-digit year); a value holding a date among other characters, an IP address or a version number stays text, and a single value of another kind leaves the whole column as text.
+
+{{< hint warning >}}
+Social media photo and video addresses (`scontent-…cdninstagram.com`, `fbcdn.net`) are signed and usually expire a few days after collection: the imported link no longer opens afterwards. Only the post address (`instagram.com/p/…`) stays valid. To keep the media, download them while the links work: right-click the elements → **Download media** (see [Attachments]({{< relref "/features/attachments#download-the-media-of-links" >}}), which also tells what the platform sees of this download).
+{{< /hint >}}
 
 The order of day and month is decided for the whole column: a value such as `15/03/2024` reads it day/month, a value such as `12/25/2024` month/day (American file). A column holding both stays text. When no value tells (`03/04/2024`, `05/06/2023`…), the column is read day/month and the import report names it: check where the file comes from, as a property's type cannot be changed afterwards.
 

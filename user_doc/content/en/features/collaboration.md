@@ -266,7 +266,7 @@ ZeroNeurone supports asynchronous collaboration, allowing collaborators to work 
 ### How It Works
 
 1. **Enable async mode** when starting to share (checkbox "Asynchronous collaboration")
-2. Encrypted changes, files included, are kept in memory by the relay for **48 hours** (relay default)
+2. Encrypted changes, files included, are kept in memory by the relay for a time set by the relay: **48 hours** by default, adjustable by its administrator (`BUFFER_AGE_HOURS`)
 3. Collaborators can join when they want and receive accumulated changes
 
 To open the dossier on a phone, see [Mobile companion]({{< relref "mobile-companion" >}}).

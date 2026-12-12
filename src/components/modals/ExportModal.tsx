@@ -91,6 +91,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
   const [category, setCategory] = useState<CategoryId>(() => readLastFormat().category);
   const [format, setFormat] = useState<FormatId>(() => readLastFormat().format);
   const [zipEncrypted, setZipEncrypted] = useState(false);
+  const [zipIntegrity, setZipIntegrity] = useState(true);
   const [obsidianByTag, setObsidianByTag] = useState(true);
   const [jsonCompact, setJsonCompact] = useState(false);
   const [pngScale, setPngScale] = useState(2);
@@ -165,7 +166,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
           }
         : undefined;
 
-      const build = () => exportService.exportDossier(format, currentDossier, elements, links, assets, report, tabs, views, queries, queryHistory, exportComments, obsidianLabels, obsidianFolderByTag, csvOptions, anxOptions, redact, jsonCompact);
+      const build = () => exportService.exportDossier(format, currentDossier, elements, links, assets, report, tabs, views, queries, queryHistory, exportComments, obsidianLabels, obsidianFolderByTag, csvOptions, anxOptions, redact, jsonCompact, zipIntegrity);
       const exported = await (format === 'zip' || format === 'obsidian' ? withExportProgress(build) : build());
       toast.success(t('export.successFormat', { format: format.toUpperCase() }));
       if (exported) setExportedFile(exported);
@@ -175,7 +176,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
     } finally {
       setIsProcessing(false);
     }
-  }, [currentDossier, elements, links, comments, redact, jsonCompact, onClose, t]);
+  }, [currentDossier, elements, links, comments, redact, jsonCompact, zipIntegrity, onClose, t]);
 
   const handleExportEncryptedZip = useCallback(async () => {
     if (!currentDossier || zipPassword.length < 1) return;
@@ -202,7 +203,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
         data.queries,
         data.queryHistory,
         data.comments,
-        { pluginHooks: !redact },
+        { pluginHooks: !redact, integrity: zipIntegrity },
       ));
 
       const now = new Date();
@@ -222,7 +223,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
     } finally {
       setIsProcessing(false);
     }
-  }, [currentDossier, elements, links, comments, zipPassword, redact, onClose, t]);
+  }, [currentDossier, elements, links, comments, zipPassword, redact, zipIntegrity, onClose, t]);
 
   const handleExportPng = useCallback(async (scale: number) => {
     if (!currentDossier) return;
@@ -401,14 +402,12 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
   const confirmTitleId = useId();
   const closeConfirm = useCallback(() => setConfirmRedact(false), []);
   useDialogA11y(isOpen && confirmRedact, confirmRef, closeConfirm);
-  const fingerprintRef = useRef<HTMLDivElement>(null);
-  const fingerprintTitleId = useId();
-  const closeFingerprint = useCallback(() => {
+  // The fingerprint shown belongs to this opening of the modal only
+  const close = useCallback(() => {
     setExportedFile(null);
     setFingerprintCopied(false);
     onClose();
   }, [onClose]);
-  useDialogA11y(isOpen && !!exportedFile, fingerprintRef, closeFingerprint);
   const copyFingerprint = () => {
     if (!exportedFile) return;
     navigator.clipboard.writeText(exportedFile.sha256).then(() => setFingerprintCopied(true), () => {});
@@ -444,6 +443,8 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
 
   const runExport = (confirmed = false) => {
     if (!canExport) return;
+    setExportedFile(null);
+    setFingerprintCopied(false);
     // A redacted export is confirmed first: unchecking the box by mistake is easy to miss
     if (redact && !confirmed) {
       setConfirmRedact(true);
@@ -521,7 +522,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
   return (
     <>
       <DialogFrame
-        onClose={onClose}
+        onClose={close}
         layer="z-[1000]"
         labelledBy={titleId}
         className="w-[calc(100vw-2rem)] max-w-3xl h-[min(560px,calc(100dvh-2rem))] bg-bg-primary sketchy-border-soft modal-shadow flex flex-col"
@@ -540,7 +541,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
             </p>
           </div>
           <button
-            onClick={onClose}
+            onClick={close}
             aria-label={t('common:actions.close')}
             className="p-1 text-text-tertiary hover:text-text-primary rounded"
           >
@@ -595,6 +596,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
                   {choice('export-zip', !zipEncrypted, () => setZipEncrypted(false), t('export.zip.standard'), '.zip')}
                   {choice('export-zip', zipEncrypted, () => setZipEncrypted(true), t('export.zip.encrypted'), '.znzip')}
                 </div>
+                {checkbox(zipIntegrity, setZipIntegrity, t('export.zip.integrity'))}
                 {zipEncrypted && (
                   <div className="space-y-2 pt-1">
                     <div className="relative">
@@ -716,14 +718,38 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
           </div>
         </div>
 
+        {/* SHA-256 of the archive just downloaded (ZIP, JSON), to be noted apart from it */}
+        {exportedFile && (
+          <div className="px-4 py-2 border-t border-border-default" data-testid="export-fingerprint-panel">
+            <div className="flex items-baseline gap-2">
+              <span className="text-xs font-medium text-text-secondary">{t('export.fingerprint.title')}</span>
+              <span className="text-xs text-text-tertiary truncate">{exportedFile.filename}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <code data-testid="export-fingerprint" className="flex-1 text-xs font-mono text-text-primary break-all select-all">
+                {exportedFile.sha256}
+              </code>
+              <button
+                type="button"
+                onClick={copyFingerprint}
+                title={t('export.fingerprint.copy')}
+                aria-label={t('export.fingerprint.copy')}
+                className="p-1 rounded text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+              >
+                {fingerprintCopied ? <Check size={14} /> : <Copy size={14} />}
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="flex items-center gap-2 px-4 py-3 border-t border-border-default bg-bg-secondary">
           {/* Applies to every format, hence here rather than among the format options */}
           <div className="mr-auto">{checkbox(redact, setRedact, t('export.redact'))}</div>
           <button
-            onClick={onClose}
+            onClick={close}
             className="border border-border-default text-text-primary bg-bg-primary hover:bg-bg-secondary px-3 py-1.5 text-sm font-medium rounded sketchy-border"
           >
-            {t('common:actions.cancel')}
+            {exportedFile ? t('common:actions.close') : t('common:actions.cancel')}
           </button>
           <button
             onClick={() => runExport()}
@@ -769,47 +795,6 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
         </>
       )}
 
-      {exportedFile && (
-        <>
-          <div className="fixed inset-0 z-[1001] bg-black/40" onClick={closeFingerprint} aria-hidden="true" />
-          <div
-            ref={fingerprintRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={fingerprintTitleId}
-            className="fixed z-[1001] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-md bg-bg-primary sketchy-border-soft modal-shadow flex flex-col"
-          >
-            <div className="px-4 py-3 border-b border-border-default">
-              <h2 id={fingerprintTitleId} className="text-sm font-semibold text-text-primary">
-                {t('export.fingerprint.title')}
-              </h2>
-              <p className="text-xs text-text-secondary break-all">{exportedFile.filename}</p>
-            </div>
-            <div className="flex items-start gap-2 px-4 py-3">
-              <code data-testid="export-fingerprint" className="flex-1 text-xs font-mono text-text-primary break-all select-all">
-                {exportedFile.sha256}
-              </code>
-              <button
-                type="button"
-                onClick={copyFingerprint}
-                title={t('export.fingerprint.copy')}
-                aria-label={t('export.fingerprint.copy')}
-                className="p-1 rounded text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
-              >
-                {fingerprintCopied ? <Check size={16} /> : <Copy size={16} />}
-              </button>
-            </div>
-            <div className="flex justify-end px-4 py-3 border-t border-border-default bg-bg-secondary">
-              <button
-                onClick={closeFingerprint}
-                className="border border-border-default text-text-primary bg-bg-primary hover:bg-bg-secondary px-3 py-1.5 text-sm font-medium rounded sketchy-border"
-              >
-                {t('common:actions.close')}
-              </button>
-            </div>
-          </div>
-        </>
-      )}
     </>
   );
 }

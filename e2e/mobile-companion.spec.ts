@@ -4,7 +4,7 @@ import { writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { connect } from 'node:net';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, openImportedDossier } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
 import { ydocStorage } from './fixtures/ydoc-storage';
 
@@ -120,6 +120,7 @@ test('a phone joins, captures, comments and catches up offline', async ({ browse
   writeFileSync(file, buildLargeDossierJson(30));
   await desktop.click('[data-testid="import-button"]');
   await desktop.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(desktop);
   await desktop.waitForSelector('.react-flow__node', { timeout: 60_000 });
   await desktop.waitForTimeout(2000);
   // Dates, an event and positions, for the map and the timeline
@@ -631,6 +632,7 @@ test('a capture made while every computer is off reaches the desktop later', asy
   writeFileSync(file, buildLargeDossierJson(5));
   await desktop.click('[data-testid="import-button"]');
   await desktop.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(desktop);
   await desktop.waitForSelector('.react-flow__node', { timeout: 60_000 });
   await desktop.waitForTimeout(1500);
   const { mobileUrl, dossierId } = await desktop.evaluate(async () => {
@@ -675,6 +677,7 @@ test('in the browser holding the desktop copy, the companion keeps its own and f
   writeFileSync(file, buildLargeDossierJson(5));
   await desktop.click('[data-testid="import-button"]');
   await desktop.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(desktop);
   await desktop.waitForSelector('.react-flow__node', { timeout: 60_000 });
   await desktop.waitForTimeout(1500);
   const { mobileUrl, dossierId } = await desktop.evaluate(async () => {
@@ -720,6 +723,7 @@ test('something shared from another app becomes a capture in the dossier', async
   writeFileSync(file, buildLargeDossierJson(5));
   await desktop.click('[data-testid="import-button"]');
   await desktop.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(desktop);
   await desktop.waitForSelector('.react-flow__node', { timeout: 60_000 });
   await desktop.waitForTimeout(1500);
   const mobileUrl = await desktop.evaluate(async () => {
@@ -771,6 +775,7 @@ test('the lock: the phone\'s passkey encrypts what it keeps, and opens it again'
   writeFileSync(file, buildLargeDossierJson(5));
   await desktop.click('[data-testid="import-button"]');
   await desktop.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(desktop);
   await desktop.waitForSelector('.react-flow__node', { timeout: 60_000 });
   await desktop.waitForTimeout(1500);
   const { mobileUrl, shareKey, dossierId } = await desktop.evaluate(async () => {
@@ -920,6 +925,7 @@ test('a phone relaunched (app closed, reopened) syncs again both ways', async ({
   writeFileSync(file, buildLargeDossierJson(5));
   await desktop.click('[data-testid="import-button"]');
   await desktop.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(desktop);
   await desktop.waitForSelector('.react-flow__node', { timeout: 60_000 });
   await desktop.waitForTimeout(1500);
   const mobileUrl = await desktop.evaluate(async () => {
@@ -966,6 +972,7 @@ test('presence replayed from the relay buffer is not taken for a computer online
   writeFileSync(file, buildLargeDossierJson(3));
   await desktop.click('[data-testid="import-button"]');
   await desktop.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(desktop);
   await desktop.waitForSelector('.react-flow__node', { timeout: 60_000 });
   const mobileUrl = await desktop.evaluate(async () => {
     const { useSyncStore } = await import('/src/stores/syncStore.ts');
@@ -993,6 +1000,7 @@ test('a local copy that cannot be opened says so, and the dossier can still be f
   writeFileSync(file, buildLargeDossierJson(3));
   await desktop.click('[data-testid="import-button"]');
   await desktop.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(desktop);
   await desktop.waitForSelector('.react-flow__node', { timeout: 60_000 });
   const { mobileUrl, dossierId } = await desktop.evaluate(async () => {
     const { useSyncStore } = await import('/src/stores/syncStore.ts');
@@ -1056,6 +1064,7 @@ test('a file added on a computer opens on the phone on demand, then from its cac
   writeFileSync(file, buildLargeDossierJson(5));
   await desktop.click('[data-testid="import-button"]');
   await desktop.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(desktop);
   await desktop.waitForSelector('.react-flow__node', { timeout: 60_000 });
   await desktop.waitForTimeout(1500);
   const mobileUrl = await desktop.evaluate(async () => {
@@ -1121,6 +1130,7 @@ test('a phone with a read link sees the dossier and changes nothing', async ({ b
   writeFileSync(file, buildLargeDossierJson(5));
   await desktop.click('[data-testid="import-button"]');
   await desktop.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(desktop);
   await desktop.waitForSelector('.react-flow__node', { timeout: 60_000 });
   await desktop.waitForTimeout(1500);
   const readUrl = await desktop.evaluate(async () => {

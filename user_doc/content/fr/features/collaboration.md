@@ -266,7 +266,7 @@ ZeroNeurone permet la collaboration asynchrone, permettant aux collaborateurs de
 ### Fonctionnement
 
 1. **Activez le mode asynchrone** lors du partage (case "Collaboration asynchrone")
-2. Les modifications chiffrées, fichiers compris, sont gardées en mémoire par le relais pendant **48 heures** (réglage par défaut du relais)
+2. Les modifications chiffrées, fichiers compris, sont gardées en mémoire par le relais pendant une durée fixée par le relais : **48 heures** par défaut, réglable par son administrateur (`BUFFER_AGE_HOURS`)
 3. Les collaborateurs peuvent rejoindre quand ils veulent et recevoir les modifications accumulées
 
 Pour ouvrir le dossier sur un téléphone, voir [Compagnon mobile]({{< relref "mobile-companion" >}}).

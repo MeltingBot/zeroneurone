@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import JSZip from 'jszip';
 import { readFileSync } from 'node:fs';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, openImportedDossier } from './fixtures/test-utils';
 
 const CSV = [
   'type,label,de,vers,date_debut,montant,ville',
@@ -17,6 +17,7 @@ test('the matrix lists the links with their ends and properties, and exports bot
   await page.locator('[data-testid="import-file-input"]').setInputFiles({
     name: 'virements.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV, 'utf-8'),
   });
+  await openImportedDossier(page);
   await expect(page.locator('.react-flow__edge-custom')).toHaveCount(2, { timeout: 15000 });
 
   await page.locator('.react-flow__pane').click({ position: { x: 50, y: 50 } });

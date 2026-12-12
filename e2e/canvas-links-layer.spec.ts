@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
+import { setupCleanEnvironment, waitForAppLoad, openImportedDossier } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
 
 declare global {
@@ -49,6 +49,7 @@ test('clicking an element keeps the links on screen', async ({ page }) => {
   writeFileSync(file, buildLargeDossierJson(3000));
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node', { timeout: 120_000 });
   await page.evaluate(async () => (await window.__znImport('/src/stores/viewStore.ts')).useViewStore.getState()
     .requestViewportChange({ x: -800, y: -200, zoom: 0.2 }));

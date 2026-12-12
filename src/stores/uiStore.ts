@@ -35,6 +35,9 @@ export interface ImportPlacementData {
   };
   /** The file to import (omitted for pre-built placements). */
   file?: File;
+  /** The file the user chose, when `file` was derived from it (sheet of a
+   *  workbook) or a pre-built placement came from it: its SHA-256 is kept */
+  sourceFile?: File;
   /** Target dossier ID */
   dossierId: string;
   /** Callback after successful import */
@@ -265,6 +268,9 @@ interface UIState {
   // Actions - Import placement mode
   enterImportPlacementMode: (data: ImportPlacementData) => void;
   exitImportPlacementMode: () => void;
+  /** File just imported into the open dossier, its SHA-256 shown until closed */
+  importFingerprint: { filename: string; sha256: string } | null;
+  setImportFingerprint: (file: { filename: string; sha256: string } | null) => void;
 
   // Zone shape selection
   zoneShape: 'polygon' | 'circle' | 'square';
@@ -321,6 +327,8 @@ export const useUIStore = create<UIState>()(
   mapLinkLabels: true,
   hideFilteredOut: false,
   metadataImportQueue: [],
+  importFingerprint: null,
+  setImportFingerprint: (file) => set({ importFingerprint: file }),
   importPlacementMode: false,
   importPlacementData: null,
   pendingDossierImport: null,

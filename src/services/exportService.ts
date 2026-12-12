@@ -223,7 +223,7 @@ class ExportService {
     queries?: SavedQuery[],
     queryHistory?: string[],
     comments?: Comment[],
-    options: { pluginHooks?: boolean } = {}
+    options: { pluginHooks?: boolean; integrity?: boolean } = {}
   ): Promise<Blob> {
     const zip = new JSZip();
     // Only the files still in use: those left behind by a deleted element or
@@ -287,7 +287,7 @@ class ExportService {
     reportExportProgress('compress', 0, 100);
     await yieldForPaint();
     // Last, so the list covers every file, those of the plugins included
-    await addIntegrityManifest(zip);
+    if (options.integrity !== false) await addIntegrityManifest(zip);
     return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }, ({ percent }) => reportExportProgress('compress', percent, 100));
   }
 
@@ -307,7 +307,7 @@ class ExportService {
     queries?: SavedQuery[],
     queryHistory?: string[],
     comments?: Comment[],
-    options: { pluginHooks?: boolean } = {}
+    options: { pluginHooks?: boolean; integrity?: boolean } = {}
   ): Promise<Blob> {
     const zipBlob = await this.exportToZip(dossier, elements, links, assets, report, tabs, views, queries, queryHistory, comments, options);
     reportExportProgress('encrypt', 0, 1);
@@ -967,6 +967,8 @@ ${edges}
     anxOptions?: ANXExportOptions,
     redact = false,
     jsonCompact = false,
+    /** ZIP: SHA256SUMS, the fingerprint of each file, in the archive */
+    zipIntegrity = true,
   ): Promise<ExportedFile | undefined> {
     if (redact) {
       ({ dossier, elements, links, assets, report, tabs, views, queries, queryHistory, comments } =
@@ -980,7 +982,7 @@ ${edges}
     let exported: ExportedFile | undefined;
     switch (format) {
       case 'zip': {
-        const zipBlob = await this.exportToZip(dossier, elements, links, assets || [], report, tabs, views, queries, queryHistory, comments, { pluginHooks: !redact });
+        const zipBlob = await this.exportToZip(dossier, elements, links, assets || [], report, tabs, views, queries, queryHistory, comments, { pluginHooks: !redact, integrity: zipIntegrity });
         downloadBlob(zipBlob, `${baseName}.zip`);
         exported = await fingerprint(`${baseName}.zip`, zipBlob);
         break;

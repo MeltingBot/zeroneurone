@@ -390,10 +390,12 @@ export class ImportService {
       }
 
       if (integrity) {
-        for (const problem of await integrity.finish(zip, ZIP_LIMITS.MAX_FILE_SIZE_IN_ZIP)) {
-          result.warnings.push(problem.kind === 'unreadable'
+        const problems = await integrity.finish(zip, ZIP_LIMITS.MAX_FILE_SIZE_IN_ZIP);
+        if (problems.length > 0) {
+          // First, so the list shown (5 lines at most) does not hide them
+          result.warnings.unshift(...problems.map((problem) => problem.kind === 'unreadable'
             ? importMessage('archive.integrityUnreadable')
-            : importMessage(INTEGRITY_MESSAGES[problem.kind], { name: problem.path }));
+            : importMessage(INTEGRITY_MESSAGES[problem.kind], { name: problem.path })));
         }
       }
 

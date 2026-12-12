@@ -4,7 +4,7 @@ import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { connect } from 'node:net';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, openImportedDossier } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
 
 /**
@@ -70,6 +70,7 @@ test('changes received from a collaborator reach the local IndexedDB copy', asyn
   writeFileSync(file, buildLargeDossierJson(60));
   await a.click('[data-testid="import-button"]');
   await a.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(a);
   await a.waitForSelector('.react-flow__node', { timeout: 60_000 });
   await a.waitForTimeout(2000);
   const { shareUrl } = await a.evaluate(async () =>

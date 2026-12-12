@@ -1,8 +1,9 @@
 import { useState, useEffect, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileText, X } from 'lucide-react';
+import { Ban, Check, ChevronLeft, ChevronRight, Copy, FileText, Info, X } from 'lucide-react';
 import type { Asset } from '../../types';
 import { fileService } from '../../services/fileService';
+import { metadataService, type ImageTags } from '../../services/metadataService';
 import { PdfPreview } from '../common/PdfPreview';
 import { ImagePreview } from '../common/ImagePreview';
 import { DialogFrame } from '../common/DialogFrame';
@@ -10,10 +11,12 @@ import { isEmlFile } from '../../utils/fileTypes';
 
 interface AssetPreviewModalProps {
   asset: Asset;
+  /** Files browsed from the preview (arrows, ← →), when there are several */
+  assets?: readonly Asset[];
   onClose: () => void;
 }
 
-export function AssetPreviewModal({ asset, onClose }: AssetPreviewModalProps) {
+export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPreviewModalProps) {
   const { t: tCommon } = useTranslation('common');
   const { t: tPanels } = useTranslation('panels');
   const [fileUrl, setFileUrl] = useState<string | null>(null);
@@ -22,13 +25,50 @@ export function AssetPreviewModal({ asset, onClose }: AssetPreviewModalProps) {
   const [rawContent, setRawContent] = useState<string | null>(null);
   const [showRaw, setShowRaw] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  // Metadata pane: open across files; tags of the shown image (undefined while read)
+  const [showInfo, setShowInfo] = useState(false);
+  const [tags, setTags] = useState<ImageTags | null | undefined>(undefined);
+
+  const list = assets && assets.length > 1 && assets.some((a) => a.id === opened.id) ? assets : [opened];
+  const [index, setIndex] = useState(() => Math.max(0, list.findIndex((a) => a.id === opened.id)));
+  const asset = list[Math.min(index, list.length - 1)];
+  const step = (delta: number) => setIndex((i) => (i + delta + list.length) % list.length);
+  // Another file: what the previous one loaded goes
+  const [shownId, setShownId] = useState(asset.id);
+  if (shownId !== asset.id) {
+    setShownId(asset.id);
+    setFileUrl(null);
+    setPdfFile(null);
+    setTextContent(null);
+    setRawContent(null);
+    setShowRaw(false);
+    setIsLoading(true);
+    setTags(undefined);
+  }
+
+  // ← → browse the files, unless typing in a field (PDF search)
+  const browsable = list.length > 1;
+  useEffect(() => {
+    if (!browsable) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      setIndex((i) => (i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [browsable, list.length]);
 
   const isImage = asset.mimeType.startsWith('image/');
   const isPdf = asset.mimeType === 'application/pdf';
+  const isVideo = asset.mimeType.startsWith('video/');
+  const isAudio = asset.mimeType.startsWith('audio/');
   const isEml = isEmlFile(asset.filename, asset.mimeType);
   const isText = !isEml && (asset.mimeType.startsWith('text/') || /\.(md|mdx|json|xml|csv|yaml|yml|toml|ini|conf|log)$/i.test(asset.filename));
   const isDoc = /\.(docx|odt)$/i.test(asset.filename);
-  const hasPreview = isImage || isPdf || isText || isDoc || isEml;
+  const hasPreview = isImage || isPdf || isText || isDoc || isEml || isVideo || isAudio;
 
   // Load file from OPFS
   useEffect(() => {
@@ -91,7 +131,17 @@ export function AssetPreviewModal({ asset, onClose }: AssetPreviewModalProps) {
       mounted = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [asset, isImage, isPdf, isText, isDoc, isEml, hasPreview]);
+  }, [asset, isImage, isPdf, isText, isDoc, isEml, isVideo, isAudio, hasPreview]);
+
+  useEffect(() => {
+    if (!showInfo || !isImage || tags !== undefined) return;
+    let live = true;
+    fileService.getAssetFile(asset)
+      .then((file) => metadataService.readImageTags(file))
+      .then((read) => { if (live) setTags(read); })
+      .catch(() => { if (live) setTags(null); });
+    return () => { live = false; };
+  }, [showInfo, isImage, asset, tags]);
 
   const titleId = useId();
 
@@ -102,7 +152,7 @@ export function AssetPreviewModal({ asset, onClose }: AssetPreviewModalProps) {
       backdrop="bg-black/70"
       labelledBy={titleId}
       className={`bg-bg-primary rounded shadow-lg ${
-        isPdf || isText || isDoc || isEml || isImage ? 'w-[90vw] h-[90vh] flex flex-col' : 'max-w-[90vw] max-h-[90vh] flex flex-col'
+        isPdf || isText || isDoc || isEml || isImage || isVideo || isAudio ? 'w-[90vw] h-[90vh] flex flex-col' : 'max-w-[90vw] max-h-[90vh] flex flex-col'
       }`}
     >
       <div className="flex items-center justify-between p-3 border-b border-border-default flex-shrink-0">
@@ -110,6 +160,38 @@ export function AssetPreviewModal({ asset, onClose }: AssetPreviewModalProps) {
           {asset.filename}
         </h3>
         <div className="flex items-center gap-1 flex-shrink-0">
+        {isImage && (
+          <button
+            onClick={() => setShowInfo((v) => !v)}
+            className={`p-1 rounded ${showInfo ? 'text-accent bg-accent-light' : 'text-text-tertiary hover:text-text-primary'}`}
+            title={tPanels('detail.files.metadata')}
+            aria-label={tPanels('detail.files.metadata')}
+            aria-pressed={showInfo}
+          >
+            <Info size={16} />
+          </button>
+        )}
+        {browsable && (
+          <>
+            <button
+              onClick={() => step(-1)}
+              className="p-1 text-text-tertiary hover:text-text-primary"
+              title={tPanels('detail.files.previous')}
+              aria-label={tPanels('detail.files.previous')}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="text-xs text-text-secondary tabular-nums">{index + 1} / {list.length}</span>
+            <button
+              onClick={() => step(1)}
+              className="p-1 text-text-tertiary hover:text-text-primary"
+              title={tPanels('detail.files.next')}
+              aria-label={tPanels('detail.files.next')}
+            >
+              <ChevronRight size={16} />
+            </button>
+          </>
+        )}
         {isEml && rawContent !== null && (
           <button
             onClick={() => setShowRaw((v) => !v)}
@@ -133,7 +215,8 @@ export function AssetPreviewModal({ asset, onClose }: AssetPreviewModalProps) {
         </div>
       </div>
 
-      <div className={isPdf || isText || isDoc || isEml || isImage ? 'flex-1 min-h-0 overflow-hidden' : 'overflow-auto'}>
+      <div className="flex-1 min-h-0 flex">
+      <div className={`flex-1 min-w-0 ${isPdf || isText || isDoc || isEml || isImage || isVideo || isAudio ? 'overflow-hidden' : 'overflow-auto'}`}>
         {isLoading ? (
           <div className="flex items-center justify-center p-8">
             <div className="flex flex-col items-center gap-2">
@@ -152,6 +235,14 @@ export function AssetPreviewModal({ asset, onClose }: AssetPreviewModalProps) {
             <FileText size={48} />
             <p className="text-sm">{tPanels('detail.files.extractForPreview')}</p>
           </div>
+        ) : isVideo && fileUrl ? (
+          <div className="w-full h-full flex items-center justify-center bg-black">
+            <video key={fileUrl} src={fileUrl} controls className="max-w-full max-h-full" />
+          </div>
+        ) : isAudio && fileUrl ? (
+          <div className="w-full h-full flex items-center justify-center p-4">
+            <audio key={fileUrl} src={fileUrl} controls className="w-full max-w-xl" />
+          </div>
         ) : isImage && fileUrl ? (
           <ImagePreview key={fileUrl} url={fileUrl} alt={asset.filename} />
         ) : asset.thumbnailDataUrl ? (
@@ -169,7 +260,81 @@ export function AssetPreviewModal({ asset, onClose }: AssetPreviewModalProps) {
           </div>
         )}
       </div>
+      {showInfo && isImage && <ImageTagsPane tags={tags} />}
+      </div>
     </DialogFrame>
   );
 }
 
+
+/** The tags read from the shown image: summary, then every block as found */
+function ImageTagsPane({ tags }: { tags: ImageTags | null | undefined }) {
+  const { t } = useTranslation('panels');
+  const { t: tCommon } = useTranslation('common');
+  const [copied, setCopied] = useState(false);
+
+  const copyAll = () => {
+    if (!tags) return;
+    const text = tags.groups
+      .map((g) => [`[${g.name}]`, ...g.tags.map(([k, v]) => `${k}: ${v}`)].join('\n'))
+      .join('\n\n');
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+
+  const summary: [string, string][] = tags ? [
+    ...(tags.camera ? [[t('detail.files.metaCamera'), tags.camera] as [string, string]] : []),
+    ...(tags.taken ? [[t('detail.files.metaTaken'), metadataService.localStamp(tags.taken)] as [string, string]] : []),
+    ...(tags.gps ? [['GPS', `${tags.gps.lat}, ${tags.gps.lng}`] as [string, string]] : []),
+  ] : [];
+
+  return (
+    <aside className="w-80 flex-shrink-0 border-l border-border-default overflow-auto text-xs select-text" aria-label={t('detail.files.metadata')}>
+      {tags === undefined ? (
+        <div className="flex justify-center p-4">
+          <div className="w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+        </div>
+      ) : tags === null ? (
+        <div className="flex justify-center p-4 text-text-tertiary" title={t('detail.files.noMetadata')}>
+          <Ban size={16} aria-label={t('detail.files.noMetadata')} />
+        </div>
+      ) : (
+        <>
+          <div className="flex items-start gap-2 p-3 border-b border-border-default">
+            <dl className="flex-1 min-w-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
+              {summary.map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-text-secondary">{k}</dt>
+                  <dd className="text-text-primary font-medium [overflow-wrap:anywhere]">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <button
+              onClick={copyAll}
+              className="p-1 text-text-tertiary hover:text-text-primary flex-shrink-0"
+              title={tCommon('actions.copy')}
+              aria-label={tCommon('actions.copy')}
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+            </button>
+          </div>
+          {tags.groups.map((group) => (
+            <section key={group.name} className="p-3 border-b border-border-default">
+              <h4 className="font-semibold text-text-primary mb-1">{group.name}</h4>
+              <dl className="grid grid-cols-[minmax(0,40%)_minmax(0,1fr)] gap-x-2 gap-y-0.5">
+                {group.tags.map(([k, v]) => (
+                  <div key={k} className="contents">
+                    <dt className="text-text-secondary [overflow-wrap:anywhere]">{k}</dt>
+                    <dd className="text-text-primary font-mono [overflow-wrap:anywhere]">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </>
+      )}
+    </aside>
+  );
+}

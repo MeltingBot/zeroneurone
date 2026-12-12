@@ -126,7 +126,7 @@ Les propriétés permettent d'ajouter des données structurées à vos élément
 | **Nombre** | Valeur numérique |
 | **Date** | Date avec sélecteur |
 | **Booléen** | Oui/Non |
-| **URL** | Lien cliquable |
+| **URL** | Lien cliquable ; plusieurs URL possibles, une par ligne : au survol d'une ligne, **+** en ajoute une, **×** la retire |
 | **Email** | Adresse email |
 | **Téléphone** | Numéro de téléphone |
 | **Date & heure** | Date et heure avec sélecteur |

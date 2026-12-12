@@ -1257,7 +1257,9 @@ function MatrixTable({ kind, active, onKindChange, registerSheet, onWorkbook }: 
                       const isEmpty = value === '—';
                       const redact = anonymousMode && col.key !== 'confidence' && !isEmpty;
                       const isEditing = editingCell?.rowId === el.id && editingCell?.colKey === col.key;
-                      const isEditingSource = isEditing && col.key === 'source';
+                      // The source, and a property written on several lines (a link property's
+                      // URLs, one per line), are edited in the multi-line field: an input drops line breaks
+                      const isEditingSource = isEditing && (col.key === 'source' || getRawEditValue(el, col.key).includes('\n'));
                       return (
                         <div
                           key={col.key}

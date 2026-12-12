@@ -126,7 +126,7 @@ Properties allow you to add structured data to your elements and links.
 | **Number** | Numeric value |
 | **Date** | Date with picker |
 | **Boolean** | Yes/No |
-| **URL** | Clickable link |
+| **URL** | Clickable link; several URLs possible, one per line: hovering a row, **+** adds one, **×** removes it |
 | **Email** | Email address |
 | **Phone** | Phone number |
 | **Datetime** | Date and time with picker |

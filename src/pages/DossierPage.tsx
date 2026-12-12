@@ -6,6 +6,7 @@ import { useRetentionExpiredDays } from '../hooks/useRetentionExpiredDays';
 import { WriteLockBanner } from '../components/common/WriteLockBanner';
 import { Layout, IconButton, Modal, Button, LanguageSwitcher, ErrorBoundary } from '../components/common';
 import { SidePanel } from '../components/panels';
+import { FingerprintDialog } from '../components/modals/FingerprintDialog';
 import { SearchModal, ExportModal, SynthesisModal, ShortcutsModal, MetadataImportModal, ImportIntoCurrentModal, JsonMappingImportModal, TagSetManagerModal } from '../components/modals';
 import { CollaborationInfo } from '../components/collaboration';
 
@@ -139,6 +140,8 @@ export function DossierPage() {
   const [jsonMappingOpen, setJsonMappingOpen] = useState(false);
   const [jsonMappingInitial, setJsonMappingInitial] = useState<string | undefined>(undefined);
   const [jsonMappingName, setJsonMappingName] = useState<string | undefined>(undefined);
+  const [jsonMappingFile, setJsonMappingFile] = useState<File | undefined>(undefined);
+  const importFingerprint = useUIStore((state) => state.importFingerprint);
 
   // A dossier created on the home page for an import that is given up
   // (mapping closed, placement cancelled) is deleted while still empty
@@ -832,19 +835,24 @@ export function DossierPage() {
         onOpenJsonMapping={(initial) => {
           setJsonMappingInitial(initial?.content);
           setJsonMappingName(initial?.name);
+          setJsonMappingFile(initial?.file);
           setJsonMappingOpen(true);
         }}
       />
       <JsonMappingImportModal
         isOpen={jsonMappingOpen || mappingRequested}
         onClose={() => {
-          setJsonMappingOpen(false); setJsonMappingInitial(undefined); setJsonMappingName(undefined);
+          setJsonMappingOpen(false); setJsonMappingInitial(undefined); setJsonMappingName(undefined); setJsonMappingFile(undefined);
           useUIStore.getState().setPendingJsonMapping(null);
           discardIfProvisional();
         }}
         initialJson={jsonMappingInitial}
         initialName={jsonMappingName}
+        initialFile={jsonMappingFile}
       />
+      {importFingerprint && (
+        <FingerprintDialog file={importFingerprint} onClose={() => useUIStore.getState().setImportFingerprint(null)} />
+      )}
 
       <SynthesisModal
         isOpen={synthesisOpen}

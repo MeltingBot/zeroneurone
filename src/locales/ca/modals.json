@@ -64,6 +64,7 @@
     "customIconSkipped": "S'ha omès la icona personalitzada: {{name}}",
     "warnings": "Advertències:",
     "andMore": "... i {{count}} més",
+    "openDossier": "Obre l'expedient",
     "fec": {
       "optionsTitle": "Opcions d'importació FEC",
       "summary": "{{lines}} línies · {{entries}} assentaments · {{aux}} tercers · del {{from}} al {{to}}",
@@ -190,6 +191,7 @@
     "zip": {
       "standard": "Estàndard",
       "encrypted": "Xifrat amb contrasenya",
+      "integrity": "Inclou l'empremta SHA",
       "password": "Contrasenya",
       "confirm": "Confirma la contrasenya",
       "mismatch": "Les contrasenyes no coincideixen",
@@ -653,7 +655,7 @@
     "serverHelp": "Utilitzeu un servidor compatible amb y-websocket. Podeu allotjar el vostre amb",
     "shareDescription": "Compartiu aquesta expedient per col·laborar en temps real. Cada participant veurà les modificacions instantàniament.",
     "asyncMode": "Col·laboració asíncrona",
-    "asyncModeHelp": "Permet als col·laboradors treballar en moments diferents. Els canvis es conserven 7 dies al servidor.",
+    "asyncModeHelp": "Permet als col·laboradors treballar en moments diferents. El relé conserva els canvis durant un temps limitat, fixat a la seva configuració.",
     "serverRequired": "Configureu primer un servidor de sincronització per activar la compartició.",
     "share": "Compartir",
     "sharing": "Compartint...",

@@ -40,6 +40,15 @@ describe('elementRepository.updatePositions', () => {
   });
 });
 
+describe('elementRepository.addAsset', () => {
+  it('keeps every file attached at the same time', async () => {
+    await db.elements.clear();
+    await db.elements.add(element(1));
+    await Promise.all(['a1', 'a2', 'a3', 'a4', 'a1'].map((a) => elementRepository.addAsset('el-1', a)));
+    expect((await db.elements.get('el-1'))?.assetIds.sort()).toEqual(['a1', 'a2', 'a3', 'a4']);
+  });
+});
+
 describe('bulkUpdate through the encryption middleware', () => {
   it('stores the updated rows encrypted and reads them back decrypted', async () => {
     const dek = crypto.getRandomValues(new Uint8Array(32));

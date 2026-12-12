@@ -261,7 +261,7 @@ export function DossierDetail({ dossier }: DossierDetailProps) {
             </p>
           </div>
 
-          {dossier.importedFrom && <ImportedFromField importedFrom={dossier.importedFrom} />}
+          {(dossier.importedFiles?.length ?? 0) > 0 && <ImportedFilesField files={dossier.importedFiles!} />}
 
           {/* Time zone shown, correction of older imported dates */}
           <TimeZoneAndLegacyDates />
@@ -857,31 +857,41 @@ function TimeZoneAndLegacyDates() {
   );
 }
 
-/** File the dossier was created from, with its SHA-256 to compare with the one noted at the export. */
-function ImportedFromField({ importedFrom }: { importedFrom: NonNullable<Dossier['importedFrom']> }) {
+/** Files imported into the dossier, with their SHA-256 to compare with the one noted at the export. */
+function ImportedFilesField({ files }: { files: NonNullable<Dossier['importedFiles']> }) {
   const { t } = useTranslation('panels');
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    navigator.clipboard.writeText(importedFrom.sha256).then(() => setCopied(true), () => {});
+  const { i18n } = useTranslation();
+  const [copied, setCopied] = useState<number | null>(null);
+  const copy = (index: number) => {
+    navigator.clipboard.writeText(files[index].sha256).then(() => setCopied(index), () => {});
   };
   return (
     <div className="space-y-1.5">
-      <label className="text-xs font-medium text-text-secondary">{t('dossier.labels.importedFrom')}</label>
-      <p className="text-sm text-text-primary break-all">{importedFrom.filename}</p>
-      <div className="flex items-start gap-1">
-        <code data-testid="dossier-imported-sha256" className="flex-1 text-xs font-mono text-text-secondary break-all select-all">
-          {importedFrom.sha256}
-        </code>
-        <button
-          type="button"
-          onClick={copy}
-          title={t('dossier.labels.copySha256')}
-          aria-label={t('dossier.labels.copySha256')}
-          className="p-1 rounded text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
-        >
-          {copied ? <Check size={14} /> : <Copy size={14} />}
-        </button>
-      </div>
+      <label className="text-xs font-medium text-text-secondary">{t('dossier.labels.importedFiles')}</label>
+      <ul className="space-y-2">
+        {files.map((file, index) => (
+          <li key={`${file.sha256}-${index}`} data-testid="dossier-imported-file">
+            <div className="flex items-baseline gap-2">
+              <span className="text-sm text-text-primary break-all">{file.filename}</span>
+              <span className="text-xs text-text-tertiary shrink-0">{formatDateDisplay(file.importedAt, i18n.language)}</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <code data-testid="dossier-imported-sha256" className="flex-1 text-xs font-mono text-text-secondary break-all select-all">
+                {file.sha256}
+              </code>
+              <button
+                type="button"
+                onClick={() => copy(index)}
+                title={t('dossier.labels.copySha256')}
+                aria-label={t('dossier.labels.copySha256')}
+                className="p-1 rounded text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+              >
+                {copied === index ? <Check size={14} /> : <Copy size={14} />}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

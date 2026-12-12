@@ -47,6 +47,12 @@ describe('SHA256SUMS at the export', () => {
     expect(expected.get('plugins/p/data.json')).toBe(sha('{"x":1}'));
   });
 
+  it('leaves SHA256SUMS out when asked', async () => {
+    const blob = await exportService.exportToZip(dossier, [element], [], [], undefined, undefined, undefined, undefined, undefined, undefined, { integrity: false });
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+    expect(zip.file(INTEGRITY_MANIFEST)).toBeNull();
+  });
+
   it('reads the binary mode of sha256sum and ignores other lines', () => {
     const hash = 'A'.repeat(64);
     expect(parseIntegrityManifest(`${hash} *assets/x.png\n# comment\n`))

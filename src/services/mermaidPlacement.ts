@@ -15,7 +15,7 @@ const tr = (key: string, options?: Record<string, unknown>): string =>
  * Parse, build and enter placement mode. Returns an error message instead of
  * throwing so callers can show it inline (modal) or as a toast (canvas).
  */
-export function startMermaidPlacement(text: string, dossierId: string): { ok: true } | { ok: false; error: string } {
+export function startMermaidPlacement(text: string, dossierId: string, sourceFile?: File): { ok: true } | { ok: false; error: string } {
   try {
     const parsed = parseMermaid(text);
     if (parsed.nodes.length === 0) return { ok: false, error: tr('empty') };
@@ -25,6 +25,7 @@ export function startMermaidPlacement(text: string, dossierId: string): { ok: tr
       boundingBox: mermaidBoundingBox(elements),
       prebuilt: { elements, links },
       dossierId,
+      sourceFile,
     });
 
     const skipped = parsed.ignoredLines + parsed.droppedEdges;

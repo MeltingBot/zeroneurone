@@ -7,7 +7,8 @@ import { IconButton, DropdownMenu, DropdownItem } from '../common';
 import { formatRelativeTime } from '../../utils';
 import type { Dossier } from '../../types';
 import { dossierRepository } from '../../db/repositories';
-import { exportService } from '../../services/exportService';
+import { exportService, type ExportedFile } from '../../services/exportService';
+import { FingerprintDialog } from '../modals/FingerprintDialog';
 import { loadDossierSnapshot } from '../../services/dossierSnapshot';
 import { toast } from '../../stores';
 
@@ -31,6 +32,8 @@ export function DossierCard({
   const { t, i18n } = useTranslation('pages');
   const navigate = useNavigate();
   const [stats, setStats] = useState({ elementCount: 0, linkCount: 0 });
+  // Fingerprint of the archive just exported, shown until closed
+  const [exportedFile, setExportedFile] = useState<ExportedFile | null>(null);
 
   // Recount on every list reload (loadDossiers gives new objects), not only on
   // mount: the first count can run before the writes of the dossier just left,
@@ -59,13 +62,14 @@ export function DossierCard({
   const handleExport = async () => {
     try {
       // Progress shown in a window while the archive is built
-      await withExportProgress(async () => {
+      const exported = await withExportProgress(async () => {
         const s = await loadDossierSnapshot(dossier.id);
-        await exportService.exportDossier(
+        return exportService.exportDossier(
           'zip', dossier, s.elements, s.links, s.assets, s.report, s.tabs, s.views, s.queries, s.queryHistory, s.comments,
         );
       });
       toast.success(t('home.card.exportSuccess'));
+      if (exported) setExportedFile(exported);
     } catch (error) {
       console.error('[DossierCard] Export error:', error);
       toast.error(t('home.card.exportError'));
@@ -73,6 +77,7 @@ export function DossierCard({
   };
 
   return (
+    <>
     <div
       onClick={handleOpen}
       data-testid={`dossier-card-${dossier.id}`}
@@ -192,5 +197,8 @@ export function DossierCard({
         )}
       </div>
     </div>
+    {/* Beside the card, not in it: a click in the card opens the dossier */}
+    {exportedFile && <FingerprintDialog file={exportedFile} onClose={() => setExportedFile(null)} />}
+    </>
   );
 }

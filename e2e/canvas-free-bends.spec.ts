@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
+import { setupCleanEnvironment, waitForAppLoad, openImportedDossier } from './fixtures/test-utils';
 
 declare global {
   interface Window {
@@ -97,6 +97,7 @@ test('straight links take bend points at free angles: add, move, snap, remove, u
   writeFileSync(file, twoNodeDossier());
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
 
   linkId = await page.evaluate(async () => {
@@ -197,6 +198,7 @@ test('parallel straight links show no bend points until one is added, then keep 
   writeFileSync(file, JSON.stringify(data));
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
   linkId = await page.evaluate(async () => {
     const { useDossierStore } = await window.__znImport('/src/stores/dossierStore.ts');
@@ -230,6 +232,7 @@ test('Arrange clears the routes it breaks, undone with it; the selection menu re
   writeFileSync(file, twoNodeDossier());
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
   // A bend point drawn on the link (straight mode)
   linkId = await page.evaluate(async () => {
@@ -271,6 +274,7 @@ test('copied links take their bend points along with the copied elements', async
   writeFileSync(file, twoNodeDossier());
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
   await page.evaluate(async () => {
     const { useDossierStore } = await window.__znImport('/src/stores/dossierStore.ts');

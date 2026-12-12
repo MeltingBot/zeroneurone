@@ -269,6 +269,13 @@ export interface Evaluation {
 // DOSSIER
 // ============================================================================
 
+/** A file imported into a dossier and its SHA-256. */
+export interface ImportedFile {
+  filename: string;
+  sha256: string;
+  importedAt: Date;
+}
+
 export interface Dossier {
   id: DossierId;
   name: string;
@@ -302,11 +309,11 @@ export interface Dossier {
    */
   closedAt?: Date | null;
   /**
-   * File this dossier was created from by an import, with its SHA-256 (as
+   * Files imported into this dossier, oldest first, with their SHA-256 (as
    * `sha256sum` gives it), to compare with the fingerprint noted at the
-   * export. Local only: it describes this device's import.
+   * export. Local only: it describes this device's imports.
    */
-  importedFrom?: { filename: string; sha256: string; importedAt: Date };
+  importedFiles?: ImportedFile[];
   /** Every past closure and its reopening, oldest first (the current closure stays in closedAt) */
   closureHistory?: { closedAt: Date; reopenedAt: Date }[];
   /**

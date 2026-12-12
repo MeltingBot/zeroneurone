@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateFromText, textColumnType } from '../textColumnType';
+import { dateFromText, textColumnType, urlsOf } from '../textColumnType';
 import { typeTextProperties } from '../../services/importPropertyTypes';
 import { buildGMLGraph } from '../../services/importGML';
 import { buildDOTGraph } from '../../services/importDOT';
@@ -49,6 +49,13 @@ describe('textColumnType', () => {
 
   it('types a column of URLs', () => {
     expect(textColumnType(['https://example.org/a', 'www.example.org'])).toEqual({ type: 'link' });
+  });
+
+  it('types a column of URL lists (SocialLinks media), one URL or several per value', () => {
+    expect(textColumnType([
+      'https://cdn.example/a.jpg?x=1&y=2',
+      'https://cdn.example/b.jpg, https://cdn.example/c.jpg',
+    ])).toEqual({ type: 'link' });
   });
 
   it('leaves a column with one value of another kind', () => {
@@ -122,7 +129,50 @@ describe('imports', () => {
   });
 });
 
+describe('urlsOf', () => {
+  it('splits a list of URLs, whatever the separator', () => {
+    expect(urlsOf('https://a.example')).toEqual(['https://a.example']);
+    expect(urlsOf('https://a.example/x?q=1, https://b.example')).toEqual(['https://a.example/x?q=1', 'https://b.example']);
+    expect(urlsOf('https://a.example;https://b.example')).toEqual(['https://a.example', 'https://b.example']);
+    expect(urlsOf('https://a.example\nwww.b.example')).toEqual(['https://a.example', 'www.b.example']);
+    expect(urlsOf(['https://a.example', 'https://b.example'])).toEqual(['https://a.example', 'https://b.example']);
+  });
+
+  it('keeps a comma inside a URL', () => {
+    expect(urlsOf('https://a.example/p?ids=1,2')).toEqual(['https://a.example/p?ids=1,2']);
+  });
+
+  it('refuses a value with anything but URLs', () => {
+    expect(urlsOf('voir https://a.example')).toBeNull();
+    expect(urlsOf('https://a.example, inconnue')).toBeNull();
+    expect(urlsOf(['https://a.example', 3])).toBeNull();
+    expect(urlsOf('')).toBeNull();
+    expect(urlsOf([])).toBeNull();
+  });
+
+  it('stores a list one URL per line when typing the import', () => {
+    const items = [
+      { properties: [{ key: 'media', value: 'https://a.example/1.jpg, https://a.example/2.jpg', type: 'text' as const }] },
+      { properties: [{ key: 'media', value: 'https://a.example/3.jpg', type: 'text' as const }] },
+    ];
+    typeTextProperties(items);
+    expect(items[0].properties[0]).toEqual({ key: 'media', value: 'https://a.example/1.jpg\nhttps://a.example/2.jpg', type: 'link' });
+    expect(items[1].properties[0]).toEqual({ key: 'media', value: 'https://a.example/3.jpg', type: 'link' });
+  });
+});
+
 describe('JSON mapping', () => {
+  it('maps an array of URLs to a link property, one URL per line', async () => {
+    const { autoFieldMappings, collectFields, coerceForTarget } = await import('../jsonMapping');
+    const recs = [
+      { nom: 'A', media: ['https://a.example/1.jpg', 'https://a.example/2.jpg'] },
+      { nom: 'B', media: ['https://a.example/3.jpg'] },
+    ];
+    const { mapping } = autoFieldMappings(recs, collectFields(recs), []);
+    expect(mapping.media.target).toBe('link');
+    expect(coerceForTarget(recs[0].media, 'link')).toBe('https://a.example/1.jpg\nhttps://a.example/2.jpg');
+  });
+
   it('offers the Date target for a column of dates, whatever its name', async () => {
     const { autoFieldMappings, collectFields } = await import('../jsonMapping');
     const recs = [

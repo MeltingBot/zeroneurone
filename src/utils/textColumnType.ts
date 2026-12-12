@@ -22,6 +22,23 @@ export function isUrl(v: unknown): boolean {
   return typeof v === 'string' && /^(https?:\/\/|www\.)\S+$/i.test(v.trim());
 }
 
+/** Between two URLs of a list: a line break or spaces, after an optional `,` or `;`; or `,`/`;` right before the next URL. */
+const URL_SEPARATOR = /[,;]?\s+|[,;](?=https?:\/\/|www\.)/i;
+
+/**
+ * URLs of a value holding one or several (SocialLinks writes a carousel's
+ * media `url1, url2, …`; a JSON field may hold an array of them), in order;
+ * null when the value is blank or any part of it is no URL. A link property
+ * keeps them one per line.
+ */
+export function urlsOf(v: unknown): string[] | null {
+  const parts = Array.isArray(v)
+    ? v.filter((x) => x != null && x !== '')
+    : typeof v === 'string' ? v.trim().split(URL_SEPARATOR).filter(Boolean) : [];
+  if (parts.length === 0 || !parts.every(isUrl)) return null;
+  return parts.map((p) => (p as string).trim());
+}
+
 /** `2024-03-15`, `2024-03-15T10:30`, `2024-03-15 10:30:00`, `2024-03-15T09:30:00.000Z`, `…+01:00` */
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 /** `15/03/2024`, `15.03.2024`, `15-03-2024`, with an optional ` 10:30[:00]`: a four-digit year */
@@ -109,7 +126,7 @@ export function textColumnType(values: Iterable<unknown>): TextColumnType | null
     if (s) texts.push(s);
   }
   if (texts.length === 0) return null;
-  if (texts.every(isUrl)) return { type: 'link' };
+  if (texts.every((s) => urlsOf(s) !== null)) return { type: 'link' };
 
   const { order, assumed: assumedOrder, conflict } = dayOrderOf(texts);
   if (conflict) return null;

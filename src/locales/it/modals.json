@@ -64,6 +64,7 @@
     "customIconSkipped": "Icona personalizzata ignorata: {{name}}",
     "warnings": "Avvisi:",
     "andMore": "... e altri {{count}}",
+    "openDossier": "Apri il fascicolo",
     "fec": {
       "optionsTitle": "Opzioni di importazione FEC",
       "summary": "{{lines}} righe · {{entries}} registrazioni · {{aux}} terzi · dal {{from}} al {{to}}",
@@ -190,6 +191,7 @@
     "zip": {
       "standard": "Standard",
       "encrypted": "Cifrato con password",
+      "integrity": "Includi l'impronta SHA",
       "password": "Password",
       "confirm": "Conferma password",
       "mismatch": "Le password non corrispondono",
@@ -653,7 +655,7 @@
     "serverHelp": "Usa un server compatibile con y-websocket. Puoi ospitare il tuo con",
     "shareDescription": "Condividi questa fascicolo per collaborare in tempo reale. Ogni partecipante vedrà le modifiche istantaneamente.",
     "asyncMode": "Collaborazione asincrona",
-    "asyncModeHelp": "Permette ai collaboratori di lavorare in momenti diversi. Le modifiche vengono conservate 7 giorni sul server.",
+    "asyncModeHelp": "Permette ai collaboratori di lavorare in momenti diversi. Il relay conserva le modifiche per un tempo limitato, definito nella sua configurazione.",
     "serverRequired": "Configura prima un server di sincronizzazione per attivare la condivisione.",
     "share": "Condividi",
     "sharing": "Condivisione...",
