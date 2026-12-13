@@ -17,6 +17,7 @@ import { useUIStore } from '../../stores';
 import { useDataLakePick } from '../../services/dataLakePick';
 import { useDataLakeOverlay } from '../../services/dataLakeOverlay';
 import { withIdSet } from '../../services/dataLakeIdSet';
+import { useMassQuery } from '../../services/massQuery';
 import { useGuidedQuery } from '../../services/guidedQuery';
 import { gapText } from '../../utils/dates';
 import { LINK_OUTLINE_LAYER } from './mapLayers';
@@ -359,6 +360,8 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
   const overlaySeqRef = useRef(0);
   // The answer that filters the mass (a filter on, a query answered): null for none
   const answer = filter && overlay.on ? overlay : null;
+  // A query of this DataLake being answered (its indexes built, then run): what is drawn stays until its answer
+  const queryPending = useMassQuery((s) => s.dossierId === dossierId && (s.phase === 'running' || s.phase === 'building'));
   useEffect(() => {
     const map = mapRef.current;
     // A filter draws the answer itself (below): nothing faded, nothing on top
@@ -597,6 +600,7 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
       // Kept to one tag: its own index, once built (nothing drawn before)
       const only = filterTag ? tagIndexes.find((x) => x.tag === filterTag) : undefined;
       if (filterTag && !only) return;
+      if (filter && queryPending) return;
       if (answer && answer.ids === null) return;
       if (answer && answer.ids!.length === 0) {
         // An answer without element: nothing drawn
@@ -638,7 +642,7 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
     }, SETTLE_MS);
     return () => clearTimeout(timer);
     // themeMode: the colours of the layers
-  }, [mapRef, mapLoadedRef, version, dossierId, geoCount, themeMode, tagIndexes, filterTag, heat, answer, edited]);
+  }, [mapRef, mapLoadedRef, version, dossierId, geoCount, themeMode, tagIndexes, filterTag, heat, answer, edited, filter, queryPending]);
 
   // Nothing to show: no points, whatever the last query left
   return heat && dossierId && geoCount > 0 ? heatPoints : NO_POINTS;
