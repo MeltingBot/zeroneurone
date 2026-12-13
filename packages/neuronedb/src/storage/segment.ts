@@ -1104,9 +1104,37 @@ export class Segment {
 
   // ---------- arêtes par id ----------
 
-  /** Position de chaque id dans l'ordre des ids du segment (-1 si absent). */
+  /** Dernier id du segment (le plus grand), lu à la première demande puis gardé ; null sans document. */
+  private lastDoc: Promise<string | null> | null = null;
+
+  private lastDocId(): Promise<string | null> {
+    if (this.lastDoc === null) {
+      const last = this.meta.docs > 0 ? this.idsAtPositions([this.meta.docs - 1]).then(([id]) => id ?? null) : Promise.resolve(null);
+      // Une lecture qui échoue n'est pas gardée : la suivante la refait
+      this.lastDoc = last.catch((err: unknown) => {
+        this.lastDoc = null;
+        throw err;
+      });
+    }
+    return this.lastDoc;
+  }
+
+  /**
+   * Position de chaque id dans l'ordre des ids du segment (-1 si absent). Un id hors de la plage des ids
+   * du segment (avant le premier : les repères ; après le dernier, gardé) n'y est pas cherché : des ids
+   * donnés dans l'ordre d'un import (UUID v7) se trouvent sans lire les autres segments.
+   */
   async positions(ids: readonly string[]): Promise<Int32Array> {
-    return (await this.searchSorted(this.paged.docBytes, this.paged.docOffsets, this.docFence, this.meta.docs, ids)).pos;
+    const last = await this.lastDocId();
+    if (last === null) return new Int32Array(ids.length).fill(-1);
+    const within: number[] = [];
+    for (let i = 0; i < ids.length; i++) if (ids[i]! <= last) within.push(i);
+    if (within.length === ids.length) return (await this.searchSorted(this.paged.docBytes, this.paged.docOffsets, this.docFence, this.meta.docs, ids)).pos;
+    const pos = new Int32Array(ids.length).fill(-1);
+    if (within.length === 0) return pos;
+    const found = (await this.searchSorted(this.paged.docBytes, this.paged.docOffsets, this.docFence, this.meta.docs, within.map((i) => ids[i]!))).pos;
+    within.forEach((i, k) => (pos[i] = found[k]!));
+    return pos;
   }
 
   /** Extrémités (ids denses) et horodatage des documents à ces positions (collection d'arêtes). */
