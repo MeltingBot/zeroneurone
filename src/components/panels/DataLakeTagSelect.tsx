@@ -1,25 +1,23 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { withLakeBase } from '../../db/storageSelect';
-import { dataLakeTags } from '../../services/dataLakeTagDensity';
+import { lakeTags } from '../../services/dataLakeFields';
+import { onDossierMassEdited } from '../../hooks/useDossierMass';
 import { useDataLakeTagFilter } from '../../services/dataLakeTagFilter';
 import { useTagSetStore } from '../../stores/tagSetStore';
 
-/** The tags of a dossier's DataLake (from a sample of it), read once per dossier and mass size. */
-const known = new Map<string, Promise<string[]>>();
+/** The tags of a dossier's DataLake (lakeTags: read once, again when its mass changes or is corrected). */
 function useDataLakeTagList(dossierId: string | undefined, size: number): string[] {
   const [tags, setTags] = useState<{ key: string; list: string[] } | null>(null);
-  const key = `${dossierId}\u0000${size}`;
+  // A correction may give a row a new tag: read again (lakeTags was forgotten with it)
+  const [edits, setEdits] = useState(0);
+  useEffect(() => (dossierId ? onDossierMassEdited(dossierId, () => setEdits((n) => n + 1)) : undefined), [dossierId]);
+  const key = `${dossierId}\u0000${size}\u0000${edits}`;
   useEffect(() => {
     if (!dossierId) return;
-    let pending = known.get(key);
-    if (!pending) {
-      pending = withLakeBase(dossierId, (base) => dataLakeTags(base)).then((l) => (l ?? []).sort((a, b) => a.localeCompare(b)));
-      pending.catch(() => known.delete(key));
-      known.set(key, pending);
-    }
     let cancelled = false;
-    void pending.then((list) => !cancelled && setTags({ key, list })).catch(() => {});
+    void lakeTags(dossierId)
+      .then((list) => !cancelled && setTags({ key, list: [...list].sort((a, b) => a.localeCompare(b)) }))
+      .catch(() => {});
     return () => {
       cancelled = true;
     };

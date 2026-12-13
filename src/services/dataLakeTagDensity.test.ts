@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { IMPORTED_ELEMENTS } from '../db/importedData';
+import { IMPORTED_ELEMENTS, IMPORTED_META, TAGS_DOC } from '../db/importedData';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
+import { writeStatsDoc } from '../db/lakeStatsDoc';
 import { dataLakeTags, dominantColors, syncTagIndexes } from './dataLakeTagDensity';
 
 const SOURCES = new URL('../../packages/neuronedb/src', import.meta.url).href;
@@ -40,6 +41,29 @@ describe('the colour of the tags in the density cells', () => {
       tags = await syncTagIndexes(b, 'canvas', [{ tag: 'Site', color: '#2563eb' }]);
       const names = (await b.collections()).find((c) => c.name === IMPORTED_ELEMENTS)!.indexes.flatMap((x) => (x.kind === 'point' ? [x.name] : []));
       expect(names.filter((n) => n.startsWith('tag-canvas:'))).toEqual(['tag-canvas:Site']);
+    } finally {
+      b.close();
+    }
+  });
+
+  it('joins the recorded list and the statistics, the sample only when both are empty', async () => {
+    const [{ Engine }, { MemoryDir }] = (await Promise.all([
+      import(/* @vite-ignore */ `${SOURCES}/engine.ts`),
+      import(/* @vite-ignore */ `${SOURCES}/storage/fs.ts`),
+    ])) as [{ Engine: { open(dir: unknown): Promise<Base> } }, { MemoryDir: new () => unknown }];
+    const b = await Engine.open(new MemoryDir());
+    try {
+      await b.ensureCollection(IMPORTED_ELEMENTS);
+      await b.putMany(IMPORTED_ELEMENTS, [{ id: 'a', kind: 'Relais' }, { id: 'b', kind: 'Site' }, { id: 'c', kind: 'Lieu' }] as never);
+      // Neither list nor statistics: the sample
+      expect((await dataLakeTags(b)).sort()).toEqual(['Lieu', 'Relais', 'Site']);
+      // A partial list alone: it is what is read
+      await b.ensureCollection(IMPORTED_META);
+      await b.putMany(IMPORTED_META, [{ id: TAGS_DOC, list: ['Relais'] }] as never);
+      expect(await dataLakeTags(b)).toEqual(['Relais']);
+      // Completed by the statistics' tags
+      await writeStatsDoc(b, { tags: [{ tag: 'Site', count: 1 }, { tag: 'Relais', count: 1 }] });
+      expect((await dataLakeTags(b)).sort()).toEqual(['Relais', 'Site']);
     } finally {
       b.close();
     }

@@ -4,7 +4,7 @@ import { Copy, Crosshair, MapPin, Pentagon, Clock, X } from 'lucide-react';
 import { withLakeBase } from '../../db/storageSelect';
 import { IMPORTED_ELEMENTS } from '../../db/importedData';
 import { useDebounce } from '../../hooks/useDebounce';
-import { dataLakeTags } from '../../services/dataLakeTagDensity';
+import { lakeTags } from '../../services/dataLakeFields';
 import { dataLakeLinkTypes, guidedAst, useGuidedQuery, type GuidedDirection } from '../../services/guidedQuery';
 import { searchImported, type ImportedHit } from '../../services/importedPromotion';
 import { useImportedFocus } from '../../services/importedFocus';
@@ -45,7 +45,8 @@ export function QueryGuided({ dossierId }: { dossierId: string }) {
   const [choices, setChoices] = useState<{ tags: string[]; types: string[] }>({ tags: [], types: [] });
   useEffect(() => {
     let cancelled = false;
-    void withLakeBase(dossierId, async (base) => ({ tags: (await dataLakeTags(base)).sort((a, b) => a.localeCompare(b)), types: await dataLakeLinkTypes(base) }))
+    void Promise.all([lakeTags(dossierId), withLakeBase(dossierId, (base) => dataLakeLinkTypes(base))])
+      .then(([tags, types]) => (types === null ? null : { tags: [...tags].sort((a, b) => a.localeCompare(b)), types }))
       .then((r) => {
         if (!cancelled && r) setChoices(r);
       })

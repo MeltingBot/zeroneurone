@@ -1,25 +1,31 @@
 // Corrections by hand on the DataLake (dataLakeEdit.ts): the value of origin kept the first time,
 // dropped when set back; many elements corrected page by page and given back what they had.
 import { describe, it, expect } from 'vitest';
+import { IMPORTED_META, STATS_DOC, TAGS_DOC } from '../db/importedData';
 import type { Element } from '../types';
-import { bulkEdit, copyUpdate, corrected, editElement, keepCorrections, propertyField, restoredField, tracesOf, undoBulkEdit, type Doc } from './dataLakeEdit';
+import { bulkEdit, copyUpdate, corrected, editElement, keepCorrections, propertyField, restoredField, tracesOf, undoBulkEdit, undoElementEdit, type Doc } from './dataLakeEdit';
 
-function memoryBase(docs: Doc[]) {
+function memoryBase(docs: Doc[], meta?: Doc[]) {
   const rows = new Map(docs.map((d) => [d.id, d]));
+  // The list of tags and the like: a collection of its own, there only when `meta` is given
+  const metaRows = new Map((meta ?? []).map((d) => [d.id, d]));
+  const of = (c: string) => (c === IMPORTED_META ? metaRows : rows);
   return {
     rows,
-    getMany: async (_c: string, ids: string[]) => ids.map((id) => rows.get(id) ?? null),
-    putMany: async (_c: string, put: Doc[]) => {
-      for (const d of put) rows.set(d.id, d);
+    metaRows,
+    collections: async () => (meta ? [{ name: IMPORTED_META }] : []),
+    getMany: async (c: string, ids: string[]) => ids.map((id) => of(c).get(id) ?? null),
+    putMany: async (c: string, put: Doc[]) => {
+      for (const d of put) of(c).set(d.id, d);
     },
     // As NeuroneDB: written only if the documents expected are still as read
-    writeMany: async (ops: { put?: Doc[]; expect?: { id: string; doc: Doc | null }[] }[]) => {
+    writeMany: async (ops: { collection: string; put?: Doc[]; expect?: { id: string; doc: Doc | null }[] }[]) => {
       for (const op of ops) for (const e of op.expect ?? []) {
-        if (JSON.stringify(rows.get(e.id) ?? null) !== JSON.stringify(e.doc)) throw Object.assign(new Error('conflict'), { code: 'CONFLICT' });
+        if (JSON.stringify(of(op.collection).get(e.id) ?? null) !== JSON.stringify(e.doc)) throw Object.assign(new Error('conflict'), { code: 'CONFLICT' });
       }
-      for (const op of ops) for (const d of op.put ?? []) rows.set(d.id, d);
+      for (const op of ops) for (const d of op.put ?? []) of(op.collection).set(d.id, d);
     },
-  } as unknown as { rows: Map<string, Doc> } & Parameters<typeof editElement>[0];
+  } as unknown as { rows: Map<string, Doc>; metaRows: Map<string, Doc> } & Parameters<typeof editElement>[0];
 }
 
 describe('corrected', () => {
@@ -218,5 +224,61 @@ describe('copyUpdate', () => {
 
   it('gives nothing for a date only (not copied to the graph)', () => {
     expect(copyUpdate(el, { id: 'a' }, { id: 'a', t: 1 }, ['t'])).toBeNull();
+  });
+});
+
+describe('the list of tags (TAGS_DOC) follows the corrections', () => {
+  const tagsOf = (b: { metaRows: Map<string, Doc> }) => (b.metaRows.get(TAGS_DOC) as unknown as { list: string[] }).list;
+
+  it('adds the tag a correction or a bulk correction sets, in the write of the rows, and never removes one', async () => {
+    const base = memoryBase([{ id: 'a', kind: 'Personne' }, { id: 'b', kind: 'Personne' }], [{ id: TAGS_DOC, list: ['Personne'] }]);
+    const done = await editElement(base, 'a', new Map([['kind', 'Site']]), 1);
+    expect(tagsOf(base)).toEqual(['Personne', 'Site']);
+    const undone = await undoElementEdit(base, 'a', done!.before, ['kind']);
+    expect(undone).toBe(true);
+    expect(base.rows.get('a')!.kind).toBe('Personne');
+    // Undone: the tag stays
+    expect(tagsOf(base)).toEqual(['Personne', 'Site']);
+    const undo = await bulkEdit(base, ['a', 'b'], { kind: 'setTag', tag: 'Relais' }, 2);
+    expect(tagsOf(base)).toEqual(['Personne', 'Site', 'Relais']);
+    await undoBulkEdit(base, undo);
+    expect(tagsOf(base)).toEqual(['Personne', 'Site', 'Relais']);
+    // A tag already listed: the list is not written again
+    const before = base.metaRows.get(TAGS_DOC);
+    await editElement(base, 'b', new Map([['kind', 'Site']]), 3);
+    expect(base.metaRows.get(TAGS_DOC)).toBe(before);
+  });
+
+  it('reads again on a conflict over the list, and adds to what the other write brought', async () => {
+    const base = memoryBase([{ id: 'a', kind: 'Personne' }], [{ id: TAGS_DOC, list: ['Personne'] }]);
+    const real = base.writeMany.bind(base);
+    let first = true;
+    (base as unknown as { writeMany: typeof base.writeMany }).writeMany = async (ops) => {
+      if (first) {
+        first = false;
+        // Another writer lists a tag between the read and the write
+        base.metaRows.set(TAGS_DOC, { id: TAGS_DOC, list: ['Personne', 'Lieu'] });
+      }
+      return real(ops);
+    };
+    await editElement(base, 'a', new Map([['kind', 'Site']]), 1);
+    expect(tagsOf(base)).toEqual(['Personne', 'Lieu', 'Site']);
+    expect(base.rows.get('a')!.kind).toBe('Site');
+  });
+
+  it('adds nothing, and fails nothing, when the base has no list or no meta collection', async () => {
+    const none = memoryBase([{ id: 'a', kind: 'Personne' }]);
+    await editElement(none, 'a', new Map([['kind', 'Site']]), 1);
+    expect(none.rows.get('a')!.kind).toBe('Site');
+    expect(none.metaRows.size).toBe(0);
+    const empty = memoryBase([{ id: 'a', kind: 'Personne' }], []);
+    await bulkEdit(empty, ['a'], { kind: 'setTag', tag: 'Site' }, 1);
+    expect(empty.metaRows.size).toBe(0);
+  });
+
+  it('makes the list from the statistics\' tags when the base has none yet, never from the new tag alone', async () => {
+    const base = memoryBase([{ id: 'a', kind: 'Personne' }], [{ id: STATS_DOC, tags: [{ tag: 'Personne', count: 1 }, { tag: 'Lieu', count: 3 }] }]);
+    await editElement(base, 'a', new Map([['kind', 'Site']]), 1);
+    expect(tagsOf(base)).toEqual(['Personne', 'Lieu', 'Site']);
   });
 });

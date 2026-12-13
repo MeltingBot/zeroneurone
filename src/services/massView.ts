@@ -358,43 +358,14 @@ export async function pickMassGeoOnCanvas(base: Pick<NeuroneDBHandle, 'inBox'>, 
   return { ...hit, place: [[at.lng - m, at.lat - m], [at.lng + m, at.lat - m], [at.lng + m, at.lat + m], [at.lng - m, at.lat + m]] };
 }
 
-/** The box of the points of one index within `world`, from counts only (each edge narrowed in `passes` passes of 4096 bands); null when none. */
-async function extentOn(base: Pick<NeuroneDBHandle, 'gridCount'>, index: string, world: Rect, passes: number, collection: string = IMPORTED_ELEMENTS): Promise<Rect | null> {
-  const first = (c: Uint32Array) => c.findIndex((n) => n > 0);
-  const last = (c: Uint32Array) => {
-    for (let i = c.length - 1; i >= 0; i--) if (c[i]! > 0) return i;
-    return -1;
-  };
-  const edge = async (axis: 'x' | 'y', pick: (c: Uint32Array) => number): Promise<number | null> => {
-    let lo = axis === 'x' ? world.minX : world.minY;
-    let hi = axis === 'x' ? world.maxX : world.maxY;
-    for (let pass = 0; pass < passes; pass++) {
-      const r = axis === 'x' ? { ...world, minX: lo, maxX: hi } : { ...world, minY: lo, maxY: hi };
-      const { counts } = await base.gridCount(collection, index, r, axis === 'x' ? { cols: 4096, rows: 1 } : { cols: 1, rows: 4096 });
-      const i = pick(counts);
-      if (i < 0) return null;
-      const w = (hi - lo) / 4096;
-      [lo, hi] = [lo + i * w, lo + (i + 1) * w];
-    }
-    return pick === first ? lo : hi;
-  };
-  const minX = await edge('x', first);
-  if (minX === null) return null;
-  return { minX, maxX: (await edge('x', last))!, minY: (await edge('y', first))!, maxY: (await edge('y', last))! };
+/** The box of longitudes (x) and latitudes (y) of the elements with coordinates, from the engine's bounds (no read); null when none. */
+export function geoExtent(base: Pick<NeuroneDBHandle, 'extent'>): Promise<Rect | null> {
+  return base.extent(IMPORTED_ELEMENTS, GEO_INDEX);
 }
 
-/** The box of longitudes (x) and latitudes (y) of the elements with coordinates, from counts only; null when none. */
-export function geoExtent(base: Pick<NeuroneDBHandle, 'gridCount'>): Promise<Rect | null> {
-  // Two passes: about 0.00002 degree
-  return extentOn(base, GEO_INDEX, WORLD, 2);
-}
-
-/** Bounds of the canvas positions searched for the grid layout's extent (three passes: a few hundredths of a unit). */
-const CANVAS_WORLD: Rect = { minX: -1e9, minY: -1e9, maxX: 1e9, maxY: 1e9 };
-
-/** The box of the elements' positions on a plane of the DataLake's canvas (the grid by default), from counts only; null when none. */
-export function canvasExtent(base: Pick<NeuroneDBHandle, 'gridCount'>, plane: CanvasPlane = 'grid'): Promise<Rect | null> {
-  return extentOn(base, PLANES[plane].index, CANVAS_WORLD, 3, PLANES[plane].collection);
+/** The box of the elements' positions on a plane of the DataLake's canvas (the grid by default), from the engine's bounds (no read); null when none. */
+export function canvasExtent(base: Pick<NeuroneDBHandle, 'extent'>, plane: CanvasPlane = 'grid'): Promise<Rect | null> {
+  return base.extent(PLANES[plane].collection, PLANES[plane].index);
 }
 
 /** Cells per side of the world's grid read to find where the elements are densest (half a degree). */
@@ -408,7 +379,7 @@ const DENSE_ROWS = 360;
  * (a mass spread over the world, as sites in mainland France and overseas:
  * the mainland). Null when no element has coordinates.
  */
-export async function geoFrame(base: Pick<NeuroneDBHandle, 'gridCount'>, width: number, height: number, minZoom: number): Promise<Rect | null> {
+export async function geoFrame(base: Pick<NeuroneDBHandle, 'gridCount' | 'extent'>, width: number, height: number, minZoom: number): Promise<Rect | null> {
   const box = await geoExtent(base);
   if (!box) return null;
   const all = geoToCanvas(box);
@@ -467,6 +438,17 @@ export async function geoFrame(base: Pick<NeuroneDBHandle, 'gridCount'>, width: 
  * map index, or without coordinates).
  */
 export async function massSize(base: Pick<NeuroneDBHandle, 'collections' | 'stats' | 'gridCount'>): Promise<{ elements: number; links: number; geo: number } | null> {
+  const counts = await massCounts(base);
+  if (counts === null) return null;
+  const geo = counts.hasGeo ? (await base.gridCount(IMPORTED_ELEMENTS, GEO_INDEX, WORLD, { cols: 1, rows: 1 })).total : 0;
+  return { elements: counts.elements, links: counts.links, geo };
+}
+
+/**
+ * What massSize says without counting the elements placed on the map (a read of the geographic index):
+ * whether the dossier's base holds a mass, its elements and links, and whether it has a map index.
+ */
+export async function massCounts(base: Pick<NeuroneDBHandle, 'collections' | 'stats'>): Promise<{ elements: number; links: number; hasGeo: boolean } | null> {
   const infos = await base.collections();
   const info = infos.find((c) => c.name === IMPORTED_ELEMENTS);
   if (!info) return null;
@@ -475,9 +457,7 @@ export async function massSize(base: Pick<NeuroneDBHandle, 'collections' | 'stat
   const links = infos.some((c) => c.name === IMPORTED_LINKS) ? (all[IMPORTED_LINKS]?.docs ?? 0) : 0;
   // A mass emptied (or an import that wrote nothing): nothing to show, no DataLake
   if (elements === 0 && links === 0) return null;
-  const hasGeo = info.indexes.some((x) => x.kind === 'point' && x.name === GEO_INDEX);
-  const geo = hasGeo ? (await base.gridCount(IMPORTED_ELEMENTS, GEO_INDEX, WORLD, { cols: 1, rows: 1 })).total : 0;
-  return { elements, links, geo };
+  return { elements, links, hasGeo: info.indexes.some((x) => x.kind === 'point' && x.name === GEO_INDEX) };
 }
 
 /**
@@ -510,12 +490,12 @@ export async function pickMassOnCanvas(base: Pick<NeuroneDBHandle, 'inBox' | 'ge
  * when nothing is placed. What « fit » and « reset » show in the DataLake.
  */
 /** The bounds (degrees) to frame the DataLake's map on, for a map of width × height pixels: as geoFrame. Null when no element has coordinates. */
-export async function dataLakeGeoBounds(base: Pick<NeuroneDBHandle, 'gridCount'>, width: number, height: number, minZoom: number): Promise<Rect | null> {
+export async function dataLakeGeoBounds(base: Pick<NeuroneDBHandle, 'gridCount' | 'extent'>, width: number, height: number, minZoom: number): Promise<Rect | null> {
   const rect = await geoFrame(base, width, height, minZoom);
   return rect ? canvasToGeo(rect) : null;
 }
 
-export async function dataLakeViewport(base: Pick<NeuroneDBHandle, 'gridCount'>, layout: DataLakeLayout, width: number, height: number, minZoom: number): Promise<{ x: number; y: number; zoom: number } | null> {
+export async function dataLakeViewport(base: Pick<NeuroneDBHandle, 'gridCount' | 'extent'>, layout: DataLakeLayout, width: number, height: number, minZoom: number): Promise<{ x: number; y: number; zoom: number } | null> {
   const rect = layout === 'geo' ? await geoFrame(base, width, height, minZoom) : await canvasExtent(base, planeOf(layout));
   return rect ? viewportFor(rect, width, height, minZoom) : null;
 }

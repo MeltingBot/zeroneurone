@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { withLakeBase } from '../db/storageSelect';
+import { forgetLakeFields, lakeKeys, lakeSample } from './dataLakeFields';
 import { NO_BASE, storageErrorText } from '../utils/storageErrorText';
 import type { Element } from '../types';
 import type { QueryNode, ShareMatch } from './query/types';
 import { indexNeeds, keysByCase, missingIndexes, needKey, queryElementOf, translateImported, type IndexNeed, type ImportedTranslation } from './query/ndb/imported';
 import { isLinkQuery, planLinkQuery, runLinkQuery } from './query/ndb/importedLinks';
 import { linkHitsOf, type ImportedLinkHit } from './importedPromotion';
-import { buildQueryIndexes, hasInside, resolveInsides, idsByIndexes, massKeys, noteQueryIndexesUsed, NotServed, presentIndexes, graphName, graphNodesOf, refusedVias, replaceGraphNodes, resolveGraphNodes, scanStep, startsOf, WithinTooLarge, KEPT_IDS, SCAN_STEP } from './query/ndb/importedRun';
+import { buildQueryIndexes, hasInside, resolveInsides, idsByIndexes, noteQueryIndexesUsed, NotServed, presentIndexes, graphName, graphNodesOf, refusedVias, replaceGraphNodes, resolveGraphNodes, scanStep, startsOf, WithinTooLarge, KEPT_IDS, SCAN_STEP } from './query/ndb/importedRun';
 
 /**
  * A ZNQuery run on the dossier's imported mass, while the DataLake is open
@@ -100,6 +101,7 @@ const keysCache = new Map<string, Promise<MassSample>>();
 /** A dossier's mass changed (imported again, restored): its keys read again, its query planned again. */
 export function massQueryChanged(dossierId: string): void {
   keysCache.delete(dossierId);
+  forgetLakeFields(dossierId);
   useMassQuery.setState((s) => ({ keysVersion: s.keysVersion + 1 }));
   const { dossierId: open, ast, key } = useMassQuery.getState();
   if (open !== dossierId || ast === null || key === null) return;
@@ -121,9 +123,9 @@ export function massSampleOf(dossierId: string): Promise<MassSample> {
 function keysOf(dossierId: string): Promise<MassSample> {
   let pending = keysCache.get(dossierId);
   if (pending === undefined) {
-    pending = withLakeBase(dossierId, (base) => massKeys(base)).then((r) => {
-      const keys = [...(r?.keys ?? [])].sort((a, b) => a.localeCompare(b));
-      return { keys, byCase: keysByCase(keys), elements: (r?.sample ?? []).map(queryElementOf) };
+    pending = lakeSample(dossierId).then((r) => {
+      const keys = [...r.keys].sort((a, b) => a.localeCompare(b));
+      return { keys, byCase: keysByCase(keys), elements: r.sample.map(queryElementOf) };
     });
     pending.catch(() => keysCache.delete(dossierId));
     keysCache.set(dossierId, pending);
@@ -177,14 +179,20 @@ function incomplete(ast: QueryNode): boolean {
   }
 }
 
-/** The keys and a sample of a dossier's mass, for the query editor (null while read, or without mass). */
+/** The keys and a sample of a dossier's mass, for the query editor (null while read, or without mass): the keys first, the sample's elements after. */
 export function useMassSample(dossierId: string | undefined): MassSample | null {
   const version = useMassQuery((s) => s.keysVersion);
   const [found, setFound] = useState<{ dossierId: string; version: number; sample: MassSample } | null>(null);
   useEffect(() => {
     if (!dossierId) return;
     let cancelled = false;
-    keysOf(dossierId)
+    // The keys recorded by the imports first (no element read); the sample, for the values and dates, once read
+    lakeKeys(dossierId)
+      .then((recorded) => {
+        const keys = [...recorded].sort((a, b) => a.localeCompare(b));
+        if (!cancelled) setFound((prev) => (prev?.dossierId === dossierId && prev.version === version ? prev : { dossierId, version, sample: { keys, byCase: keysByCase(keys), elements: [] } }));
+        return keysOf(dossierId);
+      })
       .then((sample) => {
         if (!cancelled) setFound({ dossierId, version, sample });
       })

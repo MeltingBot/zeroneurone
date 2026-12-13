@@ -79,6 +79,9 @@ export const IMPORTED_META = 'importedMeta';
  */
 export const STATS_DOC = 'stats';
 
+/** The document (IMPORTED_META) listing the tags of the DataLake's elements. */
+export const TAGS_DOC = 'tags';
+
 /**
  * The document (IMPORTED_META) holding how a referential's table is shown (visible columns, their order and
  * widths, the page size: lakeTableDoc.ts). Kept in the base itself, encrypted with it: column names are data.

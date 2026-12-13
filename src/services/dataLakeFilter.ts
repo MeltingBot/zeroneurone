@@ -2,10 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { IMPORTED_ELEMENTS } from '../db/importedData';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import { withLakeBase } from '../db/storageSelect';
+import { lakeKeys } from './dataLakeFields';
 import { PAGE_ROWS, rowOf, type DataLakeRow } from './dataLakeRows';
 import { RESERVED_FIELDS, type QueryCondition, type QueryNode } from './query/types';
 import { indexNeeds, keysByCase, missingIndexes, needKey, translateImported, type IndexNeed } from './query/ndb/imported';
-import { buildQueryIndexes, idsByIndexes, massKeys, noteQueryIndexesUsed, NotServed, presentIndexes, scanStep, KEPT_IDS, SCAN_STEP, type MassQueryBase } from './query/ndb/importedRun';
+import { buildQueryIndexes, idsByIndexes, noteQueryIndexesUsed, NotServed, presentIndexes, scanStep, KEPT_IDS, SCAN_STEP, type MassQueryBase } from './query/ndb/importedRun';
 import { NO_BASE, storageErrorText } from '../utils/storageErrorText';
 
 /**
@@ -177,19 +178,6 @@ export async function readFoundRows(base: Pick<NeuroneDBHandle, 'getMany'>, ids:
   return { rows: docs.filter((d): d is NonNullable<typeof d> => d !== null).map(rowOf), next: to < ids.length ? String(to) : null };
 }
 
-/** The property keys of a dossier's mass, read once per size of the mass. */
-const keysRead = new Map<string, Promise<string[]>>();
-function massKeysOf(dossierId: string, size: number): Promise<string[]> {
-  const k = `${dossierId}|${size}`;
-  let pending = keysRead.get(k);
-  if (pending === undefined) {
-    pending = withLakeBase(dossierId, (base) => massKeys(base)).then((r) => r?.keys ?? []);
-    pending.catch(() => keysRead.delete(k));
-    keysRead.set(k, pending);
-  }
-  return pending;
-}
-
 export interface DataLakeFilterState extends FilterAnswer {
   /** The answer's identity: changes with the filters, the mass, and when the answer is complete */
   key: string;
@@ -235,7 +223,7 @@ export function useDataLakeFilter(dossierId: string, ast: QueryNode | null, colu
       });
     void (async () => {
       try {
-        const keys = keysByCase([...(await massKeysOf(dossierId, massSize)), ...columnsRef.current]);
+        const keys = keysByCase([...(await lakeKeys(dossierId)), ...columnsRef.current]);
         if (!alive) return;
         await runFilter(query, keys, {
           withBase: (fn) => withLakeBase(dossierId, (base) => fn(base)),

@@ -53,12 +53,22 @@ export async function massKeys(base: Pick<NeuroneDBHandle, 'scan' | 'inBox' | 'g
     const p = d.properties;
     if (p && typeof p === 'object' && !Array.isArray(p)) for (const k of Object.keys(p)) keys.add(k);
   }
+  for (const k of await recordedKeys(base)) keys.add(k);
+  return { keys: [...keys], sample: [...byId.values()] };
+}
+
+/**
+ * Property keys of the mass from what its imports recorded, without reading an element: the facets'
+ * fields and the text index's paths. Empty for a mass that recorded neither (massKeys then samples it).
+ */
+export async function recordedKeys(base: Pick<NeuroneDBHandle, 'getMany' | 'collections'>): Promise<string[]> {
+  const keys = new Set<string>();
   const [meta] = await base.getMany(IMPORTED_META, [FACETS_DOC]).catch(() => [null]);
   for (const k of Object.keys((meta as unknown as ImportedFacets | null)?.fields ?? {})) keys.add(k);
   const info = (await base.collections()).find((c) => c.name === IMPORTED_ELEMENTS);
   const textSpec = info?.indexes.find((x) => x.kind === 'text' && x.name === IMPORTED_TEXT) as { paths: string[] } | undefined;
   for (const p of textSpec?.paths ?? []) if (p.startsWith('properties.')) keys.add(p.slice('properties.'.length));
-  return { keys: [...keys], sample: [...byId.values()] };
+  return [...keys];
 }
 
 /** The indexes of the imported elements, in needKey's form. */

@@ -29,7 +29,7 @@ import { canvasExtent, fetchRect, frameServes, geoFrame, linkLabelsAmong, pairKe
 import { DATALAKE_MIN_ZOOM, project } from '../../../services/massGeoLayout';
 import { viewportFor } from '../../../services/massImport';
 
-import { onDossierMassEdited, useDossierMass } from '../../../hooks/useDossierMass';
+import { onDossierMassEdited, useDossierMassCounts } from '../../../hooks/useDossierMass';
 import { clampPixelRatio, registerExportLayer } from '../overview/exportLayers';
 import { useDossierStore, useTabStore, useUIStore, useViewStore } from '../../../stores';
 import { boxZone, zonePage, type Ring, type ZoneCursor } from '../../../services/dataLakeZone';
@@ -37,7 +37,8 @@ import { ADD_LIMIT } from '../../../services/dataLakeRows';
 import { useImportedZone } from '../../../services/importedZone';
 import { useImportedFocus } from '../../../services/importedFocus';
 import { tagColorOf } from '../../../services/dataLakeColors';
-import { dataLakeTags, syncTagIndexes, type TagIndex } from '../../../services/dataLakeTagDensity';
+import { lakeTags } from '../../../services/dataLakeFields';
+import { syncTagIndexes, type TagIndex } from '../../../services/dataLakeTagDensity';
 import { useDataLakeTagFilter, wantedTags } from '../../../services/dataLakeTagFilter';
 import { DataLakeTagSelect } from '../../panels/DataLakeTagSelect';
 import { useTagSetStore } from '../../../stores/tagSetStore';
@@ -162,7 +163,13 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
   const { t } = useTranslation('pages');
   const store = useStoreApi();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const size = useDossierMass(dossierId);
+  // The elements and links, without waiting for the count of those on the map (the layouts' list needs only whether some are)
+  const size = useDossierMassCounts(dossierId);
+  const geoPlaced = size?.geo ?? false;
+  const geoPlacedRef = useRef(geoPlaced);
+  useEffect(() => {
+    geoPlacedRef.current = geoPlaced;
+  });
   // The import grid, or where the coordinates place each element (massGeoLayout.ts)
   const layout = useTabStore((s) => s.dataLakeLayout);
   const setLayout = useTabStore((s) => s.setDataLakeLayout);
@@ -236,11 +243,11 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
     if (!size || !dossierId) return;
     let cancelled = false;
     const space = layout === 'geo' ? 'geo' : layout === 'grid' ? 'canvas' : layout;
-    void withLakeBase(dossierId, async (base) => {
+    void lakeTags(dossierId).then((tags) => withLakeBase(dossierId, (base) => {
       // The tag chosen and the last ones first, then the coloured ones (TAG_INDEX_MAX in all)
-      const wanted = wantedTags(await dataLakeTags(base), tagColorOf);
+      const wanted = wantedTags(tags, tagColorOf);
       return syncTagIndexes(base, space, wanted);
-    })
+    }))
       .then((found) => {
         if (!cancelled && found) setTagIndexes((prev) => (JSON.stringify(prev) === JSON.stringify(found) ? prev : found));
       })
@@ -249,6 +256,39 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
       cancelled = true;
     };
   }, [size, dossierId, layout, tagColorsKey, filterTag, laidOut]);
+
+  /** The view framed on a layout's elements (the first time it is shown) */
+  const frameOn = (next: DataLakeLayout): Promise<void> => {
+    if (!dossierId) return Promise.resolve();
+    const { width, height } = store.getState();
+    // Geographic: every element when they fit, else where they are densest (sites overseas would leave the view empty)
+    return withLakeBase(dossierId, (base) => (next === 'geo' ? geoFrame(base, width, height, DATALAKE_MIN_ZOOM) : canvasExtent(base, planeOf(next)))).then((rect) => {
+      if (!rect) return;
+      useViewStore.getState().requestViewportChange(viewportFor(rect, width, height, DATALAKE_MIN_ZOOM));
+    }).catch(() => {});
+  };
+
+  // Opened without a view of its own (the first time in this dossier): framed on the mass, as « fit » does;
+  // not when an element is asked at once (it is flown to). Declared before the layer's effect, which reads
+  // framingRef: while the first framing runs, the layer reads nothing of the view not framed yet.
+  const framedRef = useRef<string | null>(null);
+  const framingRef = useRef<Promise<void> | null>(null);
+  useEffect(() => {
+    if (!dossierId || !size || framedRef.current === dossierId) return;
+    framedRef.current = dossierId;
+    if (useTabStore.getState().dataLakeViewport !== null || useImportedFocus.getState().flyTo !== null) return;
+    // On a page of its own, a row already shown in the panel: flown to, not framed over
+    if (standalone && useImportedFocus.getState().current !== null) return;
+    const framing: Promise<void> = frameOn(layout).finally(() => {
+      if (framingRef.current === framing) framingRef.current = null;
+    });
+    framingRef.current = framing;
+    // Once per dossier, when its mass is known
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dossierId, size]);
+
+  /** The read of the view in flight, shared by the runs of the layer's effect (it is run again when its inputs change, often with the same view) */
+  const readingRef = useRef<{ key: string; promise: Promise<MassFrame | null> } | null>(null);
 
   // The layer itself, while the dossier has a mass: queries and redraws, outside React
   useEffect(() => {
@@ -628,7 +668,20 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
       const mine = ++seq;
       const t0 = performance.now();
       try {
-        const frame = await withLakeBase(dossierId, (base) => (layout === 'geo' ? queryMassGeoLayout(base, fetchRect(rect), zoom, tagIndexes, only) : queryMass(base, fetchRect(rect), zoom, tagIndexes, only, planeOf(layout))));
+        const wanted = fetchRect(rect);
+        // The same read already in flight (an earlier run of this effect): waited for, not asked again
+        const key = [dossierId, layout, laidOut, wanted.minX, wanted.minY, wanted.maxX, wanted.maxY, zoom, tagIndexes.map((x) => x.name).join(','), only?.name ?? ''].join('\u0000');
+        let reading = readingRef.current;
+        if (reading?.key !== key) {
+          const promise = withLakeBase(dossierId, (base) => (layout === 'geo' ? queryMassGeoLayout(base, wanted, zoom, tagIndexes, only) : queryMass(base, wanted, zoom, tagIndexes, only, planeOf(layout))));
+          reading = { key, promise };
+          readingRef.current = reading;
+          const settled = () => {
+            if (readingRef.current === reading) readingRef.current = null;
+          };
+          promise.then(settled, settled);
+        }
+        const frame = await reading.promise;
         if (closed || mine !== seq || frame === null) return;
         held = { frame, zoom };
         const canvas = canvasRef.current;
@@ -707,6 +760,8 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
     };
     // Rows corrected by hand (label, tag, place): the view read again
     const stopEdited = onDossierMassEdited(dossierId, () => {
+      // A read started before the correction must not be served again
+      readingRef.current = null;
       held = null;
       overlayHeld = null;
       void fetchNow();
@@ -754,7 +809,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
     // A place asked (a plugin locating a position): on the geographic layout, taken there (switched to it when on another)
     const flyToPlace = (p: { lat: number; lng: number }) => {
       if (layout !== 'geo') {
-        if (size.geo > 0) setLayout('geo');
+        if (geoPlacedRef.current) setLayout('geo');
         return;
       }
       useImportedFocus.getState().pointFlown();
@@ -768,7 +823,10 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
     });
     const placeAsked = useImportedFocus.getState().flyToPoint;
     if (placeAsked) flyToPlace(placeAsked);
-    void fetchNow();
+    // The first framing running: the view is read once it is applied (its move settles into a read), or failed
+    const framing = framingRef.current;
+    if (framing) void framing.then(() => { if (!closed) scheduleFetch(); });
+    else void fetchNow();
     // Follow React Flow's viewport: redraw now, query once it settles
     const stop = store.subscribe((s, prev) => {
       if (s.transform === prev.transform && s.width === prev.width && s.height === prev.height) return;
@@ -789,6 +847,8 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
     });
     return () => {
       closed = true;
+      // The shared read is tied to the data this run saw: a later run (an import, a dossier switch) reads again
+      readingRef.current = null;
       pane?.removeEventListener('pointermove', onMove);
       setMassLinkPicker(null);
       stopFocus();
@@ -926,31 +986,6 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
   }, [pickedKey, size, dossierId, layout, laidOut]);
 
 
-  /** The view framed on a layout's elements (the first time it is shown) */
-  const frameOn = (next: DataLakeLayout) => {
-    if (!dossierId) return;
-    const { width, height } = store.getState();
-    // Geographic: every element when they fit, else where they are densest (sites overseas would leave the view empty)
-    void withLakeBase(dossierId, (base) => (next === 'geo' ? geoFrame(base, width, height, DATALAKE_MIN_ZOOM) : canvasExtent(base, planeOf(next)))).then((rect) => {
-      if (!rect) return;
-      useViewStore.getState().requestViewportChange(viewportFor(rect, width, height, DATALAKE_MIN_ZOOM));
-    }).catch(() => {});
-  };
-
-  // Opened without a view of its own (the first time in this dossier): framed on the mass, as « fit » does;
-  // not when an element is asked at once (it is flown to)
-  const framedRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!dossierId || !size || framedRef.current === dossierId) return;
-    framedRef.current = dossierId;
-    if (useTabStore.getState().dataLakeViewport !== null || useImportedFocus.getState().flyTo !== null) return;
-    // On a page of its own, a row already shown in the panel: flown to, not framed over
-    if (standalone && useImportedFocus.getState().current !== null) return;
-    frameOn(layout);
-    // Once per dossier, when its mass is known
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dossierId, size]);
-
   /** Another layout: the view kept for this one, back where it stood in the other, or framed on the mass */
   const showLayout = (next: DataLakeLayout) => {
     const [x, y, zoom] = store.getState().transform;
@@ -1001,7 +1036,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
     const share = { elements: [0, 20], links: [20, 50], layout: [50, 55], write: [55, 95], index: [95, 100], done: [100, 100] }[p.phase];
     return Math.round(share[0]! + (p.total > 0 ? (share[1]! - share[0]!) * Math.min(1, p.done / p.total) : 0));
   };
-  const layouts: DataLakeLayout[] = ['grid', ...(size && size.geo > 0 ? ['geo' as const] : []), ...(hasLinks ? ['links' as const, 'islands' as const] : [])];
+  const layouts: DataLakeLayout[] = ['grid', ...(geoPlaced ? ['geo' as const] : []), ...(hasLinks ? ['links' as const, 'islands' as const] : [])];
 
   // Colours from the theme, read after paint
   useEffect(() => {

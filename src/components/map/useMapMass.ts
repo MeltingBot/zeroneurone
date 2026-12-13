@@ -7,7 +7,8 @@ import { queryMassHeatOnMap, queryMassOnMap, type MassFrame, type MassHeat, type
 import { useImportedFocus } from '../../services/importedFocus';
 import { tagColorOf } from '../../services/dataLakeColors';
 import { useDataLakeMenu } from '../../services/dataLakeMenu';
-import { dataLakeTags, syncTagIndexes, type TagIndex } from '../../services/dataLakeTagDensity';
+import { lakeTags } from '../../services/dataLakeFields';
+import { syncTagIndexes, type TagIndex } from '../../services/dataLakeTagDensity';
 import { useDataLakeTagFilter, wantedTags } from '../../services/dataLakeTagFilter';
 import { IMPORTED_ELEMENTS } from '../../db/importedData';
 import { useTagSetStore } from '../../stores/tagSetStore';
@@ -291,11 +292,11 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
   useEffect(() => {
     if (!dossierId || geoCount === 0) return;
     let cancelled = false;
-    void withLakeBase(dossierId, async (base) => {
+    void lakeTags(dossierId).then((tags) => withLakeBase(dossierId, (base) => {
       // The tag chosen and the last ones first, then the coloured ones (TAG_INDEX_MAX in all)
-      const wanted = wantedTags(await dataLakeTags(base), tagColorOf);
+      const wanted = wantedTags(tags, tagColorOf);
       return syncTagIndexes(base, 'geo', wanted);
-    })
+    }))
       .then((found) => {
         if (!cancelled && found) setTagIndexes((prev) => (JSON.stringify(prev) === JSON.stringify(found) ? prev : found));
       })

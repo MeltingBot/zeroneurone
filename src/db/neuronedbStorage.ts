@@ -160,6 +160,8 @@ export interface NeuroneDBHandle {
   reach(collection: string, ids: string[], opts?: { depth?: number; window?: [number, number] }): Promise<string[]>;
   /** Documents of the rectangle counted per cell of a cols × rows grid (counts[j * cols + i]), without reading them. */
   gridCount(collection: string, name: string, rect: { minX: number; minY: number; maxX: number; maxY: number }, grid: { cols: number; rows: number }, q?: { idSet?: string }): Promise<{ counts: Uint32Array; total: number }>;
+  /** Bounds of the points of a point index, from memory (no read); never smaller than the points, null when it holds none. */
+  extent(collection: string, name: string): Promise<{ minX: number; minY: number; maxX: number; maxY: number } | null>;
   adjacent(collection: string, ids: string[], opts?: { window?: [number, number] }): Promise<[string, string][]>;
   similarNodes(collection: string, id: string, opts?: { k?: number; window?: [number, number] }): Promise<{ id: string; score: number; common: number }[]>;
   /** Collections and what declares them (edge fields, indexes): enough to rebuild them elsewhere. */

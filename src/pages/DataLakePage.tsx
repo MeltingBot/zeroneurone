@@ -18,7 +18,7 @@ import { DataLakeSelection } from '../components/datalake/DataLakeSelection';
 import { useLakeView } from '../components/datalake/useLakeView';
 import { useImportedFocus } from '../services/importedFocus';
 import { useImportedZone } from '../services/importedZone';
-import { useDossierMass } from '../hooks/useDossierMass';
+import { useDossierMass, useDossierMassCounts } from '../hooks/useDossierMass';
 import type { ImportedHit } from '../services/importedPromotion';
 import { useQueryStore } from '../stores/queryStore';
 import { useTagSetStore } from '../stores/tagSetStore';
@@ -101,10 +101,15 @@ export function DataLakePage() {
     if (!useTagSetStore.getState().isLoaded) void useTagSetStore.getState().load();
   }, []);
   // Table, map or graph in place of the table; the map only when rows are placed on it, the graph when there are rows (kept on this device)
-  const massSize = useDossierMass(lakeId);
-  const placed = massSize?.geo ?? 0;
-  const rowCount = massSize?.elements ?? 0;
+  // The graph needs the row count only (stats, no pass); the count of rows on the map is read (a pass over the geographic index) for the map alone
   const [chosenView, setView] = useLakeView();
+  // The base's own count once read (deletions do not reach the registry), the registry's until then
+  const counts = useDossierMassCounts(lakeId);
+  const rowCount = counts === null ? 0 : counts?.elements ?? lake?.elements ?? 0;
+  const mappable = counts?.geo ?? false;
+  // The exact count, known only once read (the map view): undefined before, which the extent's upper bound (`mappable`) stands for
+  const exactPlaced = useDossierMass(chosenView === 'map' ? lakeId : undefined)?.geo;
+  const placed = exactPlaced ?? 0;
   const view = chosenView === 'map' && placed > 0 ? 'map' : chosenView === 'graph' && rowCount > 0 ? 'graph' : 'table';
   // A row opened in the Detail tab (a point clicked): its card in place of the DataLake's figures, kept from one view to another
   const [cardState, setCardState] = useState<{ id: string; hit: ImportedHit } | null>(null);
@@ -253,7 +258,7 @@ export function DataLakePage() {
         <div className="flex items-center gap-0.5 px-1 py-0.5 bg-bg-secondary rounded shrink-0" role="group">
           {([
             { mode: 'graph' as const, icon: Network, label: t('modals:referentials.viewGraph'), disabled: rowCount === 0 },
-            { mode: 'map' as const, icon: MapIcon, label: t('modals:referentials.viewMap'), disabled: placed === 0 },
+            { mode: 'map' as const, icon: MapIcon, label: t('modals:referentials.viewMap'), disabled: !mappable || exactPlaced === 0 },
             { mode: 'table' as const, icon: Table2, label: t('modals:referentials.viewTable'), disabled: false },
           ]).map((option) => {
             const Icon = option.icon;

@@ -1,4 +1,4 @@
-import { CANVAS_INDEX, FACETS_DOC, GEO_FIELDS, GEO_INDEX, IMPORTED_META, TIME_FIELDS, TIME_INDEX, IMPORTED_EDGES, type ImportedFacets, IMPORTED_ELEMENTS, IMPORTED_LINKS, IMPORTED_TEXT, type ImportedElement, type ImportedLink, REV_FIELD } from '../db/importedData';
+import { CANVAS_INDEX, FACETS_DOC, GEO_FIELDS, GEO_INDEX, IMPORTED_META, TAGS_DOC, TIME_FIELDS, TIME_INDEX, IMPORTED_EDGES, type ImportedFacets, IMPORTED_ELEMENTS, IMPORTED_LINKS, IMPORTED_TEXT, type ImportedElement, type ImportedLink, REV_FIELD } from '../db/importedData';
 import { computeStatsIn, saveStats, StatsAccumulator } from './dataLakeStats';
 import { parseLatLngPair } from '../utils/geo';
 import type { FinishStep, NeuroneDBHandle } from '../db/neuronedbStorage';
@@ -1028,7 +1028,7 @@ export async function* linkBatches(tables: readonly MassTable[], ctx: MassContex
 
 // ---------- writing into the dossier's base ----------
 
-export type MassBase = Pick<NeuroneDBHandle, 'ensureCollection' | 'ensurePointIndex' | 'ensureTextIndex' | 'ensureIndex' | 'dropIndex' | 'bulkLoad' | 'putMany' | 'writeMany' | 'getMany' | 'scan' | 'query' | 'gridCount' | 'stats' | 'collections'>;
+export type MassBase = Pick<NeuroneDBHandle, 'ensureCollection' | 'ensurePointIndex' | 'ensureTextIndex' | 'ensureIndex' | 'dropIndex' | 'bulkLoad' | 'putMany' | 'writeMany' | 'getMany' | 'scan' | 'query' | 'gridCount' | 'extent' | 'stats' | 'collections'>;
 
 /**
  * The facets of the mass after an import: those it had, with the values seen
@@ -1070,42 +1070,16 @@ export async function ensureMassText(base: Pick<MassBase, 'collections' | 'ensur
   return spec !== undefined;
 }
 
-/** Half side of the area searched for the mass already there: points beyond it are not seen. */
-const EXTENT = 1e9;
-/** Bands of each pass of the extent search (two passes: about 120 units precise over ±1e9). */
-const BANDS = 4096;
-
 /**
- * The mass's left edge and bottom (minX, maxY), from point counts only
- * (gridCount), never reading it: null when it is empty. Each edge found to
- * within a cell of two passes of BANDS bands, rounded outward.
+ * The mass's left edge and bottom (minX, maxY), from the engine's bounds of
+ * its positions (no read): null when it is empty. Rounded outward.
  */
-export async function massExtent(base: Pick<NeuroneDBHandle, 'gridCount'>): Promise<{ minX: number; maxY: number } | null> {
-  const all = { minX: -EXTENT, minY: -EXTENT, maxX: EXTENT, maxY: EXTENT };
-  const count = (rect: typeof all, cols: number, rows: number) => base.gridCount(IMPORTED_ELEMENTS, CANVAS_INDEX, rect, { cols, rows });
-  const first = await count(all, 1, BANDS);
-  if (first.total === 0) return null;
-  // Bottom: the last band holding a point, then the last band within it
-  const last = (counts: Uint32Array) => {
-    for (let i = counts.length - 1; i >= 0; i--) if (counts[i]! > 0) return i;
-    return -1;
-  };
-  const firstOf = (counts: Uint32Array) => counts.findIndex((n) => n > 0);
-  const h1 = (all.maxY - all.minY) / BANDS;
-  const yBand = { ...all, minY: all.minY + last(first.counts) * h1, maxY: all.minY + (last(first.counts) + 1) * h1 };
-  const h2 = (yBand.maxY - yBand.minY) / BANDS;
-  const maxY = yBand.minY + (last((await count(yBand, 1, BANDS)).counts) + 1) * h2;
-  // Left edge: the first column holding a point, then the first within it
-  const w1 = (all.maxX - all.minX) / BANDS;
-  const c1 = firstOf((await count(all, BANDS, 1)).counts);
-  const xBand = { ...all, minX: all.minX + c1 * w1, maxX: all.minX + (c1 + 1) * w1 };
-  const w2 = (xBand.maxX - xBand.minX) / BANDS;
-  const minX = xBand.minX + firstOf((await count(xBand, BANDS, 1)).counts) * w2;
-  return { minX: Math.floor(minX), maxY: Math.ceil(maxY) };
+export async function massExtent(base: Pick<NeuroneDBHandle, 'extent'>): Promise<{ minX: number; maxY: number } | null> {
+  const box = await base.extent(IMPORTED_ELEMENTS, CANVAS_INDEX);
+  return box === null ? null : { minX: Math.floor(box.minX), maxY: Math.ceil(box.maxY) };
 }
 
-/** The document of IMPORTED_META listing the tags of the DataLake's elements. */
-export const TAGS_DOC = 'tags';
+export { TAGS_DOC };
 
 /** Adds tags to the DataLake's list (TAGS_DOC). */
 export async function saveTags(base: Pick<MassBase, 'getMany' | 'putMany' | 'ensureCollection'>, tags: readonly string[]): Promise<void> {

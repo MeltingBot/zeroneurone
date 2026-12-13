@@ -1,20 +1,25 @@
 import { useEffect, useState } from 'react';
 import { onReferentialLeader, withLakeBase, withReferentialBase } from '../db/storageSelect';
 import { forgetIdSets } from '../services/dataLakeIdSet';
+import { GEO_INDEX, IMPORTED_ELEMENTS } from '../db/importedData';
 import { lakeKey } from '../utils/dataLakeTarget';
-import { massSize } from '../services/massView';
+import { massCounts, massSize } from '../services/massView';
 import { massQueryChanged } from '../services/massQuery';
 
 export type MassSize = { elements: number; links: number; geo: number };
+/** The mass without the count of its elements on the map (a read of the geographic index): `geo`, whether some are. */
+export type MassCounts = { elements: number; links: number; geo: boolean };
 
 /** Mass size per dossier, read once per session (null: the dossier has none). */
 const known = new Map<string, Promise<MassSize | null>>();
+const knownCounts = new Map<string, Promise<MassCounts | null>>();
 /** Views of a dossier's mass, to read it again when it changes. */
 const listeners = new Map<string, Set<() => void>>();
 
 /** Forgets what was read for a dossier (a mass just loaded or restored). */
 export function forgetDossierMass(dossierId: string): void {
   known.delete(dossierId);
+  knownCounts.delete(dossierId);
 }
 
 /** A mass just written into a dossier: what was read is forgotten, and its views read it again. */
@@ -96,5 +101,40 @@ export function useDossierMass(dossierId: string | undefined): MassSize | null |
     };
   }, [dossierId, version]);
   // A size read before the last change is not known any more (an import just written: not « no mass »)
+  return found !== null && found.dossierId === dossierId && found.version === version ? found.size : undefined;
+}
+
+/**
+ * The elements and links of the dossier's imported mass, and whether some are on the map, without the
+ * count of those (useDossierMass reads it): for the views that need no more (the graph). Same states and refresh.
+ */
+export function useDossierMassCounts(dossierId: string | undefined): MassCounts | null | undefined {
+  const [found, setFound] = useState<{ dossierId: string; version: number; size: MassCounts | null } | null>(null);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    if (!dossierId) return;
+    return onDossierMassChanged(dossierId, () => setVersion((v) => v + 1));
+  }, [dossierId]);
+  useEffect(() => {
+    if (!dossierId) return;
+    let cancelled = false;
+    let pending = knownCounts.get(dossierId);
+    if (pending === undefined) {
+      pending = withLakeBase(dossierId, async (base) => {
+        const counts = await massCounts(base);
+        if (counts === null) return null;
+        // The bounds of the geographic index (in memory), not a count: it may still hold points moved away since
+        const geo = counts.hasGeo && (await base.extent(IMPORTED_ELEMENTS, GEO_INDEX)) !== null;
+        return { elements: counts.elements, links: counts.links, geo };
+      }).catch(() => null);
+      knownCounts.set(dossierId, pending);
+    }
+    void pending.then((size) => {
+      if (!cancelled) setFound({ dossierId, version, size });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [dossierId, version]);
   return found !== null && found.dossierId === dossierId && found.version === version ? found.size : undefined;
 }

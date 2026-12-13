@@ -1,5 +1,6 @@
-import { EDITED_FIELD, IMPORTED_ELEMENTS, REV_FIELD } from '../db/importedData';
+import { EDITED_FIELD, IMPORTED_ELEMENTS, IMPORTED_META, REV_FIELD, TAGS_DOC } from '../db/importedData';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
+import { readStatsDoc } from '../db/lakeStatsDoc';
 import type { Element, GeoData } from '../types';
 import { ELEMENT_DAY_FIELD } from '../utils/dayStamp';
 import { toProperties } from './importedPromotion';
@@ -24,11 +25,37 @@ import { toProperties } from './importedPromotion';
  * correction made out of a dossier (docs/datalake-commun-v1.md §3.1).
  */
 
-type Base = Pick<NeuroneDBHandle, 'getMany' | 'writeMany'>;
+type Base = Pick<NeuroneDBHandle, 'getMany' | 'writeMany' | 'collections'>;
 export type Doc = { id: string; [k: string]: unknown };
 
 /** Attempts of a read, change and write of elements before a conflict is given up (each one reads again). */
 const ATTEMPTS = 5;
+
+/**
+ * The write of the DataLake's list of tags (TAGS_DOC) that a page of rows needs: those of their `kind`
+ * it lacks, added (never removed). The same write as the rows, conditional on the list as it was read.
+ * Nothing when no row brings a new tag, or when the list was never recorded (the tags are then read
+ * from the statistics or a sample, dataLakeTags).
+ */
+async function tagsOp(base: Base, put: readonly Doc[]): Promise<{ collection: string; put: Doc[]; expect: { id: string; doc: Doc | null }[] } | null> {
+  const kinds = new Set<string>();
+  for (const d of put) if (typeof d.kind === 'string' && d.kind !== '') kinds.add(d.kind);
+  if (kinds.size === 0) return null;
+  if (!(await base.collections()).some((c) => c.name === IMPORTED_META)) return null;
+  const [doc] = (await base.getMany(IMPORTED_META, [TAGS_DOC])) as (Doc | null)[];
+  const list = (doc as { list?: unknown } | null)?.list;
+  if (doc && !Array.isArray(list)) return null;
+  // No list yet: one made from the statistics' tags (counted over the whole DataLake), never from the new tags
+  // alone, which would hide the older ones (dataLakeTags reads a sample only when it has no tag at all)
+  const stats = doc ? null : await readStatsDoc(base);
+  if (!doc && !stats?.tags?.length) return null;
+  const from: unknown[] = doc ? (list as unknown[]) : stats!.tags!.map((t) => t.tag);
+  const known = from.filter((t): t is string => typeof t === 'string');
+  const added = [...kinds].filter((k) => !known.includes(k));
+  if (added.length === 0) return null;
+  const next = [...new Set([...from, ...added])];
+  return { collection: IMPORTED_META, put: [{ ...(doc ?? { id: TAGS_DOC }), list: next }], expect: [{ id: TAGS_DOC, doc: doc ?? null }] };
+}
 
 /**
  * Elements read, changed by `change` and written back only if none of those
@@ -49,7 +76,8 @@ export async function rewriteElements<T>(
     const read = new Map(ids.map((id, i) => [id, docs[i] ?? null] as const));
     const expect = put.map((d) => ({ id: d.id, doc: read.get(d.id) ?? null }));
     try {
-      await base.writeMany([{ collection: IMPORTED_ELEMENTS, put, expect }]);
+      const tags = await tagsOp(base, put);
+      await base.writeMany([{ collection: IMPORTED_ELEMENTS, put, expect }, ...(tags ? [tags] : [])]);
       return result;
     } catch (err) {
       if ((err as { code?: unknown })?.code !== 'CONFLICT' || attempt >= ATTEMPTS) throw err;

@@ -1,4 +1,5 @@
 import { GEO_FIELDS, IMPORTED_ELEMENTS, IMPORTED_META, ISLANDS_LAYOUT_COLLECTION, LINKS_LAYOUT_COLLECTION, LINKS_LAYOUT_FIELDS } from '../db/importedData';
+import { readStatsDoc } from '../db/lakeStatsDoc';
 import { TAGS_DOC } from './massImport';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import { massKeys } from './query/ndb/importedRun';
@@ -36,15 +37,20 @@ const COLLECTION: Record<TagSpace, string> = { canvas: IMPORTED_ELEMENTS, geo: I
 const nameOf = (space: TagSpace, tag: string) => (PREFIX[space] + tag).slice(0, 128);
 
 /**
- * The tags of the DataLake: the list its imports recorded (TAGS_DOC), and
- * those of a sample of it (a DataLake imported before that list).
+ * The tags of the DataLake: the union of the list its imports and corrections recorded (TAGS_DOC) and
+ * the tags of its statistics (computed over the whole DataLake), both read without a scan. Either can
+ * be partial (a list older than some elements, a tag set by a correction in a base written before the
+ * list followed them); only a DataLake with neither is read through a sample of its elements.
  */
 export async function dataLakeTags(base: Pick<NeuroneDBHandle, 'scan' | 'inBox' | 'getMany' | 'collections'>): Promise<string[]> {
-  const { sample } = await massKeys(base);
   const tags = new Set<string>();
   const [doc] = await base.getMany(IMPORTED_META, [TAGS_DOC]).catch(() => [null]);
   const list = (doc as { list?: unknown } | null)?.list;
   if (Array.isArray(list)) for (const t of list) if (typeof t === 'string' && t !== '') tags.add(t);
+  const stats = await readStatsDoc(base).catch(() => null);
+  for (const t of stats?.tags ?? []) if (typeof t?.tag === 'string' && t.tag !== '') tags.add(t.tag);
+  if (tags.size > 0) return [...tags];
+  const { sample } = await massKeys(base);
   for (const d of sample) if (typeof d.kind === 'string' && d.kind !== '') tags.add(d.kind);
   return [...tags];
 }
