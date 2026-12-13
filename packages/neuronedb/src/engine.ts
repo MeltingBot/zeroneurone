@@ -33,8 +33,9 @@ import { nearCover } from './indexes/spatial/geo';
 import { Dictionary } from './storage/dictionary';
 import { BulkPipeline } from './storage/bulkPipeline';
 import type { BulkExecutor, BulkExecutorFactory } from './storage/bulkExecutor';
+import { IndexWorkerPool, type IndexExecutor, type IndexExecutorFactory, type IndexSource } from './storage/indexPool';
 import { WorkerExecutor } from './storage/bulkPool';
-import { edgeOf, LotBuilder, segmentBody, vectorPathsOf, writeIndexes, writeLot } from './storage/bulkJobs';
+import { edgeOf, LotBuilder, rebuild, segmentBody, vectorPathsOf, writeIndexes, writeLot } from './storage/bulkJobs';
 import { DEFAULT_EDGE_FIELDS, ENTRIES_LIMIT, ENTRIES_MAX, ENTRIES_REQUESTS_MAX, UNDATED, unpackAdjacent, type PackedAdjacent } from './shared';
 
 export { DEFAULT_EDGE_FIELDS, UNDATED, unpackAdjacent, type PackedAdjacent };
@@ -118,9 +119,12 @@ export interface EngineOptions {
   mergeMaxDocs?: number;
   /** @internal Fabrique d'exécuteur des chargements en masse (tests) ; sans elle, les lots sont écrits sur place. */
   bulkExecutor?: BulkExecutorFactory;
+  /** @internal Fabrique d'exécuteur des index déclarés après coup (tests) ; sans elle, `bulkWorkers` décide ; avec elle, aucun seuil de taille. */
+  indexExecutor?: IndexExecutorFactory;
   /**
-   * Workers auxiliaires qui écrivent les lots d'un chargement en masse (nombre entier, 0 : tout se fait
-   * dans le moteur). Défaut : min(4, max(1, cœurs - 3)). Sans effet hors du navigateur (pas de Worker).
+   * Workers auxiliaires qui écrivent les lots d'un chargement en masse et construisent les index déclarés
+   * après coup sur de grosses collections, segment par segment (nombre entier, 0 : tout se fait dans le
+   * moteur). Défaut : min(4, max(1, cœurs - 3)). Sans effet hors du navigateur (pas de Worker).
    */
   bulkWorkers?: number;
   /**
@@ -427,17 +431,6 @@ function canonicalize(doc: Doc, paths: readonly VectorPath[]): boolean {
   return changed;
 }
 
-/** Document reconstruit depuis un segment. */
-function rebuild(id: string, body: string, edges: EdgeFields | null, edge: { from: string; to: string; at: number } | null): Doc {
-  const doc: Doc = { id, ...(body === '' ? {} : (parseBody(body) as Record<string, Json>)) };
-  if (edges !== null && edge !== null) {
-    doc[edges.from] = edge.from;
-    doc[edges.to] = edge.to;
-    if (edges.at !== undefined && edge.at !== UNDATED) doc[edges.at] = edge.at;
-  }
-  return doc;
-}
-
 /**
  * Masques visant un segment : par id (une version n'est masquée qu'une fois) et, pour le parcours
  * d'une collection d'arêtes, les entrées (voisin, horodatage) à sauter dans la liste de chaque nœud.
@@ -721,6 +714,18 @@ function workerFactory(workers: number): BulkExecutorFactory | null {
   };
 }
 
+/** Fabrique d'exécuteur d'index à auxiliaires ; null (construction sur place) sans Worker, sans auxiliaire demandé, ou pour un répertoire qu'un Worker ne peut pas rouvrir. */
+function indexWorkerFactory(workers: number): IndexExecutorFactory | null {
+  if (workers <= 0 || typeof Worker === 'undefined') return null;
+  return (env) => {
+    const peer = env.dir.peer?.();
+    return peer === undefined ? null : new IndexWorkerPool(env, { workers, peer });
+  };
+}
+
+/** Documents au moins, dans les segments confiables à des auxiliaires, pour que leur lancement vaille la peine. */
+const INDEX_HELPER_MIN_DOCS = 100_000;
+
 export class Engine {
   private colls = new Map<string, Collection>();
   private stamp = new Int32Array(0);
@@ -747,6 +752,8 @@ export class Engine {
   private auxBusy = 0;
   /** @internal Fabrique d'exécuteur des chargements en masse (tests) ; null : chemin sur place. */
   bulkExecutor: BulkExecutorFactory | null = null;
+  indexExecutor: IndexExecutorFactory | null = null;
+  indexMinDocs = INDEX_HELPER_MIN_DOCS;
   /** Une purge a été demandée pendant `auxBusy > 0` : `endBulk` la rejoue. */
   private sweepWanted = false;
 
@@ -860,6 +867,8 @@ export class Engine {
     const engine = new Engine(dir, manifest, body, cache, cacheBytes, opts.nameCacheEntries ?? NAME_CACHE_ENTRIES, deltaMaxRows, opts.afterFlushPublish, { docs: chunk, bytes: chunkBytes }, maxSegments, mergeMaxDocs);
     engine.deltaMaxBytes = opts.deltaMaxBytes ?? DEFAULT_DELTA_MAX_BYTES;
     engine.bulkExecutor = opts.bulkExecutor ?? workerFactory(bulkWorkers);
+    engine.indexExecutor = opts.indexExecutor ?? indexWorkerFactory(bulkWorkers);
+    if (opts.indexExecutor !== undefined) engine.indexMinDocs = 0;
     engine.idSetMax = opts.idSetMax ?? ID_SET_MAX;
     try {
       for (const [name, meta] of Object.entries(body.collections)) {
@@ -2492,19 +2501,66 @@ export class Engine {
     const files: SegmentIndexFiles[] = [];
     const segments = c.segments.map((seg) => ({ ...seg.meta }));
     const meta: CollectionMeta = { ...c.meta, indexes: [...c.meta.indexes, spec], segments };
+    let exec: IndexExecutor | null = null;
+    let aux = false;
     try {
       // Avancement en documents relus, par paquet de l'itération (le client espace les messages)
       const total = c.segments.reduce((n, seg) => n + seg.meta.docs, 0);
       let done = 0;
       if (total > 0) onProgress?.({ step: 'build', done, total });
-      for (const seg of c.segments) {
-        const b = new IndexBuilder(spec);
-        await this.eachDoc(c, seg, (d, pos) => b.add(d, pos), this.pausePoint, onProgress && ((n) => onProgress({ step: 'build', done: (done += n), total })));
-        files.push((await this.writeIndexes([b], (r) => r))[key]!);
+      const report = onProgress && ((n: number) => onProgress({ step: 'build', done: (done += n), total }));
+      const built: (SegmentIndexFiles | null)[] = c.segments.map(() => null);
+      const credit: number[] = c.segments.map(() => 0);
+      // Segments confiables à des auxiliaires : sans arêtes ni vecteurs retirés des corps (`recompose`), les
+      // seuls documents que leurs colonnes d'ids et de corps suffisent à reconstruire
+      const eligible = c.edges !== null ? [] : c.segments.flatMap((seg, i) => (seg.meta.docs > 0 && (seg.meta.stripped?.length ?? 0) === 0 ? [i] : []));
+      if (eligible.length > 0 && eligible.reduce((n, i) => n + c.segments[i]!.meta.docs, 0) >= this.indexMinDocs) {
+        exec = this.indexExecutor?.({ dir: this.dir, ring: this.manifest.ring, blockBytes: this.body.blockBytes, cacheBytes: this.cacheBudget, wantSweep: () => this.wantSweep() }) ?? null;
       }
+      if (exec !== null) {
+        this.beginBulk(); // les fichiers d'index que les auxiliaires écrivent ne sont pas encore publiés : aucune purge avant la fin
+        aux = true;
+        const sources: IndexSource[] = eligible.map((i) => {
+          const seg = c.segments[i]!;
+          return { docs: seg.meta.docs, columns: () => seg.rawColumns(), docsFrom: (from, maxDocs, maxBytes) => seg.rawDocs(from, maxDocs, maxBytes) };
+        });
+        const res = await exec.build(spec, sources, { progress: (n) => report?.(n), pause: this.pausePoint });
+        eligible.forEach((i, k) => {
+          built[i] = res.files[k]!;
+          credit[i] = res.credit[k]!;
+        });
+        exec.dispose(); // le pool de compression du moteur est rendu avant les segments restants
+        exec = null;
+      }
+      for (const [i, seg] of c.segments.entries()) {
+        if (built[i] !== null) continue;
+        // Sur place ; un segment rendu par un auxiliaire en panne ne recompte pas les documents déjà comptés
+        let skip = credit[i]!;
+        const b = new IndexBuilder(spec);
+        await this.eachDoc(
+          c,
+          seg,
+          (d, pos) => b.add(d, pos),
+          this.pausePoint,
+          report &&
+            ((n) => {
+              const m = Math.min(skip, n);
+              skip -= m;
+              report(n - m);
+            }),
+        );
+        built[i] = (await this.writeIndexes([b], (r) => r))[key]!;
+      }
+      for (const f of built) files.push(f!);
       segments.forEach((m, i) => (m.indexes = { ...(m.indexes ?? {}), [key]: files[i]! }));
       await this.publish({ ...this.body, collections: { ...this.body.collections, [collection]: meta } });
     } catch (err) {
+      await exec?.cancel().catch(() => {}); // les auxiliaires ont supprimé leurs fichiers (ou sont terminés) avant la purge
+      exec?.dispose();
+      if (aux) {
+        aux = false;
+        await this.endBulk();
+      }
       await this.sweep(); // fichiers d'index écrits, jamais publiés
       throw err;
     }
@@ -2517,6 +2573,7 @@ export class Engine {
       seg.meta.indexes = segments[i]!.indexes;
       seg.indexes.set(key, await openIndex(this.dir, this.manifest.ring, this.cache, files[i]!, seg.meta.docs));
     }
+    if (aux) await this.endBulk(); // purge différée : fichiers partiels d'un auxiliaire tombé en cours d'écriture
   }
 
   /**

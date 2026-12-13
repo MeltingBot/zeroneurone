@@ -146,6 +146,37 @@ try {
       const mergeOk = ['p', 'c'].every((k) => mergesOf(`m${k}0`) === 0 && mergesOf(`m${k}1`) === 0 && [2, 4].every((w) => mergesOf(`m${k}${w}c`) > 0 && early(`m${k}${w}`) > 0) && [0, 1, 2, 4].every((w) => Math.max(peakOf(`m${k}${w}`), peakOf(`m${k}${w}c`)) <= (w <= 1 ? 0 : Math.min(2, w - 1)))); // fusions de front par défaut (bulkPool.ts)
       report(`${name} : fusions de paquets dans les auxiliaires, commencées pendant l'écriture (fusions écriture+commit/pic simultané/avant commit)`, mergeOk, counts);
       await bw.close();
+      // 1 quater. Index déclaré après coup, construit par les auxiliaires : mêmes réponses qu'avec bulkWorkers: 0, et des segments construits par eux
+      const iw = await ctx.newPage();
+      const indexedByPhase = new Map<string, Map<number, number>>();
+      const iwIds = new Map<unknown, number>();
+      let iwPolling = true;
+      const iwPoll = (async () => {
+        while (iwPolling) {
+          const phase = await iw.evaluate(() => (window as unknown as { __phase: string }).__phase).catch(() => '');
+          for (const w of iw.workers()) {
+            if (!w.url().includes('bulkWorker')) continue;
+            if (!iwIds.has(w)) iwIds.set(w, iwIds.size);
+            const n = await w.evaluate(() => (self as unknown as { __bulkIndexed?: number }).__bulkIndexed ?? 0).catch(() => 0);
+            if (!indexedByPhase.has(phase)) indexedByPhase.set(phase, new Map());
+            const m = indexedByPhase.get(phase)!;
+            m.set(iwIds.get(w)!, Math.max(m.get(iwIds.get(w)!) ?? 0, n));
+          }
+          await new Promise((r) => setTimeout(r, 25));
+        }
+      })();
+      await iw.goto(url('indexworkers.html'));
+      await iw.waitForFunction(() => (window as unknown as { __result?: unknown }).__result !== undefined, null, { timeout: 900_000 });
+      iwPolling = false;
+      await iwPoll;
+      const ri = (await iw.evaluate(() => (window as unknown as { __result: { ok: boolean; message?: string } }).__result))!;
+      // Les Workers d'une phase partagent un compteur de segments qu'ils ont indexés : la somme de leurs maxima, par phase
+      const indexedIn = (phase: string): number => [...(indexedByPhase.get(phase)?.values() ?? [])].reduce((a, b) => a + b, 0);
+      const built = ['p2', 'p4', 'c2', 'c4'].map((ph) => `${ph}=${indexedIn(ph)}`).join(' ');
+      // Phases p0 et c0 (sans auxiliaire) : aucun segment indexé ailleurs que dans le moteur ; le compteur d'un Worker terminé avant d'être lu manque : au moins un segment par index (5) avec des auxiliaires
+      const indexOk = indexedIn('p0') === 0 && indexedIn('c0') === 0 && ['p2', 'p4', 'c2', 'c4'].every((ph) => indexedIn(ph) >= 5);
+      report(`${name} : index construits par les auxiliaires`, ri.ok && indexOk, `${ri.message ?? ''} ; segments indexés par un auxiliaire : ${built}`);
+      await iw.close();
       if (values.only === 'bulk') {
         await ctx.close();
         continue;

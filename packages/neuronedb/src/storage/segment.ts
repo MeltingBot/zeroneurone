@@ -275,7 +275,7 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 /** Décode une chaîne UTF-8 ; chemin rapide sans TextDecoder pour les chaînes courtes en ASCII. */
-function utf8(b: Uint8Array): string {
+export function utf8(b: Uint8Array): string {
   if (b.length <= 64) {
     let ascii = true;
     for (let i = 0; i < b.length; i++) if (b[i]! >= 0x80) (ascii = false), (i = b.length);
@@ -699,6 +699,24 @@ export async function writeSegment(dir: Dir, ring: KeyRing | null, blockBytes: n
   }
   // Segment sans arête (il ne porte que des masques) : bornes vides, mais finies pour le JSON du manifeste.
   return { kind: 'edges', id: opaqueName(), n, edges: m, docs: d, hasBodies, minKey: m === 0 ? 0 : g.minKey, maxKey: m === 0 ? -1 : g.maxKey, files, ...(origins ? { origins } : {}) };
+}
+
+/** Une colonne scellée d'un segment, vue d'un auxiliaire : son nom, sa taille, et sa fin (table des blocs et pied) à la position `tailAt`. */
+export interface RawColumn {
+  name: string;
+  size: number;
+  tailAt: number;
+  tail: Uint8Array;
+}
+
+/** Documents consécutifs d'un segment sous forme scellée : offsets (clair) dans les colonnes d'ids et de corps, et les blocs qui les portent. */
+export interface RawDocs {
+  from: number;
+  n: number;
+  idOffs: Float64Array;
+  bodyOffs: Float64Array | null;
+  ids: { at: number; bytes: Uint8Array };
+  bodies: { at: number; bytes: Uint8Array } | null;
 }
 
 /** Segment ouvert : fichiers paginés, plus ce qui reste résident (offsets du CSR, bornes de l'index trié). */
@@ -1154,6 +1172,52 @@ export class Segment {
     const texts = Array.from({ length: k }, (_, i) => new Uint8Array(offs[2 * i + 1]! - offs[2 * i]!));
     await this.cache.read(texts.map((t, i) => ({ file: this.paged.docBytes, from: offs[2 * i]!, to: offs[2 * i + 1]!, out: t, outAt: 0 })));
     return texts.map((t) => utf8(t));
+  }
+
+  /**
+   * Colonnes d'ids et de corps sous forme scellée pour un auxiliaire (`indexBuild.ts`) : leur nom (donnée
+   * associée des blocs et sous-clé), leur taille et leur fin (table des blocs). Corps absents : null.
+   */
+  rawColumns(): { ids: RawColumn; bodies: RawColumn | null } {
+    const col = (role: 'docBytes' | 'bodyBytes'): RawColumn => {
+      const f = this.paged[role];
+      const tail = this.cache.rawTail(f);
+      return { name: this.meta.files[role], size: tail.at + tail.bytes.length, tailAt: tail.at, tail: tail.bytes };
+    };
+    return { ids: col('docBytes'), bodies: this.meta.hasBodies ? col('bodyBytes') : null };
+  }
+
+  /**
+   * Les documents à partir de `from` pour un auxiliaire : jusqu'à `maxDocs` (au moins un), au plus `maxBytes`
+   * de clair d'ids et de corps (sauf pour un seul document plus gros). Rend leurs offsets dans les colonnes
+   * et les blocs scellés qui les portent, sans les déchiffrer.
+   */
+  async rawDocs(from: number, maxDocs: number, maxBytes: number): Promise<RawDocs> {
+    let n = Math.min(maxDocs, this.meta.docs - from);
+    const idOffs = new Float64Array(n + 1);
+    const reads = [{ file: this.paged.docOffsets, from: from * OFFSET_BYTES, to: (from + n + 1) * OFFSET_BYTES, out: bytesOf(idOffs), outAt: 0 }];
+    let bodyOffs: Float64Array | null = null;
+    if (this.meta.hasBodies) {
+      bodyOffs = new Float64Array(n + 1);
+      reads.push({ file: this.paged.bodyOffsets, from: from * OFFSET_BYTES, to: (from + n + 1) * OFFSET_BYTES, out: bytesOf(bodyOffs), outAt: 0 });
+    }
+    await this.cache.read(reads);
+    checkOffsets(idOffs, this.paged.docBytes.bytes);
+    if (bodyOffs !== null) checkOffsets(bodyOffs, this.paged.bodyBytes.bytes);
+    const size = (k: number) => idOffs[k]! - idOffs[0]! + (bodyOffs === null ? 0 : bodyOffs[k]! - bodyOffs[0]!);
+    if (size(n) > maxBytes) {
+      let lo = 1;
+      let hi = n;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >>> 1;
+        if (size(mid) <= maxBytes) lo = mid;
+        else hi = mid - 1;
+      }
+      n = lo;
+    }
+    const ids = this.cache.rawRange(this.paged.docBytes, idOffs[0]!, idOffs[n]!);
+    const bodies = bodyOffs === null ? null : this.cache.rawRange(this.paged.bodyBytes, bodyOffs[0]!, bodyOffs[n]!);
+    return { from, n, idOffs: idOffs.slice(0, n + 1), bodyOffs: bodyOffs === null ? null : bodyOffs.slice(0, n + 1), ids, bodies };
   }
 
   /** Corps JSON (texte, '' si vide) des documents à ces positions. */

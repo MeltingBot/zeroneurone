@@ -7,7 +7,7 @@ import { NeuroneDBError } from '../errors';
 import { parsePath } from '../indexes/fields';
 import { IndexBuilder, specKey, type IndexSpec } from '../indexes/specs';
 import { MAX_DATE, UNDATED } from '../shared';
-import type { Doc, EdgeFields, ProgressFn } from '../engine';
+import type { Doc, EdgeFields, Json, ProgressFn } from '../engine';
 import { BlockCache } from './cache';
 import { mergeSegments, type MergeOptions } from './compact';
 import { Dictionary } from './dictionary';
@@ -15,7 +15,7 @@ import { EdgeBuffer } from '../indexes/adjacency/csr';
 import { FileBusyError, TrackingDir, type Dir } from './fs';
 import { writeNgramIndex } from './ngrams';
 import { writePointIndex } from './points';
-import { Segment, segmentFileNames, writeSegment, writeSortedIndex, type SegmentIndexFiles, type SegmentMeta } from './segment';
+import { parseBody, Segment, segmentFileNames, writeSegment, writeSortedIndex, type SegmentIndexFiles, type SegmentMeta } from './segment';
 import { quantize, stripVectors, writeVectorIndex, type VectorPath } from './vectors';
 
 /** Extrémités et horodatage d'un document d'une collection d'arêtes ; INVALID s'ils manquent. */
@@ -29,6 +29,17 @@ export function edgeOf(doc: Doc, f: EdgeFields): { from: string; to: string; at:
   if (at === undefined) return { from, to, at: UNDATED };
   if (typeof at !== 'number' || !Number.isSafeInteger(at) || Math.abs(at) > MAX_DATE) throw new NeuroneDBError('INVALID', `Horodatage invalide : ${String(at)} (id ${doc.id}) ; ms entières, dates de JavaScript (avant 1970 comprises)`);
   return { from, to, at };
+}
+
+/** Document reconstruit depuis un segment. */
+export function rebuild(id: string, body: string, edges: EdgeFields | null, edge: { from: string; to: string; at: number } | null): Doc {
+  const doc: Doc = { id, ...(body === '' ? {} : (parseBody(body) as Record<string, Json>)) };
+  if (edges !== null && edge !== null) {
+    doc[edges.from] = edge.from;
+    doc[edges.to] = edge.to;
+    if (edges.at !== undefined && edge.at !== UNDATED) doc[edges.at] = edge.at;
+  }
+  return doc;
 }
 
 /** Chemins des index de vecteurs déclarés : leurs vecteurs sont retirés des corps des segments. */

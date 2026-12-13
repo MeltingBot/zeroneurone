@@ -11,10 +11,12 @@ import { OpfsDir } from './fs';
 
 suspendDeflatePool();
 
-const scope = self as unknown as { onmessage: ((e: MessageEvent<HelperRequest>) => void) | null; postMessage(m: HelperReply): void; __bulkDone?: number; __bulkMerged?: number; __bulkMerging?: number; __bulkMergeSpans?: [number, number][] };
+const scope = self as unknown as { onmessage: ((e: MessageEvent<HelperRequest>) => void) | null; postMessage(m: HelperReply): void; __bulkDone?: number; __bulkIndexed?: number; __bulkMerged?: number; __bulkMerging?: number; __bulkMergeSpans?: [number, number][] };
 
 // Lots écrits, lisible depuis les tests navigateur (Worker.evaluate) pour prouver qu'aucun lot n'a été rejoué
 let written = 0;
+// Segments dont l'index a été construit ici (index déclaré après coup), lisible de même
+let indexed = 0;
 // Fusions de paquets : nombre terminé, début de celle en cours (ms d'époque, 0 sinon) et intervalles [début, fin]
 let merged = 0;
 const spans: [number, number][] = [];
@@ -24,6 +26,7 @@ scope.__bulkMerging = 0;
 const helper = new BulkHelper(
   (reply) => {
     if (reply.t === 'done') scope.__bulkDone = ++written;
+    if (reply.t === 'ixdone') scope.__bulkIndexed = ++indexed;
     if (reply.t === 'merged') {
       spans.push([scope.__bulkMerging!, Date.now()]);
       scope.__bulkMerging = 0;

@@ -21,7 +21,7 @@ import { segmentFileNames, type SegmentMeta } from './segment';
 export interface HelperPort {
   onmessage: ((e: { data: HelperReply }) => void) | null;
   onerror: ((e: unknown) => void) | null;
-  postMessage(msg: HelperRequest): void;
+  postMessage(msg: HelperRequest, transfer?: Transferable[]): void;
   terminate(): void;
 }
 
@@ -45,7 +45,7 @@ const CANCEL_ACK_MS = 8000;
 const MERGE_CACHE_BYTES = 32 << 20;
 
 /** Erreurs qu'un rejeu sur place reproduirait : elles remontent telles quelles. */
-const DETERMINISTIC: ReadonlySet<ErrorCode> = new Set<ErrorCode>(['QUOTA', 'INVALID', 'CORRUPT', 'WRONG_KEY', 'CLOSED']);
+export const DETERMINISTIC: ReadonlySet<ErrorCode> = new Set<ErrorCode>(['QUOTA', 'INVALID', 'CORRUPT', 'WRONG_KEY', 'CLOSED']);
 
 const stopped = (): NeuroneDBError => new NeuroneDBError('CLOSED', 'Chargement interrompu');
 
@@ -81,7 +81,7 @@ interface Helper {
   ack: (() => void) | null;
 }
 
-function spawnBulkWorker(): HelperPort {
+export function spawnBulkWorker(): HelperPort {
   return new Worker(new URL('./bulkWorker.ts', import.meta.url), { type: 'module', name: 'neuronedb:bulk' }) as unknown as HelperPort;
 }
 

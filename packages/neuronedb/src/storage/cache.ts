@@ -330,6 +330,33 @@ export class BlockCache {
     this.append(s);
   }
 
+  /**
+   * Octets scellés, tels que sur le disque, des blocs qui couvrent la plage `[from, to)` du clair : un
+   * seul morceau contigu, à la position `at` du fichier (vide si la plage l'est). Sans déchiffrer : pour
+   * les confier à un autre contexte (`indexBuild.ts`), qui les déchiffre avec la même clé.
+   */
+  rawRange(file: PagedFile, from: number, to: number): { at: number; bytes: Uint8Array } {
+    const src = file as Source;
+    if (!(from >= 0 && to <= src.bytes && to >= from && Number.isInteger(from) && Number.isInteger(to))) throw new NeuroneDBError('INTERNAL', `Lecture hors du fichier : [${from}, ${to}) sur ${src.bytes}`);
+    if (to === from) return { at: 0, bytes: new Uint8Array(0) };
+    const first = Math.floor(from / this.blockBytes);
+    const last = Math.floor((to - 1) / this.blockBytes);
+    const l = src.layout;
+    const at = l.at[first]!;
+    const bytes = new Uint8Array(l.at[last]! + l.sealedLen[last]! - at);
+    if (src.file.read(bytes, at) !== bytes.length) throw new NeuroneDBError('CORRUPT', `Blocs ${first} à ${last} illisibles`);
+    return { at, bytes };
+  }
+
+  /** Fin scellée d'un fichier (table des blocs et pied), à la position `at` : de quoi rouvrir sa disposition sans lire ses blocs. */
+  rawTail(file: PagedFile): { at: number; bytes: Uint8Array } {
+    const src = file as Source;
+    const at = src.layout.at[src.layout.count]!;
+    const bytes = new Uint8Array(src.file.size() - at);
+    if (src.file.read(bytes, at) !== bytes.length) throw new NeuroneDBError('CORRUPT', `${src.aadId} : fin de fichier illisible`);
+    return { at, bytes };
+  }
+
   /** Rend les compteurs depuis le dernier appel, et les remet à zéro. */
   takeStats(): CacheStats {
     const s = this.stats;
