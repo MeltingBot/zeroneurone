@@ -12,7 +12,7 @@ import { BlockCache } from './cache';
 import { mergeSegments, type MergeOptions } from './compact';
 import { Dictionary } from './dictionary';
 import { EdgeBuffer } from '../indexes/adjacency/csr';
-import { TrackingDir, type Dir } from './fs';
+import { FileBusyError, TrackingDir, type Dir } from './fs';
 import { writeNgramIndex } from './ngrams';
 import { writePointIndex } from './points';
 import { Segment, segmentFileNames, writeSegment, writeSortedIndex, type SegmentIndexFiles, type SegmentMeta } from './segment';
@@ -175,10 +175,29 @@ export async function writeLot(dir: Dir, ring: KeyRing | null, blockBytes: numbe
   return meta;
 }
 
+/** Essais d'ouverture d'un segment dont un fichier est encore pris (handle d'un Worker terminé, pas encore libéré). */
+export const BUSY_TRIES = 10;
+export const BUSY_RETRY_MS = 100;
+
+/** Rejoue `open` tant qu'elle lève `FileBusyError`, `tries` essais au plus espacés de `delayMs` ; `signal` interrompt l'attente. */
+export async function retryBusy<T>(open: () => Promise<T>, tries: number, delayMs: number, signal?: AbortSignal): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await open();
+    } catch (err) {
+      if (!(err instanceof FileBusyError) || i >= tries) throw err;
+      await new Promise((r) => setTimeout(r, delayMs));
+      signal?.throwIfAborted();
+    }
+  }
+}
+
 export interface PacketOptions extends Omit<MergeOptions, 'duplicateIsInvalid'> {
   /** Budget du cache de blocs local à la fusion. */
   cacheBytes: number;
   nameCap?: number;
+  /** Appelé quand le segment fusionné est complet, avant la suppression des lots : dès lors une fusion perdue se récupère. */
+  onBuilt?: (meta: SegmentMeta) => void;
 }
 
 /**
@@ -192,7 +211,7 @@ export async function mergePacket(dir: Dir, ring: KeyRing | null, blockBytes: nu
   const segs: Segment[] = [];
   let meta: SegmentMeta;
   try {
-    for (const m of metas) segs.push(await Segment.open(tracking, ring, cache, m, opts.nameCap));
+    for (const m of metas) segs.push(await retryBusy(() => Segment.open(tracking, ring, cache, m, opts.nameCap), BUSY_TRIES, BUSY_RETRY_MS, opts.signal));
     meta = await mergeSegments(tracking, ring, blockBytes, segs.map((seg) => ({ seg })), { ...opts, duplicateIsInvalid: true });
   } catch (err) {
     for (const s of segs) s.close();
@@ -202,6 +221,7 @@ export async function mergePacket(dir: Dir, ring: KeyRing | null, blockBytes: nu
   }
   for (const s of segs) s.close();
   cache.clear();
+  opts.onBuilt?.(meta);
   // Fichiers des lots supprimés seulement après leur fermeture (OPFS refuse de supprimer un fichier ouvert)
   const removed: string[] = [];
   for (const m of metas) {

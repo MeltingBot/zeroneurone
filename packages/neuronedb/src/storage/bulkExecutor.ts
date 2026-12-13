@@ -34,8 +34,12 @@ export interface BulkExecutor {
   readonly maxMerges: number;
   /** Écrit un lot (un texte JSON par document) comme segment non publié. */
   write(seq: number, texts: string[]): Promise<SegmentMeta>;
-  /** Fusionne des lots écrits (du plus ancien au plus récent) en un segment non publié ; les lots ne sont supprimés qu'en cas de succès. */
-  merge(seq: number, metas: SegmentMeta[]): Promise<{ meta: SegmentMeta; removed: string[] }>;
+  /**
+   * Fusionne des lots écrits (du plus ancien au plus récent) en un segment non publié ; les lots ne sont
+   * supprimés qu'en cas de succès. Rend null quand la fusion est indisponible (panne d'infrastructure,
+   * lots intacts) : le chargeur n'en demande plus et laisse la compaction finale faire le travail.
+   */
+  merge(seq: number, metas: SegmentMeta[]): Promise<{ meta: SegmentMeta; removed: string[] } | null>;
   /** Interrompt les travaux et attend leur fin ; ceux qui échouent ou sont interrompus ne laissent aucun fichier. */
   cancel(): Promise<void>;
   dispose(): void;
@@ -105,6 +109,8 @@ export interface LoopbackOptions {
   latency?: (kind: 'write' | 'merge', seq: number) => number;
   /** Panne injectée avant le travail : l'erreur à lever, ou undefined. */
   fail?: (kind: 'write' | 'merge', seq: number) => unknown;
+  /** Fusion indisponible : rend null au lieu de fusionner (lots intacts). */
+  unavailable?: (seq: number) => boolean;
   /** Retient un travail (après sa latence) tant que la promesse rendue n'est pas tenue : fins scriptées. */
   gate?: (kind: 'write' | 'merge', seq: number) => Promise<void> | undefined;
   /** Appelé à la fin de chaque travail, réussi ou non, juste après la mise à jour des compteurs. */
@@ -144,9 +150,9 @@ export class LoopbackExecutor implements BulkExecutor {
     return this.run('write', seq, () => this.inner.write(seq, sent));
   }
 
-  merge(seq: number, metas: SegmentMeta[]): Promise<{ meta: SegmentMeta; removed: string[] }> {
+  merge(seq: number, metas: SegmentMeta[]): Promise<{ meta: SegmentMeta; removed: string[] } | null> {
     const sent = structuredClone(metas);
-    return this.run('merge', seq, () => this.inner.merge(seq, sent));
+    return this.run('merge', seq, () => (this.opts.unavailable?.(seq) ? Promise.resolve(null) : this.inner.merge(seq, sent)));
   }
 
   async cancel(): Promise<void> {

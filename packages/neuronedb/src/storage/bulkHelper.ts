@@ -1,50 +1,66 @@
-// Cœur d'un auxiliaire d'écriture de lots (`bulkWorker.ts`) : reçoit un répertoire et la clé, écrit des lots
-// un à la fois comme segments non publiés (mêmes travaux que `InlineExecutor`), sur annulation supprime ce
-// qu'il a écrit. Sans accès à Worker : testable sous Node avec un répertoire en mémoire.
+// Cœur d'un auxiliaire de chargement (`bulkWorker.ts`) : reçoit un répertoire et la clé, écrit des lots ou
+// fusionne des paquets de lots, un travail à la fois, comme segments non publiés (mêmes travaux que
+// `InlineExecutor`) ; sur annulation supprime ce qu'il a écrit et abat la fusion en cours. Sans accès à Worker : testable sous Node avec un répertoire en mémoire.
 
 import { KeyRing } from '../crypto/keys';
 import { NeuroneDBError, toShape, type ErrorShape } from '../errors';
 import type { EdgeFields } from '../engine';
 import type { IndexSpec } from '../indexes/specs';
-import { prepareLot, writeLot } from './bulkJobs';
+import { mergePacket, prepareLot, writeLot } from './bulkJobs';
 import { TrackingDir, type Dir, type DirPeer } from './fs';
-import type { SegmentMeta } from './segment';
+import { segmentFileNames, type SegmentMeta } from './segment';
 
 /** Moteur vers auxiliaire. */
 export type HelperRequest =
-  | { t: 'begin'; peer: DirPeer; key: CryptoKey | null; blockBytes: number; fields: EdgeFields | null; indexes: readonly IndexSpec[] }
+  | { t: 'begin'; peer: DirPeer; key: CryptoKey | null; blockBytes: number; cacheBytes: number; nameCap: number; fields: EdgeFields | null; indexes: readonly IndexSpec[] }
   | { t: 'lot'; seq: number; texts: string[] }
+  | { t: 'merge'; seq: number; metas: SegmentMeta[] }
   | { t: 'cancel' };
 
 /** Auxiliaire vers moteur (`ready` est posté par `bulkWorker.ts` au démarrage). */
-export type HelperReply = { t: 'ready' } | { t: 'done'; seq: number; meta: SegmentMeta } | { t: 'err'; seq: number; shape: ErrorShape } | { t: 'cancelled' };
+export type HelperReply =
+  | { t: 'ready' }
+  | { t: 'done'; seq: number; meta: SegmentMeta }
+  | { t: 'built'; seq: number; meta: SegmentMeta }
+  | { t: 'merged'; seq: number; meta: SegmentMeta; removed: string[] }
+  | { t: 'err'; seq: number; k: 'lot' | 'merge'; shape: ErrorShape }
+  | { t: 'cancelled' };
 
 export class BulkHelper {
   private dir: Dir | null = null;
   private ring: KeyRing | null = null;
   private blockBytes = 0;
+  private cacheBytes = 0;
+  private nameCap = 0;
   private fields: EdgeFields | null = null;
   private indexes: readonly IndexSpec[] = [];
   private beginFailure: unknown = null;
   private cancelling = false;
+  /** Fusion en cours : `cancel` l'abat tout de suite, sans attendre la chaîne. */
+  private abort: AbortController | null = null;
   /** Messages traités un à un, dans l'ordre d'arrivée : un seul lot s'écrit à la fois. */
   private chain: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly post: (reply: HelperReply) => void,
     private readonly openDir: (peer: DirPeer) => Promise<Dir>,
+    /** Encadre chaque fusion (le Worker y rouvre la compression hors de son thread) ; appariés, même en cas d'échec. */
+    private readonly around: { start(): void; end(): void } | null = null,
   ) {}
 
   /** Traite un message ; la promesse rendue se tient quand ce message et les précédents sont traités (tests). */
   handle(msg: HelperRequest): Promise<void> {
     if (msg.t === 'cancel') {
-      this.cancelling = true; // les lots en attente seront ignorés, le lot en cours supprimera ses fichiers
+      this.cancelling = true; // les travaux en attente seront ignorés, le lot en cours supprimera ses fichiers
+      this.abort?.abort(); // la fusion en cours s'arrête à son prochain point de pause et supprime ses fichiers
       return this.enqueue(async () => {
         this.release();
         this.post({ t: 'cancelled' });
       });
     }
-    return this.enqueue(() => (msg.t === 'begin' ? this.begin(msg) : this.lot(msg.seq, msg.texts)));
+    if (msg.t === 'begin') return this.enqueue(() => this.begin(msg));
+    if (msg.t === 'merge') return this.enqueue(() => this.merge(msg.seq, msg.metas));
+    return this.enqueue(() => this.lot(msg.seq, msg.texts));
   }
 
   private enqueue(job: () => Promise<void>): Promise<void> {
@@ -58,6 +74,8 @@ export class BulkHelper {
       this.ring = msg.key === null ? null : KeyRing.fromHelper(msg.key);
       this.dir = await this.openDir(msg.peer);
       this.blockBytes = msg.blockBytes;
+      this.cacheBytes = msg.cacheBytes;
+      this.nameCap = msg.nameCap;
       this.fields = msg.fields;
       this.indexes = msg.indexes;
     } catch (err) {
@@ -69,7 +87,7 @@ export class BulkHelper {
     if (this.cancelling) return;
     const dir = this.dir;
     if (dir === null) {
-      this.post({ t: 'err', seq, shape: toShape(this.beginFailure ?? new NeuroneDBError('INTERNAL', 'Auxiliaire sans répertoire')) });
+      this.post({ t: 'err', seq, k: 'lot', shape: toShape(this.beginFailure ?? new NeuroneDBError('INTERNAL', 'Auxiliaire sans répertoire')) });
       return;
     }
     const tracking = new TrackingDir(dir);
@@ -79,7 +97,32 @@ export class BulkHelper {
       else this.post({ t: 'done', seq, meta });
     } catch (err) {
       await tracking.discardAll();
-      if (!this.cancelling) this.post({ t: 'err', seq, shape: toShape(err) });
+      if (!this.cancelling) this.post({ t: 'err', seq, k: 'lot', shape: toShape(err) });
+    }
+  }
+
+  /** Fusionne un paquet de lots (`mergePacket`) : les lots ne sont supprimés qu'en cas de succès. */
+  private async merge(seq: number, metas: SegmentMeta[]): Promise<void> {
+    if (this.cancelling) return;
+    const dir = this.dir;
+    if (dir === null) {
+      this.post({ t: 'err', seq, k: 'merge', shape: toShape(this.beginFailure ?? new NeuroneDBError('INTERNAL', 'Auxiliaire sans répertoire')) });
+      return;
+    }
+    const abort = new AbortController();
+    this.abort = abort;
+    this.around?.start();
+    try {
+      const res = await mergePacket(dir, this.ring, this.blockBytes, metas, { edges: this.fields !== null, indexes: this.indexes, cacheBytes: this.cacheBytes, nameCap: this.nameCap, signal: abort.signal, onBuilt: (meta) => (this.cancelling ? undefined : this.post({ t: 'built', seq, meta })) });
+      if (this.cancelling) {
+        // Succès tardif : le moteur ne connaît pas ce segment, personne d'autre ne le supprimera (les lots sont déjà partis)
+        for (const f of segmentFileNames(res.meta)) await dir.remove(f).catch(() => {});
+      } else this.post({ t: 'merged', seq, meta: res.meta, removed: res.removed });
+    } catch (err) {
+      if (!this.cancelling) this.post({ t: 'err', seq, k: 'merge', shape: toShape(err) });
+    } finally {
+      this.around?.end();
+      this.abort = null;
     }
   }
 

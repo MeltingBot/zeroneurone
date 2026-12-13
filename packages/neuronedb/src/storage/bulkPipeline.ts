@@ -6,8 +6,8 @@
 import { isQuota, NeuroneDBError, quotaAfterCommit } from '../errors';
 import type { Engine, ProgressFn } from '../engine';
 import type { BulkExecutor } from './bulkExecutor';
+import { BUSY_RETRY_MS, BUSY_TRIES, retryBusy } from './bulkJobs';
 import { findDuplicateId } from './compact';
-import { FileBusyError } from './fs';
 import { segmentFileNames, type Segment, type SegmentMeta } from './segment';
 
 /** Essais d'ouverture d'un segment dont un fichier est encore pris. */
@@ -35,6 +35,8 @@ export class BulkPipeline {
   private readonly merging = new Set<Promise<void>>();
   private readonly queue: Run[] = [];
   private mergeStopped = false;
+  /** Lots d'un paquet dont la fusion a manqué : un auxiliaire terminé peut encore tenir leurs fichiers. */
+  private readonly slow = new Set<SegmentMeta>();
   private mergedDocs = 0;
   private queuedDocs = 0;
   private failed = false;
@@ -148,7 +150,10 @@ export class BulkPipeline {
     // Les paquets sont ceux de `runsOf` : cette compaction ne réécrit rien, sauf ce que l'exécuteur n'a pas fusionné
     if (this.lots.length > 1) {
       try {
-        await this.engine.compact(this.collection, { onProgress, maxDocs: this.engine.mergeMax });
+        // La compaction finale continue l'échelle des fusions en fond : `merge` ne revient jamais en arrière
+        const base = this.mergedDocs;
+        const shifted = onProgress && base > 0 ? (p: Parameters<ProgressFn>[0]) => onProgress(p.step === 'merge' ? { ...p, done: base + p.done, total: base + p.total } : p) : onProgress;
+        await this.engine.compact(this.collection, { onProgress: shifted, maxDocs: this.engine.mergeMax });
       } catch (err) {
         throw isQuota(err) ? quotaAfterCommit(err) : err;
       }
@@ -292,10 +297,26 @@ export class BulkPipeline {
 
   /** Un paquet fermé de plusieurs lots est fusionné, si l'exécuteur le permet. */
   private closeRun(run: Run): void {
-    if (run.lots.length < 2 || this.exec.maxMerges <= 0 || this.queue.includes(run) || run.merged !== null) return;
+    if (run.lots.length < 2 || this.mergeStopped || this.exec.maxMerges <= 0 || this.queue.includes(run) || run.merged !== null) return;
     this.queue.push(run);
     this.queuedDocs += run.docs;
     this.tryMerge();
+  }
+
+  /** Plus de fusion en fond : les paquets non fusionnés (dont `failed`) sortent du total de la progression. */
+  private stopMerges(failed: Run): void {
+    this.mergeStopped = true;
+    this.queuedDocs -= failed.docs + this.queue.reduce((n, r) => n + r.docs, 0);
+    this.queue.length = 0;
+    if (this.mergedDocs > 0) this.reportMerge(); // le dernier événement atteint son total
+  }
+
+  private reportMerge(): void {
+    try {
+      this.progress?.({ step: 'merge', done: this.mergedDocs, total: this.queuedDocs });
+    } catch (e) {
+      this.fail(e); // comme sur place : l'erreur de l'hôte fait échouer le chargement
+    }
   }
 
   private tryMerge(): void {
@@ -304,25 +325,26 @@ export class BulkPipeline {
       const metas = run.lots.map((s) => this.lots[s]!);
       const p: Promise<void> = (async () => this.exec.merge(run.lots[0]!, metas))().then(
         (res) => {
+          if (res === null) {
+            // Fusion indisponible, lots intacts : ils deviennent des segments finaux, la compaction finale fusionne
+            for (const m of metas) this.slow.add(m);
+            this.stopMerges(run);
+            return;
+          }
           for (const m of metas) this.release(m);
           // Un lot que la suppression n'a pas pu retirer n'est plus suivi : la purge de fin de chargement le reprend
           if (res.removed.length < metas.reduce((n, m) => n + segmentFileNames(m).length, 0)) this.engine.wantSweep();
           this.claim(res.meta);
           run.merged = res.meta;
           this.mergedDocs += run.docs;
-          try {
-            this.progress?.({ step: 'merge', done: this.mergedDocs, total: this.queuedDocs });
-          } catch (e) {
-            this.fail(e); // comme sur place : l'erreur de l'hôte fait échouer le chargement
-          }
+          this.reportMerge();
         },
         (err) => {
           if (this.stopping) return; // annulation : le commit échoue en CLOSED (checkStopped)
           if (isQuota(err) || (err as { code?: unknown } | null)?.code === 'INVALID') {
             // QUOTA : les lots du paquet, intacts, deviennent des segments finaux. INVALID (doublon dans le
             // paquet) : la comparaison finale de tous les lots nomme le plus petit doublon, comme sur place
-            this.mergeStopped = true;
-            this.queue.length = 0;
+            this.stopMerges(run);
           } else this.fail(err);
         },
       ).then(
@@ -350,14 +372,8 @@ export class BulkPipeline {
     return this.runs.flatMap((r) => (r.merged !== null ? [r.merged] : r.lots.map((s) => this.lots[s]!)));
   }
 
-  private async open(meta: SegmentMeta): Promise<Segment> {
-    for (let i = 1; ; i++) {
-      try {
-        return await this.engine.openBulkSegment(meta);
-      } catch (err) {
-        if (!(err instanceof FileBusyError) || i >= OPEN_TRIES) throw err;
-        await new Promise((r) => setTimeout(r, OPEN_RETRY_MS));
-      }
-    }
+  private open(meta: SegmentMeta): Promise<Segment> {
+    const slow = this.slow.has(meta);
+    return retryBusy(() => this.engine.openBulkSegment(meta), slow ? BUSY_TRIES : OPEN_TRIES, slow ? BUSY_RETRY_MS : OPEN_RETRY_MS);
   }
 }

@@ -148,8 +148,10 @@ try {
   await db.close();
   check((await NeuroneDB.delete(`${name}-copie`)) === true, 'suppression de la copie');
   // Pendant une opération longue (validation d'un chargement de plusieurs lots, donc une fusion), une
-  // lecture arrivée avant toute écriture est servie à un point de pause, avant la fin de la validation ;
-  // une lecture arrivée après une écriture attend celle-ci, qui attend la validation.
+  // lecture arrivée avant toute écriture est servie à un point de pause, avant la fin de la validation
+  // (avant la publication si un lot ou une fusion des auxiliaires est encore en cours : le document n'est
+  // pas encore visible ; après, il l'est) ; une lecture arrivée après une écriture attend celle-ci, qui
+  // attend la validation.
   const big = `${name}-pause`;
   db = await NeuroneDB.open({ name: big, key, bulkChunkDocs: 4000 });
   await db.ensureCollection('masse');
@@ -163,7 +165,7 @@ try {
   const after = db.get('masse', 'm000123').then((d) => (order.push('lecture après'), d));
   const [, readDuring, , readAfter] = await Promise.all([committed, read, write, after]);
   check(order.join(',') === 'lecture,commit,écriture,lecture après', `ordre pendant la validation : ${order.join(',')}`);
-  check(readDuring?.k === 3 && readAfter?.k === 9, `valeurs lues : ${readDuring?.k}, ${readAfter?.k}`);
+  check(((readDuring ?? null) === null || readDuring.k === 3) && readAfter?.k === 9, `valeurs lues : ${readDuring?.k}, ${readAfter?.k}`);
   await db.close();
   check((await NeuroneDB.delete(big)) === true, 'suppression de la base de la pause');
   // Motif à retour arrière exponentiel (`(a+)+$` sur des textes qui ne le satisfont pas) : évalué en temps

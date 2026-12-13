@@ -99,6 +99,24 @@ describe('mergePacket', () => {
     expect([...(await dir.list())].sort()).toEqual(before);
   });
 
+  it('annulation vue même si scheduler.yield ne cède pas à la boucle (Chromium dans un Worker)', async () => {
+    const g = globalThis as { scheduler?: unknown };
+    const saved = g.scheduler;
+    g.scheduler = { yield: () => Promise.resolve() }; // une micro-tâche : aucun message ni minuterie n'est servi
+    try {
+      const dir = new MemoryDir();
+      const metas = await lots(dir, [ids('a', 3000), ids('b', 3000), ids('c', 3000)]);
+      const before = [...(await dir.list())].sort();
+      const ctl = new AbortController();
+      setTimeout(() => ctl.abort(), 0);
+      const err = await mergePacket(dir, null, BLOCK, metas, { edges: false, indexes: INDEXES, cacheBytes: 1 << 16, signal: ctl.signal }).catch((e) => e);
+      expect(err).toMatchObject({ name: 'AbortError' });
+      expect([...(await dir.list())].sort()).toEqual(before);
+    } finally {
+      g.scheduler = saved;
+    }
+  });
+
   it('signal déjà annulé : échec avant toute écriture', async () => {
     const dir = new MemoryDir();
     const metas = await lots(dir, [ids('a', 20), ids('b', 20)]);

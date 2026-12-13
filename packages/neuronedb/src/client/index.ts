@@ -42,6 +42,8 @@ export interface OpenOptions {
   bulkChunkDocs?: number;
   /** Workers auxiliaires qui écrivent les lots d'un chargement en masse (0 : désactivés ; défaut : min(4, max(1, cœurs - 3))). */
   bulkWorkers?: number;
+  /** Documents au plus d'une fusion automatique ou d'un paquet fusionné à la fin d'un chargement en masse (1 000 000 par défaut). */
+  mergeMaxDocs?: number;
   /** Compaction par niveaux après un vidage : fusion dès que `maxSegments` segments ont le même niveau de taille (8 par défaut). */
   maxSegments?: number;
   /** Blocs compressés à l'écriture (vrai par défaut) ; faux : gardés bruts (bancs de comparaison). */
@@ -474,7 +476,7 @@ export class NeuroneDB {
   }
 
   private static argsOf(opts: OpenOptions): OpenArgs {
-    return { name: opts.name, key: null, cacheBytes: opts.cacheBytes, blockBytes: opts.blockBytes, busyTimeoutMs: opts.busyTimeoutMs, deltaMaxRows: opts.deltaMaxRows, deltaMaxBytes: opts.deltaMaxBytes, bulkChunkDocs: opts.bulkChunkDocs, bulkWorkers: opts.bulkWorkers, maxSegments: opts.maxSegments, compress: opts.compress, upgrade: opts.upgrade };
+    return { name: opts.name, key: null, cacheBytes: opts.cacheBytes, blockBytes: opts.blockBytes, busyTimeoutMs: opts.busyTimeoutMs, deltaMaxRows: opts.deltaMaxRows, deltaMaxBytes: opts.deltaMaxBytes, bulkChunkDocs: opts.bulkChunkDocs, bulkWorkers: opts.bulkWorkers, mergeMaxDocs: opts.mergeMaxDocs, maxSegments: opts.maxSegments, compress: opts.compress, upgrade: opts.upgrade };
   }
 
   /** Lance le Worker de la base et l'ouvre. */

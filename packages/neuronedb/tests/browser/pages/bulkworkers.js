@@ -69,6 +69,61 @@ async function interrupted(name, key, workers, how) {
   return left;
 }
 
+const digestOf = async (db) => {
+  const out = [(await db.stats()).collections.c.docs];
+  for (const i of [0, 17, 4242, 59_999, 199_999]) out.push(JSON.stringify(Object.entries(await db.get('c', edge(i).id) ?? {}).sort()));
+  out.push(JSON.stringify((await db.adjacent('c', ['n3', 'n8', 'n41'], [-Infinity, Infinity])) ?? null));
+  return out.join('|');
+};
+
+// 200 000 documents en paquets de 50 000 : les paquets fermés pendant l'écriture sont fusionnés par les auxiliaires.
+// run.ts lit leurs compteurs (self.__bulkMerged, self.__bulkMergeSpans) pendant que les Workers vivent.
+async function merging(name, key, workers) {
+  window.__phase = `m${key ? 'c' : 'p'}${workers}`;
+  const db = await NeuroneDB.open({ name, ...(key ? { key } : {}), bulkWorkers: workers, bulkChunkDocs: 5_000, mergeMaxDocs: 50_000 });
+  const t0 = performance.now();
+  const l = await db.bulkLoad('c', { edges: { from: 'from', to: 'to', at: 'at' } });
+  for (let i = 0; i < TOTAL; i += 5000) await l.add(Array.from({ length: 5000 }, (_, k) => edge(i + k)));
+  const t1 = performance.now();
+  // Début du commit, lu par run.ts pour compter les fusions commencées pendant l'écriture ; la phase passe à `…c`
+  (window.__commitAt ??= {})[window.__phase] = Date.now();
+  window.__phase += 'c';
+  await l.commit();
+  const t2 = performance.now();
+  timings.push(`${key ? 'chiffré' : 'clair'} ${workers} aux. ${TOTAL} docs en paquets : total ${Math.round(t2 - t0)} ms, écriture ${Math.round(t1 - t0)} ms, commit ${Math.round(t2 - t1)} ms`);
+  const digest = await digestOf(db);
+  const segments = (await db.stats()).collections.c.segments;
+  await db.close();
+  const nfiles = (await files(name)).length;
+  await NeuroneDB.delete(name);
+  return { digest, nfiles, segments };
+}
+
+// Abort ou close pendant une fusion d'auxiliaire : run.ts met __mergeSeen quand un auxiliaire fusionne
+async function interruptedMerge(name, key, workers, how) {
+  window.__phase = `x${key ? 'c' : 'p'}${workers}-${how}`;
+  window.__mergeSeen = false;
+  const opts = { name, ...(key ? { key } : {}), bulkWorkers: workers, bulkChunkDocs: 5_000, mergeMaxDocs: 50_000 };
+  const db = await NeuroneDB.open(opts);
+  const l = await db.bulkLoad('c', { edges: { from: 'from', to: 'to', at: 'at' } });
+  for (let i = 0; i < TOTAL && !window.__mergeSeen; i += 5000) await l.add(Array.from({ length: 5000 }, (_, k) => edge(i + k)));
+  for (let w = 0; workers > 1 && !window.__mergeSeen && w < 100; w++) await new Promise((r) => setTimeout(r, 50));
+  const seen = window.__mergeSeen;
+  const t0 = performance.now();
+  if (how === 'abort') await l.abort();
+  else await db.close();
+  const ms = Math.round(performance.now() - t0);
+  // Cessions réelles : un terminate après cancelAckMs (8 s) ferait dépasser ce délai
+  check(ms < 5000, `${how} pendant une fusion en moins de 5 s : ${ms} ms`);
+  if (how === 'abort') await db.close();
+  const again = await NeuroneDB.open(opts); // BUSY ou fichier verrouillé : l'ouverture échoue
+  check(((await again.stats()).collections.c?.docs ?? 0) === 0, `collection vide après ${how}`);
+  await again.close();
+  const left = (await files(name)).length;
+  await NeuroneDB.delete(name);
+  return { left, seen, ms };
+}
+
 try {
   const key = crypto.getRandomValues(new Uint8Array(32));
   const t = Date.now();
@@ -84,8 +139,26 @@ try {
       check(got === ref, `aucun fichier orphelin après ${how} (${k ? 'chiffré' : 'clair'}) : ${ref} / ${got}`);
     }
   }
-  // Mesure informative : 200 000 documents, écriture sans auxiliaire puis avec le nombre par défaut
+  // Fusions de paquets dans les auxiliaires : mêmes réponses, mêmes fichiers qu'avec bulkWorkers: 0
   TOTAL = 200_000;
+  for (const k of [null, key]) {
+    const tag = k ? 'chiffré' : 'clair';
+    const ref = await merging(`bwf0-${t}-${k ? 'c' : 'p'}`, k, 0);
+    for (const w of [1, 2, 4]) {
+      const got = await merging(`bwf${w}-${t}-${k ? 'c' : 'p'}`, k, w);
+      check(got.digest === ref.digest, `mêmes réponses avec ${w} auxiliaire(s) et sans (${tag})`);
+      check(got.nfiles === ref.nfiles, `mêmes fichiers (${tag}, ${w} aux.) : ${ref.nfiles} / ${got.nfiles}`);
+      check(got.segments === ref.segments, `mêmes segments (${tag}, ${w} aux.) : ${ref.segments} / ${got.segments}`);
+    }
+    for (const how of ['abort', 'close']) {
+      const ref0 = await interruptedMerge(`bwx0-${t}-${k ? 'c' : 'p'}-${how}`, k, 0, how);
+      const got = await interruptedMerge(`bwx2-${t}-${k ? 'c' : 'p'}-${how}`, k, 2, how);
+      check(got.seen, `une fusion était en cours à l'interruption (${tag}, ${how})`);
+      check(got.left === ref0.left, `aucun fichier orphelin après ${how} pendant une fusion (${tag}) : ${ref0.left} / ${got.left}`);
+      timings.push(`${tag} ${how} pendant une fusion : ${got.ms} ms`);
+    }
+  }
+  // Mesure informative : 200 000 documents, écriture sans auxiliaire puis avec le nombre par défaut
   for (const w of [0, undefined]) {
     const nm = `bwm-${t}-${w ?? 'd'}`;
     const m = await NeuroneDB.open({ name: nm, bulkWorkers: w });

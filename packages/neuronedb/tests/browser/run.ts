@@ -65,33 +65,70 @@ try {
     const type = BROWSERS[name]!;
     const browser = await type.launch(launchOptions(name));
     try {
-      // 0. Mode partagé entre onglets (tests/browser/shared.ts ; `--only shared` : ces tests seuls).
-      await sharedTests(name, browser, newContext, url, report);
+      // 0. Mode partagé entre onglets (tests/browser/shared.ts ; `--only shared` : ces tests seuls ; `--only bulk` : le chargement avec auxiliaires seul).
+      if (values.only !== 'bulk') await sharedTests(name, browser, newContext, url, report);
       if (values.only === 'shared') continue;
       // 1. API complète depuis le paquet construit.
       const ctx = await newContext(name, browser);
       const page = await ctx.newPage();
-      await page.goto(url('api.html'));
-      await page.waitForFunction(() => (window as unknown as { __result?: unknown }).__result !== undefined, null, { timeout: 60_000 });
-      const r = (await page.evaluate(() => (window as unknown as { __result: { ok: boolean; message?: string } }).__result))!;
-      report(`${name} : API du paquet`, r.ok, r.message);
+      if (values.only !== 'bulk') {
+        await page.goto(url('api.html'));
+        await page.waitForFunction(() => (window as unknown as { __result?: unknown }).__result !== undefined, null, { timeout: 60_000 });
+        const r = (await page.evaluate(() => (window as unknown as { __result: { ok: boolean; message?: string } }).__result))!;
+        report(`${name} : API du paquet`, r.ok, r.message);
+      }
       // 1 ter. Chargement en masse avec Workers auxiliaires : mêmes réponses qu'avec bulkWorkers: 0, annulation propre.
       const bw = await ctx.newPage();
       const seen = new Set<string>();
       // Lots écrits par les auxiliaires, par phase du chargement (lus pendant que les Workers vivent)
       const lotsByPhase = new Map<string, number>();
+      // Fusions faites par les auxiliaires, par phase : total des compteurs de chaque Worker, et leurs intervalles
+      // [début, fin] (le début d'une fusion en cours est lu avec l'heure du Worker) pour compter les fusions simultanées
+      const mergedByPhase = new Map<string, Map<number, number>>();
+      const spansByPhase = new Map<string, Map<string, [number, number]>>();
+      const ids = new Map<unknown, number>();
       let polling = true;
       const poll = (async () => {
         while (polling) {
           const phase = await bw.evaluate(() => (window as unknown as { __phase: string }).__phase).catch(() => '');
           for (const w of bw.workers()) {
             if (!w.url().includes('bulkWorker')) continue;
-            const n = await w.evaluate(() => (self as unknown as { __bulkDone?: number }).__bulkDone ?? 0).catch(() => 0);
-            if (n > (lotsByPhase.get(phase) ?? 0)) lotsByPhase.set(phase, n);
+            if (!ids.has(w)) ids.set(w, ids.size);
+            const id = ids.get(w)!;
+            const st = await w
+              .evaluate(() => {
+                const g = self as unknown as { __bulkDone?: number; __bulkMerged?: number; __bulkMerging?: number; __bulkMergeSpans?: [number, number][] };
+                return { done: g.__bulkDone ?? 0, merged: g.__bulkMerged ?? 0, merging: g.__bulkMerging ?? 0, spans: g.__bulkMergeSpans ?? [], now: Date.now() };
+              })
+              .catch(() => null);
+            if (st === null) continue;
+            if (st.done > (lotsByPhase.get(phase) ?? 0)) lotsByPhase.set(phase, st.done);
+            if (!mergedByPhase.has(phase)) mergedByPhase.set(phase, new Map());
+            const m = mergedByPhase.get(phase)!;
+            m.set(id, Math.max(m.get(id) ?? 0, st.merged));
+            if (!spansByPhase.has(phase)) spansByPhase.set(phase, new Map());
+            const sp = spansByPhase.get(phase)!;
+            for (const [a, b] of st.spans) sp.set(`${id}:${a}`, [a, b]);
+            if (process.env.NDB_DEBUG && (st.merging > 0 || st.merged > 0)) process.stdout.write(`  [${phase}] worker ${id} merging=${st.merging} merged=${st.merged} spans=${st.spans.length}\n`);
+            if (st.merging > 0) {
+              sp.set(`${id}:${st.merging}`, [st.merging, st.now]);
+              // Une fusion est en cours : la page des tests d'interruption peut l'interrompre
+              if (phase.startsWith('x')) await bw.evaluate(() => ((window as unknown as { __mergeSeen: boolean }).__mergeSeen = true)).catch(() => {});
+            }
           }
-          await new Promise((r) => setTimeout(r, 100));
+          await new Promise((r) => setTimeout(r, 25));
         }
       })();
+      const mergesOf = (phase: string): number => [...(mergedByPhase.get(phase)?.values() ?? [])].reduce((a, b) => a + b, 0);
+      const peakOf = (phase: string): number => {
+        const ev: [number, number][] = [];
+        for (const [a, b] of spansByPhase.get(phase)?.values() ?? []) ev.push([a, 1], [b, -1]);
+        ev.sort((x, y) => x[0] - y[0] || x[1] - y[1]); // à égalité, les fins d'abord
+        let cur = 0;
+        let peak = 0;
+        for (const [, d] of ev) peak = Math.max(peak, (cur += d));
+        return peak;
+      };
       bw.on('worker', (w) => seen.add(w.url().replace(/^.*\/assets\//, '').replace(/-[\w-]+\.js.*$/, '')));
       await bw.goto(url('bulkworkers.html'));
       await bw.waitForFunction(() => (window as unknown as { __result?: unknown }).__result !== undefined, null, { timeout: 300_000 });
@@ -100,7 +137,19 @@ try {
       const rb = (await bw.evaluate(() => (window as unknown as { __result: { ok: boolean; message?: string } }).__result))!;
       const wrote = (lotsByPhase.get('p2') ?? 0) > 0 && (lotsByPhase.get('c2') ?? 0) > 0;
       report(`${name} : chargement avec auxiliaires`, rb.ok && seen.has('bulkWorker') && wrote, `${rb.message ?? ''} ; lots écrits par un auxiliaire : ${[...lotsByPhase].map(([k, v]) => `${k}=${v}`).join(' ')}`);
+      // Paquets fusionnés dans les auxiliaires : aucune fusion sans auxiliaire ni avec un seul, au plus une à la fois jusqu'à 4
+      const mergePhases = ['p0', 'p1', 'p2', 'p4', 'c0', 'c1', 'c2', 'c4'].map((k) => `m${k}`);
+      const commitAt = (await bw.evaluate(() => (window as unknown as { __commitAt?: Record<string, number> }).__commitAt ?? {}).catch(() => ({}))) as Record<string, number>;
+      // Fusions commencées avant le début du commit : elles recouvrent l'écriture (un Worker lit son début avec l'heure de la page)
+      const early = (phase: string): number => [...(spansByPhase.get(phase)?.values() ?? []), ...(spansByPhase.get(`${phase}c`)?.values() ?? [])].filter(([start]) => start < (commitAt[phase] ?? 0)).length;
+      const counts = mergePhases.map((ph) => `${ph}=${mergesOf(ph)}+${mergesOf(`${ph}c`)}/${Math.max(peakOf(ph), peakOf(`${ph}c`))}/${early(ph)}`).join(' ');
+      const mergeOk = ['p', 'c'].every((k) => mergesOf(`m${k}0`) === 0 && mergesOf(`m${k}1`) === 0 && [2, 4].every((w) => mergesOf(`m${k}${w}c`) > 0 && early(`m${k}${w}`) > 0) && [0, 1, 2, 4].every((w) => Math.max(peakOf(`m${k}${w}`), peakOf(`m${k}${w}c`)) <= (w <= 1 ? 0 : Math.min(2, w - 1)))); // fusions de front par défaut (bulkPool.ts)
+      report(`${name} : fusions de paquets dans les auxiliaires, commencées pendant l'écriture (fusions écriture+commit/pic simultané/avant commit)`, mergeOk, counts);
       await bw.close();
+      if (values.only === 'bulk') {
+        await ctx.close();
+        continue;
+      }
       // 1 bis. Lecture Parquet depuis le paquet construit (dist/parquet.js).
       const pq = await ctx.newPage();
       await pq.goto(url('parquet.html'));
@@ -200,7 +249,7 @@ if (values['memory-out'] !== undefined && Object.keys(memory).length > 0) {
 }
 // 3. Coupures courtes du banc de crash.
 const crashBrowsers = values.browsers.split(',').filter((b) => b !== 'webkit').join(',');
-if (crashBrowsers !== '' && values.only !== 'shared') {
+if (crashBrowsers !== '' && values.only !== 'shared' && values.only !== 'bulk') {
   const crash = spawnSync('npx', ['tsx', 'bench/crash-run.ts', '--browsers', crashBrowsers, '--kills', values.kills, '--no-save'], { cwd: root, encoding: 'utf8' });
   for (const line of (crash.stdout ?? '').split('\n')) if (/coupure/.test(line)) process.stdout.write(`       ${line}\n`);
   report(`coupures (${values.kills} par navigateur et par mode de clé)`, crash.status === 0, crash.status === 0 ? '' : (crash.stderr ?? '').slice(-500));

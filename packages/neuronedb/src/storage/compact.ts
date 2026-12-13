@@ -368,11 +368,13 @@ function throwIfAborted(signal: AbortSignal, message: string): void {
   throw signal.reason instanceof Error ? signal.reason : new DOMException(message, 'AbortError');
 }
 
-/** Cède vraiment la main à la boucle d'événements (un message d'annulation y est traité). */
-async function yieldToLoop(): Promise<void> {
-  const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
-  if (typeof s?.yield === 'function') await s.yield();
-  else await new Promise<void>((r) => setTimeout(r, 0));
+/**
+ * Cède vraiment la main à la boucle d'événements (un message d'annulation y est traité). Pas de
+ * `scheduler.yield` : Chromium reprend la tâche avant de lire les messages d'un Worker, l'annulation
+ * d'une fusion n'y serait jamais vue.
+ */
+function yieldToLoop(): Promise<void> {
+  return new Promise<void>((r) => setTimeout(r, 0));
 }
 
 /** Pause qui teste le signal avant et après la pause de l'hôte et une cession réelle. */

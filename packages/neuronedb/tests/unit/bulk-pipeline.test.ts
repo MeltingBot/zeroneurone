@@ -998,6 +998,90 @@ describe('Chargement en masse en pipeline', () => {
     db.close();
   });
 
+  it('fusion indisponible (null) : lots intacts, aucune autre fusion, mêmes réponses, aucune erreur', async () => {
+    const dir = new MemoryDir();
+    const loop: LoopbackOptions = {
+      latency: (kind, seq) => (kind === 'write' && seq >= 4 ? 30 : 0),
+      unavailable: (seq) => seq === 0,
+    };
+    const { db, made } = await open(dir, 'loopback', { merges: 1, mergeMaxDocs: 200, bulkChunkDocs: 100, loop });
+    await declare(db, false);
+    const list = docs('mn', 600);
+    const l = await db.bulkLoad('c');
+    await l.add(list);
+    const res = await l.commit();
+    expect(res.docs).toBe(600);
+    expect((made.exec as LoopbackExecutor).calls.merge).toBe(1); // mergeStopped comme après un QUOTA
+    expect(segmentsOf(db).map((s) => s.meta.docs)).toEqual([200, 200, 200]); // le compact final a fait le travail
+    expect((await scanAll(db)).length).toBe(600);
+    expect(internals(db).unpublished.size).toBe(0);
+    await isClean(dir, db, null);
+    db.close();
+  });
+
+  it('fusion indisponible : les lots de son paquet s ouvrent au commit avec des réessais allongés (10 essais, pas 3)', async () => {
+    const dir = new MemoryDir();
+    const loop: LoopbackOptions = { latency: (kind, seq) => (kind === 'write' && seq >= 4 ? 30 : 0), unavailable: (seq) => seq === 0 };
+    const { db } = await open(dir, 'loopback', { merges: 1, mergeMaxDocs: 200, bulkChunkDocs: 100, loop });
+    await declare(db, false);
+    let armed = false;
+    let busy = 0;
+    const open0 = dir.open.bind(dir);
+    dir.open = async (name: string, create: boolean) => {
+      if (armed && !create && !name.startsWith('manifest') && busy++ < 6) throw new FileBusyError(name); // la première ouverture est celle d'un lot du paquet non fusionné
+      return open0(name, create);
+    };
+    const l = await db.bulkLoad('c');
+    await l.add(docs('sl', 600));
+    const res = await l.commit({ onProgress: (p) => (armed ||= p.step === 'write' && p.done === p.total) });
+    expect(res.docs).toBe(600);
+    expect(busy).toBeGreaterThan(6);
+    expect((await scanAll(db)).length).toBe(600);
+    await isClean(dir, db, null);
+    db.close();
+  });
+
+  it('progression des fusions : jamais en arrière, total ramené à ce qui est fusionné après un arrêt, compaction finale dans la même échelle', async () => {
+    const dir = new MemoryDir();
+    const loop: LoopbackOptions = {
+      latency: (kind, seq) => (kind === 'write' && seq >= 4 ? 30 : 0),
+      fail: (kind, seq) => (kind === 'merge' && seq === 2 ? new NeuroneDBError('QUOTA', 'plein') : undefined), // le second paquet échoue, le premier est fusionné
+      after: (kind, seq) => void (kind === 'merge' && seq === 2 && (stopAt = seen.length)), // l'événement suivant est celui de l'arrêt
+    };
+    const seen: { done: number; total: number }[] = [];
+    let stopAt = -1;
+    const { db } = await open(dir, 'loopback', { merges: 1, mergeMaxDocs: 200, bulkChunkDocs: 100, loop });
+    await declare(db, false);
+    const l = await db.bulkLoad('c');
+    await l.add(docs('pg', 600));
+    await l.commit({ onProgress: (p) => p.step === 'merge' && seen.push({ done: p.done, total: p.total }) });
+    expect(seen.length).toBeGreaterThan(2);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]!.done).toBeGreaterThanOrEqual(seen[i - 1]!.done);
+    for (const e of seen) expect(e.done).toBeLessThanOrEqual(e.total);
+    expect(seen[0]!.done).toBe(200); // premier paquet fusionné ; son total dépend de l'heure de fermeture du second (200 ou 400)
+    expect(stopAt).toBeGreaterThan(0);
+    expect(seen[stopAt]).toEqual({ done: 200, total: 200 }); // arrêt : le paquet en échec sort du total, le dernier paquet n'y entre pas
+    expect(seen.at(-1)!.done).toBe(seen.at(-1)!.total);
+    expect(seen.at(-1)!.total).toBe(600);
+    db.close();
+  });
+
+  it('progression des fusions : un paquet fermé après l arrêt n entre pas dans le total d une fusion encore en vol', async () => {
+    const dir = new MemoryDir();
+    const loop: LoopbackOptions = {
+      latency: (kind, seq) => (kind === 'write' ? (seq >= 6 ? 60 : seq >= 4 ? 30 : 0) : kind === 'merge' && seq === 0 ? 120 : 0), // le premier paquet fusionne longtemps
+      fail: (kind, seq) => (kind === 'merge' && seq === 2 ? new NeuroneDBError('QUOTA', 'plein') : undefined), // le second échoue pendant ce temps, le troisième se ferme ensuite
+    };
+    const { db } = await open(dir, 'loopback', { merges: 2, mergeMaxDocs: 200, bulkChunkDocs: 100, loop });
+    await declare(db, false);
+    const seen: { done: number; total: number }[] = [];
+    const l = await db.bulkLoad('c');
+    await l.add(docs('pq', 800));
+    await l.commit({ onProgress: (p) => p.step === 'merge' && seen.push({ done: p.done, total: p.total }) });
+    expect(seen[0]).toEqual({ done: 200, total: 200 });
+    db.close();
+  });
+
   it('ouverture d un segment final : 3 essais sur FileBusyError', async () => {
     for (const fails of [2, Infinity]) {
       const dir = new MemoryDir();
