@@ -662,10 +662,10 @@ export class NeuroneDB {
     this.leaderChanged();
   }
 
-  private call<T>(req: Request): Promise<T> {
+  private call<T>(req: Request, onProgress?: (p: CommitProgress) => void): Promise<T> {
     if (this.closed) return Promise.reject(new NeuroneDBError('CLOSED', 'Base fermée'));
     if (this.broken !== null) return Promise.reject(this.broken);
-    return this.rpc.call<T>(req);
+    return this.rpc.call<T>(req, [], onProgress);
   }
 
   /** Commence le chargement en masse d'une collection d'arêtes (une fois par collection pour l'instant). */
@@ -765,11 +765,13 @@ export class NeuroneDB {
    * Déclare un index sur un champ (chemin pointé `a.b` ; un tableau est indexé élément par élément).
    * Construit l'index des segments existants : sur une grosse collection, c'est une opération longue.
    * `fold` : textes rangés et cherchés sans accents ni majuscules (« Émilie » avec « emilie », avant
-   * « Zoé ») ; se fixe à la déclaration.
+   * « Zoé ») ; se fixe à la déclaration. `onProgress` : avancement de cette construction (étape `build`,
+   * documents relus sur total, au plus tous les 100 ms), rien si l'index existe déjà ; même option pour
+   * tous les `ensure…Index`.
    */
-  ensureIndex(collection: string, path: string, opts: { fold?: boolean | 'case' } & IndexExpr = {}): Promise<void> {
-    const { fold, ...expr } = opts;
-    return this.call({ op: 'ensureIndex', collection, path, fold, ...(Object.keys(expr).length > 0 ? { expr } : {}) });
+  ensureIndex(collection: string, path: string, opts: { fold?: boolean | 'case'; onProgress?: (p: CommitProgress) => void } & IndexExpr = {}): Promise<void> {
+    const { fold, onProgress, ...expr } = opts;
+    return this.call({ op: 'ensureIndex', collection, path, fold, ...(Object.keys(expr).length > 0 ? { expr } : {}), ...(onProgress ? { progress: true as const } : {}) }, onProgress);
   }
 
   /**
@@ -777,25 +779,27 @@ export class NeuroneDB {
    * selon `fold` : sert `query` pour `contains` (au moins trois caractères), `starts` et `ends` (au
    * moins deux), candidats revérifiés sur les documents.
    */
-  ensureNgramIndex(collection: string, path: string, opts: { fold?: boolean | 'case' } & Omit<IndexExpr, 'keyed'> = {}): Promise<void> {
-    const { fold, ...expr } = opts;
-    return this.call({ op: 'ensureNgramIndex', collection, path, fold, ...(Object.keys(expr).length > 0 ? { expr } : {}) });
+  ensureNgramIndex(collection: string, path: string, opts: { fold?: boolean | 'case'; onProgress?: (p: CommitProgress) => void } & Omit<IndexExpr, 'keyed'> = {}): Promise<void> {
+    const { fold, onProgress, ...expr } = opts;
+    return this.call({ op: 'ensureNgramIndex', collection, path, fold, ...(Object.keys(expr).length > 0 ? { expr } : {}), ...(onProgress ? { progress: true as const } : {}) }, onProgress);
   }
 
   /**
    * Index géographique des points { lat, lng } d'un chemin ou d'une expression (repli, choix) : tous les
    * points de chaque document ; sert `query` pour `near` sur la même expression, exactement.
    */
-  ensureGeoIndex(collection: string, path: string, expr: { fallback?: string[]; pick?: IndexExpr['pick'] } = {}): Promise<void> {
-    return this.call({ op: 'ensureGeoIndex', collection, path, ...(Object.keys(expr).length > 0 ? { expr } : {}) });
+  ensureGeoIndex(collection: string, path: string, opts: { fallback?: string[]; pick?: IndexExpr['pick']; onProgress?: (p: CommitProgress) => void } = {}): Promise<void> {
+    const { onProgress, ...expr } = opts;
+    return this.call({ op: 'ensureGeoIndex', collection, path, ...(Object.keys(expr).length > 0 ? { expr } : {}), ...(onProgress ? { progress: true as const } : {}) }, onProgress);
   }
 
   /**
    * Index de mots (sans accents ni majuscules) des valeurs texte d'un chemin ou d'une expression : avec un
    * index de morceaux de mots `fold: true` de la même expression, sert `query` pour `fuzzy`.
    */
-  ensureWordIndex(collection: string, path: string, expr: Omit<IndexExpr, 'keyed'> = {}): Promise<void> {
-    return this.call({ op: 'ensureWordIndex', collection, path, ...(Object.keys(expr).length > 0 ? { expr } : {}) });
+  ensureWordIndex(collection: string, path: string, opts: Omit<IndexExpr, 'keyed'> & { onProgress?: (p: CommitProgress) => void } = {}): Promise<void> {
+    const { onProgress, ...expr } = opts;
+    return this.call({ op: 'ensureWordIndex', collection, path, ...(Object.keys(expr).length > 0 ? { expr } : {}), ...(onProgress ? { progress: true as const } : {}) }, onProgress);
   }
 
   /**
@@ -895,17 +899,17 @@ export class NeuroneDB {
    * `geo.lng`/`geo.lat`), requis par `inBox`. Un document sans deux nombres finis n'y est pas.
    */
   /** `where` : seulement les documents dont le champ `path` vaut le texte `equals` (un index par tag, par exemple). */
-  ensurePointIndex(collection: string, name: string, fields: { x: string; y: string; where?: { path: string; equals: string } }): Promise<void> {
-    return this.call({ op: 'ensurePointIndex', collection, name, x: fields.x, y: fields.y, ...(fields.where ? { where: { path: fields.where.path, equals: fields.where.equals } } : {}) });
+  ensurePointIndex(collection: string, name: string, fields: { x: string; y: string; where?: { path: string; equals: string }; onProgress?: (p: CommitProgress) => void }): Promise<void> {
+    return this.call({ op: 'ensurePointIndex', collection, name, x: fields.x, y: fields.y, ...(fields.where ? { where: { path: fields.where.path, equals: fields.where.equals } } : {}), ...(fields.onProgress ? { progress: true as const } : {}) }, fields.onProgress);
   }
 
   /**
    * Index d'intervalles `name` (début, et fin facultative, en nombres : des ms), requis par `inWindow`.
    * Un document sans début n'y est pas (comme dans une timeline) ; sans fin, c'est un instant.
    */
-  ensureIntervalIndex(collection: string, name: string, fields: { start: string; end?: string } & IntervalExpr): Promise<void> {
-    const { start, end, ...expr } = fields;
-    return this.call({ op: 'ensureIntervalIndex', collection, name, start, end, ...(Object.keys(expr).length > 0 ? { expr } : {}) });
+  ensureIntervalIndex(collection: string, name: string, fields: { start: string; end?: string; onProgress?: (p: CommitProgress) => void } & IntervalExpr): Promise<void> {
+    const { start, end, onProgress, ...expr } = fields;
+    return this.call({ op: 'ensureIntervalIndex', collection, name, start, end, ...(Object.keys(expr).length > 0 ? { expr } : {}), ...(onProgress ? { progress: true as const } : {}) }, onProgress);
   }
 
   /**
@@ -1057,8 +1061,8 @@ export class NeuroneDB {
    * l'hôte (NeuroneDB n'embarque aucun modèle : voir `EmbeddingProvider` et `similarText`). Sert
    * `similar` ; un document sans vecteur valide n'y est pas.
    */
-  ensureVectorIndex(collection: string, name: string, opts: { path: string; dims: number }): Promise<void> {
-    return this.call({ op: 'ensureVectorIndex', collection, name, path: opts.path, dims: opts.dims });
+  ensureVectorIndex(collection: string, name: string, opts: { path: string; dims: number; onProgress?: (p: CommitProgress) => void }): Promise<void> {
+    return this.call({ op: 'ensureVectorIndex', collection, name, path: opts.path, dims: opts.dims, ...(opts.onProgress ? { progress: true as const } : {}) }, opts.onProgress);
   }
 
   /**
@@ -1076,8 +1080,8 @@ export class NeuroneDB {
     return this.similar(collection, name, v, opts);
   }
 
-  ensureTextIndex(collection: string, name: string, paths: string[]): Promise<void> {
-    return this.call({ op: 'ensureTextIndex', collection, name, paths });
+  ensureTextIndex(collection: string, name: string, paths: string[], opts: { onProgress?: (p: CommitProgress) => void } = {}): Promise<void> {
+    return this.call({ op: 'ensureTextIndex', collection, name, paths, ...(opts.onProgress ? { progress: true as const } : {}) }, opts.onProgress);
   }
 
   /**

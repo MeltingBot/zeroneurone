@@ -45,11 +45,11 @@ export type Request =
   | { op: 'flush' }
   | { op: 'compact'; collection: string }
   | { op: 'dropCollection'; collection: string }
-  | { op: 'ensureIndex'; collection: string; path: string; fold?: boolean | 'case'; expr?: IndexExpr }
+  | { op: 'ensureIndex'; collection: string; path: string; fold?: boolean | 'case'; expr?: IndexExpr; progress?: true }
   | { op: 'dropIndex'; collection: string; path: string; kind?: 'field' | 'ngram' | 'words' | 'geo' | 'text' | 'point' | 'vector'; discard?: boolean; expr?: IndexExpr }
-  | { op: 'ensureNgramIndex'; collection: string; path: string; fold?: boolean | 'case'; expr?: IndexExpr }
-  | { op: 'ensureWordIndex'; collection: string; path: string; expr?: IndexExpr }
-  | { op: 'ensureGeoIndex'; collection: string; path: string; expr?: IndexExpr }
+  | { op: 'ensureNgramIndex'; collection: string; path: string; fold?: boolean | 'case'; expr?: IndexExpr; progress?: true }
+  | { op: 'ensureWordIndex'; collection: string; path: string; expr?: IndexExpr; progress?: true }
+  | { op: 'ensureGeoIndex'; collection: string; path: string; expr?: IndexExpr; progress?: true }
   | { op: 'find'; collection: string; where: Record<string, Condition>; limit?: number; after?: string | null }
   | { op: 'findIds'; collection: string; where: Record<string, Condition>; limit?: number; after?: string | null }
   | { op: 'count'; collection: string; where: Record<string, Condition> }
@@ -59,16 +59,16 @@ export type Request =
   | { op: 'snapshot.scan'; snapshot: number; limit?: number; after?: string | null }
   | { op: 'snapshot.release'; snapshot: number }
   | { op: 'collections' }
-  | { op: 'ensurePointIndex'; collection: string; name: string; x: string; y: string; where?: { path: string; equals: string } }
-  | { op: 'ensureIntervalIndex'; collection: string; name: string; start: string; end?: string; expr?: IntervalExpr }
+  | { op: 'ensurePointIndex'; collection: string; name: string; x: string; y: string; where?: { path: string; equals: string }; progress?: true }
+  | { op: 'ensureIntervalIndex'; collection: string; name: string; start: string; end?: string; expr?: IntervalExpr; progress?: true }
   | { op: 'inBox'; collection: string; name: string; rect: Rect; limit?: number; idSet?: string }
   | { op: 'extent'; collection: string; name: string }
   | { op: 'gridCount'; collection: string; name: string; rect: Rect; cols: number; rows: number; idSet?: string }
   | { op: 'idSet'; ids: string[] }
   | { op: 'dropIdSet'; set: string }
-  | { op: 'ensureTextIndex'; collection: string; name: string; paths: string[] }
+  | { op: 'ensureTextIndex'; collection: string; name: string; paths: string[]; progress?: true }
   | { op: 'similarNodes'; collection: string; id: string; k?: number; window?: TimeWindow }
-  | { op: 'ensureVectorIndex'; collection: string; name: string; path: string; dims: number }
+  | { op: 'ensureVectorIndex'; collection: string; name: string; path: string; dims: number; progress?: true }
   | { op: 'similar'; collection: string; name: string; vector: number[]; k?: number; among?: string[]; where?: QueryExpr }
   | { op: 'search'; collection: string; name: string; text: string; limit?: number; after?: string | null; prefix?: boolean; rank?: boolean }
   | { op: 'inWindow'; collection: string; name: string; window: TimeWindow; limit?: number; after?: string | null }

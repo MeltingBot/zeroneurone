@@ -178,6 +178,12 @@ const stop = db.onLeaderChange(() => { /* recréer idSet, abonnements, chargemen
   pendant ce temps, pas les écritures (point suivant). `commit({ onProgress })` en donne l'avancement (`CommitProgress`, au plus
   tous les 100 ms par étape) : `write` (dernier lot écrit), `index` (ses index, n sur total), `merge`
   (documents relus pendant la fusion des lots, sur total), `mergeIndex` (index fusionnés, n sur total).
+  **Index construit après coup** : sur des segments existants, `ensureIndex`, `ensureNgramIndex`, `ensureWordIndex`,
+  `ensureGeoIndex`, `ensureIntervalIndex`, `ensurePointIndex`, `ensureTextIndex` et `ensureVectorIndex` relisent chaque
+  document (plusieurs minutes sur 25 millions de lignes). Leur dernière option `onProgress` donne l'avancement : étape
+  `build`, `done` documents relus sur `total` (documents des segments ; le delta n'est pas relu), un premier rappel à
+  0, au plus tous les 100 ms, le dernier à `total`. Aucun rappel si l'index existe déjà ou si la collection n'a
+  aucun segment. En mode partagé, l'avancement parvient aussi à un onglet suiveur (même canal que `commit`).
   Navigateur : les lots sont écrits par des Workers auxiliaires lancés depuis le Worker du moteur (option `bulkWorkers`, défaut
   `min(4, max(1, cœurs − 3))`, `0` : tout dans le moteur). Côté CSP, `worker-src 'self'` suffit : les Workers de compression
   sont lancés depuis les auxiliaires, pas depuis l'hôte. Sans Worker ou sans répertoire rouvrable, l'écriture se fait sur place.

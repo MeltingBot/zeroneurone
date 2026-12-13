@@ -103,6 +103,11 @@ function progressTo(client: Client, id: number): ProgressFn {
   };
 }
 
+/** Option `onProgress` d'une déclaration d'index dont l'hôte demande l'avancement (`progress`). */
+function onBuild(req: { progress?: true }, client: Client, id: number): { onProgress?: ProgressFn } {
+  return req.progress ? { onProgress: progressTo(client, id) } : {};
+}
+
 async function handle(req: Request, id: number, client: Client): Promise<unknown> {
   if (client !== self_ && (req.op === 'open' || req.op === 'copy' || req.op === 'recover' || req.op === 'close')) throw new NeuroneDBError('INVALID', `${req.op} : réservé à l'onglet meneur`);
   switch (req.op) {
@@ -200,13 +205,13 @@ async function handle(req: Request, id: number, client: Client): Promise<unknown
     case 'dropCollection':
       return need().dropCollection(req.collection);
     case 'ensureIndex':
-      return need().ensureIndex(req.collection, req.path, { fold: req.fold, ...req.expr });
+      return need().ensureIndex(req.collection, req.path, { fold: req.fold, ...req.expr, ...onBuild(req, client, id) });
     case 'ensureGeoIndex':
-      return need().ensureGeoIndex(req.collection, req.path, (req.expr ?? {}) as never);
+      return need().ensureGeoIndex(req.collection, req.path, { ...req.expr, ...onBuild(req, client, id) } as never);
     case 'ensureWordIndex':
-      return need().ensureWordIndex(req.collection, req.path, req.expr ?? {});
+      return need().ensureWordIndex(req.collection, req.path, { ...req.expr, ...onBuild(req, client, id) });
     case 'ensureNgramIndex':
-      return need().ensureNgramIndex(req.collection, req.path, { fold: req.fold, ...req.expr });
+      return need().ensureNgramIndex(req.collection, req.path, { fold: req.fold, ...req.expr, ...onBuild(req, client, id) });
     case 'dropIndex':
       return need().dropIndex(req.collection, req.path, { ...req.expr, ...(req.kind ? { kind: req.kind } : {}), ...(req.discard ? { discard: true } : {}) });
     case 'find':
@@ -231,9 +236,9 @@ async function handle(req: Request, id: number, client: Client): Promise<unknown
     case 'collections':
       return need().collections();
     case 'ensurePointIndex':
-      return need().ensurePointIndex(req.collection, req.name, { x: req.x, y: req.y, ...(req.where ? { where: req.where } : {}) });
+      return need().ensurePointIndex(req.collection, req.name, { x: req.x, y: req.y, ...(req.where ? { where: req.where } : {}), ...onBuild(req, client, id) });
     case 'ensureIntervalIndex':
-      return need().ensureIntervalIndex(req.collection, req.name, { start: req.start, ...(req.end === undefined ? {} : { end: req.end }), ...req.expr });
+      return need().ensureIntervalIndex(req.collection, req.name, { start: req.start, ...(req.end === undefined ? {} : { end: req.end }), ...req.expr, ...onBuild(req, client, id) });
     case 'inBox':
       if (shared !== null) checkIdSet(client, req.idSet, 'inBox');
       return need().inBox(req.collection, req.name, req.rect, { limit: req.limit, ...(req.idSet === undefined ? {} : { idSet: req.idSet }) });
@@ -274,11 +279,11 @@ async function handle(req: Request, id: number, client: Client): Promise<unknown
     case 'similarNodes':
       return need().similarNodes(req.collection, req.id, { k: req.k, window: req.window });
     case 'ensureVectorIndex':
-      return need().ensureVectorIndex(req.collection, req.name, { path: req.path, dims: req.dims });
+      return need().ensureVectorIndex(req.collection, req.name, { path: req.path, dims: req.dims, ...onBuild(req, client, id) });
     case 'similar':
       return need().similar(req.collection, req.name, req.vector, { k: req.k, among: req.among, where: req.where });
     case 'ensureTextIndex':
-      return need().ensureTextIndex(req.collection, req.name, req.paths);
+      return need().ensureTextIndex(req.collection, req.name, req.paths, onBuild(req, client, id));
     case 'search':
       return need().search(req.collection, req.name, req.text, { limit: req.limit, after: req.after, prefix: req.prefix, rank: req.rank });
     case 'inWindow':

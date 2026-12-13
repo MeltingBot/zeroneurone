@@ -167,6 +167,15 @@ try {
   const [, readDuring, , readAfter] = await Promise.all([committed, read, write, after]);
   check(order.join(',') === 'lecture,commit,écriture,lecture après', `ordre pendant la validation : ${order.join(',')}`);
   check(((readDuring ?? null) === null || readDuring.k === 3) && readAfter?.k === 9, `valeurs lues : ${readDuring?.k}, ${readAfter?.k}`);
+  // Avancement d'un index construit après coup (relayé par le Worker) : monotone, jusqu'au total des segments
+  const built = [];
+  await db.ensurePointIndex('masse', 'tard', { x: 'k', y: 'k', where: { path: 'texte', equals: 'ligne 1' }, onProgress: (p) => built.push(p) });
+  const lastBuilt = built[built.length - 1];
+  check(built.length > 0 && built.every((p) => p.step === 'build' && p.total === 40_000), `avancement de l'index : ${JSON.stringify(built.slice(0, 2))}`);
+  check(built.every((p, i) => i === 0 || p.done >= built[i - 1].done) && lastBuilt.done === 40_000, `avancement monotone, final : ${lastBuilt?.done}`);
+  built.length = 0;
+  await db.ensurePointIndex('masse', 'tard', { x: 'k', y: 'k', where: { path: 'texte', equals: 'ligne 1' }, onProgress: (p) => built.push(p) });
+  check(built.length === 0, 'index déjà déclaré : aucun avancement');
   await db.close();
   check((await NeuroneDB.delete(big)) === true, 'suppression de la base de la pause');
   // Motif à retour arrière exponentiel (`(a+)+$` sur des textes qui ne le satisfont pas) : évalué en temps

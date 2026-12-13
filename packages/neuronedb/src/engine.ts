@@ -2425,7 +2425,7 @@ export class Engine {
   }
 
   /** Parcourt tous les documents d'un segment dans l'ordre des ids (versions masquées comprises). */
-  private async eachDoc(c: Collection, seg: Segment, fn: (doc: Doc, pos: number) => void, pause?: () => Promise<void>): Promise<void> {
+  private async eachDoc(c: Collection, seg: Segment, fn: (doc: Doc, pos: number) => void, pause?: () => Promise<void>, onChunk?: (docs: number) => void): Promise<void> {
     const STEP = 4096;
     for (let a = 0; a < seg.meta.docs; a += STEP) {
       const b = Math.min(seg.meta.docs, a + STEP);
@@ -2441,6 +2441,7 @@ export class Engine {
       const docs = ids.map((id, i) => rebuild(id, bodies[i]!, c.edges, edges[i]!));
       await this.recompose(c, seg, docs, pos);
       docs.forEach((d, i) => fn(d, a + i));
+      onChunk?.(b - a);
       await pause?.();
     }
   }
@@ -2450,7 +2451,7 @@ export class Engine {
    * écrit un index annexe pour chaque segment existant, puis pour chaque nouveau segment. Sur un gros
    * segment, l'index est construit en mémoire (comme un chargement en masse).
    */
-  private async declareIndex(collection: string, spec: IndexSpec): Promise<void> {
+  private async declareIndex(collection: string, spec: IndexSpec, onProgress?: ProgressFn): Promise<void> {
     spec = wellFormedValue(spec); // chemins, noms et valeurs filtrées comparés aux documents nettoyés
     const c = this.existing(collection);
     if (this.loading.has(collection)) throw new NeuroneDBError('INVALID', `Chargement en masse en cours : ${collection}`);
@@ -2479,9 +2480,13 @@ export class Engine {
     const segments = c.segments.map((seg) => ({ ...seg.meta }));
     const meta: CollectionMeta = { ...c.meta, indexes: [...c.meta.indexes, spec], segments };
     try {
+      // Avancement en documents relus, par paquet de l'itération (le client espace les messages)
+      const total = c.segments.reduce((n, seg) => n + seg.meta.docs, 0);
+      let done = 0;
+      if (total > 0) onProgress?.({ step: 'build', done, total });
       for (const seg of c.segments) {
         const b = new IndexBuilder(spec);
-        await this.eachDoc(c, seg, (d, pos) => b.add(d, pos), this.pausePoint);
+        await this.eachDoc(c, seg, (d, pos) => b.add(d, pos), this.pausePoint, onProgress && ((n) => onProgress({ step: 'build', done: (done += n), total })));
         files.push((await this.writeIndexes([b], (r) => r))[key]!);
       }
       segments.forEach((m, i) => (m.indexes = { ...(m.indexes ?? {}), [key]: files[i]! }));
@@ -2507,7 +2512,7 @@ export class Engine {
    * trois caractères), `starts` et `ends` (au moins deux), candidats revérifiés sur les documents. Un
    * seul pliage par expression. Construit en mémoire, segment par segment, comme les autres index.
    */
-  async ensureNgramIndex(collection: string, path: string, opts: { fold?: Fold } & Omit<IndexExpr, 'keyed'> = {}): Promise<void> {
+  async ensureNgramIndex(collection: string, path: string, opts: { fold?: Fold; onProgress?: ProgressFn } & Omit<IndexExpr, 'keyed'> = {}): Promise<void> {
     parsePath(path);
     const c = this.existing(collection);
     const { fold, fallback, pick, cast } = opts as { fold?: Fold } & IndexExpr;
@@ -2521,7 +2526,7 @@ export class Engine {
         ? undefined
         : { ...(fallback ? { fallback } : {}), ...(pick ? { pick } : {}), ...(cast ? { cast: Array.isArray(cast) ? cast : [cast] } : {}) };
     if (expr !== undefined) compileValue({ path, ...expr });
-    await this.declareIndex(collection, { kind: 'ngram', path, fold: fold ?? false, ...(expr ? { expr } : {}) });
+    await this.declareIndex(collection, { kind: 'ngram', path, fold: fold ?? false, ...(expr ? { expr } : {}) }, opts.onProgress);
   }
 
   /**
@@ -2531,7 +2536,7 @@ export class Engine {
    * `fuzzy` : le vocabulaire de chaque segment (gardé en mémoire à la première demande) comparé aux mots
    * de la requête. Candidats revérifiés.
    */
-  async ensureWordIndex(collection: string, path: string, opts: Omit<IndexExpr, 'keyed'> = {}): Promise<void> {
+  async ensureWordIndex(collection: string, path: string, opts: Omit<IndexExpr, 'keyed'> & { onProgress?: ProgressFn } = {}): Promise<void> {
     parsePath(path);
     const c = this.existing(collection);
     const { fallback, pick, cast } = opts;
@@ -2543,7 +2548,7 @@ export class Engine {
         ? undefined
         : { ...(fallback ? { fallback } : {}), ...(pick ? { pick } : {}), ...(cast ? { cast: Array.isArray(cast) ? cast : [cast] } : {}) };
     if (expr !== undefined) compileValue({ path, ...expr });
-    await this.declareIndex(collection, { kind: 'words', path, ...(expr ? { expr } : {}) });
+    await this.declareIndex(collection, { kind: 'words', path, ...(expr ? { expr } : {}) }, opts.onProgress);
   }
 
   /**
@@ -2552,7 +2557,7 @@ export class Engine {
    * lit `near`. Sert `query` pour `near` sur la même expression, exactement (la distance est jugée sur
    * les coordonnées de l'index, sans relire les documents).
    */
-  async ensureGeoIndex(collection: string, path: string, opts: { fallback?: string[]; pick?: ValuePick } = {}): Promise<void> {
+  async ensureGeoIndex(collection: string, path: string, opts: { fallback?: string[]; pick?: ValuePick; onProgress?: ProgressFn } = {}): Promise<void> {
     parsePath(path);
     const c = this.existing(collection);
     const o = opts as IndexExpr & { fold?: unknown };
@@ -2562,7 +2567,7 @@ export class Engine {
     if ([path, ...(fallback ?? [])].some((p) => edgeFields.includes(p))) throw new NeuroneDBError('INVALID', "ensureGeoIndex : pas sur un champ d'arête");
     const expr: IndexExpr | undefined = fallback === undefined && opts.pick === undefined ? undefined : { ...(fallback ? { fallback } : {}), ...(opts.pick ? { pick: opts.pick } : {}) };
     if (expr !== undefined) compileValue({ path, ...expr });
-    await this.declareIndex(collection, { kind: 'geo', path, ...(expr ? { expr } : {}) });
+    await this.declareIndex(collection, { kind: 'geo', path, ...(expr ? { expr } : {}) }, opts.onProgress);
   }
 
   /**
@@ -2634,8 +2639,8 @@ export class Engine {
    * `find`. `fold` : textes rangés et cherchés sans accents ni majuscules (« Émilie » avec « emilie »,
    * avant « Zoé ») ; il se fixe à la déclaration.
    */
-  async ensureIndex(collection: string, path: string, opts: { fold?: Fold } & IndexExpr = {}): Promise<void> {
-    await this.declareIndex(collection, this.fieldSpec(path, opts, 'ensureIndex'));
+  async ensureIndex(collection: string, path: string, opts: { fold?: Fold; onProgress?: ProgressFn } & IndexExpr = {}): Promise<void> {
+    await this.declareIndex(collection, this.fieldSpec(path, opts, 'ensureIndex'), opts.onProgress);
   }
 
   /** Index de champ décrit par un chemin et ses options (repli, expression), validé : celui d'ensureIndex. */
@@ -2664,7 +2669,7 @@ export class Engine {
    * `inWindow`. Un document sans début numérique n'y est pas ; sans fin (ou fin antérieure), c'est un
    * instant. Sur une collection d'arêtes, `start` peut être le champ `at` déclaré.
    */
-  async ensureIntervalIndex(collection: string, name: string, fields: { start: string; end?: string } & IntervalExpr): Promise<void> {
+  async ensureIntervalIndex(collection: string, name: string, fields: { start: string; end?: string; onProgress?: ProgressFn } & IntervalExpr): Promise<void> {
     checkName(name);
     parsePath(fields?.start);
     if (fields.end !== undefined) parsePath(fields.end);
@@ -2676,7 +2681,7 @@ export class Engine {
         : { ...(fallback && fallback.length > 0 ? { fallback } : {}), ...(cast ? { cast: Array.isArray(cast) ? cast : [cast] } : {}), ...(each !== undefined ? { each } : {}) };
     // Validée comme une expression de valeur (mêmes conversions que les requêtes)
     if (expr !== undefined) compileValue({ path: fields.start, ...(expr.fallback ? { fallback: expr.fallback } : {}), ...(expr.cast ? { cast: expr.cast } : {}) });
-    await this.declareIndex(collection, { kind: 'interval', name, start: fields.start, ...(fields.end === undefined ? {} : { end: fields.end }), ...(expr ? { expr } : {}) });
+    await this.declareIndex(collection, { kind: 'interval', name, start: fields.start, ...(fields.end === undefined ? {} : { end: fields.end }), ...(expr ? { expr } : {}) }, fields.onProgress);
   }
 
   /**
@@ -2684,7 +2689,7 @@ export class Engine {
    * `geo.lng`/`geo.lat`), requis par `inBox`. Un document sans deux nombres finis n'y est pas. Les
    * coordonnées ne peuvent pas être des champs d'arête.
    */
-  async ensurePointIndex(collection: string, name: string, fields: { x: string; y: string; where?: PointWhere }): Promise<void> {
+  async ensurePointIndex(collection: string, name: string, fields: { x: string; y: string; where?: PointWhere; onProgress?: ProgressFn }): Promise<void> {
     checkName(name);
     parsePath(fields?.x);
     parsePath(fields.y);
@@ -2696,7 +2701,7 @@ export class Engine {
     const c = this.existing(collection);
     const e = c.edges;
     if (e !== null && [e.from, e.to, e.at].some((f) => f === fields.x || f === fields.y)) throw new NeuroneDBError('INVALID', "Coordonnées d'un index de points : pas un champ d'arête");
-    await this.declareIndex(collection, { kind: 'point', name, x: fields.x, y: fields.y, ...(where !== undefined ? { where: { path: where.path, equals: where.equals } } : {}) });
+    await this.declareIndex(collection, { kind: 'point', name, x: fields.x, y: fields.y, ...(where !== undefined ? { where: { path: where.path, equals: where.equals } } : {}) }, fields.onProgress);
   }
 
   /**
@@ -2704,22 +2709,22 @@ export class Engine {
    * calculé par l'hôte : NeuroneDB n'embarque aucun modèle). Sert `similar`. Un document sans vecteur
    * valide (autre longueur, valeur non finie, vecteur nul) n'y est pas. Rangé normalisé, en int8.
    */
-  async ensureVectorIndex(collection: string, name: string, opts: { path: string; dims: number }): Promise<void> {
+  async ensureVectorIndex(collection: string, name: string, opts: { path: string; dims: number; onProgress?: ProgressFn }): Promise<void> {
     checkName(name);
     parsePath(opts?.path);
     if (!Number.isInteger(opts.dims) || opts.dims < 1 || opts.dims > MAX_DIMS) throw new NeuroneDBError('INVALID', `ensureVectorIndex : dims entier de 1 à ${MAX_DIMS}`);
-    await this.declareIndex(collection, { kind: 'vector', name, path: opts.path, dims: opts.dims });
+    await this.declareIndex(collection, { kind: 'vector', name, path: opts.path, dims: opts.dims }, opts.onProgress);
   }
 
   /**
    * Index plein texte `name` sur des champs texte (chemins ; un tableau de textes compte), requis par
    * `search`. Mots découpés comme FTS5 unicode61 : minuscules, sans diacritiques.
    */
-  async ensureTextIndex(collection: string, name: string, paths: string[]): Promise<void> {
+  async ensureTextIndex(collection: string, name: string, paths: string[], opts: { onProgress?: ProgressFn } = {}): Promise<void> {
     checkName(name);
     if (!Array.isArray(paths) || paths.length === 0) throw new NeuroneDBError('INVALID', "Index texte : au moins un chemin de champ");
     for (const p of paths) parsePath(p);
-    await this.declareIndex(collection, { kind: 'text', name, paths: [...paths] });
+    await this.declareIndex(collection, { kind: 'text', name, paths: [...paths] }, opts.onProgress);
   }
 
   /**
@@ -4663,11 +4668,12 @@ async function bidirectional<T>(a: T, b: T, maxDepth: number, cost: (frontier: T
  * dernier lot écrit en segment ; `index`, ses index (n sur total) ; `check`, les ids de tous les lots
  * comparés (ids lus sur total), pour refuser un doublon avant de publier ; `merge`, la fusion des lots en un
  * segment (documents relus sur total, versions masquées comprises) ; `mergeIndex`, les index du
- * segment fusionné (n sur total).
+ * segment fusionné (n sur total) ; `build`, la construction d'un index sur les segments existants
+ * (`ensure…Index({ onProgress })` : documents relus sur total, 0 sur total au départ).
  */
 export interface CommitProgress {
   /** `recover` : documents traités par `Engine.recover` (recopiés, écartés ou perdus) sur ceux à lire. */
-  step: 'write' | 'index' | 'check' | 'merge' | 'mergeIndex' | 'recover';
+  step: 'write' | 'index' | 'check' | 'merge' | 'mergeIndex' | 'recover' | 'build';
   done: number;
   total: number;
 }

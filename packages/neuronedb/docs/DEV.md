@@ -54,6 +54,7 @@ await db.find('fiches', { where: { pays: 'FR' }, limit, after });   // ou { pays
 await db.findIds('fiches', { where: { pays: 'FR' }, limit, after }); // ids seuls, sans relire les documents (égalité ou in) ; { ids, next }
 await db.count('fiches', { where: { pays: { in: ['FR', 'BE'] } } }); // nombre, sans relire les documents (égalité ou in)
 await db.ensurePointIndex('elements', 'canevas', { x: 'position.x', y: 'position.y' }); // + where: { path: 'kind', equals: 'Relais' } : filtré (format 10)
+await db.ensureIndex('fiches', 'pays', { onProgress });  // tous les ensure…Index : avancement { step: 'build', done, total } (documents relus des segments existants, ~100 ms), rien si l'index existe déjà
 await db.inBox('elements', 'canevas', { minX, minY, maxX, maxY }, { limit }); // { docs, truncated }
 await db.extent('elements', 'canevas');            // rectangle englobant { minX, minY, maxX, maxY } ou null, sans E/S (bornes de blocs + delta ; versions masquées comprises : majorant)
 await db.ensureIntervalIndex('elements', 'chrono', { start: 'debut', end: 'fin' }); // + fallback, cast: ['instant'], each: 'evenements'
