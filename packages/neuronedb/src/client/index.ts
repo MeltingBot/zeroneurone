@@ -85,6 +85,8 @@ class Rpc {
   private pending = new Map<number, { req: Request; resolve: (v: unknown) => void; reject: (e: Error) => void; onProgress?: (p: CommitProgress) => void }>();
   /** Abonnements ouverts : rappels de l'hôte, par id d'abonnement. */
   readonly live = new Map<number, { onResult: (r: unknown) => void; onError?: (e: NeuroneDBError) => void }>();
+  /** Worker tombé (événement `error`) : un appel posté ne recevrait jamais de réponse, il est rejeté tout de suite. */
+  private deadWith: Error | null = null;
 
   constructor(private post: (id: number, req: Request, transfer: Transferable[]) => void) {}
 
@@ -96,12 +98,19 @@ class Rpc {
   }
 
   attach(worker: Worker): void {
+    this.deadWith = null;
     this.post = (id, req, transfer) => worker.postMessage({ id, req }, transfer);
     worker.onmessage = (ev: MessageEvent<Message>) => this.receive(ev.data);
     worker.onerror = (ev) => {
       ev.preventDefault();
-      this.failAll(new NeuroneDBError('CLOSED', `Worker arrêté : ${ev.message}`));
+      this.deadWith = new NeuroneDBError('CLOSED', `Worker arrêté : ${ev.message}`);
+      this.failAll(this.deadWith);
     };
+  }
+
+  /** Le Worker est-il tombé ? */
+  get dead(): boolean {
+    return this.deadWith !== null;
   }
 
   setPost(post: (id: number, req: Request, transfer: Transferable[]) => void): void {
@@ -144,6 +153,7 @@ class Rpc {
   }
 
   call<T>(req: Request, transfer: Transferable[] = [], onProgress?: (p: CommitProgress) => void): Promise<T> {
+    if (this.deadWith !== null) return Promise.reject(this.deadWith);
     const id = this.next++;
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, { req, resolve: resolve as (v: unknown) => void, reject, ...(onProgress ? { onProgress } : {}) });
@@ -257,7 +267,32 @@ async function acquire(locks: LockManager, name: string, opts: { ifAvailable?: b
 
 const webLocks = (): LockManager | undefined => (globalThis.navigator as Navigator | undefined)?.locks;
 
-const newWorker = (name: string): Worker => new Worker(new URL('../worker/index.ts', import.meta.url), { type: 'module', name: `neuronedb:${name}` });
+/**
+ * Workers du moteur en vie, retenus ici jusqu'à leur arrêt (`stopWorker`). Sans cela, pendant un appel
+ * (`open`, `copy`, `recover`), seul un cycle Worker ↔ Rpc le désigne : Firefox peut le collecter et
+ * l'arrêter sans événement `error`, et l'appel attend alors sans fin (vu à la création d'un DataLake
+ * juste après l'ouverture d'un CSV de 3,7 Go : 6 blocages sur 13 essais, aucun sur 8 avec ce registre).
+ */
+const LIVE_WORKERS = new Set<Worker>();
+
+function engineWorker(name: string): Worker {
+  const worker = new Worker(new URL('../worker/index.ts', import.meta.url), { type: 'module', name });
+  LIVE_WORKERS.add(worker);
+  return worker;
+}
+
+function stopWorker(worker: Worker | null | undefined): void {
+  if (worker === null || worker === undefined) return;
+  LIVE_WORKERS.delete(worker);
+  worker.terminate();
+}
+
+/** @internal Workers du moteur retenus (tests). */
+export function liveEngineWorkers(): number {
+  return LIVE_WORKERS.size;
+}
+
+const newWorker = (name: string): Worker => engineWorker(`neuronedb:${name}`);
 
 type Role = 'leader' | 'follower';
 
@@ -346,10 +381,10 @@ export class NeuroneDB {
     let worker: Worker | null = null;
     try {
       unlockTo = await NeuroneDB.lockTab(to);
-      worker = new Worker(new URL('../worker/index.ts', import.meta.url), { type: 'module', name: `neuronedb:copie:${name}` });
+      worker = engineWorker(`neuronedb:copie:${name}`);
       return await Rpc.ofWorker(worker).call<{ files: number; bytes: number }>({ op: 'copy', from: name, to });
     } finally {
-      worker?.terminate();
+      stopWorker(worker);
       unlockTo?.();
       unlockFrom();
     }
@@ -372,11 +407,11 @@ export class NeuroneDB {
     let worker: Worker | null = null;
     try {
       unlockTo = await NeuroneDB.lockTab(to);
-      worker = new Worker(new URL('../worker/index.ts', import.meta.url), { type: 'module', name: `neuronedb:recuperation:${name}` });
+      worker = engineWorker(`neuronedb:recuperation:${name}`);
       const key = opts.key === undefined ? null : new Uint8Array(opts.key);
       return await Rpc.ofWorker(worker).call<RecoveryReport>({ op: 'recover', from: name, to, key, renameLostIds: opts.renameLostIds === true, ...(opts.onProgress ? { progress: true as const } : {}) }, key === null ? [] : [key.buffer], opts.onProgress);
     } finally {
-      worker?.terminate();
+      stopWorker(worker);
       unlockTo?.();
       unlockFrom();
     }
@@ -488,7 +523,7 @@ export class NeuroneDB {
     try {
       await rpc.call({ op: 'open', args: { ...args, key } }, key === null ? [] : [key.buffer]);
     } catch (err) {
-      worker.terminate();
+      stopWorker(worker);
       throw err;
     }
     return { worker, rpc };
@@ -595,8 +630,9 @@ export class NeuroneDB {
     // La marque n'est tenue que par un meneur, qui la rend juste avant le verrou de la base : on l'attend.
     const marker = (await acquire(locks, names.shared)) ?? (() => {});
     let worker: Worker;
+    let started: Rpc;
     try {
-      ({ worker } = await NeuroneDB.start({ ...this.openArgs!, shared: { clientId: this.clientId! } }, this.key));
+      ({ worker, rpc: started } = await NeuroneDB.start({ ...this.openArgs!, shared: { clientId: this.clientId! } }, this.key));
     } catch (err) {
       marker();
       this.broken = err as Error;
@@ -611,7 +647,9 @@ export class NeuroneDB {
     this.link?.close(false);
     this.link = null;
     if (this.closed) {
-      worker.terminate();
+      // Fermée pendant l'ouverture : le moteur ferme la base qu'il vient d'ouvrir avant d'être arrêté
+      await started.call({ op: 'close' }).catch(() => {});
+      stopWorker(worker);
       marker();
       releaseBase();
       return;
@@ -1083,11 +1121,12 @@ export class NeuroneDB {
     this.key?.fill(0);
     this.key = null;
     try {
-      if (this.worker !== null) await this.rpc.call({ op: 'close' });
+      // Worker tombé : rien à fermer de son côté, mais le reste (arrêt, verrous) se fait quand même
+      if (this.worker !== null && !this.rpc.dead) await this.rpc.call({ op: 'close' });
     } finally {
       this.link?.close(true);
       this.link = null;
-      this.worker?.terminate();
+      stopWorker(this.worker);
       this.rpc.failAll(new NeuroneDBError('CLOSED', 'Base fermée'));
       for (const u of this.unlocks) u();
       this.unlocks.length = 0;
