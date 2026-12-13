@@ -15,7 +15,7 @@ import { useTagSetStore } from '../../stores/tagSetStore';
 import { useImportedZone } from '../../services/importedZone';
 import { useUIStore } from '../../stores';
 import { useDataLakePick } from '../../services/dataLakePick';
-import { useDataLakeOverlay } from '../../services/dataLakeOverlay';
+import { overlaySetSource, useDataLakeOverlay } from '../../services/dataLakeOverlay';
 import { withIdSet } from '../../services/dataLakeIdSet';
 import { useMassQuery } from '../../services/massQuery';
 import { useGuidedQuery } from '../../services/guidedQuery';
@@ -389,7 +389,7 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
       const side = (px: number) => Math.max(1, Math.min(MAX_CELLS, Math.ceil(px / CELL_PX)));
       const grid = { cols: side(box.clientWidth), rows: side(box.clientHeight) };
       if (rect.maxX <= rect.minX || rect.maxY <= rect.minY) return;
-      void withLakeBase(dossierId, (base) => withIdSet(base, overlay.key, ids, (set) => queryMassOnMap(base, rect, grid, [], undefined, set)))
+      void withLakeBase(dossierId, (base) => withIdSet(base, overlay.key, overlaySetSource(base, overlay), (set) => queryMassOnMap(base, rect, grid, [], undefined, set)))
         .then((frame) => {
           if (!frame || mine !== overlaySeqRef.current || mapRef.current !== map) return;
           show(massFeatures(frame), frame.kind === 'density' ? frame.total : frame.ids.length);
@@ -628,7 +628,7 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
       }
       setHeatPoints((prev) => (prev.length === 0 ? prev : []));
       void withLakeBase(dossierId, (base) => (
-        answer ? withIdSet(base, answer.key, answer.ids!, (set) => queryMassOnMap(base, rect, grid, tagIndexes, only, set)) : queryMassOnMap(base, rect, grid, tagIndexes, only)
+        answer ? withIdSet(base, answer.key, overlaySetSource(base, answer), (set) => queryMassOnMap(base, rect, grid, tagIndexes, only, set)) : queryMassOnMap(base, rect, grid, tagIndexes, only)
       ))
         .then((frame) => {
           if (!frame || mine !== seqRef.current || mapRef.current !== map) return;

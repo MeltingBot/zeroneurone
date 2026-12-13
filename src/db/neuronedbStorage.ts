@@ -128,6 +128,8 @@ export interface NeuroneDBHandle {
   inBox(collection: string, name: string, rect: { minX: number; minY: number; maxX: number; maxY: number }, q?: { limit?: number; idSet?: string }): Promise<{ docs: Doc[]; truncated: boolean }>;
   /** Keeps a set of ids in the base's worker, for the `idSet` option of inBox and gridCount (16 at most); its name. */
   idSet(ids: string[]): Promise<string>;
+  /** Keeps as a set of ids (idSet) a query's whole answer through its indexes, its ids not sent back; its name and size. */
+  idSetOfQuery(collection: string, expr: unknown): Promise<{ set: string; total: number }>;
   /** Frees a set of ids (idSet); false when it did not exist. */
   dropIdSet(set: string): Promise<boolean>;
   /** Documents whose interval [start, end] overlaps the window (an interval index), by pages. */

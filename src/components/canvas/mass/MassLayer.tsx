@@ -48,7 +48,7 @@ import { LakeBusy } from '../../datalake/LakeBusy';
 import { IMPORTED_ELEMENTS } from '../../../db/importedData';
 import { segmentDistance2, setMassLinkPicker, type MassLinkPick } from '../../../services/massLinkPick';
 import { useDataLakePick } from '../../../services/dataLakePick';
-import { useDataLakeOverlay, type DataLakeOverlay } from '../../../services/dataLakeOverlay';
+import { overlaySetSource, useDataLakeOverlay, type DataLakeOverlay } from '../../../services/dataLakeOverlay';
 import { formatTime } from '../../../utils/dayStamp';
 import { withIdSet } from '../../../services/dataLakeIdSet';
 import { X } from 'lucide-react';
@@ -186,7 +186,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
   /** The DataLake's navigator on (the rest faded), and the elements active over its window with the links dated in it */
   const temporalRef = useRef<Shown>({ on: false, ...NOTHING_SHOWN });
   /** What is put forward (dataLakeOverlay.ts), and its read for the view shown (set by the layer's effect) */
-  const overlayRef = useRef<DataLakeOverlay>({ on: false, ids: null, pairs: [], key: '' });
+  const overlayRef = useRef<DataLakeOverlay>({ on: false, ids: null, pairs: [], key: '', query: null });
   const refetchOverlayRef = useRef<() => void>(() => {});
   const carriedRef = useRef<{ ids: Set<string>; x: Float64Array; y: Float64Array; labels: string[] }>({ ids: new Set(), x: new Float64Array(0), y: new Float64Array(0), labels: [] });
   // Ids of the mass already carried to the working graph (their copies keep the id of their origin)
@@ -652,7 +652,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
       const mine = ++overlaySeq;
       try {
         const frame = await withLakeBase(dossierId, (base) =>
-          withIdSet(base, o.key, ids, (set) => (layout === 'geo' ? queryMassGeoLayout(base, fetchRect(rect), zoom, [], undefined, set) : queryMass(base, fetchRect(rect), zoom, [], undefined, planeOf(layout), set))),
+          withIdSet(base, o.key, overlaySetSource(base, o), (set) => (layout === 'geo' ? queryMassGeoLayout(base, fetchRect(rect), zoom, [], undefined, set) : queryMass(base, fetchRect(rect), zoom, [], undefined, planeOf(layout), set))),
         );
         if (closed || mine !== overlaySeq || frame === null || overlayRef.current.key !== o.key) return;
         overlayHeld = { frame, zoom, key: o.key };

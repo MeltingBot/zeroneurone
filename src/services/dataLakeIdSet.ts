@@ -12,17 +12,20 @@ import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 
 type Base = Pick<NeuroneDBHandle, 'idSet' | 'dropIdSet'>;
 
+/** The ids of a set, or how the base makes it otherwise (a query's answer kept by the base itself). */
+export type IdSetSource = string[] | (() => Promise<string>);
+
 /** Sets kept per base, the base's own limit being 16. */
 const KEPT = 4;
 
 const sets = new WeakMap<object, { key: string; set: Promise<string> }[]>();
 
-export async function withIdSet<T>(base: Base, key: string, ids: string[], fn: (set: string) => Promise<T>): Promise<T> {
+export async function withIdSet<T>(base: Base, key: string, ids: IdSetSource, fn: (set: string) => Promise<T>): Promise<T> {
   let list = sets.get(base);
   if (!list) sets.set(base, (list = []));
   let entry = list.find((e) => e.key === key);
   if (!entry) {
-    entry = { key, set: base.idSet(ids) };
+    entry = { key, set: typeof ids === 'function' ? ids() : base.idSet(ids) };
     list.push(entry);
     while (list.length > KEPT) {
       const old = list.shift()!;

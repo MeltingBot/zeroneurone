@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { withLakeBase } from '../db/storageSelect';
+import { IMPORTED_ELEMENTS } from '../db/importedData';
+import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import { forgetLakeFields, lakeKeys, lakeSample } from './dataLakeFields';
 import { NO_BASE, storageErrorText } from '../utils/storageErrorText';
 import type { Element } from '../types';
@@ -87,6 +89,11 @@ export interface MassQueryState {
    * indexes when they answered it (null when a scan did, beyond what it kept).
    */
   allFoundIds: () => Promise<string[] | null>;
+  /**
+   * The answer `key` (still the one shown, found through the indexes) kept whole as a set of ids by the
+   * base itself (idSetOfQuery): no id sent back and forth, its places known. Null otherwise.
+   */
+  answerSet: (base: Pick<NeuroneDBHandle, 'idSetOfQuery'>, key: string) => Promise<string | null>;
   clear: () => void;
 }
 
@@ -463,6 +470,19 @@ export const useMassQuery = create<MassQueryState>((rawSet, get) => {
       const expr = translateImported(runAst ?? ast, byCase).expr;
       const r = await withLakeBase(dossierId, (base) => idsByIndexes(base, expr, Infinity));
       return r?.ids ?? null;
+    },
+
+    answerSet: async (base, key) => {
+      const { dossierId, ast, runAst, served, phase, links, key: shown } = get();
+      if (!dossierId || !ast || shown !== key || served !== 'indexes' || phase !== 'done' || links) return null;
+      const { byCase } = await keysOf(dossierId);
+      const expr = translateImported(runAst ?? ast, byCase).expr;
+      try {
+        return (await base.idSetOfQuery(IMPORTED_ELEMENTS, expr)).set;
+      } catch (err) {
+        console.warn('[ZN] Answer not kept by the base, its ids sent instead', err);
+        return null;
+      }
     },
 
     clear: () => {

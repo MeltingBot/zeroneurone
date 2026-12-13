@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { activeNow, useDataLakeTemporal, windowKey, type Active } from './dataLakeTemporal';
 import { useMassQuery, type MassQueryState } from './massQuery';
+import type { NeuroneDBHandle } from '../db/neuronedbStorage';
+import type { IdSetSource } from './dataLakeIdSet';
 
 /**
  * What the DataLake's canvas and map put forward, the rest faded: the answer
@@ -16,6 +18,16 @@ export interface DataLakeOverlay {
   pairs: [string, string][];
   /** A key of what is put forward, to read its places once */
   key: string;
+  /** The query's answer alone, found through the indexes: its key (the base can keep it whole, answerSet); null otherwise */
+  query: string | null;
+}
+
+/** How a view gets the set of what is put forward: kept whole by the base for a query's answer, else its ids sent. */
+export function overlaySetSource(base: Pick<NeuroneDBHandle, 'idSet' | 'idSetOfQuery'>, o: DataLakeOverlay): IdSetSource {
+  const ids = o.ids ?? [];
+  const key = o.query;
+  if (key === null) return ids;
+  return async () => (await useMassQuery.getState().answerSet(base, key)) ?? base.idSet(ids);
 }
 
 export function useDataLakeOverlay(dossierId: string | undefined): DataLakeOverlay {
@@ -45,8 +57,8 @@ export function useDataLakeOverlay(dossierId: string | undefined): DataLakeOverl
   const fullIds = truncated && allIds?.key === qKey ? allIds.ids : null;
 
   return useMemo(
-    () => combineOverlay({ dossierId, temporalOn, temporalKey, temporal, qDossier, qKey, qPhase, qIds, qLinks, fullIds }),
-    [dossierId, temporalOn, temporalKey, temporal, qDossier, qKey, qPhase, qIds, qLinks, fullIds],
+    () => combineOverlay({ dossierId, temporalOn, temporalKey, temporal, qDossier, qKey, qPhase, qIds, qLinks, qServed, fullIds }),
+    [dossierId, temporalOn, temporalKey, temporal, qDossier, qKey, qPhase, qIds, qLinks, qServed, fullIds],
   );
 }
 
@@ -60,12 +72,13 @@ interface OverlayInputs {
   qPhase: MassQueryState['phase'];
   qIds: string[];
   qLinks: MassQueryState['links'];
+  qServed: MassQueryState['served'];
   /** Every id found past those kept in memory, when read again (null: those kept) */
   fullIds: string[] | null;
 }
 
 /** What is put forward, from the query's answer and the temporal window (the hook's and the plugins' reading). */
-function combineOverlay({ dossierId, temporalOn, temporalKey, temporal, qDossier, qKey, qPhase, qIds, qLinks, fullIds }: OverlayInputs): DataLakeOverlay {
+function combineOverlay({ dossierId, temporalOn, temporalKey, temporal, qDossier, qKey, qPhase, qIds, qLinks, qServed, fullIds }: OverlayInputs): DataLakeOverlay {
   // The query's answer, when it is this dossier's and has one
   const answered = qDossier === dossierId && (qPhase === 'done' || qPhase === 'scanning');
   let query: { ids: Set<string>; pairs: [string, string][] } | null = null;
@@ -81,14 +94,18 @@ function combineOverlay({ dossierId, temporalOn, temporalKey, temporal, qDossier
       query = { ids, pairs };
     } else query = { ids: new Set(fullIds ?? qIds), pairs: [] };
   }
-  if (!temporalOn && !query) return { on: false, ids: null, pairs: [], key: '' };
-  if (!temporalOn) return { on: true, ids: [...query!.ids], pairs: query!.pairs, key: `q|${qKey}|${query!.ids.size}` };
+  if (!temporalOn && !query) return { on: false, ids: null, pairs: [], key: '', query: null };
+  if (!temporalOn) {
+    // Its answer alone, whole through the indexes: one key, whatever ids are read again past those kept (the base keeps it whole)
+    const whole = !qLinks && qPhase === 'done' && qServed === 'indexes' ? qKey : null;
+    return { on: true, ids: [...query!.ids], pairs: query!.pairs, key: whole !== null ? `qs|${whole}|${qIds.length}` : `q|${qKey}|${query!.ids.size}`, query: whole };
+  }
   // The navigator on: its window's elements, kept to the query's when there is one
-  if (!temporal || temporal.kind !== 'active') return { on: true, ids: temporal?.kind === 'over' ? [] : null, pairs: [], key: `t|${temporalKey}|${query ? `${qKey}|${query.ids.size}` : ''}` };
+  if (!temporal || temporal.kind !== 'active') return { on: true, ids: temporal?.kind === 'over' ? [] : null, pairs: [], key: `t|${temporalKey}|${query ? `${qKey}|${query.ids.size}` : ''}`, query: null };
   const ids = query ? [...temporal.ids].filter((id) => query!.ids.has(id)) : [...temporal.ids];
   const kept = new Set(ids);
   const pairs = temporal.links.filter(([a, b]) => kept.has(a) && kept.has(b));
-  return { on: true, ids, pairs, key: `t|${temporalKey}|${query ? `${qKey}|${query.ids.size}` : ''}` };
+  return { on: true, ids, pairs, key: `t|${temporalKey}|${query ? `${qKey}|${query.ids.size}` : ''}`, query: null };
 }
 
 /**
@@ -108,6 +125,7 @@ export function overlayNow(lake: string): DataLakeOverlay & { total: number } {
     qPhase: q.phase,
     qIds: q.ids,
     qLinks: q.links,
+    qServed: q.served,
     fullIds: null,
   });
   // The query's answer alone, past the ids kept: its total
