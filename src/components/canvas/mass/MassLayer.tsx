@@ -43,7 +43,8 @@ import { useDataLakeTagFilter, wantedTags } from '../../../services/dataLakeTagF
 import { DataLakeTagSelect } from '../../panels/DataLakeTagSelect';
 import { useTagSetStore } from '../../../stores/tagSetStore';
 import { importedIdOf } from '../../../services/importedPromotion';
-import { targetOfLake } from '../../../utils/dataLakeTarget';
+import { referentialOfLake, targetOfLake } from '../../../utils/dataLakeTarget';
+import { LakeBusy } from '../../datalake/LakeBusy';
 import { IMPORTED_ELEMENTS } from '../../../db/importedData';
 import { segmentDistance2, setMassLinkPicker, type MassLinkPick } from '../../../services/massLinkPick';
 import { useDataLakePick } from '../../../services/dataLakePick';
@@ -1071,6 +1072,8 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
       {/* Its settings in the canvas toolbar, as the other views' */}
       {toolbarSlot ? createPortal(
         <div className="flex items-center gap-2" data-testid="mass-toolbar">
+      {/* In a dossier, the base at work (the DataLake page shows its own) */}
+      {!standalone && dossierId ? <LakeBusy id={referentialOfLake(dossierId) ?? dossierId} /> : null}
       {layouts.length > 1 ? (
         <div className="flex items-center rounded border border-border-default bg-bg-primary text-xs overflow-hidden" role="radiogroup" aria-label={t('dossier.dataLakeLayout')}>
           {layouts.map((l) => (

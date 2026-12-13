@@ -790,7 +790,9 @@ export async function withReferentialBase<T>(id: string, fn: (base: BaseHandle) 
  */
 export async function withLakeBase<T>(key: string, fn: (base: BaseHandle) => Promise<T>): Promise<T | null> {
   const referential = referentialOfLake(key);
-  return referential !== null ? withReferentialBase(referential, fn) : withExistingDossierBase(key as DossierId, fn);
+  if (referential !== null) return withReferentialBase(referential, fn);
+  // A dossier's DataLake, counted and watched like a referential's (lakeActivity, under the dossier's id)
+  return tracked(key, () => withExistingDossierBase(key as DossierId, (base) => fn(watchedBase(key, base))));
 }
 
 /** Deletes a referential: its base in every name, its record, the attachments and copies of it. */
