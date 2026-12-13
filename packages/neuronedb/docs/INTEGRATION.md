@@ -178,6 +178,11 @@ const stop = db.onLeaderChange(() => { /* recréer idSet, abonnements, chargemen
   pendant ce temps, pas les écritures (point suivant). `commit({ onProgress })` en donne l'avancement (`CommitProgress`, au plus
   tous les 100 ms par étape) : `write` (dernier lot écrit), `index` (ses index, n sur total), `merge`
   (documents relus pendant la fusion des lots, sur total), `mergeIndex` (index fusionnés, n sur total).
+  Navigateur : les lots sont écrits par des Workers auxiliaires lancés depuis le Worker du moteur (option `bulkWorkers`, défaut
+  `min(4, max(1, cœurs − 3))`, `0` : tout dans le moteur). Côté CSP, `worker-src 'self'` suffit : les Workers de compression
+  sont lancés depuis les auxiliaires, pas depuis l'hôte. Sans Worker ou sans répertoire rouvrable, l'écriture se fait sur place.
+  Les paquets de lots (`mergeMaxDocs`, 1 000 000 de documents par défaut) sont fusionnés pendant l'écriture : `merge` peut donc
+  arriver avant la fin des `write`, et son `total` grandit à chaque paquet fermé (seul `done` est monotone).
 - **Pendant les opérations longues** (validation d'un chargement de plusieurs lots, `compact`, déclaration d'un index sur une collection déjà remplie), les lectures envoyées avant toute écriture en attente sont servies au fil de l'opération (attente au plus de l'ordre de 2 s pour 1 M de documents) ; elles voient l'état d'avant l'opération. Une lecture envoyée après une écriture attend celle-ci, donc la fin de l'opération.
 - Le vidage du journal en segment et la compaction par niveaux sont automatiques. `compact(c)` réunit
   tout en un segment : à lancer au repos, car les écritures attendent sa fin.
@@ -358,7 +363,9 @@ Le message de chaque erreur garde le détail (fichier, valeur refusée) : à jou
   - `info.committed === false` : l'opération n'a pas eu lieu ; la refaire après avoir libéré de la place.
   - `info.committed === true` : l'opération est gardée ; seule l'étape suivante (vidage ou compaction)
     a échoué, elle se refera d'elle-même.
-  - Dans les deux cas, rien d'autre ne reste sur le disque, et la base reste utilisable.
+  - Dans les deux cas, la base reste utilisable. Un chargement de plusieurs lots qui manque de place pendant la compaction finale
+    (`committed: true`) publie les paquets déjà fusionnés et laisse le reste en lots : `compact(collection, { maxDocs })` le reprend
+    (DESIGN.md, décision 44). Hors de ce cas, rien d'autre ne reste sur le disque.
 - **Les écritures attendent la fin d'une compaction complète** (`compact`, `commit` d'un chargement en
   plusieurs lots) ; les lectures envoyées avant elles sont servies à ses points de pause (décision 23). La compaction automatique ne réécrit que
   les petits segments, et ceux dont la moitié des lignes est supprimée (une grosse suppression dans un

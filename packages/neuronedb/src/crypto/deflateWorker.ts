@@ -1,7 +1,8 @@
 // Worker auxiliaire de compression (`deflatePool.ts`) : compresse en deflate brut les blocs que le
 // Worker du moteur lui confie, pour que la compression ne prenne pas son thread (dans le navigateur,
 // CompressionStream compresse sur le thread qui l'appelle). Ne voit que des blocs clairs déjà découpés,
-// jamais de clé : le scellement reste dans le Worker du moteur.
+// jamais de clé : le scellement reste dans le Worker qui l'a lancé. Ce Worker est celui du moteur, ou un
+// auxiliaire de chargement en masse (`bulkWorker.ts`) pendant la fusion d'un paquet de lots.
 
 interface Job {
   id: number;

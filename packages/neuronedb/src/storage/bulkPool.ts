@@ -4,8 +4,8 @@
 // clonable), le lot est rejoué sur place. Les erreurs déterministes (QUOTA, INVALID, CORRUPT...) remontent
 // sans rejeu. Une fusion n'est jamais rejouée : si son auxiliaire tombe et que les lots du paquet sont
 // intacts, elle rend null et le chargeur laisse la compaction finale faire le travail. Au plus `maxMerges`
-// auxiliaires fusionnent à la fois, et l'un d'eux au moins reste à l'écriture. Mémoire : slots + 1 lots de
-// textes retenus côté moteur (jusqu'à `bulkChunkBytes` chacun), plus la copie reçue par chaque auxiliaire ;
+// auxiliaires fusionnent à la fois, et l'un d'eux au moins reste à l'écriture. Mémoire : jusqu'à slots + 2 lots
+// de textes retenus côté moteur (slots + 1 en vol, plus le lot détaché qui attend un créneau ; `bulkChunkBytes` au plus chacun), plus la copie reçue par chaque auxiliaire ;
 // chaque fusion a son cache de blocs (au plus `MERGE_CACHE_BYTES`). Par défaut deux fusions de front : un
 // paquet fermé à la fin de l'écriture ne recouvre rien, et sa fusion ne doit pas attendre la précédente
 // (banc Firefox, 2 M de lignes en 2 paquets, P = 4 : 178 s avec une seule, 148 s avec deux).
@@ -35,7 +35,7 @@ export interface WorkerExecutorOptions {
   readyMs?: number;
   /** Délai de l'accusé d'annulation avant `terminate`. */
   cancelAckMs?: number;
-  /** Fusions de front au plus (défaut : 1 jusqu'à 4 auxiliaires, 2 au-delà ; toujours un auxiliaire de moins que `workers`). */
+  /** Fusions de front au plus (défaut : 2, 0 avec un seul auxiliaire ; jamais plus de `workers - 1`). */
   maxMerges?: number;
 }
 

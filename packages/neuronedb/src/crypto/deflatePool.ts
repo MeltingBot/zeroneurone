@@ -4,6 +4,12 @@
 // Chromium, 300 000 éléments en masse). Les blocs en cours d'un écrivain (`StreamWriter`, IN_FLIGHT) se
 // compressent ainsi en parallèle. Sans Worker (Node, tests) ou si un Worker ne peut pas en lancer un
 // autre, `compress` rend null et l'appelant compresse lui-même.
+//
+// Un pool par contexte (Worker du moteur, ou auxiliaire de chargement en masse, `bulkWorker.ts`). Pendant un
+// chargement à auxiliaires, le pool du moteur est suspendu (`suspendDeflatePool`) : les auxiliaires écrivent
+// les lots et compressent sur place, un seul budget de cœurs. Un auxiliaire suspend aussi le sien, mais le
+// rouvre le temps de chaque fusion : ses blocs partent alors vers ses propres Workers de compression, qui
+// vivent jusqu'à la fin de l'auxiliaire. La compaction finale, dans le moteur, retrouve son pool.
 
 interface Pending {
   resolve: (out: Uint8Array) => void;
@@ -91,7 +97,7 @@ export function compressElsewhere(plain: Uint8Array): Promise<Uint8Array> | null
   });
 }
 
-/** Plus aucun Worker de compression dans ce contexte (un auxiliaire d'écriture compresse sur place : un seul budget de cœurs). */
+/** Plus aucun Worker de compression dans ce contexte, définitivement (contrairement à `suspendDeflatePool`, que `resumeDeflatePool` lève). */
 export function disableDeflatePool(): void {
   stop(new Error('Compression sur place'));
 }

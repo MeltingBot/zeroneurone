@@ -27,14 +27,14 @@ Ces contraintes viennent de l'architecture actuelle de ZN, et il faut les respec
 API publique **implémentée** (P1, `src/index.ts`) :
 
 ```ts
-const db = await NeuroneDB.open({ name, key?, cacheBytes?, blockBytes?, busyTimeoutMs?, deltaMaxRows?, bulkChunkDocs?, maxSegments?, compress?, upgrade? });
+const db = await NeuroneDB.open({ name, key?, cacheBytes?, blockBytes?, busyTimeoutMs?, deltaMaxRows?, bulkChunkDocs?, bulkWorkers?, mergeMaxDocs?, maxSegments?, compress?, upgrade? });
 await NeuroneDB.copy(name, copie);                   // copie brute d'une base fermée, quel que soit son format (avant une migration)
 await NeuroneDB.recover(cassee, neuve, { key?, renameLostIds?, onProgress? });    // ce qui reste lisible d'une base en CORRUPT, dans une base neuve (RecoveryReport)
 await NeuroneDB.list(); await NeuroneDB.delete(name); // bases présentes [{ name, bytes }] ; suppression d'une base fermée (irréversible)
 await db.ensureCollection('liens', { edges: { from: 'source', to: 'cible', at: 'date' } }); // avant la 1re écriture
 const load = await db.bulkLoad('calls', { edges: DEFAULT_EDGE_FIELDS }); // collection neuve ; documents simples sans `edges`
 await load.add([{ id, from, to, at }]);             // documents JSON `{ id, ... }`, par lots
-await load.commit({ onProgress });                  // un segment par lot de bulkChunkDocs, publiés d'un coup puis compactés ; avancement { step, done, total }
+await load.commit({ onProgress });                  // un segment par lot de bulkChunkDocs (écrits par bulkWorkers auxiliaires, dont certains paquets de mergeMaxDocs au plus sont fusionnés pendant l'écriture), publiés d'un coup, puis les paquets restants compactés ; avancement { step, done, total }
 await db.putMany('calls', docs);                    // une transaction du delta par appel (grouper les écritures)
 await db.deleteMany('calls', ids);
 await db.writeMany([{ collection: 'liens', delete: ids }, { collection: 'fiches', put: docs }]); // plusieurs collections, une transaction
@@ -75,7 +75,7 @@ await db.close();
 
 Dates d'arêtes (`at`) : ms entières, toute la plage des dates de JavaScript (avant 1970 comprises). Une arête sans date (`at` absent) n'apparaît que dans une requête sans limite de temps (`UNDATED`).
 
-Erreurs typées (`NeuroneDBError.code`) : `WRONG_KEY`, `BUSY`, `CORRUPT` (donnée lue et refusée), `FORMAT`, `CLOSED`, `INVALID` (argument, ou limite du format : 2^31 − 1 documents ou nœuds par segment), `QUOTA` (stockage du navigateur plein ; `info.committed` dit si l'opération est quand même gardée, rien d'autre ne reste sur le disque), `INTERNAL` (erreur du moteur, pas des données). `FORMAT` porte `info: { found, current, upgradable }` : une base plus ancienne migrable s'ouvre avec `open({ upgrade: true })` (irréversible).
+Erreurs typées (`NeuroneDBError.code`) : `WRONG_KEY`, `BUSY`, `CORRUPT` (donnée lue et refusée), `FORMAT`, `CLOSED`, `INVALID` (argument, ou limite du format : 2^31 − 1 documents ou nœuds par segment), `QUOTA` (stockage du navigateur plein ; `info.committed` dit si l'opération est quand même gardée, rien d'autre ne reste sur le disque, sauf après la compaction finale d'un chargement : paquets faits publiés, le reste en lots, `compact(collection, { maxDocs })` le reprend), `INTERNAL` (erreur du moteur, pas des données). `FORMAT` porte `info: { found, current, upgradable }` : une base plus ancienne migrable s'ouvre avec `open({ upgrade: true })` (irréversible).
 
 API complète, à tenir à jour avec le code : `docs/INTEGRATION.md` (§7 pour les lectures).
 
@@ -144,6 +144,7 @@ npm run typecheck     # tsc --noEmit
 npm run test          # vitest (unitaires, Node) ; charge rust/neuronedb-crypto/neuronedb_crypto.wasm
 npm run test:browser  # paquet construit, onglets, coupures courtes, mémoire du Worker (Chromium), dans Chromium et Firefox (sans intervention ; -- --memory-out <fichier> garde les mesures)
 npm run build && npx tsx tests/browser/run.ts --only shared  # mode partagé entre onglets seulement (tests/browser/shared.ts)
+npm run build && npx tsx tests/browser/run.ts --only bulk    # chargement en masse avec auxiliaires seulement (tests/browser/pages/bulkworkers.js) ; unitaires : tests/unit/bulk-jobs, bulk-pipeline, bulk-worker-pool ; depuis la racine de ZN : npm run ndb:test:browser -- --only bulk
 npx tsx bench/shared-idsets.ts --out bench/results/<date>-shared-idsets-chromium.json  # mémoire du Worker selon le nombre d'idSet en mode partagé (Chromium, paquet construit)
 # WebKit : --browsers chromium,firefox,webkit (bibliothèque système libavif16 ; lancé sans les variables du snap VS Code, profil persistant)
 npx tsx tests/fixtures/make-fixture.ts  # fige une base au format courant (tests/fixtures/format-<n>/), une fois par changement de format
