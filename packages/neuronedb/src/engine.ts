@@ -33,6 +33,7 @@ import { nearCover } from './indexes/spatial/geo';
 import { Dictionary } from './storage/dictionary';
 import { BulkPipeline } from './storage/bulkPipeline';
 import type { BulkExecutor, BulkExecutorFactory } from './storage/bulkExecutor';
+import { WorkerExecutor } from './storage/bulkPool';
 import { edgeOf, LotBuilder, segmentBody, vectorPathsOf, writeIndexes, writeLot } from './storage/bulkJobs';
 import { DEFAULT_EDGE_FIELDS, ENTRIES_LIMIT, ENTRIES_MAX, ENTRIES_REQUESTS_MAX, UNDATED, unpackAdjacent, type PackedAdjacent } from './shared';
 
@@ -117,6 +118,11 @@ export interface EngineOptions {
   mergeMaxDocs?: number;
   /** @internal Fabrique d'exécuteur des chargements en masse (tests) ; sans elle, les lots sont écrits sur place. */
   bulkExecutor?: BulkExecutorFactory;
+  /**
+   * Workers auxiliaires qui écrivent les lots d'un chargement en masse (nombre entier, 0 : tout se fait
+   * dans le moteur). Défaut : min(4, max(1, cœurs - 3)). Sans effet hors du navigateur (pas de Worker).
+   */
+  bulkWorkers?: number;
   /**
    * Blocs compressés à l'écriture (vrai par défaut). Faux : gardés bruts, au même format (bancs de
    * comparaison). Réglage du processus (storage/writer.ts) : la dernière base ouverte le fixe.
@@ -686,6 +692,22 @@ interface IdSet {
   bits: WeakMap<Segment, Uint8Array>;
 }
 
+/** Auxiliaires d'écriture par défaut : des cœurs en réserve pour le moteur, le thread principal et la compression. */
+function defaultBulkWorkers(): number {
+  if (typeof Worker === 'undefined') return 0;
+  const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency > 0 ? navigator.hardwareConcurrency : 4;
+  return Math.min(4, Math.max(1, cores - 3));
+}
+
+/** Fabrique d'exécuteur à auxiliaires ; null (écriture sur place) sans Worker, sans auxiliaire demandé, ou pour un répertoire qu'un Worker ne peut pas rouvrir. */
+function workerFactory(workers: number): BulkExecutorFactory | null {
+  if (workers <= 0 || typeof Worker === 'undefined') return null;
+  return (env) => {
+    const peer = env.dir.peer?.();
+    return peer === undefined ? null : new WorkerExecutor(env, { workers, peer });
+  };
+}
+
 export class Engine {
   private colls = new Map<string, Collection>();
   private stamp = new Int32Array(0);
@@ -815,6 +837,8 @@ export class Engine {
     const chunk = opts.bulkChunkDocs ?? DEFAULT_BULK_CHUNK_DOCS;
     const chunkBytes = opts.bulkChunkBytes ?? DEFAULT_BULK_CHUNK_BYTES;
     if (!Number.isInteger(chunk) || chunk < 1 || !Number.isInteger(chunkBytes) || chunkBytes < 1) throw new NeuroneDBError('INVALID', 'Taille de lot du chargement en masse invalide');
+    const bulkWorkers = opts.bulkWorkers ?? defaultBulkWorkers();
+    if (!Number.isInteger(bulkWorkers) || bulkWorkers < 0) throw new NeuroneDBError('INVALID', 'Nombre de Workers de chargement invalide');
     const maxSegments = opts.maxSegments ?? DEFAULT_MAX_SEGMENTS;
     setBlockCompression(opts.compress !== false);
     if (!(maxSegments >= 1)) throw new NeuroneDBError('INVALID', 'Nombre maximal de segments invalide');
@@ -822,7 +846,7 @@ export class Engine {
     if (!Number.isInteger(mergeMaxDocs) || mergeMaxDocs < 2) throw new NeuroneDBError('INVALID', 'Taille maximale de fusion invalide');
     const engine = new Engine(dir, manifest, body, cache, cacheBytes, opts.nameCacheEntries ?? NAME_CACHE_ENTRIES, deltaMaxRows, opts.afterFlushPublish, { docs: chunk, bytes: chunkBytes }, maxSegments, mergeMaxDocs);
     engine.deltaMaxBytes = opts.deltaMaxBytes ?? DEFAULT_DELTA_MAX_BYTES;
-    engine.bulkExecutor = opts.bulkExecutor ?? null;
+    engine.bulkExecutor = opts.bulkExecutor ?? workerFactory(bulkWorkers);
     engine.idSetMax = opts.idSetMax ?? ID_SET_MAX;
     try {
       for (const [name, meta] of Object.entries(body.collections)) {
@@ -1217,7 +1241,7 @@ export class Engine {
     if (c.segments.length > 0 || c.docs.size > 0 || this.loading.has(collection)) {
       throw new NeuroneDBError('INVALID', `Collection déjà chargée : ${collection} (les écritures suivantes passent par putMany)`);
     }
-    const exec = this.bulkExecutor?.({ dir: this.dir, ring: this.manifest.ring, blockBytes: this.body.blockBytes, cacheBytes: this.cacheBudget, nameCap: this.nameCap, fields: c.edges, indexes: c.meta.indexes }) ?? null;
+    const exec = this.bulkExecutor?.({ dir: this.dir, ring: this.manifest.ring, blockBytes: this.body.blockBytes, cacheBytes: this.cacheBudget, nameCap: this.nameCap, fields: c.edges, indexes: c.meta.indexes, wantSweep: () => this.wantSweep() }) ?? null;
     this.loading.add(collection);
     return new BulkLoader(this, collection, c.edges, c.meta.indexes, this.bulkChunk, exec);
   }

@@ -20,9 +20,12 @@ export interface BulkEnv {
   nameCap: number;
   fields: EdgeFields | null;
   indexes: readonly IndexSpec[];
+  /** Demande une purge des fichiers orphelins à la fin du chargement (fichiers d'un auxiliaire tué en cours de lot). */
+  wantSweep?: () => void;
 }
 
-export type BulkExecutorFactory = (env: BulkEnv) => BulkExecutor;
+/** Rend null pour écrire sur place (chemin sans exécuteur). */
+export type BulkExecutorFactory = (env: BulkEnv) => BulkExecutor | null;
 
 export interface BulkExecutor {
   /** Écritures de lots menées de front (le chargeur en garde `slots + 1` en vol). */

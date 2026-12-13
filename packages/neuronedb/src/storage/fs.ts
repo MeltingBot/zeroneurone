@@ -21,6 +21,14 @@ export interface Dir {
   open(name: string, create: boolean): Promise<SyncFile>;
   remove(name: string): Promise<void>;
   list(): Promise<string[]>;
+  /** Comment un autre contexte (un Worker auxiliaire) rouvre ce répertoire ; absent : il ne le peut pas. */
+  peer?(): DirPeer | undefined;
+}
+
+/** Adresse d'un répertoire pour un autre contexte du même navigateur. */
+export interface DirPeer {
+  kind: 'opfs';
+  path: string[];
 }
 
 /** Fichier absent (code commun aux deux implémentations). */
@@ -253,12 +261,19 @@ class OpfsFile implements SyncFile {
 
 /** Répertoire OPFS. Les handles synchrones sont exclusifs : un fichier pris lève `FileBusyError`. */
 export class OpfsDir implements Dir {
-  constructor(private readonly dir: FileSystemDirectoryHandle) {}
+  constructor(
+    private readonly dir: FileSystemDirectoryHandle,
+    private readonly path?: string[],
+  ) {}
 
   static async at(path: string[]): Promise<OpfsDir> {
     let dir = await navigator.storage.getDirectory();
     for (const part of path) dir = await dir.getDirectoryHandle(part, { create: true });
-    return new OpfsDir(dir);
+    return new OpfsDir(dir, [...path]);
+  }
+
+  peer(): DirPeer | undefined {
+    return this.path === undefined ? undefined : { kind: 'opfs', path: [...this.path] };
   }
 
   async open(name: string, create: boolean): Promise<SyncFile> {

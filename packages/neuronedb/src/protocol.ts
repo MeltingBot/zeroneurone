@@ -16,6 +16,7 @@ export interface OpenArgs {
   deltaMaxRows?: number;
   deltaMaxBytes?: number;
   bulkChunkDocs?: number;
+  bulkWorkers?: number;
   maxSegments?: number;
   compress?: boolean;
   upgrade?: boolean;

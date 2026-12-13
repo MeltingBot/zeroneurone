@@ -75,6 +75,32 @@ try {
       await page.waitForFunction(() => (window as unknown as { __result?: unknown }).__result !== undefined, null, { timeout: 60_000 });
       const r = (await page.evaluate(() => (window as unknown as { __result: { ok: boolean; message?: string } }).__result))!;
       report(`${name} : API du paquet`, r.ok, r.message);
+      // 1 ter. Chargement en masse avec Workers auxiliaires : mêmes réponses qu'avec bulkWorkers: 0, annulation propre.
+      const bw = await ctx.newPage();
+      const seen = new Set<string>();
+      // Lots écrits par les auxiliaires, par phase du chargement (lus pendant que les Workers vivent)
+      const lotsByPhase = new Map<string, number>();
+      let polling = true;
+      const poll = (async () => {
+        while (polling) {
+          const phase = await bw.evaluate(() => (window as unknown as { __phase: string }).__phase).catch(() => '');
+          for (const w of bw.workers()) {
+            if (!w.url().includes('bulkWorker')) continue;
+            const n = await w.evaluate(() => (self as unknown as { __bulkDone?: number }).__bulkDone ?? 0).catch(() => 0);
+            if (n > (lotsByPhase.get(phase) ?? 0)) lotsByPhase.set(phase, n);
+          }
+          await new Promise((r) => setTimeout(r, 100));
+        }
+      })();
+      bw.on('worker', (w) => seen.add(w.url().replace(/^.*\/assets\//, '').replace(/-[\w-]+\.js.*$/, '')));
+      await bw.goto(url('bulkworkers.html'));
+      await bw.waitForFunction(() => (window as unknown as { __result?: unknown }).__result !== undefined, null, { timeout: 300_000 });
+      polling = false;
+      await poll;
+      const rb = (await bw.evaluate(() => (window as unknown as { __result: { ok: boolean; message?: string } }).__result))!;
+      const wrote = (lotsByPhase.get('p2') ?? 0) > 0 && (lotsByPhase.get('c2') ?? 0) > 0;
+      report(`${name} : chargement avec auxiliaires`, rb.ok && seen.has('bulkWorker') && wrote, `${rb.message ?? ''} ; lots écrits par un auxiliaire : ${[...lotsByPhase].map(([k, v]) => `${k}=${v}`).join(' ')}`);
+      await bw.close();
       // 1 bis. Lecture Parquet depuis le paquet construit (dist/parquet.js).
       const pq = await ctx.newPage();
       await pq.goto(url('parquet.html'));

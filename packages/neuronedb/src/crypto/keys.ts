@@ -5,7 +5,7 @@
 // - chaque fichier a sa sous-clé, dérivée de la clé de données par HKDF-SHA256 à partir de son id.
 // Les clés WebCrypto sont non extractibles ; les copies brutes sont effacées dès l'import.
 
-import { WrongKeyError } from '../errors';
+import { NeuroneDBError, WrongKeyError } from '../errors';
 import { aesGcmFromKey, CHECKSUM, DecryptError, type BlockCipher } from './cipher';
 
 const encoder = new TextEncoder();
@@ -89,6 +89,22 @@ export class KeyRing {
       this.ciphers.set(purpose, c);
     }
     return c;
+  }
+
+  /**
+   * La clé HKDF (non extractible) à poster, par clonage structuré, à un Worker auxiliaire d'écriture : il en
+   * dérive les mêmes sous-clés sans qu'aucun octet de clé ne traverse. À ne pas garder au-delà du chargement.
+   */
+  forHelper(): CryptoKey {
+    return this.hkdf;
+  }
+
+  /** Anneau d'un auxiliaire, depuis la clé reçue de `forHelper` ; refuse une clé extractible ou d'un autre algorithme. */
+  static fromHelper(key: CryptoKey): KeyRing {
+    if (typeof CryptoKey === 'undefined' || !(key instanceof CryptoKey) || key.extractable || key.algorithm.name !== 'HKDF') {
+      throw new NeuroneDBError('INVALID', 'Clé HKDF non extractible attendue');
+    }
+    return new KeyRing(key);
   }
 
   /** Oublie les sous-clés dérivées (les CryptoKey non extractibles partent avec le ramasse-miettes). */

@@ -21,6 +21,8 @@ const MAX_HELPERS = 3;
 let helpers: Helper[] | null = null;
 /** Lancement impossible ou Worker en panne : plus d'essai, compression sur place. */
 let off = false;
+/** Suspensions en cours (un chargement avec auxiliaires d'écriture) : la compression reste sur place. */
+let suspended = 0;
 let nextId = 1;
 const pending = new Map<number, Pending & { helper: Helper }>();
 
@@ -75,6 +77,7 @@ function stop(err: Error): void {
  * compresse alors lui-même). Rejette si le Worker échoue : l'appelant compresse sur place.
  */
 export function compressElsewhere(plain: Uint8Array): Promise<Uint8Array> | null {
+  if (suspended > 0) return null;
   const list = start();
   if (list === null || list.length === 0) return null;
   let h = list[0]!;
@@ -86,4 +89,23 @@ export function compressElsewhere(plain: Uint8Array): Promise<Uint8Array> | null
     pending.set(id, { resolve, reject, helper: h });
     h.w.postMessage({ id, data: copy.buffer }, [copy.buffer]);
   });
+}
+
+/** Plus aucun Worker de compression dans ce contexte (un auxiliaire d'écriture compresse sur place : un seul budget de cœurs). */
+export function disableDeflatePool(): void {
+  stop(new Error('Compression sur place'));
+}
+
+/** Suspend le pool (sans l'arrêter) : les blocs se compressent sur place, ceux déjà partis finissent. Appariée à `resumeDeflatePool`. */
+export function suspendDeflatePool(): void {
+  suspended++;
+}
+
+export function resumeDeflatePool(): void {
+  if (suspended > 0) suspended--;
+}
+
+/** Suspensions en cours (diagnostic des tests). */
+export function deflatePoolSuspensions(): number {
+  return suspended;
 }
