@@ -683,12 +683,21 @@ const ID_SET_BATCH = 50_000;
  * et gardent leurs points, au lieu de parcourir tous les points de l'index dans le rectangle.
  */
 export const ID_SET_SPARSE = 50_000;
+/**
+ * Ensemble d'ids assez petit pour garder aussi ses documents relus (le résultat d'une requête dessiné un par
+ * un) : `inBox` les reprend au lieu de les relire depuis leur bloc.
+ */
+export const ID_SET_DOCS = 4_096;
 
-/** Points d'un index pour les documents d'un petit ensemble d'ids dans un segment (positions, coordonnées). */
+/**
+ * Points d'un index pour les documents d'un petit ensemble d'ids dans un segment (positions, coordonnées) ;
+ * leurs documents aussi (même ordre) quand l'ensemble a ID_SET_DOCS ids au plus.
+ */
 interface SparsePoints {
   pos: Uint32Array;
   x: Float64Array;
   y: Float64Array;
+  docs: Doc[] | null;
 }
 
 /** Un ensemble d'ids (`idSet`) et, par segment lu, le bit de chaque position qui en porte un ; pour un petit ensemble, ses points par index. */
@@ -4173,6 +4182,8 @@ export class Engine {
     // les versions retouchées sont masquées), puis chaque segment. La position sert à relire le document
     // sans chercher son id dans les segments.
     const cands: { id: string; seg: Segment | null; at: number }[] = [];
+    // Documents d'un petit ensemble déjà relus (idSetPoints), par segment et position
+    const kept = new Map<Segment, Map<number, Doc>>();
     for (const d of c.docs.values()) if (inside(d)) cands.push({ id: d.id, seg: null, at: -1 });
     for (const seg of c.segments) {
       if (cands.length > limit) break;
@@ -4186,14 +4197,21 @@ export class Engine {
         // Petit ensemble : ses points gardés, sans parcourir l'index
         const sp = await this.idSetPoints(c, among, seg, spec);
         pos = [];
+        const docs = sp.docs === null ? null : new Map<number, Doc>();
         for (let k = 0; k < sp.pos.length && pos.length < cap; k++) {
           const x = sp.x[k]!;
           const y = sp.y[k]!;
-          if (x >= rect.minX && x <= rect.maxX && y >= rect.minY && y <= rect.maxY) pos.push(sp.pos[k]!);
+          if (x >= rect.minX && x <= rect.maxX && y >= rect.minY && y <= rect.maxY) {
+            pos.push(sp.pos[k]!);
+            docs?.set(sp.pos[k]!, sp.docs![k]!);
+          }
         }
+        if (docs !== null) kept.set(seg, docs);
       } else pos = await idx.search(rect, cap, among === null ? null : await this.idSetBits(among, seg));
       if (pos.length === 0) continue;
-      const found = await seg.idsAtPositions(pos);
+      // Les documents gardés donnent leurs ids : pas de lecture des blocs d'ids
+      const known = kept.get(seg);
+      const found = known !== undefined ? pos.map((p) => known.get(p)!.id) : await seg.idsAtPositions(pos);
       found.forEach((id, k) => {
         if (!masks?.has(id)) cands.push({ id, seg, at: pos[k]! });
       });
@@ -4216,13 +4234,21 @@ export class Engine {
       }
     });
     for (const [seg, rows] of bySeg) {
+      const known = kept.get(seg);
+      const read: number[] = [];
+      for (const i of rows) {
+        const d = known?.get(want[i]!.at);
+        if (d !== undefined) out[i] = structuredClone(d);
+        else read.push(i);
+      }
+      if (read.length === 0) continue;
       const docs = await this.materialize(
         c,
         seg,
-        rows.map((i) => want[i]!.id),
-        rows.map((i) => want[i]!.at),
+        read.map((i) => want[i]!.id),
+        read.map((i) => want[i]!.at),
       );
-      rows.forEach((i, j) => (out[i] = docs[j]!));
+      read.forEach((i, j) => (out[i] = docs[j]!));
     }
     const docs = out.filter((d): d is Doc => d !== null && inside(d));
     return { docs, truncated };
@@ -4319,6 +4345,8 @@ export class Engine {
   private idSetMax = ID_SET_MAX;
   /** @internal Taille au plus d'un petit ensemble d'ids (ID_SET_SPARSE) ; 0 : toujours le parcours de l'index (tests). */
   idSetSparse = ID_SET_SPARSE;
+  /** @internal Taille au plus d'un ensemble dont les documents relus sont gardés (ID_SET_DOCS) ; 0 : jamais (tests). */
+  idSetDocs = ID_SET_DOCS;
 
   /**
    * Garde un ensemble d'ids dans le moteur, pour limiter `inBox` et `gridCount` à ces documents
@@ -4388,14 +4416,16 @@ export class Engine {
     const pos: number[] = [];
     const xs: number[] = [];
     const ys: number[] = [];
+    const keep: Doc[] | null = set.ids.size <= this.idSetDocs ? [] : null;
     docs.forEach((d, k) => {
       const p = pointOf(d, spec);
       if (p === null) return;
       pos.push(at[k]!);
       xs.push(p.x);
       ys.push(p.y);
+      keep?.push(d);
     });
-    const out: SparsePoints = { pos: Uint32Array.from(pos), x: Float64Array.from(xs), y: Float64Array.from(ys) };
+    const out: SparsePoints = { pos: Uint32Array.from(pos), x: Float64Array.from(xs), y: Float64Array.from(ys), docs: keep };
     if (bySpec === undefined) set.points.set(seg, (bySpec = new Map()));
     bySpec.set(key, out);
     return out;

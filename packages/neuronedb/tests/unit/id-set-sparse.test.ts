@@ -100,6 +100,45 @@ describe('petit ensemble d\'ids', () => {
     db.close();
   });
 
+  it('inBox reprend les documents relus pour les points (sans relire leurs blocs), copiés', async () => {
+    const db = await Engine.open(new MemoryDir(), { deltaMaxRows: 100_000, maxSegments: 50, cacheBytes: 1 << 16 });
+    await db.ensureCollection('c');
+    await db.ensurePointIndex('c', 'pt', { x: 'p.x', y: 'p.y' });
+    // Des documents assez gros pour que le petit cache ne garde pas leurs blocs
+    const pad = 'x'.repeat(400);
+    for (let s = 0; s < 3; s++) {
+      await db.putMany('c', Array.from({ length: 2000 }, (_, i) => ({ id: `s${s}-${String(i).padStart(5, '0')}`, p: { x: i % 100, y: s }, pad: `${pad}${i}` })));
+      await db.flush();
+    }
+    const ids = Array.from({ length: 300 }, (_, k) => `s${k % 3}-${String((k * 37) % 2000).padStart(5, '0')}`);
+    const r = { minX: -1, minY: -1, maxX: 200, maxY: 200 };
+    const run = async () => {
+      const set = db.idSet(ids);
+      await db.gridCount('c', 'pt', r, { cols: 4, rows: 4 }, { idSet: set });
+      db.stats(); // compteurs remis à zéro
+      const box = await db.inBox('c', 'pt', r, { limit: 4000, idSet: set });
+      const read = db.stats().cache.blocksRead;
+      db.dropIdSet(set);
+      return { box, read };
+    };
+    const kept = await run();
+    expect(kept.box.docs).toHaveLength(new Set(ids).size);
+    expect(kept.read).toBe(0);
+    db.idSetDocs = 0;
+    const reread = await run();
+    expect(reread.read).toBeGreaterThan(0);
+    expect(reread.box.docs.map((d) => d.id).sort()).toEqual(kept.box.docs.map((d) => d.id).sort());
+    db.idSetDocs = 4096;
+    // Un document rendu, modifié par l'appelant, ne change pas ceux de l'appel suivant
+    const set = db.idSet(ids);
+    await db.gridCount('c', 'pt', r, { cols: 1, rows: 1 }, { idSet: set });
+    const first = await db.inBox('c', 'pt', r, { limit: 4000, idSet: set });
+    (first.docs[0] as unknown as { pad: string }).pad = 'changé';
+    const second = await db.inBox('c', 'pt', r, { limit: 4000, idSet: set });
+    expect(second.docs.find((d) => d.id === first.docs[0]!.id)!.pad).not.toBe('changé');
+    db.close();
+  });
+
   it('suit les écritures faites après la première lecture de l\'ensemble', async () => {
     const db = await Engine.open(new MemoryDir(), { deltaMaxRows: 50, maxSegments: 50 });
     await db.ensureCollection('c');
