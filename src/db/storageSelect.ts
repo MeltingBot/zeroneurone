@@ -785,6 +785,25 @@ export async function withReferentialBase<T>(id: string, fn: (base: BaseHandle) 
 }
 
 /**
+ * Keeps a referential's base open while its DataLake's page is shown (holdReferential): no reopening between
+ * two reads. Returns the release. Nothing held without NeuroneDB storage.
+ */
+export function holdReferentialBase(id: string): () => void {
+  let release: (() => void) | null = null;
+  let ended = false;
+  void startedPool()
+    .then((p) => {
+      if (!ended) release = p.holdReferential(id);
+    })
+    .catch(() => {});
+  return () => {
+    ended = true;
+    release?.();
+    release = null;
+  };
+}
+
+/**
  * Runs `fn` with the base of a DataLake named by its key (lakeKey): a referential's, or a dossier's that
  * already has its base; null when the dossier has none.
  */

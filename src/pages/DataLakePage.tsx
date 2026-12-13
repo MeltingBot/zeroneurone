@@ -23,6 +23,7 @@ import { useDossierMass, useDossierMassCounts } from '../hooks/useDossierMass';
 import type { ImportedHit } from '../services/importedPromotion';
 import { useQueryStore } from '../stores/queryStore';
 import { useTagSetStore } from '../stores/tagSetStore';
+import { holdReferentialBase } from '../db/storageSelect';
 import { useMassQuery } from '../services/massQuery';
 import { lakeKey } from '../utils/dataLakeTarget';
 import { useDataLakeStats } from '../components/datalake/useDataLakeStats';
@@ -103,6 +104,8 @@ export function DataLakePage() {
   }, []);
   // Table, map or graph in place of the table; the map only when rows are placed on it, the graph when there are rows (kept on this device)
   // The graph needs the row count only (stats, no pass); the count of rows on the map is read (a pass over the geographic index) for the map alone
+  // The base kept open while the page is shown: no reopening (seconds on a large DataLake) after a pause
+  useEffect(() => holdReferentialBase(id), [id]);
   const [chosenView, setView] = useLakeView();
   // The base's own count once read (deletions do not reach the registry), the registry's until then
   const counts = useDossierMassCounts(lakeId);
@@ -112,7 +115,8 @@ export function DataLakePage() {
   const exactPlaced = useDossierMass(chosenView === 'map' ? lakeId : undefined)?.geo;
   // While it is read, the extent stands for it: the map stays shown (no switch to the table and back)
   const placed = exactPlaced ?? (mappable ? 1 : 0);
-  const view = chosenView === 'map' && placed > 0 ? 'map' : chosenView === 'graph' && rowCount > 0 ? 'graph' : 'table';
+  // The counts not read yet (the base opening): the view chosen stays, the table is not shown in between
+  const view = chosenView === 'map' && (placed > 0 || counts === undefined) ? 'map' : chosenView === 'graph' && rowCount > 0 ? 'graph' : 'table';
   // A row opened in the Detail tab (a point clicked): its card in place of the DataLake's figures, kept from one view to another
   const [cardState, setCardState] = useState<{ id: string; hit: ImportedHit } | null>(null);
   const card = cardState?.id === id ? cardState.hit : null;

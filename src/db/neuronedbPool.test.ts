@@ -1546,6 +1546,35 @@ describe('NeuroneDB pool: referential bases released when idle', () => {
     expect(stats.open.size).toBe(0);
   });
 
+  it('keeps a held base open past the delay, closes it after the release; the background still closes it', async () => {
+    const { pool, stats } = await idlePool();
+    const release = pool.holdReferential('r1');
+    expect(stats.open.size).toBe(0); // a hold opens nothing
+    expect(await read(pool)).toBe('x');
+    await vi.advanceTimersByTimeAsync(IDLE * 5);
+    expect(stats.open.size).toBe(1);
+    const opens = stats.opens;
+    expect(await read(pool)).toBe('x');
+    expect(stats.opens).toBe(opens); // not opened again
+    release();
+    release(); // a second call changes nothing
+    await vi.advanceTimersByTimeAsync(IDLE - 100);
+    expect(stats.open.size).toBe(1);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(stats.open.size).toBe(0);
+    // Held, the tab in the background: closed all the same, opened again by the next read
+    const again = pool.holdReferential('r1');
+    await read(pool);
+    await run(pool.closeIdleReferentials());
+    expect(stats.open.size).toBe(0);
+    expect(await read(pool)).toBe('x');
+    await vi.advanceTimersByTimeAsync(IDLE * 3);
+    expect(stats.open.size).toBe(1);
+    again();
+    await vi.advanceTimersByTimeAsync(IDLE + 10);
+    expect(stats.open.size).toBe(0);
+  });
+
   it('counts overlapping reads: the base stays open until the last one ends', async () => {
     const { pool, stats } = await idlePool();
     const a = held(pool);

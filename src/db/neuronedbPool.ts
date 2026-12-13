@@ -224,6 +224,13 @@ export interface NeuroneDBPool extends StorageAdapter {
    */
   closeIdleReferentials(): Promise<void>;
   /**
+   * Keeps a referential's base open past the idle delay while it is held (its DataLake's page shown): no
+   * reopening, and its caches and id sets kept, between two reads. Opens nothing by itself (the next read
+   * does). `closeIdleReferentials` (the tab in the background) and a forced close still close it. Returns
+   * the release, to call once; the idle delay starts again when the last hold ends.
+   */
+  holdReferential(id: string): () => void;
+  /**
    * Makes a referential: its base first (opened, kept open), then its record through `record`. Failed,
    * neither is left.
    */
@@ -370,6 +377,8 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
   /** Reads running on each referential (counted from before their base is open), and its idle timer. */
   const refUsers = new Map<string, number>();
   const refTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Holds on each referential (holdReferential): no idle close while there is one. */
+  const refHolds = new Map<string, number>();
   const idleMs = opts.referentialIdleMs ?? REFERENTIAL_IDLE_MS;
   /** Settles when the re-encryption running ends: no referential base opens meanwhile. */
   let refPause: Promise<void> | null = null;
@@ -385,11 +394,13 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
   /** (Re)starts the delay after which an open, unused referential base closes (none when the tab is hidden). */
   function armIdle(id: string): void {
     clearIdle(id);
-    if (!refs.has(id) || (refUsers.get(id) ?? 0) > 0) return;
+    const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    // A hold keeps it open while the tab is in front only
+    if (!refs.has(id) || (refUsers.get(id) ?? 0) > 0 || (!hidden && (refHolds.get(id) ?? 0) > 0)) return;
     const timer = setTimeout(() => {
       refTimers.delete(id);
       void closeIfIdle(id);
-    }, typeof document !== 'undefined' && document.visibilityState === 'hidden' ? 0 : idleMs);
+    }, hidden ? 0 : idleMs);
     (timer as { unref?: () => void }).unref?.();
     refTimers.set(id, timer);
   }
@@ -959,6 +970,21 @@ export function createNeuroneDBPool(opts: PoolOptions): NeuroneDBPool {
     },
     async withReferential(id, fn) {
       return lendReferential(id, fn);
+    },
+    holdReferential(id) {
+      refHolds.set(id, (refHolds.get(id) ?? 0) + 1);
+      clearIdle(id);
+      let held = true;
+      return () => {
+        if (!held) return;
+        held = false;
+        const left = (refHolds.get(id) ?? 1) - 1;
+        if (left > 0) refHolds.set(id, left);
+        else {
+          refHolds.delete(id);
+          armIdle(id);
+        }
+      };
     },
     async closeIdleReferentials() {
       await Promise.all([...new Set([...refs.keys(), ...refClosing.keys()])].map((id) => closeIfIdle(id)));
