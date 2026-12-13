@@ -18,20 +18,23 @@ import { FileBusyError, FileNotFoundError, type Dir } from './storage/fs';
 import { FORMAT_VERSION, Manifest } from './storage/manifest';
 import { setBlockCompression } from './storage/writer';
 import { MIGRATIONS, migrationPath, type Migration } from './storage/migrations';
-import { FENCE, isCorrupt, NAME_CACHE_ENTRIES, segmentFileNames, withOrigins, opaqueName, openIndex, parseBody, Segment, SortedIndex, writeSegment, writeSortedIndex, type IndexFiles, type SegmentIndexFiles, type SegmentMask, type SegmentMeta } from './storage/segment';
+import { FENCE, isCorrupt, NAME_CACHE_ENTRIES, segmentFileNames, withOrigins, opaqueName, openIndex, parseBody, Segment, SortedIndex, writeSegment, type IndexFiles, type SegmentIndexFiles, type SegmentMask, type SegmentMeta } from './storage/segment';
 import { decodeValue, encodedOfKey, encodeValue, foldCondition, foldScalar, foldText, type Fold, idOfKey, keyHasValue, keysOf, matches, matchValues, numberAt, parsePath, rangesOf, valueAt, type Condition, type Scalar } from './indexes/fields';
 import { canonical, checkName, fieldKeys, fieldValues, foldsAtCompare, IndexBuilder, intervalsOf, keyedValue, KEYED_SEP, pointOf, sameSpec, specKey, wordsOf, type IndexExpr, type IndexSpec, type IntervalExpr, type PointWhere } from './indexes/specs';
 import { tokenize } from './indexes/fulltext/tokenize';
-import { PointIndex, writePointIndex, type Rect } from './storage/points';
-import { canonical as canonicalVector, cosineRow, dotRow, MAX_DIMS, quantize, readVector, rowValue, setVector, stripVectors, VectorIndex, writeVectorIndex, type VectorPath } from './storage/vectors';
-import { NgramIndex, writeNgramIndex } from './storage/ngrams';
+import { PointIndex, type Rect } from './storage/points';
+import { canonical as canonicalVector, cosineRow, dotRow, MAX_DIMS, quantize, readVector, rowValue, setVector, VectorIndex, type VectorPath } from './storage/vectors';
+import { NgramIndex } from './storage/ngrams';
 import { fuzzyGroups, gramsNeeded, regexGrams, type GramGroup } from './indexes/ngrams';
 import { findDuplicateId, mergeSegments } from './storage/compact';
 import { allowedTypos, boundedDistance, compileQuery, haversineKm, MAX_ID_IN, matches as matchesQuery, words, type Compiled, type CompiledLeaf, type QueryExpr } from './planner/query';
 import { compileValue, type ValuePick } from './planner/values';
 import { nearCover } from './indexes/spatial/geo';
 import { Dictionary } from './storage/dictionary';
-import { DEFAULT_EDGE_FIELDS, ENTRIES_LIMIT, ENTRIES_MAX, ENTRIES_REQUESTS_MAX, MAX_DATE, UNDATED, unpackAdjacent, type PackedAdjacent } from './shared';
+import { BulkPipeline } from './storage/bulkPipeline';
+import type { BulkExecutor, BulkExecutorFactory } from './storage/bulkExecutor';
+import { edgeOf, LotBuilder, segmentBody, vectorPathsOf, writeIndexes, writeLot } from './storage/bulkJobs';
+import { DEFAULT_EDGE_FIELDS, ENTRIES_LIMIT, ENTRIES_MAX, ENTRIES_REQUESTS_MAX, UNDATED, unpackAdjacent, type PackedAdjacent } from './shared';
 
 export { DEFAULT_EDGE_FIELDS, UNDATED, unpackAdjacent, type PackedAdjacent };
 
@@ -112,6 +115,8 @@ export interface EngineOptions {
    * `compact()` sans `maxDocs` réunit toujours tout.
    */
   mergeMaxDocs?: number;
+  /** @internal Fabrique d'exécuteur des chargements en masse (tests) ; sans elle, les lots sont écrits sur place. */
+  bulkExecutor?: BulkExecutorFactory;
   /**
    * Blocs compressés à l'écriture (vrai par défaut). Faux : gardés bruts, au même format (bancs de
    * comparaison). Réglage du processus (storage/writer.ts) : la dernière base ouverte le fixe.
@@ -371,19 +376,6 @@ function checkEdgeFields(f: EdgeFields): void {
 
 const sameEdges = (a: EdgeFields | null, b: EdgeFields | null) => (a === null || b === null ? a === b : a.from === b.from && a.to === b.to && a.at === b.at);
 
-/** Extrémités et horodatage d'un document d'une collection d'arêtes ; INVALID s'ils manquent. */
-function edgeOf(doc: Doc, f: EdgeFields): { from: string; to: string; at: number } {
-  const from = doc[f.from];
-  const to = doc[f.to];
-  if (typeof from !== 'string' || typeof to !== 'string' || from === '' || to === '') {
-    throw new NeuroneDBError('INVALID', `Arête invalide : ${f.from} et ${f.to} doivent être des chaînes non vides (id ${doc.id})`);
-  }
-  const at = f.at === undefined ? undefined : doc[f.at];
-  if (at === undefined) return { from, to, at: UNDATED };
-  if (typeof at !== 'number' || !Number.isSafeInteger(at) || Math.abs(at) > MAX_DATE) throw new NeuroneDBError('INVALID', `Horodatage invalide : ${String(at)} (id ${doc.id}) ; ms entières, dates de JavaScript (avant 1970 comprises)`);
-  return { from, to, at };
-}
-
 /** Valide un document et rend son texte JSON complet. */
 function checkDoc(doc: Doc, edges: EdgeFields | null): string {
   if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) throw new NeuroneDBError('INVALID', 'Document invalide : objet JSON attendu');
@@ -396,11 +388,6 @@ function checkDoc(doc: Doc, edges: EdgeFields | null): string {
     throw new NeuroneDBError('INVALID', `Document non sérialisable en JSON (id ${doc.id}) : ${err instanceof Error ? err.message : String(err)}`);
   }
   return text;
-}
-
-/** Chemins des index de vecteurs déclarés : leurs vecteurs sont retirés des corps des segments. */
-function vectorPathsOf(indexes: readonly IndexSpec[]): (VectorPath & { path: string; key: string })[] {
-  return indexes.flatMap((x) => (x.kind === 'vector' ? [{ path: x.path, parts: parsePath(x.path), dims: x.dims, key: specKey(x) }] : []));
 }
 
 /** Chemins de documents que lit un index (pour refuser ceux qui touchent un vecteur indexé). */
@@ -432,23 +419,6 @@ function canonicalize(doc: Doc, paths: readonly VectorPath[]): boolean {
     changed = true;
   }
   return changed;
-}
-
-/**
- * Corps rangé dans un segment : le document sans son id, ni les champs d'arête, ni les vecteurs valides
- * des chemins `strip` (gardés par leur index de vecteurs) ; '' s'il ne reste rien.
- */
-function segmentBody(doc: Doc, edges: EdgeFields | null, strip: readonly VectorPath[] = []): string {
-  const rest: Record<string, unknown> = {};
-  let any = false;
-  const src = strip.length === 0 ? doc : (stripVectors(doc as Record<string, unknown>, strip) as Doc);
-  for (const [k, v] of Object.entries(src)) {
-    if (k === 'id' || v === undefined) continue;
-    if (edges !== null && (k === edges.from || k === edges.to || k === edges.at)) continue;
-    rest[k] = v;
-    any = true;
-  }
-  return any ? JSON.stringify(rest) : '';
 }
 
 /** Document reconstruit depuis un segment. */
@@ -738,6 +708,12 @@ export class Engine {
   private readonly deferred = new Set<Segment>();
   /** Fichiers des segments d'un chargement en masse écrits mais pas encore publiés : épargnés par la purge. */
   private readonly unpublished = new Set<string>();
+  /** Chargeurs en mode pipeline en cours : tant que > 0, `removeOrphans` ne supprime rien (voir `beginBulk`). */
+  private auxBusy = 0;
+  /** @internal Fabrique d'exécuteur des chargements en masse (tests) ; null : chemin sur place. */
+  bulkExecutor: BulkExecutorFactory | null = null;
+  /** Une purge a été demandée pendant `auxBusy > 0` : `endBulk` la rejoue. */
+  private sweepWanted = false;
 
   private constructor(
     private readonly dir: Dir,
@@ -846,6 +822,7 @@ export class Engine {
     if (!Number.isInteger(mergeMaxDocs) || mergeMaxDocs < 2) throw new NeuroneDBError('INVALID', 'Taille maximale de fusion invalide');
     const engine = new Engine(dir, manifest, body, cache, cacheBytes, opts.nameCacheEntries ?? NAME_CACHE_ENTRIES, deltaMaxRows, opts.afterFlushPublish, { docs: chunk, bytes: chunkBytes }, maxSegments, mergeMaxDocs);
     engine.deltaMaxBytes = opts.deltaMaxBytes ?? DEFAULT_DELTA_MAX_BYTES;
+    engine.bulkExecutor = opts.bulkExecutor ?? null;
     engine.idSetMax = opts.idSetMax ?? ID_SET_MAX;
     try {
       for (const [name, meta] of Object.entries(body.collections)) {
@@ -1137,6 +1114,11 @@ export class Engine {
   }
 
   private async removeOrphans(): Promise<void> {
+    // Un chargement en cours écrit des fichiers que ni le manifeste ni `unpublished` ne connaissent encore
+    if (this.auxBusy > 0) {
+      this.sweepWanted = true;
+      return;
+    }
     const live = new Set<string>(['manifest-0', 'manifest-1', ...this.unpublished]);
     if (this.body.journal !== null) live.add(this.body.journal);
     for (const { segments } of Object.values(this.body.collections)) {
@@ -1144,6 +1126,25 @@ export class Engine {
     }
     for (const seg of this.retained.keys()) for (const f of Engine.segmentFiles(seg.meta)) live.add(f); // images figées
     for (const name of await this.dir.list()) if (!live.has(name)) await this.dir.remove(name);
+  }
+
+  /** @internal Un chargeur en mode pipeline démarre : les purges sont reportées jusqu'à `endBulk`. */
+  beginBulk(): void {
+    this.auxBusy++;
+  }
+
+  /** @internal Demande une purge à la fin des chargeurs en mode pipeline (fichiers que la fusion n'a pas pu supprimer). */
+  wantSweep(): void {
+    this.sweepWanted = true;
+  }
+
+  /** @internal Fin d'un chargeur en mode pipeline ; rejoue la purge demandée entre-temps. */
+  async endBulk(): Promise<void> {
+    if (this.auxBusy > 0) this.auxBusy--;
+    if (this.auxBusy === 0 && this.sweepWanted) {
+      this.sweepWanted = false;
+      if (!this.closed) await this.sweep();
+    }
   }
 
   private check(): void {
@@ -1216,21 +1217,16 @@ export class Engine {
     if (c.segments.length > 0 || c.docs.size > 0 || this.loading.has(collection)) {
       throw new NeuroneDBError('INVALID', `Collection déjà chargée : ${collection} (les écritures suivantes passent par putMany)`);
     }
+    const exec = this.bulkExecutor?.({ dir: this.dir, ring: this.manifest.ring, blockBytes: this.body.blockBytes, cacheBytes: this.cacheBudget, nameCap: this.nameCap, fields: c.edges, indexes: c.meta.indexes }) ?? null;
     this.loading.add(collection);
-    return new BulkLoader(this, collection, c.edges, c.meta.indexes, this.bulkChunk);
+    return new BulkLoader(this, collection, c.edges, c.meta.indexes, this.bulkChunk, exec);
   }
 
   /** @internal Écrit (sans le publier) un segment d'un chargement en masse, et l'ouvre. */
   async writeBulkSegment(names: string[], edges: EdgeBuffer, ids: readonly string[], bodies: readonly string[], builders: readonly IndexBuilder[], onProgress?: ProgressFn): Promise<Segment> {
     this.check();
     try {
-      let positionOf: ArrayLike<number> = [];
-      onProgress?.({ step: 'write', done: 0, total: 1 });
-      const meta = await writeSegment(this.dir, this.manifest.ring, this.body.blockBytes, { names, edges, docIds: ids, bodies, onPositions: (p) => (positionOf = p) });
-      onProgress?.({ step: 'write', done: 1, total: 1 });
-      meta.indexes = await this.writeIndexes(builders, (r) => positionOf[r]!, onProgress);
-      const strip = vectorPathsOf(builders.map((b) => b.spec));
-      if (strip.length > 0) meta.stripped = strip.map((x) => x.path);
+      const meta = await writeLot(this.dir, this.manifest.ring, this.body.blockBytes, { names, edges, ids: ids as string[], bodies: bodies as string[], builders: builders as IndexBuilder[] }, onProgress);
       const seg = await Segment.open(this.dir, this.manifest.ring, this.cache, meta, this.nameCap);
       for (const f of Engine.segmentFiles(meta)) this.unpublished.add(f);
       return seg;
@@ -1262,6 +1258,35 @@ export class Engine {
     for (const name of Engine.segmentFiles(seg.meta)) {
       this.unpublished.delete(name);
       await this.dir.remove(name).catch(() => {});
+    }
+  }
+
+  /** @internal Lève CLOSED si la base est fermée. */
+  ensureOpen(): void {
+    this.check();
+  }
+
+  /** @internal Ouvre un segment écrit (non publié) par un exécuteur. */
+  openBulkSegment(meta: SegmentMeta): Promise<Segment> {
+    this.check();
+    return Segment.open(this.dir, this.manifest.ring, this.cache, meta, this.nameCap);
+  }
+
+  /** @internal Fichiers écrits par un exécuteur : épargnés par la purge jusqu'à la publication ou `dropFiles`. */
+  claimFiles(names: Iterable<string>): void {
+    for (const n of names) this.unpublished.add(n);
+  }
+
+  /** @internal Fichiers qui ne sont plus à épargner (fusionnés dans un autre segment). */
+  releaseFiles(names: Iterable<string>): void {
+    for (const n of names) this.unpublished.delete(n);
+  }
+
+  /** @internal Supprime des fichiers non publiés (chargement abandonné) ; un échec est repris par la purge. */
+  async dropFiles(names: Iterable<string>): Promise<void> {
+    for (const n of [...names]) {
+      this.unpublished.delete(n);
+      await this.dir.remove(n).catch(() => {});
     }
   }
 
@@ -2371,34 +2396,8 @@ export class Engine {
   }
 
   /** Écrit les index annexes d'un segment ; `positionOf` : ligne d'ajout → position du document dans le segment. */
-  private async writeIndexes(builders: readonly IndexBuilder[], positionOf: (row: number) => number, onProgress?: ProgressFn): Promise<Record<string, SegmentIndexFiles>> {
-    const out: Record<string, SegmentIndexFiles> = {};
-    for (const [i, b] of builders.entries()) {
-      onProgress?.({ step: 'index', done: i, total: builders.length });
-      const key = specKey(b.spec);
-      if (b.spec.kind === 'point' || b.spec.kind === 'geo') {
-        out[key] = await writePointIndex(this.dir, this.manifest.ring, this.body.blockBytes, b.xs, b.ys, b.rows.map(positionOf), b.spec.kind === 'geo');
-      } else if (b.spec.kind === 'vector') {
-        // Une ligne par document, à sa position dans le segment
-        const dims = b.spec.dims;
-        const row = dims + 1;
-        const rows = new Int8Array(row * b.vectors.length);
-        b.vectors.forEach((v, i) => quantize(v, dims, rows, positionOf(b.rows[i]!) * row));
-        out[key] = await writeVectorIndex(this.dir, this.manifest.ring, this.body.blockBytes, rows, dims);
-      } else if (b.spec.kind === 'ngram' || b.spec.kind === 'words') {
-        const lists = new Map<string, number[]>();
-        for (const [g, rows] of b.grams) lists.set(g, rows.map(positionOf));
-        out[key] = await writeNgramIndex(this.dir, this.manifest.ring, this.body.blockBytes, lists);
-      } else {
-        const f = await writeSortedIndex(this.dir, this.manifest.ring, this.body.blockBytes, b.keys.sort());
-        if (b.spec.kind === 'interval') {
-          f.long = b.spans.finish();
-          f.maxSpan = b.spans.restMax;
-        }
-        out[key] = f;
-      }
-    }
-    return out;
+  private writeIndexes(builders: readonly IndexBuilder[], positionOf: (row: number) => number, onProgress?: ProgressFn): Promise<Record<string, SegmentIndexFiles>> {
+    return writeIndexes(this.dir, this.manifest.ring, this.body.blockBytes, builders, positionOf, onProgress);
   }
 
   /** Parcourt tous les documents d'un segment dans l'ordre des ids (versions masquées comprises). */
@@ -4529,6 +4528,8 @@ export class Engine {
     this.subs.clear();
     this.idSets.clear();
     this.dirty.clear();
+    this.auxBusy = 0; // plus de purge : les orphelins le seront à la réouverture
+    this.sweepWanted = false;
     this.closeAll();
     this.manifest.ring?.close();
   }
@@ -4617,32 +4618,32 @@ export function runsOf(segs: readonly Segment[], cap: number, weight: (seg: Segm
 }
 
 export class BulkLoader {
-  private names = new Dictionary();
-  private edges = new EdgeBuffer();
-  private ids: string[] = [];
-  private bodies: string[] = [];
-  private builders: IndexBuilder[];
+  private readonly lot: LotBuilder;
   /** Segments déjà écrits (pas encore publiés). Leurs ids sont vérifiés ensemble à la validation. */
   private written: { seg: Segment }[] = [];
   private total = 0;
-  /** Texte du lot en cours (ids et corps, en unités UTF-16). */
-  private chars = 0;
   private done = false;
   private published = false;
+  /** Mode pipeline (exécuteur fourni) ; null : écriture sur place. */
+  private readonly pipe: BulkPipeline | null;
+  /** Chemins de vecteurs retirés des corps : mesure d'un document en mode pipeline. */
+  private readonly strip: VectorPath[];
+  /** Des index ou des arêtes lisent les valeurs : ils voient le document relu du texte stocké. */
+  private readonly reads: boolean;
 
   constructor(
     private readonly engine: Engine,
     readonly collection: string,
     private readonly fields: EdgeFields | null,
-    private readonly indexes: readonly IndexSpec[],
+    indexes: readonly IndexSpec[],
     private readonly chunk: { docs: number; bytes: number },
+    exec: BulkExecutor | null = null,
   ) {
-    this.builders = indexes.map((spec) => new IndexBuilder(spec));
+    this.lot = new LotBuilder(fields, indexes);
     this.strip = vectorPathsOf(indexes);
+    this.reads = indexes.length > 0 || fields !== null;
+    this.pipe = exec === null ? null : new BulkPipeline(engine, collection, exec, chunk);
   }
-
-  /** Vecteurs retirés des corps (gardés par leur index). */
-  private readonly strip: VectorPath[];
 
   /**
    * Ajoute un lot de documents ; un lot invalide est refusé en entier. Un segment est écrit tous les
@@ -4650,29 +4651,38 @@ export class BulkLoader {
    * (`write`, `index`), comme pour le dernier à la validation.
    */
   async add(batch: readonly Doc[], opts: { onProgress?: ProgressFn } = {}): Promise<void> {
+    if (this.pipe !== null) {
+      // Même contrôle que sur place ; le lot part en texte. `sizes` : la mesure de `LotBuilder.chars`,
+      // pour que les lots soient coupés aux mêmes documents que sur place
+      const texts: string[] = [];
+      const sizes: number[] = [];
+      for (const d of batch) {
+        const text = checkDoc(d, this.fields);
+        const clean = wellFormedJson(text);
+        // Mesuré comme sur place : relu du texte quand des index ou des arêtes lisent les valeurs
+        const doc = clean === text && !this.reads ? d : (JSON.parse(clean) as Doc);
+        texts.push(clean);
+        sizes.push(doc.id.length + segmentBody(doc, this.fields, this.strip).length);
+      }
+      return this.pipe.add(texts, sizes, opts.onProgress);
+    }
     if (this.done) throw new NeuroneDBError('CLOSED', 'Chargement déjà terminé');
-    // Demi-paires isolées remplacées par U+FFFD : relu depuis le texte nettoyé, seulement s'il a changé
+    // Demi-paires isolées remplacées par U+FFFD : relu depuis le texte nettoyé, s'il a changé ou si des
+    // index lisent les valeurs (NaN, Date, toJSON : les index voient le texte stocké, comme en pipeline)
     const docs = batch.map((d) => {
       const text = checkDoc(d, this.fields);
       const clean = wellFormedJson(text);
-      return clean === text ? d : (JSON.parse(clean) as Doc);
+      return clean === text && !this.reads ? d : (JSON.parse(clean) as Doc);
     });
     for (const d of docs) {
-      if (this.fields !== null) {
-        const e = edgeOf(d, this.fields);
-        this.edges.push(this.names.intern(e.from), this.names.intern(e.to), e.at);
-      }
-      const body = segmentBody(d, this.fields, this.strip);
-      this.ids.push(d.id);
-      this.bodies.push(body);
-      for (const b of this.builders) b.add(d, this.ids.length - 1); // ligne du document dans le lot
+      this.lot.push(d);
       this.total++;
-      this.chars += d.id.length + body.length;
-      if (this.ids.length >= this.chunk.docs || this.chars >= this.chunk.bytes) await this.spill(opts.onProgress);
+      if (this.lot.size >= this.chunk.docs || this.lot.chars >= this.chunk.bytes) await this.spill(opts.onProgress);
     }
   }
 
   get count(): number {
+    if (this.pipe !== null) return this.pipe.count;
     return this.total;
   }
 
@@ -4682,15 +4692,11 @@ export class BulkLoader {
    * l'ordre) : tous le sont en une passe à la validation (`findDuplicateId`).
    */
   private async spill(onProgress?: ProgressFn): Promise<void> {
-    const ids = this.ids;
-    const seg = await this.engine.writeBulkSegment(this.names.values, this.edges, ids, this.bodies, this.builders, onProgress);
+    // Le lot n'est remis à zéro qu'après l'écriture : un échec le laisse tel quel
+    const p = this.lot.peek();
+    const seg = await this.engine.writeBulkSegment(p.names, p.edges, p.ids, p.bodies, p.builders, onProgress);
     this.written.push({ seg });
-    this.chars = 0;
-    this.names = new Dictionary();
-    this.edges = new EdgeBuffer();
-    this.ids = [];
-    this.bodies = [];
-    this.builders = this.indexes.map((spec) => new IndexBuilder(spec));
+    this.lot.take();
   }
 
   /**
@@ -4699,11 +4705,12 @@ export class BulkLoader {
    * en double est refusé (INVALID).
    */
   async commit(opts: { onProgress?: ProgressFn } = {}): Promise<{ nodes: number; docs: number; segments: number }> {
+    if (this.pipe !== null) return this.pipe.commit(opts.onProgress);
     if (this.done) throw new NeuroneDBError('CLOSED', 'Chargement déjà terminé');
     this.done = true;
     const onProgress = opts.onProgress;
     try {
-      if (this.ids.length > 0 || this.written.length === 0) await this.spill(onProgress);
+      if (this.lot.size > 0 || this.written.length === 0) await this.spill(onProgress);
       // Ids en double d'un lot à l'autre : une passe sur tous leurs ids triés, avant de rien publier
       if (this.written.length > 1) {
         const dup = await findDuplicateId(
@@ -4722,10 +4729,7 @@ export class BulkLoader {
       this.engine.abandon(this.collection);
       throw err;
     } finally {
-      this.names = new Dictionary();
-      this.edges = new EdgeBuffer();
-      this.ids = [];
-      this.bodies = [];
+      this.lot.take();
     }
     const chunks = this.written.length;
     this.written = [];
@@ -4746,6 +4750,7 @@ export class BulkLoader {
 
   /** Abandonne le chargement sans rien publier ; les segments déjà écrits sont supprimés. */
   async abort(): Promise<void> {
+    if (this.pipe !== null) return this.pipe.abort();
     if (this.done) return;
     this.done = true;
     for (const w of this.written) await this.engine.discardSegment(w.seg);

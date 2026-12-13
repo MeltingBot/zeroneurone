@@ -325,6 +325,10 @@ export async function mergeSegments(
 ): Promise<SegmentMeta> {
   const ws = new Writers(dir, ring, blockBytes);
   try {
+    if (opts.signal !== undefined) {
+      throwIfAborted(opts.signal, 'Fusion interrompue');
+      opts = { ...opts, pause: abortable(opts.signal, opts.pause) };
+    }
     return await merge(ws, sources, opts);
   } catch (err) {
     await ws.discard();
@@ -350,6 +354,35 @@ export interface MergeOptions {
    * en cours : l'hôte peut y servir des lectures (une à la fois), la fusion reprend ensuite.
    */
   pause?: () => Promise<void>;
+  /** Un id visible dans deux sources est un doublon de chargement (INVALID), non une corruption (CORRUPT). */
+  duplicateIsInvalid?: boolean;
+  /**
+   * Annulation coopérative, testée aux points de pause (tous les PAUSE_EVERY éléments, index de points et
+   * de n-grammes) après une vraie cession à la boucle d'événements ; pas dans les étapes sans boucle comptée.
+   */
+  signal?: AbortSignal;
+}
+
+function throwIfAborted(signal: AbortSignal, message: string): void {
+  if (!signal.aborted) return;
+  throw signal.reason instanceof Error ? signal.reason : new DOMException(message, 'AbortError');
+}
+
+/** Cède vraiment la main à la boucle d'événements (un message d'annulation y est traité). */
+async function yieldToLoop(): Promise<void> {
+  const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  if (typeof s?.yield === 'function') await s.yield();
+  else await new Promise<void>((r) => setTimeout(r, 0));
+}
+
+/** Pause qui teste le signal avant et après la pause de l'hôte et une cession réelle. */
+function abortable(signal: AbortSignal, pause: (() => Promise<void>) | undefined): () => Promise<void> {
+  return async () => {
+    throwIfAborted(signal, 'Fusion interrompue');
+    await pause?.();
+    await yieldToLoop();
+    throwIfAborted(signal, 'Fusion interrompue');
+  };
 }
 
 /** Éléments (noms, entrées, documents, clés) traités entre deux points de pause. */
@@ -611,7 +644,10 @@ async function merge(ws: Writers, sources: MergeSource[], opts: MergeOptions): P
       cur[s]!.next();
       if (++read % 4096 === 0) opts.onProgress?.({ step: 'merge', done: read, total: toRead });
       if (sources[s]!.masks?.has(min)) continue;
-      if (live !== null) throw new NeuroneDBError('CORRUPT', `Compaction : deux versions visibles de ${min}`);
+      if (live !== null) {
+        if (opts.duplicateIsInvalid === true) throw new NeuroneDBError('INVALID', `Id en double dans le chargement : ${min}`);
+        throw new NeuroneDBError('CORRUPT', `Compaction : deux versions visibles de ${min}`);
+      }
       live = { s, body: h.body, pos: h.pos, at: h.at, rows: h.rows, j: h.j };
     }
     if (live === null) continue;

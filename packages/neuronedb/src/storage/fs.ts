@@ -33,6 +33,43 @@ export class FileBusyError extends Error {
   override readonly name = 'FileBusyError';
 }
 
+/**
+ * Enveloppe d'un `Dir` qui retient les fichiers créés par ses `open(name, true)` : après un échec ou une
+ * annulation, `discardAll` les supprime tous, y compris ceux qu'aucun écrivain ne suit (index annexes).
+ */
+export class TrackingDir implements Dir {
+  private readonly created = new Set<string>();
+
+  constructor(private readonly inner: Dir) {}
+
+  /** Fichiers créés (et pas supprimés depuis) par cette enveloppe. */
+  get names(): string[] {
+    return [...this.created];
+  }
+
+  open(name: string, create: boolean): Promise<SyncFile> {
+    if (create) this.created.add(name); // avant l'ouverture : un fichier à moitié créé compte aussi
+    return this.inner.open(name, create);
+  }
+
+  async remove(name: string): Promise<void> {
+    await this.inner.remove(name);
+    this.created.delete(name);
+  }
+
+  list(): Promise<string[]> {
+    return this.inner.list();
+  }
+
+  /** Supprime les fichiers créés (un échec de suppression est ignoré : la purge de l'ouverture les reprendra). */
+  async discardAll(): Promise<void> {
+    for (const name of [...this.created]) {
+      await this.inner.remove(name).catch(() => {});
+      this.created.delete(name);
+    }
+  }
+}
+
 // ---------- mémoire (tests) ----------
 
 class MemoryFile implements SyncFile {
