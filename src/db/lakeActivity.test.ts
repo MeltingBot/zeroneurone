@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { BaseHandle } from './neuronedbPool';
+import { noteRefusedRead, onRefusedRead } from './refusedReads';
 import { buildFraction, buildRemainingMs, indexLabel, tracked, useLakeActivity, watchedBase, type IndexBuild } from './lakeActivity';
 
 const reset = () => useLakeActivity.setState({ running: {}, indexing: {} });
@@ -70,6 +71,17 @@ describe('lakeActivity', () => {
     expect(watchedBase('r1', base)).toBe(view);
     expect(await (view as unknown as { stats: () => Promise<number> }).stats()).toBe(7);
     expect((view as unknown as { marker: number }).marker).toBe(7);
+  });
+
+  it('tells a read refused on the view with the base itself (the pool compares it)', () => {
+    const { base } = fakeBase();
+    const view = watchedBase('r1', base);
+    const told: object[] = [];
+    const stop = onRefusedRead((b) => told.push(b));
+    noteRefusedRead(view);
+    stop();
+    expect(told).toEqual([base]);
+    expect(told[0]).not.toBe(view);
   });
 
   it('labels an index without a tag by its name, and drops the properties prefix', () => {

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { noteBaseView } from './refusedReads';
 import type { BaseHandle } from './neuronedbPool';
 import type { IndexProgress } from './neuronedbStorage';
 
@@ -131,6 +132,8 @@ export function watchedBase(id: string, base: BaseHandle): BaseHandle {
         };
       },
     });
+    // A refusal noted on the view reaches the pool with the base it compares (neuronedbPool, withBase)
+    noteBaseView(view, base);
     byId.set(id, view);
   }
   return view;

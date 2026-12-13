@@ -5,10 +5,18 @@
  */
 
 const listeners = new Set<(base: object) => void>();
+/** Views of a base (lakeActivity's watchedBase, a Proxy) and the base they stand for. */
+const viewed = new WeakMap<object, object>();
+
+/** `view` stands for `base`: a refusal noted on the view is told with the base itself. */
+export function noteBaseView(view: object, base: object): void {
+  viewed.set(view, base);
+}
 
 /** Tells that `base` refused a read as damaged, the refusal caught by its reader. */
 export function noteRefusedRead(base: object): void {
-  for (const fn of listeners) fn(base);
+  const own = viewed.get(base) ?? base;
+  for (const fn of listeners) fn(own);
 }
 
 /** `fn` called with the base of each refusal noted; the returned function stops it. */
