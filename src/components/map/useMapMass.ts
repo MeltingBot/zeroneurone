@@ -360,8 +360,9 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
   const overlaySeqRef = useRef(0);
   // The answer that filters the mass (a filter on, a query answered): null for none
   const answer = filter && overlay.on ? overlay : null;
-  // A query of this DataLake being answered (its indexes built, then run): what is drawn stays until its answer
-  const queryPending = useMassQuery((s) => s.dossierId === dossierId && (s.phase === 'running' || s.phase === 'building'));
+  // A query of this DataLake on its way (typed, its indexes built, then run): what is drawn stays until its answer,
+  // without the whole mass drawn in between (a read that would delay the query itself)
+  const queryPending = useMassQuery((s) => s.dossierId === dossierId && (s.phase === 'planning' || s.phase === 'needsIndex' || s.phase === 'building' || s.phase === 'running'));
   useEffect(() => {
     const map = mapRef.current;
     // A filter draws the answer itself (below): nothing faded, nothing on top
