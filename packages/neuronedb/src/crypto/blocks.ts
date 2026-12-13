@@ -23,7 +23,7 @@
 // acceptée, du type CRIME : DESIGN décision 18).
 
 import { DecryptError, type BlockCipher } from './cipher';
-import { compressElsewhere } from './deflatePool';
+import { compressElsewhere, inflateElsewhere } from './deflatePool';
 
 export const SEALED_FORMAT_VERSION = 2;
 /** Taille de bloc par défaut : celle des segments du moteur (DESIGN, décision 2). */
@@ -236,8 +236,19 @@ export async function deflateBlock(plain: Uint8Array): Promise<Uint8Array | null
   return out.length < plain.length ? out : null;
 }
 
-/** Décompresse `packed` dans `out`, qui doit être rempli exactement ; lève DecryptError sinon. */
-export async function inflateBlock(packed: Uint8Array, out: Uint8Array): Promise<void> {
+/**
+ * Décompresse `packed` dans `out`, qui doit être rempli exactement ; lève DecryptError sinon. `elsewhere` :
+ * dans un Worker auxiliaire quand il y en a (une lecture de nombreux blocs), sur place sinon ou s'il échoue.
+ */
+export async function inflateBlock(packed: Uint8Array, out: Uint8Array, elsewhere = false): Promise<void> {
+  if (elsewhere) {
+    const plain = await inflateElsewhere(packed, out.length)?.catch(() => null);
+    if (plain && plain.length === out.length) {
+      out.set(plain);
+      plain.fill(0);
+      return;
+    }
+  }
   let n = 0;
   try {
     const reader = new Blob([packed as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();

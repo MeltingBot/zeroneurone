@@ -244,7 +244,7 @@ describe('Engine', () => {
         const st = db.stats();
         expect(st.cachedNames).toBeLessThanOrEqual(nameCacheEntries);
         expect(st.cache.blocksRead).toBeGreaterThan(st.cacheAllocatedBytes / 256); // plus de blocs lus que d'emplacements : évictions
-        expect(st.cacheAllocatedBytes).toBeLessThan(3 * 8192);
+        expect(st.cacheAllocatedBytes).toBeLessThanOrEqual(8192 + BlockCache.scratchBytes(256, 64)); // budget et zone de travail
         expect(st.encrypted).toBe(key !== null);
         db.close();
         db = await Engine.open(dir, opts);

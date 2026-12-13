@@ -2,7 +2,7 @@
 //
 // - L'arène compte `slots` emplacements de `blockBytes` octets, alloués une fois : la mémoire du cache
 //   ne dépend pas de la taille des fichiers. Une zone de travail de 2 × SCRATCH_BLOCKS blocs (environ
-//   2 Mio) reçoit les blocs scellés lus, paquet par paquet, et le clair compressé des blocs du format 3 :
+//   8 Mio) reçoit les blocs scellés lus, paquet par paquet, et le clair compressé des blocs du format 3 :
 //   au total, au plus le budget plus cette zone.
 // - On ne lit jamais directement dans l'arène : `read` copie des plages d'octets vers des tampons de
 //   l'appelant. Une plage est découpée en morceaux par bloc ; les morceaux sont traités par lots dont
@@ -19,6 +19,9 @@ import type { BlockCipher } from '../crypto/cipher';
 import { DecryptError } from '../crypto/cipher';
 import { NeuroneDBError } from '../errors';
 import type { SyncFile } from './fs';
+
+/** Blocs compressés d'une lecture à partir desquels ils se décompressent dans les Workers auxiliaires (deflatePool). */
+const INFLATE_ELSEWHERE_MIN = 4;
 
 /** Fichier paginé : sa source sur disque, son chiffre éventuel et sa table de blocs. */
 export interface PagedFile {
@@ -59,7 +62,7 @@ export interface CacheStats {
 const SLOTS_SHIFT = 4;
 const SLOTS_PER_CHUNK = 1 << SLOTS_SHIFT;
 /** Blocs lus et déchiffrés à la fois : taille de la zone de travail des blocs scellés (1 Mio en blocs de 64 Kio). */
-export const SCRATCH_BLOCKS = 16;
+export const SCRATCH_BLOCKS = 64;
 /** Blocs d'un fichier au plus (1 Tio en blocs de 64 Kio) ; la clé (fichier, bloc) reste un entier exact. */
 const MAX_BLOCKS = 2 ** 24 - 1;
 
@@ -250,7 +253,7 @@ export class BlockCache {
 
   /**
    * Lit et déchiffre les blocs manquants d'un lot, par paquets d'au plus SCRATCH_BLOCKS : la zone de
-   * travail des blocs scellés reste petite (environ 1 Mio), quelle que soit la taille du lot. Un paquet
+   * travail des blocs scellés reste bornée (environ 4 Mio), quelle que soit la taille du lot. Un paquet
    * refusé laisse libres ses emplacements et ceux des paquets suivants ; les précédents sont publiés.
    */
   private async load(missing: { src: Source; block: number; slot: number }[]): Promise<void> {
@@ -291,10 +294,14 @@ export class BlockCache {
     this.stats.blocksRead += part.length;
     t0 = performance.now();
     // Rien d'à moitié déchiffré n'est publié : les emplacements ne sont attribués qu'après le paquet entier.
+    // Assez de blocs compressés : décompressés en parallèle dans les Workers auxiliaires
+    let packed = 0;
+    for (const p of pending) if (p.packed !== null) packed++;
+    const elsewhere = packed >= INFLATE_ELSEWHERE_MIN;
     await Promise.all(pending.map(async (p) => {
       if (p.packed === null) return p.m.src.cipher.open(p.sealed, p.aad, p.out);
       await p.m.src.cipher.open(p.sealed, p.aad, p.packed);
-      await inflateBlock(p.packed, p.out);
+      await inflateBlock(p.packed, p.out, elsewhere);
     }));
     this.stats.decryptMs += performance.now() - t0;
     for (const m of part) {

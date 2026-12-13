@@ -1,4 +1,5 @@
-// Compression des blocs hors du thread du moteur : quelques Workers auxiliaires (`deflateWorker.ts`),
+// Compression (et décompression des lectures de nombreux blocs, `inflateElsewhere`) des blocs hors du
+// thread du moteur : quelques Workers auxiliaires (`deflateWorker.ts`),
 // lancés à la première compression. Dans le navigateur, CompressionStream compresse sur le thread qui
 // l'appelle : pendant un chargement, environ un tiers du temps du Worker du moteur (mesuré sous
 // Chromium, 300 000 éléments en masse). Les blocs en cours d'un écrivain (`StreamWriter`, IN_FLIGHT) se
@@ -22,7 +23,7 @@ interface Helper {
 }
 
 /** Workers auxiliaires au plus. */
-const MAX_HELPERS = 3;
+const MAX_HELPERS = 6;
 
 let helpers: Helper[] | null = null;
 /** Lancement impossible ou Worker en panne : plus d'essai, compression sur place. */
@@ -34,7 +35,7 @@ const pending = new Map<number, Pending & { helper: Helper }>();
 
 function start(): Helper[] | null {
   if (helpers !== null || off) return helpers;
-  if (typeof Worker === 'undefined' || typeof CompressionStream === 'undefined') {
+  if (typeof Worker === 'undefined' || typeof CompressionStream === 'undefined' || typeof DecompressionStream === 'undefined') {
     off = true;
     return null;
   }
@@ -94,6 +95,27 @@ export function compressElsewhere(plain: Uint8Array): Promise<Uint8Array> | null
   return new Promise<Uint8Array>((resolve, reject) => {
     pending.set(id, { resolve, reject, helper: h });
     h.w.postMessage({ id, data: copy.buffer }, [copy.buffer]);
+  });
+}
+
+/**
+ * Décompresse une copie d'un bloc (deflate brut, `plainLen` octets en clair) dans un Worker auxiliaire ;
+ * null si aucun n'est disponible. Rejette si le Worker échoue ou si le bloc ne se décompresse pas en
+ * `plainLen` octets : l'appelant décompresse alors sur place (qui dit l'erreur du bloc, s'il y en a une).
+ * Pour une lecture de nombreux blocs : ils se décompressent en parallèle, le thread du moteur reste libre.
+ */
+export function inflateElsewhere(packed: Uint8Array, plainLen: number): Promise<Uint8Array> | null {
+  if (suspended > 0) return null;
+  const list = start();
+  if (list === null || list.length === 0) return null;
+  let h = list[0]!;
+  for (const x of list) if (x.busy < h.busy) h = x;
+  const id = nextId++;
+  const copy = packed.slice();
+  h.busy++;
+  return new Promise<Uint8Array>((resolve, reject) => {
+    pending.set(id, { resolve, reject, helper: h });
+    h.w.postMessage({ id, data: copy.buffer, inflate: plainLen }, [copy.buffer]);
   });
 }
 
