@@ -65,6 +65,7 @@ export type Request =
   | { op: 'extent'; collection: string; name: string }
   | { op: 'gridCount'; collection: string; name: string; rect: Rect; cols: number; rows: number; idSet?: string }
   | { op: 'idSet'; ids: string[] }
+  | { op: 'idSetOfQuery'; collection: string; expr: QueryExpr }
   | { op: 'dropIdSet'; set: string }
   | { op: 'ensureTextIndex'; collection: string; name: string; paths: string[]; progress?: true }
   | { op: 'similarNodes'; collection: string; id: string; k?: number; window?: TimeWindow }

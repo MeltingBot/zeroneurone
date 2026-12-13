@@ -248,6 +248,12 @@ async function handle(req: Request, id: number, client: Client): Promise<unknown
       client.idSets.add(set);
       return set;
     }
+    case 'idSetOfQuery': {
+      if (shared !== null && client.idSets.size >= ID_SET_PER_CLIENT) throw new NeuroneDBError('INVALID', `idSetOfQuery : ${ID_SET_PER_CLIENT} ensembles au plus par onglet, libérer avec dropIdSet`);
+      const made = await need().idSetOfQuery(req.collection, req.expr);
+      client.idSets.add(made.set);
+      return made;
+    }
     case 'dropIdSet':
       if (!client.idSets.delete(req.set)) {
         need();

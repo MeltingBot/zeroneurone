@@ -56,7 +56,7 @@ export const ID_SET_SHARED_MAX = 64;
  * Requêtes en lecture seule. Le Worker les sert aux points de pause d'une opération longue ; en mode
  * partagé, un suiveur les renvoie au nouveau meneur après une relève.
  */
-export const READ_OPS: ReadonlySet<string> = new Set(['get', 'getMany', 'adjacent', 'find', 'findIds', 'count', 'countBy', 'scan', 'collections', 'inBox', 'query', 'reach', 'edgesAmong', 'edgesBetween', 'histogram', 'contacts', 'entriesOf', 'gridCount', 'extent', 'idSet', 'dropIdSet', 'search', 'inWindow', 'path', 'neighbors', 'stats', 'similar', 'similarNodes']);
+export const READ_OPS: ReadonlySet<string> = new Set(['get', 'getMany', 'adjacent', 'find', 'findIds', 'count', 'countBy', 'scan', 'collections', 'inBox', 'query', 'reach', 'edgesAmong', 'edgesBetween', 'histogram', 'contacts', 'entriesOf', 'gridCount', 'extent', 'idSet', 'idSetOfQuery', 'dropIdSet', 'search', 'inWindow', 'path', 'neighbors', 'stats', 'similar', 'similarNodes']);
 
 /** Écritures : après une relève, leur sort est inconnu (UNKNOWN_OUTCOME). */
 export const WRITE_OPS: ReadonlySet<string> = new Set(['writeMany', 'putMany', 'deleteMany', 'flush', 'compact', 'dropCollection', 'ensureCollection', 'ensureIndex', 'ensureNgramIndex', 'ensureGeoIndex', 'ensureWordIndex', 'ensurePointIndex', 'ensureIntervalIndex', 'ensureTextIndex', 'ensureVectorIndex', 'dropIndex']);

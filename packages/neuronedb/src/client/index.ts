@@ -931,6 +931,14 @@ export class NeuroneDB {
     return this.call({ op: 'idSet', ids });
   }
 
+  /**
+   * Garde comme ensemble d'ids (`idSet`) toute la réponse d'une requête par ses index (`query`), sans
+   * que ses ids voyagent : son nom et son nombre d'ids. Une requête que ses index ne servent pas : INVALID.
+   */
+  idSetOfQuery(collection: string, expr: QueryExpr): Promise<{ set: string; total: number }> {
+    return this.call({ op: 'idSetOfQuery', collection, expr });
+  }
+
   /** Libère un ensemble d'ids (`idSet`) ; faux s'il n'existait pas. */
   dropIdSet(set: string): Promise<boolean> {
     return this.call({ op: 'dropIdSet', set });

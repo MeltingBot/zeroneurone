@@ -688,6 +688,8 @@ export const ID_SET_SPARSE = 50_000;
  * un) : `inBox` les reprend au lieu de les relire depuis leur bloc.
  */
 export const ID_SET_DOCS = 4_096;
+/** Candidats d'une requête relus et vérifiés par paquet depuis leurs positions (verifyAt). */
+const VERIFY_BATCH = 2_000;
 
 /**
  * Points d'un index pour les documents d'un petit ensemble d'ids dans un segment (positions, coordonnées) ;
@@ -701,9 +703,23 @@ interface SparsePoints {
 }
 
 /** Un ensemble d'ids (`idSet`) et, par segment lu, le bit de chaque position qui en porte un ; pour un petit ensemble, ses points par index. */
+/** Par segment, des ids et leurs positions (même ordre). */
+type SegmentHits = Map<Segment, { ids: string[]; at: number[] }>;
+
+/** Réponse d'une requête vérifiée depuis ses positions : ses ids triés, ses versions par segment, les segments lus. */
+interface VerifiedAnswer {
+  sorted: string[];
+  hits: SegmentHits;
+  segments: Segment[];
+}
+
 interface IdSet {
   ids: Set<string>;
-  /** Petit ensemble : ses ids rangés dans chaque segment lu et leurs positions (même ordre), cherchés une fois. */
+  /**
+   * Ses ids rangés dans chaque segment lu et leurs positions (même ordre) : cherchés une fois pour un petit
+   * ensemble, ou donnés par la requête qui l'a fait (idSetOfQuery ; versions courantes seulement, les
+   * autres étant écartées par les lecteurs).
+   */
   found: WeakMap<Segment, { ids: string[]; at: number[] }>;
   bits: WeakMap<Segment, Uint8Array>;
   points: WeakMap<Segment, Map<string, SparsePoints>>;
@@ -3227,10 +3243,18 @@ export class Engine {
     const kept = this.keptPlan;
     this.keptPlan = null;
     let plan: { sorted: string[]; exact: boolean } | null;
+    const known = this.lastAnswer;
     if (after !== null && kept !== null && kept.collection === collection && kept.key === key && kept.stamp === stamp) plan = kept;
+    else if (known !== null && known.collection === collection && known.key === key && known.stamp === stamp) plan = { sorted: known.sorted, exact: true };
     else {
       const p = await this.planQuery(collection, c, compiled);
-      plan = p === null ? null : { sorted: [...p.ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), exact: p.exact };
+      if (p !== null && !p.exact && p.bySeg !== undefined) {
+        // Candidats rangés par segment (index de texte) : vérifiés depuis leur position, dans l'ordre des
+        // blocs, sans chercher leurs positions par leurs ids ; la réponse gardée pour un ensemble d'ids
+        const answer = await this.verifyAt(c, compiled, p.ids, p.bySeg);
+        this.lastAnswer = { collection, key, stamp, ...answer };
+        plan = { sorted: answer.sorted, exact: true };
+      } else plan = p === null ? null : { sorted: [...p.ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), exact: p.exact };
     }
     // Sans candidats des index, la collection serait relue : refusé si l'appelant le demande
     if (plan === null && opts.indexOnly === true) return { ids: [], next: null, unplanned: true };
@@ -3277,10 +3301,45 @@ export class Engine {
   }
 
   /**
+   * Vérifie sur leurs documents des candidats rangés par segment (`bySeg`, versions courantes hors delta),
+   * relus depuis leur position par paquets, dans l'ordre des positions ; le delta prime (ses documents sont
+   * revérifiés tels quels). Rend les ids qui satisfont la requête, triés, et leurs versions par segment.
+   */
+  private async verifyAt(c: Collection, q: Compiled, cands: Set<string>, bySeg: SegmentHits): Promise<VerifiedAnswer> {
+    const out: string[] = [];
+    const hits: SegmentHits = new Map();
+    for (const [seg, cand] of bySeg) {
+      const kept: { ids: string[]; at: number[] } = { ids: [], at: [] };
+      for (let i = 0; i < cand.at.length; i += VERIFY_BATCH) {
+        const ids: string[] = [];
+        const at: number[] = [];
+        for (let k = i; k < Math.min(cand.at.length, i + VERIFY_BATCH); k++) {
+          if (c.docs.has(cand.ids[k]!)) continue;
+          ids.push(cand.ids[k]!);
+          at.push(cand.at[k]!);
+        }
+        (await this.materialize(c, seg, ids, at)).forEach((d, k) => {
+          if (!matchesQuery(d, q)) return;
+          kept.ids.push(ids[k]!);
+          kept.at.push(at[k]!);
+          out.push(ids[k]!);
+        });
+      }
+      if (kept.ids.length > 0) hits.set(seg, kept);
+    }
+    for (const id of cands) {
+      const d = c.docs.get(id);
+      if (d !== undefined && matchesQuery(d, q)) out.push(id);
+    }
+    out.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    return { sorted: out, hits, segments: [...c.segments] };
+  }
+
+  /**
    * Candidats d'une requête par les index de champ : null si l'index n'en donne pas (le parcours
    * décide) ; `exact` si ces candidats sont exactement les réponses, sans revérification.
    */
-  private async planQuery(collection: string, c: Collection, q: Compiled, needExact = false): Promise<{ ids: Set<string>; exact: boolean } | null> {
+  private async planQuery(collection: string, c: Collection, q: Compiled, needExact = false): Promise<{ ids: Set<string>; exact: boolean; bySeg?: SegmentHits } | null> {
     if (q.kind === 'and') {
       // La branche la plus étroite d'abord, par le compte de son index (sans le lire) ; une branche bien
       // plus large que les candidats trouvés n'est pas lue, ils sont revérifiés (sauf réponse exacte exigée).
@@ -3505,7 +3564,7 @@ export class Engine {
    * du delta qui satisfont la condition. Toujours à revérifier. null : pas d'index, ou aucune exigence
    * (texte trop court, motif sans littéral sûr, mots trop courts).
    */
-  private async planNgram(c: Collection, q: CompiledLeaf): Promise<{ ids: Set<string>; exact: boolean } | null> {
+  private async planNgram(c: Collection, q: CompiledLeaf): Promise<{ ids: Set<string>; exact: boolean; bySeg?: SegmentHits } | null> {
     const { leaf } = q;
     if (typeof leaf.value !== 'string') return null;
     const casts = leaf.cast === undefined ? undefined : Array.isArray(leaf.cast) ? leaf.cast : [leaf.cast];
@@ -3540,6 +3599,7 @@ export class Engine {
     if (groups === null) return null;
     const key = specKey(spec);
     const ids = new Set<string>();
+    const bySeg: SegmentHits = new Map();
     for (const seg of c.segments) {
       const idx = seg.indexes.get(key);
       if (!(idx instanceof NgramIndex)) throw new NeuroneDBError('CORRUPT', `Index ${key} manquant dans un segment`);
@@ -3562,10 +3622,18 @@ export class Engine {
       }
       if (rows === null || rows.size === 0) continue;
       const masks = c.masks.get(seg.meta.id);
-      for (const id of await seg.idsAtPositions([...rows].sort((a, b) => a - b))) if (masks === undefined || !masks.has(id)) ids.add(id);
+      const at = [...rows].sort((a, b) => a - b);
+      const hits: { ids: string[]; at: number[] } = { ids: [], at: [] };
+      (await seg.idsAtPositions(at)).forEach((id, k) => {
+        if (masks !== undefined && masks.has(id)) return;
+        ids.add(id);
+        hits.ids.push(id);
+        hits.at.push(at[k]!);
+      });
+      bySeg.set(seg, hits);
     }
     for (const doc of c.docs.values()) if (matchesQuery(doc, q)) ids.add(doc.id);
-    return { ids, exact: false };
+    return { ids, exact: false, bySeg };
   }
 
   /**
@@ -4368,6 +4436,33 @@ export class Engine {
     return handle;
   }
 
+  /**
+   * Garde comme ensemble d'ids (idSet) toute la réponse d'une requête (`query`, par ses index), sans la faire
+   * passer par l'appelant ; son nom et son nombre d'ids. Une réponse vérifiée depuis ses positions (texte)
+   * donne aussi ses positions par segment : rien à chercher pour les segments qu'elle a lus.
+   */
+  async idSetOfQuery(collection: string, expr: QueryExpr): Promise<{ set: string; total: number }> {
+    this.check();
+    const c = this.existing(collection);
+    if (this.idSets.size >= this.idSetMax) throw new NeuroneDBError('INVALID', `idSetOfQuery : ${this.idSetMax} ensembles au plus, libérer avec dropIdSet`);
+    const ids = new Set<string>();
+    for (let after: string | null = null; ; ) {
+      const page: { ids: string[]; next: string | null; unplanned?: true } = await this.query(collection, expr, { limit: 100_000, after, indexOnly: true });
+      if (page.unplanned) throw new NeuroneDBError('INVALID', 'idSetOfQuery : requête que les index ne servent pas');
+      for (const id of page.ids) ids.add(id);
+      if ((after = page.next) === null) break;
+    }
+    const set: IdSet = { ids, found: new WeakMap(), bits: new WeakMap(), points: new WeakMap() };
+    const a = this.lastAnswer;
+    if (a !== null && a.collection === collection && a.key === JSON.stringify(wellFormedValue(expr)) && a.stamp === (this.stamps.get(collection) ?? 0)) {
+      for (const seg of a.segments) if (c.segments.includes(seg)) set.found.set(seg, a.hits.get(seg) ?? { ids: [], at: [] });
+    }
+    if (this.idSets.size >= this.idSetMax) throw new NeuroneDBError('INVALID', `idSetOfQuery : ${this.idSetMax} ensembles au plus, libérer avec dropIdSet`);
+    const handle = `ids${this.nextIdSet++}`;
+    this.idSets.set(handle, set);
+    return { set: handle, total: ids.size };
+  }
+
   /** Libère un ensemble d'ids ; faux s'il n'existait pas. */
   dropIdSet(handle: string): boolean {
     this.check();
@@ -4385,9 +4480,10 @@ export class Engine {
     let bits = set.bits.get(seg);
     if (bits !== undefined) return bits;
     bits = new Uint8Array(Math.ceil(seg.meta.docs / 8));
-    if (set.ids.size <= this.idSetSparse) {
-      // Petit ensemble : ses positions déjà cherchées (idSetFound), partagées avec ses points
-      for (const p of (await this.idSetFound(set, seg)).at) bits[p >>> 3]! |= 1 << (p & 7);
+    const known = set.found.get(seg);
+    if (known !== undefined || set.ids.size <= this.idSetSparse) {
+      // Positions déjà connues (réponse d'une requête) ou d'un petit ensemble (idSetFound), partagées avec ses points
+      for (const p of (known ?? (await this.idSetFound(set, seg))).at) bits[p >>> 3]! |= 1 << (p & 7);
       set.bits.set(seg, bits);
       return bits;
     }
@@ -4601,6 +4697,11 @@ export class Engine {
   private stamps = new Map<string, number>();
   /** Candidats triés de la dernière requête paginée, pour sa page suivante. */
   private keptPlan: { collection: string; key: string; stamp: number; sorted: string[]; exact: boolean } | null = null;
+  /**
+   * Dernière réponse vérifiée depuis les positions de ses candidats (verifyAt), tant que la collection ne
+   * change pas : les pages suivantes et `idSetOfQuery` la reprennent sans relire de documents.
+   */
+  private lastAnswer: ({ collection: string; key: string; stamp: number } & VerifiedAnswer) | null = null;
 
   private touch(collection: string, changes?: readonly (readonly [string, Doc | null])[], before?: Map<string, Doc | null>): void {
     this.stamps.set(collection, (this.stamps.get(collection) ?? 0) + 1);
