@@ -1,0 +1,120 @@
+// Petit ensemble d'ids (ID_SET_SPARSE) : inBox et gridCount lisent les points gardés de ses documents au
+// lieu de parcourir l'index ; mêmes résultats que le parcours de l'index (idSetSparse = 0) et que le calcul
+// direct sur l'état courant (plusieurs segments, delta, retouches, suppressions, index filtré par `where`).
+
+import { describe, expect, it } from 'vitest';
+import { createRng, randInt } from '../../generator/rng';
+
+/** Entier de lo à hi compris. */
+const between = (rng: () => number, lo: number, hi: number) => lo + randInt(rng, hi - lo + 1);
+import { Engine, type Doc } from '../../src/engine';
+import { MemoryDir } from '../../src/storage/fs';
+
+type Rect = { minX: number; minY: number; maxX: number; maxY: number };
+
+const pointIn = (d: Doc, kind: string | null) => {
+  if (kind !== null && d.kind !== kind) return null;
+  const p = d.p as { x?: unknown; y?: unknown } | undefined;
+  return typeof p?.x === 'number' && typeof p.y === 'number' ? { x: p.x, y: p.y } : null;
+};
+
+function brute(model: Map<string, Doc>, ids: Set<string>, kind: string | null, r: Rect, cols: number, rows: number) {
+  const counts = new Array<number>(cols * rows).fill(0);
+  const inside: string[] = [];
+  const sx = r.maxX > r.minX ? cols / (r.maxX - r.minX) : 0;
+  const sy = r.maxY > r.minY ? rows / (r.maxY - r.minY) : 0;
+  for (const d of model.values()) {
+    if (!ids.has(d.id)) continue;
+    const p = pointIn(d, kind);
+    if (p === null || p.x < r.minX || p.x > r.maxX || p.y < r.minY || p.y > r.maxY) continue;
+    counts[Math.min(rows - 1, Math.floor((p.y - r.minY) * sy)) * cols + Math.min(cols - 1, Math.floor((p.x - r.minX) * sx))]!++;
+    inside.push(d.id);
+  }
+  return { counts, total: inside.length, ids: inside.sort() };
+}
+
+describe('petit ensemble d\'ids', () => {
+  it('inBox et gridCount égaux au parcours de l\'index et au calcul direct', async () => {
+    const rng = createRng('id-set-sparse', 'mix');
+    const db = await Engine.open(new MemoryDir(), { deltaMaxRows: 300, maxSegments: 50 });
+    await db.ensureCollection('c');
+    await db.ensurePointIndex('c', 'pt', { x: 'p.x', y: 'p.y' });
+    await db.ensurePointIndex('c', 'pt-a', { x: 'p.x', y: 'p.y', where: { path: 'kind', equals: 'A' } });
+    const model = new Map<string, Doc>();
+    const kinds = ['A', 'B', ['A'], 1, undefined];
+    const make = (i: number): Doc => {
+      const kind = kinds[between(rng, 0, kinds.length - 1)];
+      const d: Doc = { id: `d${String(i).padStart(5, '0')}`, ...(kind === undefined ? {} : { kind }) };
+      // Un sur huit sans coordonnées, valeurs en bord de case comprises
+      if (between(rng, 0, 7) > 0) d.p = { x: between(rng, -50, 50) * 2, y: between(rng, -50, 50) * 2 };
+      return d;
+    };
+    for (let round = 0; round < 6; round++) {
+      const batch = Array.from({ length: 700 }, (_, i) => make(round * 700 + i));
+      await db.putMany('c', batch);
+      batch.forEach((d) => model.set(d.id, d));
+      await db.flush();
+      // Retouches (versions masquées) et suppressions
+      const moved = [...model.values()].filter(() => between(rng, 0, 9) === 0).map((d) => ({ ...d, p: { x: between(rng, -50, 50), y: between(rng, -50, 50) } }));
+      await db.putMany('c', moved);
+      moved.forEach((d) => model.set(d.id, d));
+      const gone = [...model.keys()].filter(() => between(rng, 0, 19) === 0);
+      await db.deleteMany('c', gone);
+      gone.forEach((id) => model.delete(id));
+      if (round < 5) await db.flush(); // le dernier tour reste dans le delta
+    }
+    expect(db.stats().collections.c!.segments).toBeGreaterThan(3);
+    const all = [...model.keys()];
+    const picked = new Set([...all.filter(() => between(rng, 0, 4) === 0), 'absent', 'd00003']);
+    const set = db.idSet([...picked]);
+    const rects: Rect[] = [
+      { minX: -100, minY: -100, maxX: 100, maxY: 100 },
+      { minX: -10, minY: 0, maxX: 30, maxY: 44 },
+      { minX: 7, minY: 7, maxX: 7, maxY: 7 },
+    ];
+    const grid = { cols: 7, rows: 5 };
+    for (const [name, kind] of [['pt', null], ['pt-a', 'A']] as const) {
+      for (const r of rects) {
+        const want = brute(model, picked, kind, r, grid.cols, grid.rows);
+        db.idSetSparse = 0;
+        const denseGrid = await db.gridCount('c', name, r, grid, { idSet: set });
+        const denseBox = await db.inBox('c', name, r, { limit: 100_000, idSet: set });
+        db.idSetSparse = 50_000;
+        const sparseGrid = await db.gridCount('c', name, r, grid, { idSet: set });
+        const sparseBox = await db.inBox('c', name, r, { limit: 100_000, idSet: set });
+        expect(sparseGrid.total).toBe(want.total);
+        expect([...sparseGrid.counts]).toEqual(want.counts);
+        expect([...sparseGrid.counts]).toEqual([...denseGrid.counts]);
+        expect(sparseBox.docs.map((d) => d.id).sort()).toEqual(want.ids);
+        expect(sparseBox.docs.map((d) => d.id).sort()).toEqual(denseBox.docs.map((d) => d.id).sort());
+        expect(sparseBox.truncated).toBe(false);
+        // Les documents rendus sont les versions courantes
+        for (const d of sparseBox.docs) expect(d).toEqual(model.get(d.id));
+      }
+    }
+    // Tronqué : au plus `limit`, tous dans le rectangle et dans l'ensemble
+    const cut = await db.inBox('c', 'pt', rects[0]!, { limit: 10, idSet: set });
+    expect(cut.truncated).toBe(true);
+    expect(cut.docs).toHaveLength(10);
+    for (const d of cut.docs) expect(picked.has(d.id)).toBe(true);
+    db.close();
+  });
+
+  it('suit les écritures faites après la première lecture de l\'ensemble', async () => {
+    const db = await Engine.open(new MemoryDir(), { deltaMaxRows: 50, maxSegments: 50 });
+    await db.ensureCollection('c');
+    await db.ensurePointIndex('c', 'pt', { x: 'p.x', y: 'p.y' });
+    await db.putMany('c', Array.from({ length: 200 }, (_, i) => ({ id: `e${i}`, p: { x: i, y: i } })));
+    await db.flush();
+    const set = db.idSet(['e1', 'e2', 'e150']);
+    const r = { minX: 0, minY: 0, maxX: 10, maxY: 10 };
+    expect((await db.gridCount('c', 'pt', r, { cols: 1, rows: 1 }, { idSet: set })).total).toBe(2);
+    // e2 sort du rectangle, e150 y entre, e1 est supprimé
+    await db.putMany('c', [{ id: 'e2', p: { x: 99, y: 99 } }, { id: 'e150', p: { x: 5, y: 5 } }]);
+    await db.deleteMany('c', ['e1']);
+    await db.flush();
+    expect((await db.gridCount('c', 'pt', r, { cols: 1, rows: 1 }, { idSet: set })).total).toBe(1);
+    expect((await db.inBox('c', 'pt', r, { idSet: set })).docs.map((d) => d.id)).toEqual(['e150']);
+    db.close();
+  });
+});

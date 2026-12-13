@@ -685,11 +685,24 @@ export const COUNT_BY_LIMIT_MAX = 10_000;
 export const COUNT_BY_DISTINCT_MAX = 200_000;
 /** Ids cherchés à la fois dans un segment. */
 const ID_SET_BATCH = 50_000;
+/**
+ * Ensemble d'ids « petit » : `inBox` et `gridCount` relisent une fois ses documents dans chaque segment
+ * et gardent leurs points, au lieu de parcourir tous les points de l'index dans le rectangle.
+ */
+export const ID_SET_SPARSE = 50_000;
 
-/** Un ensemble d'ids (`idSet`) et, par segment lu, le bit de chaque position qui en porte un. */
+/** Points d'un index pour les documents d'un petit ensemble d'ids dans un segment (positions, coordonnées). */
+interface SparsePoints {
+  pos: Uint32Array;
+  x: Float64Array;
+  y: Float64Array;
+}
+
+/** Un ensemble d'ids (`idSet`) et, par segment lu, le bit de chaque position qui en porte un ; pour un petit ensemble, ses points par index. */
 interface IdSet {
   ids: Set<string>;
   bits: WeakMap<Segment, Uint8Array>;
+  points: WeakMap<Segment, Map<string, SparsePoints>>;
 }
 
 /** Auxiliaires d'écriture par défaut : des cœurs en réserve pour le moteur, le thread principal et la compression. */
@@ -4110,7 +4123,18 @@ export class Engine {
       if (!(idx instanceof PointIndex)) throw new NeuroneDBError('CORRUPT', `Index ${key} manquant dans un segment`);
       const masks = c.masks.get(seg.meta.id);
       // Assez de candidats pour remplir la page même si des versions masquées s'y trouvent.
-      const pos = await idx.search(rect, limit + 1 - cands.length + (masks?.size ?? 0), among === null ? null : await this.idSetBits(among, seg));
+      const cap = limit + 1 - cands.length + (masks?.size ?? 0);
+      let pos: number[];
+      if (among !== null && among.ids.size <= this.idSetSparse) {
+        // Petit ensemble : ses points gardés, sans parcourir l'index
+        const sp = await this.idSetPoints(c, among, seg, spec);
+        pos = [];
+        for (let k = 0; k < sp.pos.length && pos.length < cap; k++) {
+          const x = sp.x[k]!;
+          const y = sp.y[k]!;
+          if (x >= rect.minX && x <= rect.maxX && y >= rect.minY && y <= rect.maxY) pos.push(sp.pos[k]!);
+        }
+      } else pos = await idx.search(rect, cap, among === null ? null : await this.idSetBits(among, seg));
       if (pos.length === 0) continue;
       const found = await seg.idsAtPositions(pos);
       found.forEach((id, k) => {
@@ -4216,7 +4240,17 @@ export class Engine {
         skip = new Set();
         for (const p of await seg.positions([...masks.byId.keys()])) if (p >= 0) skip.add(p);
       }
-      total += await idx.countGrid(rect, cols, rows, counts, skip, among === null ? null : await this.idSetBits(among, seg));
+      if (among !== null && among.ids.size <= this.idSetSparse) {
+        // Petit ensemble : ses points gardés, comptés comme dans l'index (même case pour un même point)
+        const sp = await this.idSetPoints(c, among, seg, spec);
+        for (let k = 0; k < sp.pos.length; k++) {
+          const x = sp.x[k]!;
+          const y = sp.y[k]!;
+          if (x < rect.minX || x > rect.maxX || y < rect.minY || y > rect.maxY || skip?.has(sp.pos[k]!)) continue;
+          counts[Math.min(rows - 1, Math.floor((y - rect.minY) * sy)) * cols + Math.min(cols - 1, Math.floor((x - rect.minX) * sx))]!++;
+          total++;
+        }
+      } else total += await idx.countGrid(rect, cols, rows, counts, skip, among === null ? null : await this.idSetBits(among, seg));
     }
     return { counts, total };
   }
@@ -4226,6 +4260,8 @@ export class Engine {
   private idSets = new Map<string, IdSet>();
   private nextIdSet = 1;
   private idSetMax = ID_SET_MAX;
+  /** @internal Taille au plus d'un petit ensemble d'ids (ID_SET_SPARSE) ; 0 : toujours le parcours de l'index (tests). */
+  idSetSparse = ID_SET_SPARSE;
 
   /**
    * Garde un ensemble d'ids dans le moteur, pour limiter `inBox` et `gridCount` à ces documents
@@ -4239,7 +4275,7 @@ export class Engine {
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) throw new NeuroneDBError('INVALID', 'idSet : tableau d\'ids (textes) attendu');
     if (this.idSets.size >= this.idSetMax) throw new NeuroneDBError('INVALID', `idSet : ${this.idSetMax} ensembles au plus, libérer avec dropIdSet`);
     const handle = `ids${this.nextIdSet++}`;
-    this.idSets.set(handle, { ids: new Set(wellFormedValue(ids)), bits: new WeakMap() });
+    this.idSets.set(handle, { ids: new Set(wellFormedValue(ids)), bits: new WeakMap(), points: new WeakMap() });
     return handle;
   }
 
@@ -4266,6 +4302,46 @@ export class Engine {
     }
     set.bits.set(seg, bits);
     return bits;
+  }
+
+  /**
+   * Points (index `spec`) des documents d'un petit ensemble d'ids rangés dans le segment, versions masquées
+   * comprises (écartées par l'appelant, comme dans l'index) : leurs documents relus une fois depuis leur
+   * position, le point calculé comme à la construction de l'index (pointOf), puis gardés tant que
+   * l'ensemble et le segment vivent. Un segment ne change pas : ses points non plus.
+   */
+  private async idSetPoints(c: Collection, set: IdSet, seg: Segment, spec: Extract<IndexSpec, { kind: 'point' }>): Promise<SparsePoints> {
+    const key = specKey(spec);
+    let bySpec = set.points.get(seg);
+    const known = bySpec?.get(key);
+    if (known !== undefined) return known;
+    const ids: string[] = [];
+    const at: number[] = [];
+    const sorted = [...set.ids].sort();
+    for (let i = 0; i < sorted.length; i += ID_SET_BATCH) {
+      const batch = sorted.slice(i, i + ID_SET_BATCH);
+      (await seg.positions(batch)).forEach((p, k) => {
+        if (p >= 0) {
+          ids.push(batch[k]!);
+          at.push(p);
+        }
+      });
+    }
+    const docs = await this.materialize(c, seg, ids, at);
+    const pos: number[] = [];
+    const xs: number[] = [];
+    const ys: number[] = [];
+    docs.forEach((d, k) => {
+      const p = pointOf(d, spec);
+      if (p === null) return;
+      pos.push(at[k]!);
+      xs.push(p.x);
+      ys.push(p.y);
+    });
+    const out: SparsePoints = { pos: Uint32Array.from(pos), x: Float64Array.from(xs), y: Float64Array.from(ys) };
+    if (bySpec === undefined) set.points.set(seg, (bySpec = new Map()));
+    bySpec.set(key, out);
+    return out;
   }
 
   // ---------- état ----------
