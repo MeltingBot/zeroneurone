@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { createTestDossier, setupCleanEnvironment } from './fixtures/test-utils';
+import { createTestDossier, setupCleanEnvironment, runMassQuery } from './fixtures/test-utils';
 
 /**
  * The query panel's guided search on the DataLake: What, Who, Where, When
@@ -43,8 +43,9 @@ test('the guided search: messages sent by a phone on a day, its ZNQuery shown an
   await page.getByTestId('query-mode-guided').click();
   await expect(page.getByTestId('query-guided')).toBeVisible();
 
-  // What: the messages; alone (neither Who, Where nor When), already run: every message
+  // What: the messages; alone (neither Who, Where nor When), run: every message
   await page.getByTestId('guided-what-kind').selectOption('message');
+  await runMassQuery(page);
   await expect(page.getByTestId('query-mass-link')).toHaveCount(3, { timeout: 15_000 });
   // Who: found by its name, then the messages it sent
   await page.getByTestId('guided-who-search').fill('Télé');
@@ -57,12 +58,18 @@ test('the guided search: messages sent by a phone on a day, its ZNQuery shown an
 
   await expect(page.getByTestId('guided-text')).toHaveText('type = "link" AND label = "message" AND from.label = "Téléphone A" AND date >= 2024-03-12 AND date < 2024-03-13');
   const rows = page.getByTestId('query-mass-link');
+  // Not run while built: the last answer stays until the run button
+  await expect(rows).toHaveCount(3);
+  await expect(page.getByTestId('query-run')).toBeEnabled();
+  await runMassQuery(page);
   await expect(rows).toHaveCount(1, { timeout: 15_000 });
+  await expect(page.getByTestId('query-run')).toBeDisabled();
   await expect(rows.first()).toHaveAttribute('data-link-id', 'm1');
   if (process.env.ZN_SHOTS) await page.screenshot({ path: `${process.env.ZN_SHOTS}/guided.png` });
 
   // Both directions: the message received too
   await page.getByTestId('guided-direction-both').click();
+  await runMassQuery(page);
   await expect(rows).toHaveCount(2, { timeout: 15_000 });
 
   // Where, a point: the map opens, a click places it, drawn there with its radius

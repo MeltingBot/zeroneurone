@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupCleanEnvironment, goToHomePage, openDataLakes, openDataLake } from './fixtures/test-utils';
+import { setupCleanEnvironment, goToHomePage, openDataLakes, openDataLake, runMassQuery } from './fixtures/test-utils';
 
 /**
  * The graph of a shared DataLake's page: the layer of a dossier's canvas (points, links, layouts, tag), read only,
@@ -138,6 +138,7 @@ test('the graph shows the rows and links, in the layouts of the canvas, and a po
   const panel = page.getByTestId('datalake-query-panel');
   await panel.getByRole('button', { name: 'Text', exact: true }).click();
   await panel.locator('textarea').fill('ville = "Nulle part"');
+  await runMassQuery(page);
   await expect(layer).toHaveAttribute('data-mass-active', '1', { timeout: 30_000 });
   await page.getByTestId('datalake-query-clear').click();
   await expect(layer).not.toHaveAttribute("data-mass-active", /.*/, { timeout: 30_000 });

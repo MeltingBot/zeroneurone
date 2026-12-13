@@ -14,6 +14,7 @@ import { QueryBuilderText } from './QueryBuilderText';
 import { QueryBuilderVisual } from './QueryBuilderVisual';
 import { QueryGuided } from './QueryGuided';
 import { QueryModeButtons } from './QueryModeButtons';
+import { QueryRunButton } from './QueryRunButton';
 import { QueryResultsTable } from './QueryResultsTable';
 import { SavedQueriesList } from './SavedQueriesList';
 import { X, Filter, Table2, CheckSquare, SquareDashed, Eye, History, SearchX, Trash2, Crosshair, ArrowLeftRight, Group, Network, Database } from 'lucide-react';
@@ -29,7 +30,6 @@ export function QueryPanel() {
   const outcome = useFilterOutcome();
   const results = useQueryStore((s) => s.results);
   const clear = useQueryStore((s) => s.clear);
-  const setText = useQueryStore((s) => s.setText);
   const currentAst = useQueryStore((s) => s.currentAst);
   const loadSavedQueries = useQueryStore((s) => s.loadSavedQueries);
   const selectAllResults = useQueryStore((s) => s.selectAllResults);
@@ -115,9 +115,10 @@ export function QueryPanel() {
   }, [currentDossier, results, saveView]);
 
   const handleApplyHistory = useCallback((text: string) => {
-    setText(text);
+    // Chosen from the history: run at once, on a DataLake too
+    useQueryStore.getState().setText(text, { run: true });
     setShowHistory(false);
-  }, [setText]);
+  }, []);
 
   return (
     <div className="flex flex-col h-full">
@@ -140,6 +141,11 @@ export function QueryPanel() {
                 {t(aim ? 'query.mass.targetMass' : 'query.mass.targetGraph')}
               </button>
             ))}
+          </div>
+        ) : null}
+        {onMass && lake ? (
+          <div className={canAimMass ? '' : 'ml-auto'}>
+            <QueryRunButton lake={lake} />
           </div>
         ) : null}
       </div>

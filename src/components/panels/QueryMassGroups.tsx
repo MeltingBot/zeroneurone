@@ -69,7 +69,7 @@ export function QueryMassGroups({ dossierId }: { dossierId: string }) {
     const { currentAst } = useQueryStore.getState();
     const cond: QueryNode = { type: 'condition', field: field.query, operator: 'eq', value: String(value) };
     const ast: QueryNode = currentAst ? { type: 'and', children: [currentAst, cond] } : cond;
-    useQueryStore.getState().setText(serializeQuery(ast));
+    useQueryStore.getState().setText(serializeQuery(ast), { run: true });
   };
 
   return (

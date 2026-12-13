@@ -62,7 +62,7 @@ function MapElementMenuComponent({ x, y, elementId, onDelete, onEditZone, create
 
   const runQuery = useCallback((text: string, execute: boolean) => {
     useQueryStore.getState().setText(text);
-    if (execute) useQueryStore.getState().execute();
+    if (execute) useQueryStore.getState().execute({ run: true });
     useUIStore.getState().setSidePanelTab('query');
   }, []);
 

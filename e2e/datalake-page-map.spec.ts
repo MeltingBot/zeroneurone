@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupCleanEnvironment, goToHomePage, openDataLakes, openDataLake } from './fixtures/test-utils';
+import { setupCleanEnvironment, goToHomePage, openDataLakes, openDataLake, runMassQuery } from './fixtures/test-utils';
 
 /**
  * The map of a shared DataLake's page: a switch in the header between the table and the map (disabled without
@@ -142,11 +142,13 @@ test('the map shows the rows placed, kept to the tag and the query, and a point 
   const panel = page.getByTestId('datalake-query-panel');
   await panel.getByRole('button', { name: 'Text', exact: true }).click();
   await panel.locator('textarea').fill('tag = "Antenne"');
+  await runMassQuery(page);
   await expect(map).toHaveAttribute('data-mass-total', '2', { timeout: 30_000 });
   await expect.poll(() => hovered(page), { timeout: 5_000 }).toBe('');
   await page.getByTestId('datalake-query-clear').click();
   await expect(map).toHaveAttribute('data-mass-total', '3', { timeout: 30_000 });
   await panel.locator('textarea').fill('ville = "Nulle part"');
+  await runMassQuery(page);
   await expect(map).toHaveAttribute('data-mass-total', '0', { timeout: 30_000 });
   await page.getByTestId('datalake-query-clear').click();
   await expect(map).toHaveAttribute('data-mass-total', '3', { timeout: 30_000 });

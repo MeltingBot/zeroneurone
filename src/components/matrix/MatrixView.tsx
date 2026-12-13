@@ -862,7 +862,7 @@ function MatrixTable({ kind, active, onKindChange, registerSheet, onWorkbook }: 
 
   const handleQueryOnValue = useCallback(() => {
     if (!contextCell?.query) return;
-    useQueryStore.getState().setText(serializeQuery(contextCell.query));
+    useQueryStore.getState().setText(serializeQuery(contextCell.query), { run: true });
     useUIStore.getState().setSidePanelTab('query');
     closeContextMenu();
   }, [contextCell, closeContextMenu]);

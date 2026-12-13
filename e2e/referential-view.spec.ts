@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, createDataLake } from './fixtures/test-utils';
+import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, createDataLake, runMassQuery } from './fixtures/test-utils';
 
 /** The referential's record of the dossier's copies and attachment (docs/datalake-commun-v1.md §3.2). */
 const registry = (page: import('@playwright/test').Page) =>
@@ -137,6 +137,7 @@ test('a dossier copies a referential\'s rows into its graph, and is attached whi
     useQueryStore.getState().setEditorMode('text');
   });
   await page.locator('textarea').first().fill('ville = "Lyon"');
+  await runMassQuery(page);
   await expect(page.getByTestId('query-target-mass')).toHaveAttribute('aria-pressed', 'true');
   const scan = page.getByTestId('query-mass-scan');
   if (await scan.isVisible().catch(() => false)) await scan.click();

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { createTestDossier, setupCleanEnvironment } from './fixtures/test-utils';
+import { createTestDossier, setupCleanEnvironment, runMassQuery } from './fixtures/test-utils';
 
 /**
  * A query on the DataLake's links (`type = "link"`), in the query panel:
@@ -17,6 +17,7 @@ async function ask(page: Page, text: string) {
   const area = page.locator('textarea').first();
   await area.fill('');
   await area.fill(text);
+  await runMassQuery(page);
 }
 
 test('a link query on the DataLake: near a place by the device\'s track or the link\'s own place, over a period', async ({ page }) => {

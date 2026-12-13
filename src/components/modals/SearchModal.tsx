@@ -100,7 +100,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
       onClose();
       useUIStore.getState().setSidePanelTab('query');
       if (queryText) {
-        useQueryStore.getState().setText(queryText);
+        useQueryStore.getState().setText(queryText, { run: true });
       }
       return;
     }

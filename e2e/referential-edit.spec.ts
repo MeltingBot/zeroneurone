@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, createDataLake, dataLakeCard, dataLakeAction } from './fixtures/test-utils';
+import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, createDataLake, dataLakeCard, dataLakeAction, runMassQuery } from './fixtures/test-utils';
 
 /**
  * Corrections of a referential's rows (step 4 of docs/datalake-commun-v1.md): one version of each row for
@@ -53,6 +53,7 @@ async function found(p: Page, text: string): Promise<string> {
     useQueryStore.getState().setEditorMode('text');
   }, LOADED);
   await p.locator('textarea').first().fill(text);
+  await runMassQuery(p);
   await expect(p.getByTestId('query-target-mass')).toHaveAttribute('aria-pressed', 'true');
   const scan = p.getByTestId('query-mass-scan');
   if (await scan.isVisible().catch(() => false)) await scan.click();

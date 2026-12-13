@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, runMassQuery } from './fixtures/test-utils';
 
 /**
  * Corrections by hand on the DataLake: an element corrected in its card (its
@@ -20,6 +20,7 @@ async function ask(page: Page, text: string) {
   const area = page.locator('textarea').first();
   await area.fill('');
   await area.fill(text);
+  await runMassQuery(page);
 }
 
 const undo = (page: Page) => page.evaluate(async () => (await import('/src/stores/historyStore.ts')).useHistoryStore.getState().undo());

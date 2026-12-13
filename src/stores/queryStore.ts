@@ -61,7 +61,8 @@ interface QueryState {
   recentByDossier: Record<string, string[]>;
 
   // Actions
-  setText: (text: string) => void;
+  /** The query typed; `run`: run at once on a DataLake too (a query chosen, not typed: execute). */
+  setText: (text: string, opts?: { run?: boolean }) => void;
   setAst: (ast: QueryNode | null) => void;
   /** Write the filters' query, when the query is empty or already theirs */
   setFilterPart: (part: QueryNode | null) => void;
@@ -70,7 +71,11 @@ interface QueryState {
   /** The query on the imported mass (true) or on the working graph, in any view */
   /** The DataLake the query aims at, or the working graph (null) */
   setMassTarget: (onMass: DataLakeTarget | null) => void;
-  execute: () => void;
+  /**
+   * Runs the query. On a DataLake (the mass), only when `run` is asked (the run button, Ctrl + Enter, a query
+   * chosen from a menu or the saved ones): an edit leaves the last answer shown until then.
+   */
+  execute: (opts?: { run?: boolean }) => void;
   clear: () => void;
   selectAllResults: () => void;
   deselectAllResults: () => void;
@@ -332,7 +337,7 @@ export const useQueryStore = create<QueryState>((set, get) => ({
   recentQueries: [],
   recentByDossier: {},
 
-  setText: (text: string) => {
+  setText: (text: string, opts) => {
     const result = text.trim() ? parseQuery(text) : { ast: null, error: null };
     set({
       filterPart: null,
@@ -345,7 +350,7 @@ export const useQueryStore = create<QueryState>((set, get) => ({
       if (get().outputMode === 'none') {
         set({ outputMode: 'canvas' });
       }
-      get().execute();
+      get().execute(opts);
     } else {
       runSeq++; // an engine answer still coming is not shown
       set({ results: null, matchingElementIds: new Set(), matchingLinkIds: new Set(), isFilterActive: false });
@@ -414,7 +419,7 @@ export const useQueryStore = create<QueryState>((set, get) => ({
     if (get().currentAst) get().execute();
   },
 
-  execute: () => {
+  execute: (opts) => {
     const { currentAst, currentText } = get();
     const seq = ++runSeq;
     // A MATCHES pattern the engine cannot run (visual builder): said by parseError, nothing run
@@ -427,6 +432,8 @@ export const useQueryStore = create<QueryState>((set, get) => ({
     // (a shared DataLake's own page has no dossier: its key alone names the base)
     if ((dossierId || get().massTarget?.kind === 'referential') && neuronedbStarted() && queriesMass(get())) {
       set({ results: null, isFilterActive: false, matchingElementIds: new Set(), matchingLinkIds: new Set() });
+      // Run on demand: a query typed in part reads nothing, the last answer stays shown
+      if (!opts?.run) return;
       rememberQuery(currentText);
       // Planned on the DataLake aimed at: its key keeps what is read of each apart (massQuery.ts)
       useMassQuery.getState().plan(lakeKey(dossierId ?? '', get().massTarget), currentAst, currentText);
@@ -616,7 +623,7 @@ function applyQuery(query: SavedQuery): void {
     outputMode: query.defaultOutput,
     tableColumns: query.tableColumns || ['label', 'tags', 'confidence', 'date'],
   });
-  useQueryStore.getState().execute();
+  useQueryStore.getState().execute({ run: true });
 }
 
 // Each dossier has its own query, results and history: nothing typed in one
@@ -664,5 +671,6 @@ useMassQuery.subscribe((state, prev) => {
 
 // No query (cleared, emptied, another dossier): nothing of the mass's answer kept
 useQueryStore.subscribe((state, prevState) => {
-  if (state.currentAst === null && prevState.currentAst !== null) useMassQuery.getState().clear();
+  // The query emptied (not a text that no longer reads, typed in part: its last answer stays until the next run)
+  if (state.currentAst === null && prevState.currentAst !== null && state.currentText.trim() === '') useMassQuery.getState().clear();
 });

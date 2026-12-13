@@ -238,3 +238,14 @@ export async function createDataLake(
   await expect(card).toHaveCount(1);
   return card;
 }
+
+/**
+ * Runs the query typed on a DataLake: there it runs on demand (the run button), not while typed. Nothing when the
+ * button is absent (a query on the graph) or disabled (nothing new to run, a text that does not read).
+ */
+export async function runMassQuery(page: Page): Promise<void> {
+  const run = page.getByTestId('query-run');
+  // Shown once the panel knows the DataLake has rows, enabled once the text typed is read: a moment after the fill
+  const ready = await expect(run).toBeEnabled({ timeout: 2000 }).then(() => true, () => false);
+  if (ready) await run.click();
+}

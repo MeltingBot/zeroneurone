@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupCleanEnvironment, goToHomePage, openDataLakes, openDataLake } from './fixtures/test-utils';
+import { setupCleanEnvironment, goToHomePage, openDataLakes, openDataLake, runMassQuery } from './fixtures/test-utils';
 
 /**
  * The query panel of a shared DataLake's page (the dossier's panel, in a column beside the table): its text
@@ -48,6 +48,7 @@ test('a query filters the table, is cleared, and replaces the search and the tag
 
   // A query on the tag: the indexes it lacks are built, then the table shows the rows found
   await editor.fill('tag = "Antenne"');
+  await runMassQuery(page);
   await expect(rows).toHaveCount(2, { timeout: 20_000 });
   await expect(rows.first()).toContainText('Antenne');
   await expect(panel.getByTestId('query-mass-count')).toHaveText(/2/);
@@ -57,13 +58,27 @@ test('a query filters the table, is cleared, and replaces the search and the tag
   await expect(panel.getByTestId('query-mass-edit')).toHaveCount(0);
   await expect(panel.getByTestId('query-mass-delete')).toHaveCount(0);
 
+  // Typed in part: nothing run, the last answer stays; complete, still not run until Ctrl + Enter
+  await editor.fill('tag = "Mairie" AND ville =');
+  await expect(page.getByTestId('query-run')).toBeDisabled();
+  await page.waitForTimeout(600);
+  await expect(rows).toHaveCount(2);
+  await editor.fill('tag = "Mairie" AND ville = "Faye"');
+  await expect(page.getByTestId('query-run')).toBeEnabled();
+  await page.waitForTimeout(600);
+  await expect(rows).toHaveCount(2);
+  await editor.press('Control+Enter');
+  await expect(page.getByTestId('query-run')).toBeDisabled({ timeout: 20_000 });
+
   // Another one, with an AND
   await editor.fill('tag = "Mairie" AND ville = "Faye"');
+  await runMassQuery(page);
   await expect(rows).toHaveCount(1, { timeout: 20_000 });
   await expect(rows.first()).toContainText('Mairie Faye');
 
   // A query that finds nothing: an empty table
   await editor.fill('ville = "Nulle part"');
+  await runMassQuery(page);
   await expect(panel.getByTestId('query-mass-count')).toHaveText(/0/, { timeout: 20_000 });
   await expect(rows).toHaveCount(0);
 
@@ -74,6 +89,7 @@ test('a query filters the table, is cleared, and replaces the search and the tag
 
   // Typing in the search ends the query
   await editor.fill('tag = "Antenne"');
+  await runMassQuery(page);
   await expect(rows).toHaveCount(2, { timeout: 20_000 });
   await page.getByTestId('datalake-search').fill('Thouars');
   await expect(editor).toHaveValue('');
@@ -82,6 +98,7 @@ test('a query filters the table, is cleared, and replaces the search and the tag
 
   // A tag chosen under the Detail tab ends the query
   await editor.fill('tag = "Antenne"');
+  await runMassQuery(page);
   await expect(rows).toHaveCount(2, { timeout: 20_000 });
   await page.getByTestId('datalake-tab-detail').click();
   await page.getByTestId('datalake-tag-bar').filter({ hasText: 'Mairie' }).click();
@@ -94,6 +111,7 @@ test('a query filters the table, is cleared, and replaces the search and the tag
   // the cross ends it
   await page.getByTestId('datalake-tag-chip-clear').click();
   await editor.fill('tag = "Antenne"');
+  await runMassQuery(page);
   await expect(rows).toHaveCount(2, { timeout: 20_000 });
   await page.getByTestId('datalake-tab-detail').click();
   await expect(panel).toBeHidden();
@@ -117,12 +135,16 @@ test('a syntax error is shown, and a query on links shows no element', async ({ 
   const { panel, editor } = await openPanel(page);
 
   await editor.fill('tag = "Mairie"');
+  await runMassQuery(page);
   await expect(rows).toHaveCount(2, { timeout: 20_000 });
   await editor.fill('ville =');
+  await runMassQuery(page);
   await expect(panel.locator('.text-error')).toBeVisible();
-  // As in the dossier, a query that does not parse has no answer: the table is whole again
-  await expect(rows).toHaveCount(4);
+  // A query that does not parse (typed in part) runs nothing: the last answer stays
+  await expect(page.getByTestId('query-run')).toBeDisabled();
+  await expect(rows).toHaveCount(2);
   await editor.fill('type = "link"');
+  await runMassQuery(page);
   await expect(rows).toHaveCount(0, { timeout: 20_000 });
   await panel.getByTestId('datalake-query-clear').click();
   await expect(rows).toHaveCount(4);
@@ -180,6 +202,7 @@ test('a property of dates: a date picker in the visual editor, a date as the int
   const operators = await panel.locator('select').nth(1).locator('option').allTextContents();
   expect(operators).toEqual(expect.arrayContaining(['=', '!=', '>', '>=', '<', '<=']));
   await picker.fill('1982-01-15');
+  await runMassQuery(page);
   await expect(rows).toHaveCount(1, { timeout: 20_000 });
   await expect(rows.first()).toContainText('Dupont');
   await expect(panel.getByTestId('query-mass-count')).toHaveText(/1/);
@@ -193,15 +216,19 @@ test('a property of dates: a date picker in the visual editor, a date as the int
   const editor = panel.locator('textarea');
   await expect(editor).toHaveValue(/1982-01-15/);
   await editor.fill('"Date de naissance" = 01/15/1982');
+  await runMassQuery(page);
   await expect(rows).toHaveCount(1, { timeout: 20_000 });
   await expect(rows.first()).toContainText('Dupont');
   await editor.fill('"Date de naissance" < 01/01/1990');
+  await runMassQuery(page);
   await expect(rows).toHaveCount(2, { timeout: 20_000 });
   // Quoted, it is text: nothing
   await editor.fill('"Date de naissance" = "01/15/1982"');
+  await runMassQuery(page);
   await expect(panel.getByTestId('query-mass-count')).toHaveText(/0/, { timeout: 20_000 });
-  // A day that does not exist is a syntax error
+  // A day that does not exist is a syntax error: nothing run, the last answer (none found) stays
   await editor.fill('"Date de naissance" = 13/32/1982');
+  await runMassQuery(page);
   await expect(panel.locator('.text-error')).toBeVisible();
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(0);
 });

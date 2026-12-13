@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, runMassQuery } from './fixtures/test-utils';
 
 /**
  * The elements a query found on the DataLake grouped by a field (GROUP BY …
@@ -20,6 +20,7 @@ async function ask(page: Page, text: string) {
   const area = page.locator('textarea').first();
   await area.fill('');
   await area.fill(text);
+  await runMassQuery(page);
 }
 
 test('the elements found grouped by a field, the most frequent first; a value narrows the query', async ({ page }) => {

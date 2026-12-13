@@ -6,6 +6,7 @@ import { useQueryStore } from '../../stores/queryStore';
 import { editQuery } from '../../stores/filterQuerySync';
 import { useQueryOnMass } from '../../hooks/useQueryOnMass';
 import { lakeKey } from '../../utils/dataLakeTarget';
+import { QueryRunButton } from '../panels/QueryRunButton';
 import { QueryModeButtons } from '../panels/QueryModeButtons';
 import { QueryBuilderText } from '../panels/QueryBuilderText';
 import { QueryBuilderVisual } from '../panels/QueryBuilderVisual';
@@ -40,8 +41,13 @@ export function LakeQueryPanel({ id }: { id: string }) {
     <div className="flex flex-col h-full min-h-0" data-testid="datalake-query-panel">
       <div className="flex items-center gap-1 px-3 py-2 border-b border-border-default shrink-0">
         <QueryModeButtons onMass={onMass} />
+        {onMass ? (
+          <div className="ml-auto">
+            <QueryRunButton lake={lake} />
+          </div>
+        ) : null}
         {hasQuery ? (
-          <IconButton size="sm" className="ml-auto" onClick={() => editQuery(() => useQueryStore.getState().clear())} aria-label={t('query.clear')} title={t('query.clear')} data-testid="datalake-query-clear">
+          <IconButton size="sm" className={onMass ? '' : 'ml-auto'} onClick={() => editQuery(() => useQueryStore.getState().clear())} aria-label={t('query.clear')} title={t('query.clear')} data-testid="datalake-query-clear">
             <X size={14} />
           </IconButton>
         ) : null}

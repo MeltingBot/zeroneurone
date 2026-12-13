@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, runMassQuery } from './fixtures/test-utils';
 
 /**
  * ZNQuery on the imported mass: 30 000 subscribers imported in mass, the
@@ -24,6 +24,7 @@ async function ask(page: Page, text: string) {
   const area = page.locator('textarea').first();
   await area.fill('');
   await area.fill(text);
+  await runMassQuery(page);
 }
 
 test('a query on the imported mass: indexes built by themselves, counted, listed, added; refused; scanned step by step', async ({ page }) => {
@@ -211,6 +212,8 @@ test('a query on the imported mass: indexes built by themselves, counted, listed
   await expect(page.getByTestId('query-mass')).toHaveCount(0);
   await expect.poll(() => page.evaluate(async () => (await import('/src/stores/queryStore.ts')).useQueryStore.getState().results?.elementIds.size ?? null)).toBe(0);
   await page.getByTestId('query-target-mass').click();
+  // Aimed at the DataLake again: run on demand
+  await runMassQuery(page);
   await expect.poll(() => numberIn(page, 'query-mass-count'), { timeout: 30_000 }).toBe(N / 3);
 
   // The elements found deleted from the DataLake, once confirmed, with the links touching them
@@ -238,6 +241,8 @@ test('a query on the imported mass: indexes built by themselves, counted, listed
   await expect.poll(() => page.evaluate(async () => (await import('/src/stores/queryStore.ts')).useQueryStore.getState().results?.elementIds.size ?? null)).toBe(0);
   await ask(page, 'ville = "Lyon"');
   await page.getByTestId('query-target-mass').click();
+  // Aimed at the DataLake again: run on demand
+  await runMassQuery(page);
   await expect.poll(() => numberIn(page, 'query-mass-count'), { timeout: 30_000 }).toBe(N / 3);
   await page.getByTestId('query-target-graph').click();
   await expect(page.getByTestId('query-mass')).toHaveCount(0);

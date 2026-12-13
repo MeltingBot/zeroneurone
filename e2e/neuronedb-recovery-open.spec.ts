@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { runMassQuery } from './fixtures/test-utils';
 import { N, openDamagedLake, showDamagedLake, damagedLake, bases, graphElements } from './fixtures/damaged-lake';
 
 /**
@@ -108,6 +109,7 @@ test('a DataLake block damaged in an open dossier: the failed query offers the r
   // Asked of the DataLake, from the query panel: refused, said, the recovery offered under the failure
   await queryPanel(page);
   await page.locator('textarea').first().fill('label CONTAINS "Site"');
+  await runMassQuery(page);
   const failed = page.getByTestId('query-mass-failed');
   await expect(failed).toContainText(/cannot be read on this device|illisibles sur cet appareil/, { timeout: 60_000 });
   await failed.locator('xpath=..').getByTestId('lake-recover').click();
@@ -143,6 +145,7 @@ test('a DataLake block damaged in an open dossier: the failed grouping offers th
       await page.getByTestId('tab-datalake').click({ timeout: 30_000 });
       await queryPanel(page);
       await page.locator('textarea').first().fill(one);
+      await runMassQuery(page);
       await expect(page.getByTestId('query-mass-count')).toContainText('1', { timeout: 60_000 });
     },
   });
@@ -150,6 +153,7 @@ test('a DataLake block damaged in an open dossier: the failed grouping offers th
   await page.getByTestId('tab-datalake').click({ timeout: 30_000 });
   await queryPanel(page);
   await page.locator('textarea').first().fill(one);
+  await runMassQuery(page);
   await expect(page.getByTestId('query-mass-count')).toContainText('1', { timeout: 60_000 });
   // Grouped by a field never indexed: its index reads every row, refused; said, the recovery offered
   await page.getByTestId('query-mass-group-toggle').click();
@@ -173,6 +177,7 @@ test('a DataLake block damaged in an open dossier: its first block refused, a qu
   const ask = async () => {
     await queryPanel(page);
     await page.locator('textarea').first().fill(last);
+    await runMassQuery(page);
     await expect(page.getByTestId('query-mass-count')).toContainText('1', { timeout: 60_000 });
   };
   const { escaped } = await openDamagedLake(page, {
@@ -246,12 +251,14 @@ test('a DataLake block damaged in an open dossier: rows found in it, their read 
       await page.getByTestId('tab-datalake').click({ timeout: 30_000 });
       await queryPanel(page);
       await page.locator('textarea').first().fill(one);
+      await runMassQuery(page);
       await expect(page.getByTestId('query-mass-count')).toContainText('1', { timeout: 60_000 });
     },
   });
   await page.getByTestId('tab-datalake').click({ timeout: 30_000 });
   await queryPanel(page);
   await page.locator('textarea').first().fill(one);
+  await runMassQuery(page);
   await expect(page.getByTestId('imported-failed')).toContainText(/Bloc refusé/, { timeout: 60_000 });
   const reads = () => page.evaluate(() => (window as unknown as { getManyCalls: number }).getManyCalls);
   const before = await reads();

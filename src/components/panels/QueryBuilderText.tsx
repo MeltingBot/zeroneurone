@@ -75,6 +75,13 @@ export function QueryBuilderText() {
   }, [currentText, setText]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    // On a DataLake: Ctrl + Enter runs the query (QueryRunButton), it does not run while typed
+    if (onMass && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      setShowSuggestions(false);
+      useQueryStore.getState().execute({ run: true });
+      return;
+    }
     if (!showSuggestions || suggestions.length === 0) return;
 
     if (e.key === 'ArrowDown') {
@@ -91,7 +98,7 @@ export function QueryBuilderText() {
     } else if (e.key === 'Escape') {
       setShowSuggestions(false);
     }
-  }, [showSuggestions, suggestions, selectedIdx, applySuggestion]);
+  }, [onMass, showSuggestions, suggestions, selectedIdx, applySuggestion]);
 
   // Close suggestions on blur (with delay for click)
   const handleBlur = useCallback(() => {
