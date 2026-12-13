@@ -505,6 +505,7 @@
       "continue": "Continuer",
       "found": "Trouvés : {{formatted}}",
       "foundSoFar": "Trouvés jusqu'ici : {{formatted}}",
+      "duration": "Durée",
       "kept": "{{kept}} gardés",
       "failed": "Échec : {{message}}",
       "empty": "Aucun résultat",

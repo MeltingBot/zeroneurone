@@ -504,6 +504,7 @@
       "continue": "Continuar",
       "found": "Trobats: {{formatted}}",
       "foundSoFar": "Trobats fins ara: {{formatted}}",
+      "duration": "Durada",
       "kept": "{{kept}} conservats",
       "failed": "Error: {{message}}",
       "empty": "Cap resultat",

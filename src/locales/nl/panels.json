@@ -504,6 +504,7 @@
       "continue": "Doorgaan",
       "found": "Gevonden: {{formatted}}",
       "foundSoFar": "Tot nu toe gevonden: {{formatted}}",
+      "duration": "Duur",
       "kept": "{{kept}} bewaard",
       "failed": "Mislukt: {{message}}",
       "empty": "Geen resultaat",

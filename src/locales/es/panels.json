@@ -504,6 +504,7 @@
       "continue": "Continuar",
       "found": "Encontrados: {{formatted}}",
       "foundSoFar": "Encontrados hasta ahora: {{formatted}}",
+      "duration": "Duración",
       "kept": "{{kept}} conservados",
       "failed": "Error: {{message}}",
       "empty": "Sin resultados",

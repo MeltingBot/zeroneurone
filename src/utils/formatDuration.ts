@@ -16,3 +16,15 @@ export function formatDuration(ms: number, language: string | undefined): string
   const rest = minutes % 60;
   return rest === 0 ? unit(language, 'hour', hours) : `${unit(language, 'hour', hours)} ${unit(language, 'minute', rest)}`;
 }
+
+/**
+ * A time taken, as precise as it is short ("420 ms", "4,2 s"), in the UI language's units: under a second in
+ * milliseconds, under a minute in seconds to the tenth, then as formatDuration.
+ */
+export function formatElapsed(ms: number, language: string | undefined): string {
+  const value = Math.max(0, ms);
+  const locale = dateLocale(language);
+  if (value < 1000) return new Intl.NumberFormat(locale, { style: 'unit', unit: 'millisecond', unitDisplay: 'short', maximumFractionDigits: 0 }).format(Math.round(value));
+  if (value < 60_000) return new Intl.NumberFormat(locale, { style: 'unit', unit: 'second', unitDisplay: 'short', maximumFractionDigits: 1 }).format(Math.round(value / 100) / 10);
+  return formatDuration(value, language);
+}

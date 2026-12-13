@@ -506,6 +506,7 @@
       "continue": "Продовжити",
       "found": "Знайдено: {{formatted}}",
       "foundSoFar": "Знайдено досі: {{formatted}}",
+      "duration": "Тривалість",
       "kept": "Збережено: {{kept}}",
       "failed": "Помилка: {{message}}",
       "empty": "Немає результатів",

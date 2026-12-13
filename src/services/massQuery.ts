@@ -52,6 +52,8 @@ export interface MassQueryState {
   /** SHARES CONTACT: why each element found was found (its closest matches), by id; null without one */
   shareMatches: Map<string, ShareMatch[]> | null;
   phase: MassQueryPhase;
+  /** Time the last answer took, in ms: from its run to its result (the indexes built before it not counted); null before one */
+  ms: number | null;
   refused: ImportedTranslation['refused'];
   scanOnly: ImportedTranslation['scanOnly'];
   missing: IndexNeed[];
@@ -142,6 +144,7 @@ const EMPTY = {
   shareMatches: null,
   queryNeeds: [],
   phase: 'idle' as const,
+  ms: null,
   refused: [],
   scanOnly: [],
   missing: [],
@@ -229,7 +232,19 @@ let seq = 0;
 
 const message = storageErrorText;
 
-export const useMassQuery = create<MassQueryState>((set, get) => {
+export const useMassQuery = create<MassQueryState>((rawSet, get) => {
+  // The time of an answer: from the phase `running` to the phase `done`
+  let startedAt = -1;
+  const set = (patch: Partial<MassQueryState>) => {
+    if (patch.phase === 'running') {
+      startedAt = performance.now();
+      patch = { ...patch, ms: null };
+    } else if (patch.phase === 'done' && startedAt >= 0) {
+      patch = { ...patch, ms: Math.round(performance.now() - startedAt) };
+      startedAt = -1;
+    } else if (patch.phase !== undefined) startedAt = -1;
+    rawSet(patch);
+  };
   /** Whether the query `mine` was asked for is still the one shown */
   const current = (mine: number) => mine === seq;
 

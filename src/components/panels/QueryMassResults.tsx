@@ -4,7 +4,8 @@ import { useDossierStore, useUIStore } from '../../stores';
 import { withLakeBase } from '../../db/storageSelect';
 import { IMPORTED_ELEMENTS } from '../../db/importedData';
 import { dossierMassChanged, useDossierMass } from '../../hooks/useDossierMass';
-import { ChartBar, Pencil, Trash2 } from 'lucide-react';
+import { ChartBar, Pencil, Timer, Trash2 } from 'lucide-react';
+import { formatElapsed } from '../../utils/formatDuration';
 import { DataLakeBulkEditModal } from './DataLakeBulkEditModal';
 import { saveBulkEdit } from '../../services/dataLakeEditHistory';
 import type { BulkEdit } from '../../services/dataLakeEdit';
@@ -304,6 +305,13 @@ export function QueryMassResults({ dossierId, shared = false, bare = false }: { 
           <span className="ml-auto shrink-0 font-medium text-text-primary" data-testid="query-mass-count">
             {t(scanNext || q.linksPartial ? 'query.mass.foundSoFar' : 'query.mass.found', { formatted: fmt(q.total) })}
             {q.total > (q.links?.length ?? q.ids.length) ? ` · ${t('query.mass.kept', { kept: fmt(q.links?.length ?? q.ids.length) })}` : ''}
+          </span>
+        ) : null}
+        {answered && q.total !== null && q.ms !== null ? (
+          <span className="shrink-0 flex items-center gap-1 text-text-secondary tabular-nums" title={t('query.mass.duration')} data-testid="query-mass-duration">
+            <Timer size={12} aria-hidden="true" />
+            <span className="sr-only">{t('query.mass.duration')}</span>
+            {formatElapsed(q.ms, i18n.language)}
           </span>
         ) : null}
       </div>

@@ -504,6 +504,7 @@
       "continue": "Jarraitu",
       "found": "Aurkituak: {{formatted}}",
       "foundSoFar": "Orain arte aurkituak: {{formatted}}",
+      "duration": "Iraupena",
       "kept": "{{kept}} gordeta",
       "failed": "Huts egin du: {{message}}",
       "empty": "Emaitzarik ez",
