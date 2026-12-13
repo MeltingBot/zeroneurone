@@ -14,7 +14,7 @@ import type { QueryNode, QueryOperator, QueryValue, ShareMatch } from '../types'
 import { indexNeeds, keysByCase, needKey as needKeyOf, matchingDirectly, missingIndexes, queryElementOf, servedByIndexes, translateImported, type ImportedDoc } from './imported';
 import { evaluateQuery } from '../evaluator';
 import { onRefusedRead } from '../../../db/refusedReads';
-import { buildIndex, buildQueryIndexes, idsByIndexes, NotServed, noteQueryIndexesUsed, presentIndexes, scanStep, massKeys, graphNodesOf, replaceGraphNodes, resolveGraphNodes, startsOf, QUERY_INDEXES_KEPT, WithinTooLarge } from './importedRun';
+import { buildIndex, buildQueryIndexes, idsByIndexes, NotServed, noteQueryIndexesUsed, presentIndexes, scanStep, massKeys, SAMPLE_SPREAD, SAMPLE_SPREAD_RECORDED, graphNodesOf, replaceGraphNodes, resolveGraphNodes, startsOf, QUERY_INDEXES_KEPT, WithinTooLarge } from './importedRun';
 
 const SOURCES = new URL('../../../../packages/neuronedb/src', import.meta.url).href;
 
@@ -265,6 +265,23 @@ describe('ZNQuery on the imported mass, random elements and queries', () => {
       expect(damaged.sample.map((d) => d.id).sort()).toEqual(['a', 'b']);
       expect(damaged.keys.sort()).toEqual(['Adresse', 'Hauteur', 'Opérateur', 'Ville']);
       await expect(massKeys(refused('BUSY'))).rejects.toMatchObject({ code: 'BUSY' });
+      // Keys recorded (here the text index's paths): only a few elements read across the canvas, each a block of its own
+      const limits: number[] = [];
+      const spy = {
+        scan: b.scan.bind(b),
+        inBox: (c: string, n: string, r: never, q: { limit?: number }) => {
+          limits.push(q.limit ?? -1);
+          return b.inBox(c, n, r, q);
+        },
+        getMany: b.getMany.bind(b),
+        collections: b.collections.bind(b),
+      };
+      await massKeys(spy as never);
+      expect(limits).toEqual([SAMPLE_SPREAD_RECORDED]);
+      // None recorded (no text index, no facets): the wider spread, the keys found in it
+      const bare = { ...spy, collections: async () => (await b.collections()).map((c) => ({ ...c, indexes: c.indexes.filter((x) => x.kind !== 'text') })) };
+      expect((await massKeys(bare as never)).keys.sort()).toEqual(['Hauteur', 'Opérateur', 'Ville']);
+      expect(limits).toEqual([SAMPLE_SPREAD_RECORDED, SAMPLE_SPREAD]);
     } finally {
       b.close();
     }

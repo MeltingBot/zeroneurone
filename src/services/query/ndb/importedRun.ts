@@ -28,7 +28,12 @@ export const SCAN_STEP = 50_000;
 const SCAN_PAGE = 5_000;
 /** Documents read for the keys of the mass: its first ones, and some across its canvas. */
 const SAMPLE_FIRST = 500;
-const SAMPLE_SPREAD = 1_000;
+/**
+ * Elements read across the canvas: each one a block of its own read (a second or more on millions of rows),
+ * so a few only when the imports recorded the keys (the sample then gives values to suggest, not the keys).
+ */
+export const SAMPLE_SPREAD = 1_000;
+export const SAMPLE_SPREAD_RECORDED = 100;
 const WHOLE = { minX: -1e12, minY: -1e12, maxX: 1e12, maxY: 1e12 };
 
 /**
@@ -45,7 +50,8 @@ export async function massKeys(base: Pick<NeuroneDBHandle, 'scan' | 'inBox' | 'g
     noteRefusedRead(base);
     return { docs: [] as ImportedDoc[] };
   });
-  const spread = await base.inBox(IMPORTED_ELEMENTS, CANVAS_INDEX, WHOLE, { limit: SAMPLE_SPREAD }).catch(() => ({ docs: [] as ImportedDoc[] }));
+  const recorded = await recordedKeys(base);
+  const spread = await base.inBox(IMPORTED_ELEMENTS, CANVAS_INDEX, WHOLE, { limit: recorded.length > 0 ? SAMPLE_SPREAD_RECORDED : SAMPLE_SPREAD }).catch(() => ({ docs: [] as ImportedDoc[] }));
   const byId = new Map<string, ImportedDoc>();
   for (const d of [...first.docs, ...spread.docs] as ImportedDoc[]) byId.set(d.id, d);
   const keys = new Set<string>();
@@ -53,7 +59,7 @@ export async function massKeys(base: Pick<NeuroneDBHandle, 'scan' | 'inBox' | 'g
     const p = d.properties;
     if (p && typeof p === 'object' && !Array.isArray(p)) for (const k of Object.keys(p)) keys.add(k);
   }
-  for (const k of await recordedKeys(base)) keys.add(k);
+  for (const k of recorded) keys.add(k);
   return { keys: [...keys], sample: [...byId.values()] };
 }
 
