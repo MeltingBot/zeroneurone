@@ -208,6 +208,22 @@ export class PointIndex {
       if (this.bounds[o + 1]! < r.minY || this.bounds[o]! > r.maxY || this.bounds[o + 3]! < r.minX || this.bounds[o + 2]! > r.maxX) continue;
       const k0 = b * this.blockSize;
       const k1 = Math.min(this.count, k0 + this.blockSize);
+      // Sans filtre de positions, un bloc entier dans le rectangle et dont les deux coins opposés tombent
+      // dans la même case y compte tous ses points : la case est monotone en x et en y (même formule que
+      // la boucle par point), les points du bloc n'en ont pas d'autre. Aucune lecture.
+      if (skip === null || skip.size === 0) {
+        if (only === null && this.bounds[o]! >= r.minY && this.bounds[o + 1]! <= r.maxY && this.bounds[o + 2]! >= r.minX && this.bounds[o + 3]! <= r.maxX) {
+          const i0 = Math.min(cols - 1, Math.floor((this.bounds[o + 2]! - r.minX) * sx));
+          const j0 = Math.min(rows - 1, Math.floor((this.bounds[o]! - r.minY) * sy));
+          const i1 = Math.min(cols - 1, Math.floor((this.bounds[o + 3]! - r.minX) * sx));
+          const j1 = Math.min(rows - 1, Math.floor((this.bounds[o + 1]! - r.minY) * sy));
+          if (i0 === i1 && j0 === j1) {
+            counts[j0 * cols + i0]! += k1 - k0;
+            total += k1 - k0;
+            continue;
+          }
+        }
+      }
       const pts = new Float64Array(2 * (k1 - k0));
       const reads = [{ file: this.pts, from: 16 * k0, to: 16 * k1, out: bytesOf(pts), outAt: 0 }];
       const pos = (skip !== null && skip.size > 0) || only !== null ? new Uint32Array(k1 - k0) : null;
@@ -226,6 +242,27 @@ export class PointIndex {
       pts.fill(0);
     }
     return total;
+  }
+
+  /**
+   * Rectangle englobant des points, lu dans les bornes résidentes des blocs (aucune E/S) ; null s'il
+   * n'y a aucun point. Les points de versions masquées y comptent : c'est un majorant.
+   */
+  extent(): Rect | null {
+    const blocks = this.bounds.length / 4;
+    if (blocks === 0) return null;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    for (let b = 0; b < blocks; b++) {
+      const o = 4 * b;
+      if (this.bounds[o]! < minY) minY = this.bounds[o]!;
+      if (this.bounds[o + 1]! > maxY) maxY = this.bounds[o + 1]!;
+      if (this.bounds[o + 2]! < minX) minX = this.bounds[o + 2]!;
+      if (this.bounds[o + 3]! > maxX) maxX = this.bounds[o + 3]!;
+    }
+    return { minX, minY, maxX, maxY };
   }
 
   get residentBytes(): number {

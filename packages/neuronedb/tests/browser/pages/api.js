@@ -34,6 +34,7 @@ try {
     check(JSON.stringify((await db.findIds('liens', { where: { nature: { in: ['famille', 'inconnue'] } } })).ids) === '["l1","l3"]', 'findIds in');
     check((await db.count('liens', { where: { nature: 'Famille' } })) === 2, 'count');
     check(JSON.stringify((await db.inBox('elements', 'canevas', { minX: 0, minY: -10, maxX: 100, maxY: 0 })).docs.map((d) => d.id)) === '["e1"]', 'inBox');
+    check(JSON.stringify(await db.extent('elements', 'canevas')) === '{"minX":10,"minY":-5,"maxX":900,"maxY":900}', 'extent');
     check(JSON.stringify((await db.inWindow('elements', 'chrono', [150, 600])).docs.map((d) => d.id)) === '["e1","e2"]', 'inWindow');
     check(JSON.stringify((await db.search('elements', 'texte', 'emilie dup')).docs.map((d) => d.id)) === '["e1"]', 'search');
     check(JSON.stringify(await db.edgesBetween('liens', 'B', 'A')) === '{"edges":[{"id":"l1","at":1000}],"next":null}', 'edgesBetween');

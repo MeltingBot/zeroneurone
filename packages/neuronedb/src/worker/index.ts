@@ -266,6 +266,8 @@ async function handle(req: Request, id: number, client: Client): Promise<unknown
     case 'countBy':
       if (shared !== null) checkIdSet(client, req.idSet, 'countBy');
       return need().countBy(req.collection, req.path, { ...req.index, ...(req.limit === undefined ? {} : { limit: req.limit }), ...(req.idSet === undefined ? {} : { idSet: req.idSet }), ...(req.order === undefined ? {} : { order: req.order }) });
+    case 'extent':
+      return need().extent(req.collection, req.name);
     case 'gridCount':
       if (shared !== null) checkIdSet(client, req.idSet, 'gridCount');
       return need().gridCount(req.collection, req.name, req.rect, { cols: req.cols, rows: req.rows }, req.idSet === undefined ? {} : { idSet: req.idSet });

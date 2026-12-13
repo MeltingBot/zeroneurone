@@ -55,6 +55,7 @@ await db.findIds('fiches', { where: { pays: 'FR' }, limit, after }); // ids seul
 await db.count('fiches', { where: { pays: { in: ['FR', 'BE'] } } }); // nombre, sans relire les documents (égalité ou in)
 await db.ensurePointIndex('elements', 'canevas', { x: 'position.x', y: 'position.y' }); // + where: { path: 'kind', equals: 'Relais' } : filtré (format 10)
 await db.inBox('elements', 'canevas', { minX, minY, maxX, maxY }, { limit }); // { docs, truncated }
+await db.extent('elements', 'canevas');            // rectangle englobant { minX, minY, maxX, maxY } ou null, sans E/S (bornes de blocs + delta ; versions masquées comprises : majorant)
 await db.ensureIntervalIndex('elements', 'chrono', { start: 'debut', end: 'fin' }); // + fallback, cast: ['instant'], each: 'evenements'
 await db.inWindow('elements', 'chrono', [t0, t1], { limit, after });       // chevauchement ; { docs, next }
 await db.ensureTextIndex('elements', 'texte', ['label', 'notes']);

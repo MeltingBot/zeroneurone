@@ -1016,6 +1016,15 @@ export class NeuroneDB {
   }
 
   /**
+   * Rectangle englobant des points de l'index `name` (`ensurePointIndex`), ou null s'il n'y en a aucun.
+   * Sans E/S : bornes de blocs et delta. Les versions masquées (document déplacé ou supprimé depuis)
+   * comptent : c'est un majorant, pas toujours le rectangle exact des documents courants.
+   */
+  extent(collection: string, name: string): Promise<{ minX: number; minY: number; maxX: number; maxY: number } | null> {
+    return this.call({ op: 'extent', collection, name });
+  }
+
+  /**
    * Documents dont le point est dans le rectangle, comptés par case d'une grille `cols` × `rows` posée
    * sur lui (case (i, j) en `counts[j * cols + i]`), sans relire les documents : la densité d'une zone
    * où il y en a trop pour `inBox`. Exact. `cols`, `rows` : de 1 à 4 096, 2^20 cases au plus. `idSet` :

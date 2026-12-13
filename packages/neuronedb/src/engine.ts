@@ -4094,24 +4094,80 @@ export class Engine {
       const p = pointOf(d, spec);
       return p !== null && p.x >= rect.minX && p.x <= rect.maxX && p.y >= rect.minY && p.y <= rect.maxY;
     };
-    const ids: string[] = [];
-    // Miroir du delta d'abord (il prime sur les segments, dont les versions retouchées sont masquées).
-    for (const d of c.docs.values()) if (inside(d)) ids.push(d.id);
+    // Candidats (id, segment, position), dans l'ordre : le delta d'abord (il prime sur les segments, dont
+    // les versions retouchées sont masquées), puis chaque segment. La position sert à relire le document
+    // sans chercher son id dans les segments.
+    const cands: { id: string; seg: Segment | null; at: number }[] = [];
+    for (const d of c.docs.values()) if (inside(d)) cands.push({ id: d.id, seg: null, at: -1 });
     for (const seg of c.segments) {
-      if (ids.length > limit) break;
+      if (cands.length > limit) break;
       const idx = seg.indexes.get(key);
       if (!(idx instanceof PointIndex)) throw new NeuroneDBError('CORRUPT', `Index ${key} manquant dans un segment`);
       const masks = c.masks.get(seg.meta.id);
       // Assez de candidats pour remplir la page même si des versions masquées s'y trouvent.
-      const pos = await idx.search(rect, limit + 1 - ids.length + (masks?.size ?? 0), among === null ? null : await this.idSetBits(among, seg));
+      const pos = await idx.search(rect, limit + 1 - cands.length + (masks?.size ?? 0), among === null ? null : await this.idSetBits(among, seg));
       if (pos.length === 0) continue;
-      for (const id of await seg.idsAtPositions(pos)) if (!masks?.has(id)) ids.push(id);
+      const found = await seg.idsAtPositions(pos);
+      found.forEach((id, k) => {
+        if (!masks?.has(id)) cands.push({ id, seg, at: pos[k]! });
+      });
     }
-    const uniq = [...new Set(ids)];
+    const seen = new Set<string>();
+    const uniq = cands.filter((x) => !seen.has(x.id) && seen.add(x.id));
     const truncated = uniq.length > limit;
     const want = uniq.slice(0, limit);
-    const docs = (await this.getMany(collection, want)).filter((d): d is Doc => d !== null && inside(d));
+    // Une version non masquée est la version courante de son id (au plus une par id, hors delta) : on la
+    // matérialise depuis sa position. Le delta, s'il a l'id, prime comme dans getMany.
+    const out: (Doc | null)[] = new Array(want.length).fill(null);
+    const bySeg = new Map<Segment, number[]>();
+    want.forEach((x, i) => {
+      const d = c.docs.get(x.id);
+      if (d !== undefined) out[i] = structuredClone(d);
+      else if (x.seg !== null) {
+        const list = bySeg.get(x.seg);
+        if (list === undefined) bySeg.set(x.seg, [i]);
+        else list.push(i);
+      }
+    });
+    for (const [seg, rows] of bySeg) {
+      const docs = await this.materialize(
+        c,
+        seg,
+        rows.map((i) => want[i]!.id),
+        rows.map((i) => want[i]!.at),
+      );
+      rows.forEach((i, j) => (out[i] = docs[j]!));
+    }
+    const docs = out.filter((d): d is Doc => d !== null && inside(d));
     return { docs, truncated };
+  }
+
+  /**
+   * Rectangle englobant des points de l'index `name` (`ensurePointIndex`), ou null s'il n'y a aucun
+   * point. Sans E/S : bornes résidentes des blocs de chaque segment, et points du delta. Les versions
+   * masquées (retouchées ou supprimées plus tard) comptent : le rectangle est un majorant, exact tant
+   * qu'aucun document déplacé ou supprimé n'a laissé de version masquée aux bords.
+   */
+  async extent(collection: string, name: string): Promise<Rect | null> {
+    name = wellFormed(name);
+    const c = this.existing(collection);
+    const spec = this.spec(c, 'point', (s) => s.name === name, `extent ${name}`);
+    const key = specKey(spec);
+    let out = null as Rect | null;
+    const add = (r: Rect) => {
+      out = out === null ? { ...r } : { minX: Math.min(out.minX, r.minX), minY: Math.min(out.minY, r.minY), maxX: Math.max(out.maxX, r.maxX), maxY: Math.max(out.maxY, r.maxY) };
+    };
+    for (const d of c.docs.values()) {
+      const p = pointOf(d, spec);
+      if (p !== null) add({ minX: p.x, minY: p.y, maxX: p.x, maxY: p.y });
+    }
+    for (const seg of c.segments) {
+      const idx = seg.indexes.get(key);
+      if (!(idx instanceof PointIndex)) throw new NeuroneDBError('CORRUPT', `Index ${key} manquant dans un segment`);
+      const r = idx.extent();
+      if (r !== null) add(r);
+    }
+    return out;
   }
 
   /**

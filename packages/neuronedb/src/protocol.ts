@@ -62,6 +62,7 @@ export type Request =
   | { op: 'ensurePointIndex'; collection: string; name: string; x: string; y: string; where?: { path: string; equals: string } }
   | { op: 'ensureIntervalIndex'; collection: string; name: string; start: string; end?: string; expr?: IntervalExpr }
   | { op: 'inBox'; collection: string; name: string; rect: Rect; limit?: number; idSet?: string }
+  | { op: 'extent'; collection: string; name: string }
   | { op: 'gridCount'; collection: string; name: string; rect: Rect; cols: number; rows: number; idSet?: string }
   | { op: 'idSet'; ids: string[] }
   | { op: 'dropIdSet'; set: string }

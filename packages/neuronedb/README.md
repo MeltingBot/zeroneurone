@@ -23,7 +23,7 @@ l'application.
     pour les listes `[{ key, value }]` ;
   - de morceaux de mots (trigrammes) et de mots, pour `contains`, `starts`, `ends`, `regex` et le texte
     approché ;
-  - géographique (`near` exact, pôles et antiméridien) et de points 2D (`inBox`, `gridCount`) ;
+  - géographique (`near` exact, pôles et antiméridien) et de points 2D (`inBox`, `gridCount`, `extent`) ;
   - d'intervalles de temps (`inWindow`) ;
   - plein texte (`search`).
 - **Graphe** : une collection peut être déclarée d'arêtes (`from`, `to`, date facultative). Voisinage
