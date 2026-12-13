@@ -189,6 +189,8 @@ const stop = db.onLeaderChange(() => { /* recréer idSet, abonnements, chargemen
   sont lancés depuis les auxiliaires, pas depuis l'hôte. Sans Worker ou sans répertoire rouvrable, l'écriture se fait sur place.
   Les paquets de lots (`mergeMaxDocs`, 1 000 000 de documents par défaut) sont fusionnés pendant l'écriture : `merge` peut donc
   arriver avant la fin des `write`, et son `total` grandit à chaque paquet fermé (seul `done` est monotone).
+  Les mêmes auxiliaires construisent, segment par segment, un index déclaré après coup (`ensure…Index`) sur une collection d'au
+  moins 100 000 documents sans arêtes ; `build` compte alors les documents que les auxiliaires ont relus. `bulkWorkers: 0` : sur place.
 - **Pendant les opérations longues** (validation d'un chargement de plusieurs lots, `compact`, déclaration d'un index sur une collection déjà remplie), les lectures envoyées avant toute écriture en attente sont servies au fil de l'opération (attente au plus de l'ordre de 2 s pour 1 M de documents) ; elles voient l'état d'avant l'opération. Une lecture envoyée après une écriture attend celle-ci, donc la fin de l'opération.
 - Le vidage du journal en segment et la compaction par niveaux sont automatiques. `compact(c)` réunit
   tout en un segment : à lancer au repos, car les écritures attendent sa fin.
