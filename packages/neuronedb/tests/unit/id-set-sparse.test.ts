@@ -1,6 +1,8 @@
-// Petit ensemble d'ids (ID_SET_SPARSE) : inBox et gridCount lisent les points gardés de ses documents au
-// lieu de parcourir l'index ; mêmes résultats que le parcours de l'index (idSetSparse = 0) et que le calcul
-// direct sur l'état courant (plusieurs segments, delta, retouches, suppressions, index filtré par `where`).
+// Petit ensemble d'ids (ID_SET_SPARSE) : inBox et gridCount lisent ses points gardés, pris une fois par
+// segment en relisant ses documents ou en parcourant l'index (le moins coûteux) ; mêmes résultats que le
+// parcours de l'index à chaque appel (idSetSparse = 0), que la relecture forcée (idSetByCost = false) et
+// que le calcul direct sur l'état courant (plusieurs segments, delta, retouches, suppressions, index
+// filtré par `where`).
 
 import { describe, expect, it } from 'vitest';
 import { createRng, randInt } from '../../generator/rng';
@@ -80,8 +82,14 @@ describe('petit ensemble d\'ids', () => {
         const denseGrid = await db.gridCount('c', name, r, grid, { idSet: set });
         const denseBox = await db.inBox('c', name, r, { limit: 100_000, idSet: set });
         db.idSetSparse = 50_000;
+        const byCostGrid = await db.gridCount('c', name, r, grid, { idSet: set });
+        const byCostBox = await db.inBox('c', name, r, { limit: 100_000, idSet: set });
+        db.idSetByCost = false;
         const sparseGrid = await db.gridCount('c', name, r, grid, { idSet: set });
         const sparseBox = await db.inBox('c', name, r, { limit: 100_000, idSet: set });
+        db.idSetByCost = true;
+        expect([...byCostGrid.counts]).toEqual(want.counts);
+        expect(byCostBox.docs.map((d) => d.id).sort()).toEqual(want.ids);
         expect(sparseGrid.total).toBe(want.total);
         expect([...sparseGrid.counts]).toEqual(want.counts);
         expect([...sparseGrid.counts]).toEqual([...denseGrid.counts]);
@@ -121,6 +129,7 @@ describe('petit ensemble d\'ids', () => {
       db.dropIdSet(set);
       return { box, read };
     };
+    db.idSetByCost = false; // relecture des documents, même si le parcours coûterait moins
     const kept = await run();
     expect(kept.box.docs).toHaveLength(new Set(ids).size);
     expect(kept.read).toBe(0);
@@ -136,6 +145,40 @@ describe('petit ensemble d\'ids', () => {
     (first.docs[0] as unknown as { pad: string }).pad = 'changé';
     const second = await db.inBox('c', 'pt', r, { limit: 4000, idSet: set });
     expect(second.docs.find((d) => d.id === first.docs[0]!.id)!.pad).not.toBe('changé');
+    db.close();
+  });
+
+  it('parcourt l\'index quand relire les documents de l\'ensemble coûterait plus de blocs, et garde ses points', async () => {
+    const db = await Engine.open(new MemoryDir(), { deltaMaxRows: 100_000, maxSegments: 50, cacheBytes: 1 << 16 });
+    await db.ensureCollection('c');
+    await db.ensurePointIndex('c', 'pt', { x: 'p.x', y: 'p.y' });
+    const pad = 'x'.repeat(400);
+    await db.putMany('c', Array.from({ length: 6000 }, (_, i) => ({ id: `d${String(i).padStart(5, '0')}`, p: { x: i % 100, y: Math.floor(i / 100) }, pad: `${pad}${i}` })));
+    await db.flush();
+    // Un document sur trois : bien plus de documents que de blocs de points (6 000 × 20 octets)
+    const ids = Array.from({ length: 2000 }, (_, k) => `d${String(3 * k).padStart(5, '0')}`);
+    const r = { minX: -1, minY: -1, maxX: 200, maxY: 200 };
+    const count = async () => {
+      const set = db.idSet(ids);
+      db.stats();
+      const { total } = await db.gridCount('c', 'pt', r, { cols: 4, rows: 4 }, { idSet: set });
+      const read = db.stats().cache.blocksRead;
+      // Une autre image : les points gardés, sans lecture
+      const part = await db.gridCount('c', 'pt', { minX: 10, minY: 10, maxX: 40, maxY: 30 }, { cols: 3, rows: 2 }, { idSet: set });
+      const box = await db.inBox('c', 'pt', { minX: 10, minY: 10, maxX: 40, maxY: 30 }, { limit: 10_000, idSet: set });
+      expect(db.stats().cache.blocksRead).toBeLessThanOrEqual(box.docs.length);
+      db.dropIdSet(set);
+      return { total, read, part: part.total, box: box.docs.map((d) => d.id).sort() };
+    };
+    const byCost = await count();
+    db.idSetByCost = false;
+    const reread = await count();
+    expect(byCost.total).toBe(2000);
+    expect(reread.total).toBe(2000);
+    expect(byCost.read).toBeLessThan(reread.read / 4);
+    expect(byCost.part).toBe(reread.part);
+    expect(byCost.box).toEqual(reread.box);
+    expect(byCost.part).toBe(byCost.box.length);
     db.close();
   });
 

@@ -703,6 +703,8 @@ interface SparsePoints {
 /** Un ensemble d'ids (`idSet`) et, par segment lu, le bit de chaque position qui en porte un ; pour un petit ensemble, ses points par index. */
 interface IdSet {
   ids: Set<string>;
+  /** Petit ensemble : ses ids rangés dans chaque segment lu et leurs positions (même ordre), cherchés une fois. */
+  found: WeakMap<Segment, { ids: string[]; at: number[] }>;
   bits: WeakMap<Segment, Uint8Array>;
   points: WeakMap<Segment, Map<string, SparsePoints>>;
 }
@@ -4194,8 +4196,8 @@ export class Engine {
       const cap = limit + 1 - cands.length + (masks?.size ?? 0);
       let pos: number[];
       if (among !== null && among.ids.size <= this.idSetSparse) {
-        // Petit ensemble : ses points gardés, sans parcourir l'index
-        const sp = await this.idSetPoints(c, among, seg, spec);
+        // Petit ensemble : ses points gardés, sans parcourir l'index à chaque appel
+        const sp = await this.idSetPoints(c, among, seg, spec, idx);
         pos = [];
         const docs = sp.docs === null ? null : new Map<number, Doc>();
         for (let k = 0; k < sp.pos.length && pos.length < cap; k++) {
@@ -4325,7 +4327,7 @@ export class Engine {
       }
       if (among !== null && among.ids.size <= this.idSetSparse) {
         // Petit ensemble : ses points gardés, comptés comme dans l'index (même case pour un même point)
-        const sp = await this.idSetPoints(c, among, seg, spec);
+        const sp = await this.idSetPoints(c, among, seg, spec, idx);
         for (let k = 0; k < sp.pos.length; k++) {
           const x = sp.x[k]!;
           const y = sp.y[k]!;
@@ -4347,6 +4349,8 @@ export class Engine {
   idSetSparse = ID_SET_SPARSE;
   /** @internal Taille au plus d'un ensemble dont les documents relus sont gardés (ID_SET_DOCS) ; 0 : jamais (tests). */
   idSetDocs = ID_SET_DOCS;
+  /** @internal Faux : les points d'un petit ensemble viennent toujours de ses documents relus, quel que soit le coût d'un parcours de l'index (tests). */
+  idSetByCost = true;
 
   /**
    * Garde un ensemble d'ids dans le moteur, pour limiter `inBox` et `gridCount` à ces documents
@@ -4360,7 +4364,7 @@ export class Engine {
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) throw new NeuroneDBError('INVALID', 'idSet : tableau d\'ids (textes) attendu');
     if (this.idSets.size >= this.idSetMax) throw new NeuroneDBError('INVALID', `idSet : ${this.idSetMax} ensembles au plus, libérer avec dropIdSet`);
     const handle = `ids${this.nextIdSet++}`;
-    this.idSets.set(handle, { ids: new Set(wellFormedValue(ids)), bits: new WeakMap(), points: new WeakMap() });
+    this.idSets.set(handle, { ids: new Set(wellFormedValue(ids)), found: new WeakMap(), bits: new WeakMap(), points: new WeakMap() });
     return handle;
   }
 
@@ -4381,6 +4385,12 @@ export class Engine {
     let bits = set.bits.get(seg);
     if (bits !== undefined) return bits;
     bits = new Uint8Array(Math.ceil(seg.meta.docs / 8));
+    if (set.ids.size <= this.idSetSparse) {
+      // Petit ensemble : ses positions déjà cherchées (idSetFound), partagées avec ses points
+      for (const p of (await this.idSetFound(set, seg)).at) bits[p >>> 3]! |= 1 << (p & 7);
+      set.bits.set(seg, bits);
+      return bits;
+    }
     const ids = [...set.ids].sort();
     for (let i = 0; i < ids.length; i += ID_SET_BATCH) {
       for (const p of await seg.positions(ids.slice(i, i + ID_SET_BATCH))) if (p >= 0) bits[p >>> 3]! |= 1 << (p & 7);
@@ -4389,16 +4399,9 @@ export class Engine {
     return bits;
   }
 
-  /**
-   * Points (index `spec`) des documents d'un petit ensemble d'ids rangés dans le segment, versions masquées
-   * comprises (écartées par l'appelant, comme dans l'index) : leurs documents relus une fois depuis leur
-   * position, le point calculé comme à la construction de l'index (pointOf), puis gardés tant que
-   * l'ensemble et le segment vivent. Un segment ne change pas : ses points non plus.
-   */
-  private async idSetPoints(c: Collection, set: IdSet, seg: Segment, spec: Extract<IndexSpec, { kind: 'point' }>): Promise<SparsePoints> {
-    const key = specKey(spec);
-    let bySpec = set.points.get(seg);
-    const known = bySpec?.get(key);
+  /** Ids d'un petit ensemble rangés dans le segment, et leurs positions (même ordre), cherchés une fois par segment. */
+  private async idSetFound(set: IdSet, seg: Segment): Promise<{ ids: string[]; at: number[] }> {
+    const known = set.found.get(seg);
     if (known !== undefined) return known;
     const ids: string[] = [];
     const at: number[] = [];
@@ -4412,6 +4415,32 @@ export class Engine {
         }
       });
     }
+    const out = { ids, at };
+    set.found.set(seg, out);
+    return out;
+  }
+
+  /**
+   * Points (index `spec`) des documents d'un petit ensemble d'ids rangés dans le segment, versions masquées
+   * comprises (écartées par l'appelant, comme dans l'index), gardés tant que l'ensemble et le segment vivent
+   * (un segment ne change pas : ses points non plus). Pris par le moins coûteux, en blocs du cache : relire
+   * leurs documents depuis leur position (environ un bloc par document, mesuré ; le point calculé comme à la
+   * construction de l'index, pointOf ; les documents gardés pour inBox), ou parcourir tout l'index du
+   * segment avec les bits de l'ensemble (sans lecture pour le compter : bornes résidentes).
+   */
+  private async idSetPoints(c: Collection, set: IdSet, seg: Segment, spec: Extract<IndexSpec, { kind: 'point' }>, idx: PointIndex): Promise<SparsePoints> {
+    const key = specKey(spec);
+    let bySpec = set.points.get(seg);
+    const known = bySpec?.get(key);
+    if (known !== undefined) return known;
+    const { ids, at } = await this.idSetFound(set, seg);
+    const keepPoints = (out: SparsePoints) => {
+      if (bySpec === undefined) set.points.set(seg, (bySpec = new Map()));
+      bySpec.set(key, out);
+      return out;
+    };
+    const everywhere = { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity };
+    if (this.idSetByCost && at.length > idx.cacheBlocksIn(everywhere)) return keepPoints({ ...(await idx.pointsWith(await this.idSetBits(set, seg))), docs: null });
     const docs = await this.materialize(c, seg, ids, at);
     const pos: number[] = [];
     const xs: number[] = [];
@@ -4425,10 +4454,7 @@ export class Engine {
       ys.push(p.y);
       keep?.push(d);
     });
-    const out: SparsePoints = { pos: Uint32Array.from(pos), x: Float64Array.from(xs), y: Float64Array.from(ys), docs: keep };
-    if (bySpec === undefined) set.points.set(seg, (bySpec = new Map()));
-    bySpec.set(key, out);
-    return out;
+    return keepPoints({ pos: Uint32Array.from(pos), x: Float64Array.from(xs), y: Float64Array.from(ys), docs: keep });
   }
 
   // ---------- état ----------

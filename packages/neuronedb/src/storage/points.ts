@@ -153,6 +153,63 @@ export class PointIndex {
   }
 
   /**
+   * Blocs du cache que lirait un parcours du rectangle avec un filtre de positions (`search`, `countGrid`
+   * avec `only`) : ceux des coordonnées et des positions des blocs de points qui le touchent, comptés sur
+   * les bornes résidentes (aucune E/S). Le coût d'un parcours, comparé à celui de relire des documents.
+   */
+  cacheBlocksIn(r: Rect): number {
+    const blocks = this.bounds.length / 4;
+    const bb = this.cache.blockBytes;
+    let n = 0;
+    const last = [-1, -1]; // dernier bloc du cache compté, coordonnées puis positions
+    for (let b = 0; b < blocks; b++) {
+      const o = 4 * b;
+      if (this.bounds[o + 1]! < r.minY || this.bounds[o]! > r.maxY || this.bounds[o + 3]! < r.minX || this.bounds[o + 2]! > r.maxX) continue;
+      const k0 = b * this.blockSize;
+      const k1 = Math.min(this.count, k0 + this.blockSize);
+      [16, 4].forEach((width, f) => {
+        const first = Math.max(Math.floor((width * k0) / bb), last[f]! + 1);
+        const end = Math.floor((width * k1 - 1) / bb);
+        if (end >= first) {
+          n += end - first + 1;
+          last[f] = end;
+        }
+      });
+    }
+    return n;
+  }
+
+  /**
+   * Tous les points des positions dont le bit est levé dans `only` (un ensemble d'ids, `idSet`), lus par
+   * paquets de blocs, dans l'ordre de l'index : un document à plusieurs points y figure plusieurs fois.
+   */
+  async pointsWith(only: Uint8Array): Promise<{ pos: Uint32Array; x: Float64Array; y: Float64Array }> {
+    const pos: number[] = [];
+    const xs: number[] = [];
+    const ys: number[] = [];
+    const step = 512 * this.blockSize;
+    for (let k0 = 0; k0 < this.count; k0 += step) {
+      const k1 = Math.min(this.count, k0 + step);
+      const pts = new Float64Array(2 * (k1 - k0));
+      const at = new Uint32Array(k1 - k0);
+      await this.cache.read([
+        { file: this.pts, from: 16 * k0, to: 16 * k1, out: bytesOf(pts), outAt: 0 },
+        { file: this.pos, from: 4 * k0, to: 4 * k1, out: bytesOf(at), outAt: 0 },
+      ]);
+      for (let k = 0; k < k1 - k0; k++) {
+        const p = at[k]!;
+        if (p >= this.docs) throw new NeuroneDBError('CORRUPT', 'Position de point hors du segment');
+        if (!hasBit(only, p)) continue;
+        pos.push(p);
+        xs.push(pts[2 * k]!);
+        ys.push(pts[2 * k + 1]!);
+      }
+      pts.fill(0);
+    }
+    return { pos: Uint32Array.from(pos), x: Float64Array.from(xs), y: Float64Array.from(ys) };
+  }
+
+  /**
    * Positions des documents dont le point est dans le rectangle (bornes comprises), au plus `limit` ;
    * `only` : seulement les positions dont le bit y est levé (un ensemble d'ids, `idSet`).
    */
