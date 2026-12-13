@@ -50,6 +50,8 @@ import { useDataLakePick } from '../../../services/dataLakePick';
 import { useDataLakeOverlay, type DataLakeOverlay } from '../../../services/dataLakeOverlay';
 import { formatTime } from '../../../utils/dayStamp';
 import { withIdSet } from '../../../services/dataLakeIdSet';
+import { X } from 'lucide-react';
+import { ProgressRing } from '../../common/ProgressRing';
 
 /** A selection rectangle narrower or lower than this, in screen pixels, selects nothing (a Shift + click that moved). */
 const MIN_BOX_PX = 3;
@@ -1087,10 +1089,18 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
         </div>
       ) : null}
       {computing ? (
-        <div className="flex items-center gap-2 text-xs text-text-secondary" data-testid="mass-links-progress" data-phase={computing.phase}>
-          {t('dossier.linksLayoutComputing', { percent: percent(computing) })}
-          <button onClick={() => abortRef.current?.abort()} className="text-text-tertiary hover:text-text-primary" data-testid="mass-links-cancel">
-            {t('dossier.linksLayoutCancel')}
+        <div className="flex items-center gap-1 text-text-secondary" data-testid="mass-links-progress" data-phase={computing.phase} data-progress={percent(computing)}>
+          <span role="status" className="inline-flex" title={t('dossier.linksLayoutComputing', { percent: percent(computing) })} aria-label={t('dossier.linksLayoutComputing', { percent: percent(computing) })}>
+            <ProgressRing fraction={percent(computing) / 100} />
+          </span>
+          <button
+            onClick={() => abortRef.current?.abort()}
+            className="p-0.5 rounded text-text-tertiary hover:text-text-primary hover:bg-bg-secondary"
+            title={t('dossier.linksLayoutCancel')}
+            aria-label={t('dossier.linksLayoutCancel')}
+            data-testid="mass-links-cancel"
+          >
+            <X size={14} aria-hidden="true" />
           </button>
         </div>
       ) : stored && linksStateNow === 'stale' ? (

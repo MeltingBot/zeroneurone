@@ -547,7 +547,7 @@ export async function computeLinksLayout(
   lap('write');
   // 5. Its point index, and what it was computed from
   progress('index', 0, n);
-  await base.ensurePointIndex(cfg.collection, cfg.index, LINKS_LAYOUT_FIELDS);
+  await base.ensurePointIndex(cfg.collection, cfg.index, { ...LINKS_LAYOUT_FIELDS, onProgress: (p) => progress('index', p.done, p.total) });
   await base.ensureCollection(IMPORTED_META);
   const meta: LayoutMeta = { id: cfg.doc, elements: n, links: await linkCount(base) };
   await base.putMany(IMPORTED_META, [meta as never]);

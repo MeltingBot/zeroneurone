@@ -4,35 +4,12 @@ import { Loader2 } from 'lucide-react';
 import { buildFraction, buildRemainingMs, useLakeActivity } from '../../db/lakeActivity';
 import { dateLocale } from '../../utils/dates';
 import { formatDuration } from '../../utils/formatDuration';
+import { ProgressRing } from '../common/ProgressRing';
 
 /** Shown once the base has been at work this long: short reads do not make it blink. */
 const SHOW_AFTER_MS = 300;
 /** The time left is recomputed this often, between two reports of the engine. */
 const TICK_MS = 1000;
-
-const SIZE = 16;
-const STROKE = 2;
-const RADIUS = (SIZE - STROKE) / 2;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-
-/** A ring filled to `fraction` (0 to 1), from the top. */
-function Ring({ fraction }: { fraction: number }) {
-  return (
-    <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
-      <circle cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} fill="none" stroke="var(--color-border-default)" strokeWidth={STROKE} />
-      <circle
-        cx={SIZE / 2}
-        cy={SIZE / 2}
-        r={RADIUS}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={STROKE}
-        strokeDasharray={`${fraction * CIRCUMFERENCE} ${CIRCUMFERENCE}`}
-        transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
-      />
-    </svg>
-  );
-}
 
 /**
  * A turning icon while the referential's base works for this tab (lakeActivity): its title names the
@@ -80,7 +57,7 @@ export function LakeBusy({ id }: { id: string }) {
       data-busy={active ? 'true' : 'false'}
       {...(active && percent !== null ? { 'data-progress': String(percent) } : {})}
     >
-      {active ? percent !== null && fraction !== null ? <Ring fraction={fraction} /> : <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
+      {active ? percent !== null && fraction !== null ? <ProgressRing fraction={fraction} /> : <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
     </span>
   );
 }
