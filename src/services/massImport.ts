@@ -5,6 +5,7 @@ import type { FinishStep, NeuroneDBHandle } from '../db/neuronedbStorage';
 import { ensurePersistence, requestPersistence } from '../utils/persistentStorage';
 import { keepCorrections, type Doc } from './dataLakeEdit';
 import { dayKeyOf, ELEMENT_DAY_FIELD, LINK_DAY_FIELD } from '../utils/dayStamp';
+import { uuidv7Generator } from '../utils/uuidv7';
 import {
   applyTemplate,
   coerceForTarget,
@@ -251,7 +252,8 @@ export function massContext(opts: MassOptions): MassContext {
     refLinks: new Set(),
     facets: new Map(),
     endPrints: new Map(),
-    newId: opts.newId ?? (() => crypto.randomUUID()),
+    // In the order of the import (UUID v7): the rows of one area of the file stay side by side in the base
+    newId: opts.newId ?? uuidv7Generator(),
   };
 }
 
@@ -749,7 +751,7 @@ export async function* elementBatches(tables: readonly MassTable[], ctx: MassCon
         else if (old !== null && taken.has(old)) id = ctx.newId();
         const replacing = old !== null && id === old;
         // Kept only when it comes from the id field (a duplicate, a link's end may name it): a generated
-        // id (randomUUID) is never asked for, and 27 M of them would hold about 2 GB of memory
+        // id (UUID v7) is never asked for, and 27 M of them would hold about 2 GB of memory
         if (id === own) {
           taken.add(id!);
           ctx.known.add(id!);
