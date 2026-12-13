@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useUIStore } from '../../stores';
@@ -10,6 +12,7 @@ import { useDataLakeTagFilter } from '../../services/dataLakeTagFilter';
 import { buildMapStyle, resolveLayerId } from '../map/mapStyles';
 import { useMapMass } from '../map/useMapMass';
 import { useMapSelectionZone } from '../map/useMapSelectionZone';
+import { IconButton } from '../common';
 
 /** The zoom the map opens at on a row open in the panel: a street's scale */
 const FOCUS_ZOOM = 16;
@@ -22,6 +25,7 @@ const FOCUS_ZOOM = 16;
  * clicked is asked of the page through the focus store (importedFocus.ts), as in a dossier.
  */
 export function DataLakeMap({ lake, geoCount, tag, focus = null }: { lake: string; geoCount: number; tag: string | null; focus?: string | null }) {
+  const { t } = useTranslation('pages');
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const loaded = useRef(false);
@@ -42,7 +46,6 @@ export function DataLakeMap({ lake, geoCount, tag, focus = null }: { lake: strin
       renderWorldCopies: false,
       canvasContextAttributes: { preserveDrawingBuffer: true },
     });
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.on('moveend', () => setVersion((v) => v + 1));
     map.on('load', () => {
       loaded.current = true;
@@ -82,23 +85,27 @@ export function DataLakeMap({ lake, geoCount, tag, focus = null }: { lake: strin
   // Framed on the rows placed, once the map is there; on the row open in the panel when the map opens
   const framed = useRef(false);
   const openedOn = useRef(focus);
-  useEffect(() => {
-    const map = mapRef.current;
-    if (framed.current || !map || !loaded.current || geoCount === 0) return;
-    framed.current = true;
+  // On the row `on` (a street's scale: its points one by one, clickable), else on every row placed; flat and north up
+  const frame = useCallback((map: maplibregl.Map, on: string | null, duration: number) => {
     const size = map.getContainer().getBoundingClientRect();
-    // A row open in the panel: the map on it, at a street's scale (its points one by one, clickable); else on them all
     void withLakeBase(lake, async (base) => {
-      const doc = openedOn.current ? ((await base.getMany(IMPORTED_ELEMENTS, [openedOn.current]))[0] as { geo?: { lat: number; lng: number } } | null | undefined) : null;
+      const doc = on ? ((await base.getMany(IMPORTED_ELEMENTS, [on]))[0] as { geo?: { lat: number; lng: number } } | null | undefined) : null;
       return { at: doc?.geo ?? null, bounds: doc?.geo ? null : await dataLakeGeoBounds(base, size.width, size.height, DATALAKE_MIN_ZOOM) };
     })
       .then((read) => {
         if (!read || mapRef.current !== map) return;
-        if (read.at) map.jumpTo({ center: [read.at.lng, read.at.lat], zoom: FOCUS_ZOOM });
-        else if (read.bounds) map.fitBounds([[read.bounds.minX, read.bounds.minY], [read.bounds.maxX, read.bounds.maxY]], { padding: 50, maxZoom: 16, duration: 0 });
+        if (read.at) map.jumpTo({ center: [read.at.lng, read.at.lat], zoom: FOCUS_ZOOM, bearing: 0, pitch: 0 });
+        else if (read.bounds) map.fitBounds([[read.bounds.minX, read.bounds.minY], [read.bounds.maxX, read.bounds.maxY]], { padding: 50, maxZoom: 16, duration, bearing: 0, pitch: 0 });
       })
       .catch((err) => console.warn('[ZN] DataLake map not framed', err));
-  }, [lake, geoCount, version]);
+  }, [lake]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (framed.current || !map || !loaded.current || geoCount === 0) return;
+    framed.current = true;
+    // A row open in the panel when the map opens: the map on it
+    frame(map, openedOn.current, 0);
+  }, [frame, geoCount, version]);
 
   // The tag chosen on the page keeps the layer to its rows
   useEffect(() => {
@@ -110,5 +117,30 @@ export function DataLakeMap({ lake, geoCount, tag, focus = null }: { lake: strin
   // The place clicked whose rows are listed: its point and its disc, as on a dossier's map
   useMapSelectionZone({ mapRef, mapLoadedRef: loaded, version, active: true, themeMode });
 
-  return <div ref={box} className="w-full h-full" data-testid="datalake-map" />;
+  // Zoom out, zoom in, and the view back on every row placed (flat, north up: a drag with the right button tilts it)
+  const zoom = (by: 1 | -1) => {
+    const map = mapRef.current;
+    if (map) (by > 0 ? map.zoomIn : map.zoomOut).call(map, { duration: 200 });
+  };
+  const reset = () => {
+    const map = mapRef.current;
+    if (map && geoCount > 0) frame(map, null, 300);
+  };
+
+  return (
+    <div className="relative w-full h-full">
+      <div ref={box} className="w-full h-full" data-testid="datalake-map" />
+      <div className="absolute top-2 right-2 z-10 flex flex-col rounded border border-border-default bg-bg-primary" data-testid="datalake-map-zoom">
+        <IconButton size="sm" onClick={() => zoom(1)} aria-label={t('dossier.toolbar.zoomIn')} title={t('dossier.toolbar.zoomIn')} data-testid="datalake-map-zoom-in">
+          <ZoomIn size={14} />
+        </IconButton>
+        <IconButton size="sm" onClick={() => zoom(-1)} aria-label={t('dossier.toolbar.zoomOut')} title={t('dossier.toolbar.zoomOut')} data-testid="datalake-map-zoom-out">
+          <ZoomOut size={14} />
+        </IconButton>
+        <IconButton size="sm" onClick={reset} aria-label={t('dossier.toolbar.resetView')} title={t('dossier.toolbar.resetView')} data-testid="datalake-map-reset">
+          <RotateCcw size={14} />
+        </IconButton>
+      </div>
+    </div>
+  );
 }

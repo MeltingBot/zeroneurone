@@ -84,6 +84,18 @@ test('the map shows the rows placed, kept to the tag and the query, and a point 
   await expect(map).toHaveAttribute('data-mass-total', '3', { timeout: 60_000 });
   await expect(map).toHaveAttribute('data-mass-mode', 'detail');
 
+  // Zoom in and out, the map dragged away: the reset frames the rows again (the middle one under the middle)
+  await page.getByTestId('datalake-map-zoom-in').click();
+  await page.getByTestId('datalake-map-zoom-out').click();
+  const centre = await middle(page);
+  await page.mouse.move(centre.x, centre.y);
+  await page.mouse.down();
+  await page.mouse.move(centre.x + 250, centre.y + 150, { steps: 8 });
+  await page.mouse.up();
+  await page.mouse.move(centre.x, centre.y);
+  await expect.poll(() => hovered(page), { timeout: 10_000 }).not.toBe('Mairie Faye');
+  await page.getByTestId('datalake-map-reset').click();
+
   // The label on hover, then the row in the Detail tab
   await expect.poll(() => hovered(page), { timeout: 20_000 }).toBe('Mairie Faye');
   const at = await middle(page);
