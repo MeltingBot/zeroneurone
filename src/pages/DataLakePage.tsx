@@ -110,7 +110,8 @@ export function DataLakePage() {
   const mappable = counts?.geo ?? false;
   // The exact count, known only once read (the map view): undefined before, which the extent's upper bound (`mappable`) stands for
   const exactPlaced = useDossierMass(chosenView === 'map' ? lakeId : undefined)?.geo;
-  const placed = exactPlaced ?? 0;
+  // While it is read, the extent stands for it: the map stays shown (no switch to the table and back)
+  const placed = exactPlaced ?? (mappable ? 1 : 0);
   const view = chosenView === 'map' && placed > 0 ? 'map' : chosenView === 'graph' && rowCount > 0 ? 'graph' : 'table';
   // A row opened in the Detail tab (a point clicked): its card in place of the DataLake's figures, kept from one view to another
   const [cardState, setCardState] = useState<{ id: string; hit: ImportedHit } | null>(null);
@@ -320,8 +321,8 @@ export function DataLakePage() {
               />
             </div>
           ) : view === 'map' ? (
-            // A query replaces the tag, as in the table
-            <DataLakeMap key={id} lake={lakeId} geoCount={placed} tag={asked ? null : tag} focus={card?.id ?? null} />
+            // A query replaces the tag, as in the table; the map only asks whether rows are placed (the exact count, read later, does not redraw it)
+            <DataLakeMap key={id} lake={lakeId} geoCount={placed > 0 ? 1 : 0} tag={asked ? null : tag} focus={card?.id ?? null} />
           ) : view === 'graph' ? (
             <DataLakeGraph key={id} lake={lakeId} tag={asked ? null : tag} onTag={setTag} />
           ) : (
