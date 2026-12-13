@@ -16,6 +16,7 @@ import { DataLakeMap } from '../components/datalake/DataLakeMap';
 import { DataLakeGraph } from '../components/datalake/DataLakeGraph';
 import { DataLakeSelection } from '../components/datalake/DataLakeSelection';
 import { useLakeView } from '../components/datalake/useLakeView';
+import { LakeBusy } from '../components/datalake/LakeBusy';
 import { useImportedFocus } from '../services/importedFocus';
 import { useImportedZone } from '../services/importedZone';
 import { useDossierMass, useDossierMassCounts } from '../hooks/useDossierMass';
@@ -282,6 +283,7 @@ export function DataLakePage() {
             );
           })}
         </div>
+        <LakeBusy id={id} />
 
         <div className="flex items-center gap-0.5 shrink-0 flex-1 justify-end">
           {actions.busy ? <span className="text-xs text-text-secondary mr-1" role="status" aria-live="polite">{actions.busy}</span> : null}

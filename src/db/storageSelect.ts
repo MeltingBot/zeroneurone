@@ -12,6 +12,7 @@ import type { DossierId } from '../types';
 import { requestPersistence } from '../utils/persistentStorage';
 import { IMPORTED_META, REFERENTIAL_DOC, REFERENTIAL_NAME_MAX } from './importedData';
 import { referentialOfLake } from '../utils/dataLakeTarget';
+import { tracked, watchedBase } from './lakeActivity';
 import { storageErrorText } from '../utils/storageErrorText';
 
 /**
@@ -779,7 +780,8 @@ export async function setReferentialHiddenInDiscreet(id: string, hidden: boolean
  * last read or until the tab goes to the background; a later read opens it again. Do not keep `base` past `fn`.
  */
 export async function withReferentialBase<T>(id: string, fn: (base: BaseHandle) => Promise<T>): Promise<T> {
-  return (await startedPool()).withReferential(id, fn);
+  // Counted while it runs, its index builds named (lakeActivity): the DataLake page shows that it works
+  return tracked(id, async () => (await startedPool()).withReferential(id, (base) => fn(watchedBase(id, base))));
 }
 
 /**
