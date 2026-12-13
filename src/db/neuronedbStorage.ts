@@ -86,15 +86,18 @@ export interface FinishStep {
   total: number;
 }
 
+/** Progress of an index built over existing segments (step `build`): documents read, out of those to read. Not called when the index already exists. */
+export type IndexProgress = (p: FinishStep) => void;
+
 export interface NeuroneDBHandle {
   ensureCollection(name: string, opts?: { edges?: { from: string; to: string } }): Promise<void>;
-  ensureIndex(collection: string, path: string, opts?: { fold?: IndexFold } & IndexExpr): Promise<void>;
+  ensureIndex(collection: string, path: string, opts?: { fold?: IndexFold; onProgress?: IndexProgress } & IndexExpr): Promise<void>;
   /** Index of every point { lat, lng } at a path or expression (fallback, pick): NEAR, exactly. */
-  ensureGeoIndex(collection: string, path: string, expr?: { fallback?: string[]; pick?: IndexPick }): Promise<void>;
+  ensureGeoIndex(collection: string, path: string, expr?: { fallback?: string[]; pick?: IndexPick; onProgress?: IndexProgress }): Promise<void>;
   /** Index of the words of the text values at a path or expression (LIKE, with a trigram index without accents nor case). */
-  ensureWordIndex(collection: string, path: string, expr?: Omit<IndexExpr, 'keyed'>): Promise<void>;
+  ensureWordIndex(collection: string, path: string, expr?: Omit<IndexExpr, 'keyed'> & { onProgress?: IndexProgress }): Promise<void>;
   /** Index of the trigrams of the text values at a path or expression (contains, starts, ends). */
-  ensureNgramIndex(collection: string, path: string, opts?: { fold?: IndexFold } & Omit<IndexExpr, 'keyed'>): Promise<void>;
+  ensureNgramIndex(collection: string, path: string, opts?: { fold?: IndexFold; onProgress?: IndexProgress } & Omit<IndexExpr, 'keyed'>): Promise<void>;
   /** Removes the field (or trigram, `kind: 'ngram'`) index of this path and expression, whatever its fold; false when there was none. */
   dropIndex(collection: string, path: string, opts?: IndexExpr & { kind?: 'field' | 'ngram' | 'words' | 'geo' | 'text' | 'point' }): Promise<boolean>;
   get(collection: string, id: string): Promise<Doc | null>;
@@ -117,10 +120,10 @@ export interface NeuroneDBHandle {
   compact(collection: string): Promise<void>;
   /** Removes a collection, its documents, indexes and files (irreversible); false when it did not exist. */
   dropCollection(collection: string): Promise<boolean>;
-  ensureTextIndex(collection: string, name: string, paths: string[]): Promise<void>;
+  ensureTextIndex(collection: string, name: string, paths: string[], opts?: { onProgress?: IndexProgress }): Promise<void>;
   /** `where`: only the documents whose field `path` holds the text `equals` (NeuroneDB format 10) */
-  ensurePointIndex(collection: string, name: string, fields: { x: string; y: string; where?: { path: string; equals: string } }): Promise<void>;
-  ensureIntervalIndex(collection: string, name: string, fields: { start: string; end?: string } & IntervalExpr): Promise<void>;
+  ensurePointIndex(collection: string, name: string, fields: { x: string; y: string; where?: { path: string; equals: string }; onProgress?: IndexProgress }): Promise<void>;
+  ensureIntervalIndex(collection: string, name: string, fields: { start: string; end?: string; onProgress?: IndexProgress } & IntervalExpr): Promise<void>;
   /** `idSet`: only the documents of a set of ids kept in the base (idSet) */
   inBox(collection: string, name: string, rect: { minX: number; minY: number; maxX: number; maxY: number }, q?: { limit?: number; idSet?: string }): Promise<{ docs: Doc[]; truncated: boolean }>;
   /** Keeps a set of ids in the base's worker, for the `idSet` option of inBox and gridCount (16 at most); its name. */
