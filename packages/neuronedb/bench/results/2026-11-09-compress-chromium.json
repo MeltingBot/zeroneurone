@@ -189,7 +189,7 @@
    },
    "crossOriginIsolated": true
   },
-  "fadettes-aretes": {
+  "appels-aretes": {
    "ok": true,
    "brotliSupported": false,
    "sampleBlocks": 400,
@@ -268,7 +268,7 @@
    },
    "crossOriginIsolated": true
   },
-  "fadettes-elements": {
+  "appels-elements": {
    "ok": true,
    "brotliSupported": false,
    "sampleBlocks": 400,

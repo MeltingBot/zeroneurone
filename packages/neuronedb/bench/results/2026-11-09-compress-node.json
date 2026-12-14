@@ -1444,7 +1444,7 @@
     }
    ]
   },
-  "fadettes-aretes": {
+  "appels-aretes": {
    "note": "500000 appels de data/medium (générateur du dépôt), collection d'arêtes (from, to, at) comme bench/engines/neuronedb.ts ; corps = type, duration, cell, imei ; CSV équivalent avec la date en texte (AAAA-MM-JJ hh:mm:ss)",
    "csv": {
     "bytes": 49383029,
@@ -2036,7 +2036,7 @@
     }
    ]
   },
-  "fadettes-elements": {
+  "appels-elements": {
    "note": "500000 appels de data/medium importés comme éléments de l'hôte (massImport.ts : UUID, propriétés texte = colonnes du CSV, libellé « appelant appelé », index de points et plein texte)",
    "csv": {
     "bytes": 49383029,

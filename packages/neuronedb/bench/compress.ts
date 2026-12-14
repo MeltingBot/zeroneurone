@@ -38,7 +38,7 @@ const { values } = parseArgs({
     docs: { type: 'string', default: '500000' },
     calls: { type: 'string', default: '500000' },
     rounds: { type: 'string', default: '3' },
-    corpora: { type: 'string', default: 'anfr-seq,anfr-uuid,fadettes-aretes,fadettes-elements' },
+    corpora: { type: 'string', default: 'anfr-seq,anfr-uuid,appels-aretes,appels-elements' },
     chromium: { type: 'boolean', default: false },
     /** Seulement la mesure dans Chromium : bases construites, blocs du premier getMany relevés, sans les mesures Node. */
     'browser-only': { type: 'boolean', default: false },
@@ -237,13 +237,13 @@ function readCalls(n: number): Call[] {
   return out;
 }
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
-const FAD_COLS = ['id', 'type', 'caller', 'callee', 'date', 'duration', 'cell', 'imei'];
-const fadRow = (c: Call): Record<string, string> => ({ id: c.id, type: c.type, caller: c.caller, callee: c.callee, date: iso(c.ts), duration: String(c.duration), cell: c.cell, imei: c.imei ?? '' });
+const CALL_COLS = ['id', 'type', 'caller', 'callee', 'date', 'duration', 'cell', 'imei'];
+const callRow = (c: Call): Record<string, string> => ({ id: c.id, type: c.type, caller: c.caller, callee: c.callee, date: iso(c.ts), duration: String(c.duration), cell: c.cell, imei: c.imei ?? '' });
 
-function fadettesAretes(calls: Call[]): Corpus {
+function appelsAretes(calls: Call[]): Corpus {
   return {
-    name: 'fadettes-aretes',
-    csvBytes: csvOf(FAD_COLS, calls.map(fadRow)),
+    name: 'appels-aretes',
+    csvBytes: csvOf(CALL_COLS, calls.map(callRow)),
     lines: calls.length,
     docs: calls.map((c) => ({ id: c.id, from: c.caller, to: c.callee, at: c.ts, type: c.type, duration: c.duration, cell: c.cell, imei: c.imei })),
     edges: true,
@@ -252,14 +252,14 @@ function fadettesAretes(calls: Call[]): Corpus {
   };
 }
 
-function fadettesElements(calls: Call[]): Corpus {
+function appelsElements(calls: Call[]): Corpus {
   const idRng = createRng(SEED, 'fad-ids');
   const cols = Math.ceil(Math.sqrt(calls.length));
   return {
-    name: 'fadettes-elements',
-    csvBytes: csvOf(FAD_COLS, calls.map(fadRow)),
+    name: 'appels-elements',
+    csvBytes: csvOf(CALL_COLS, calls.map(callRow)),
     lines: calls.length,
-    docs: calls.map((c, i) => ({ id: uuid(idRng), label: `${c.caller} ${c.callee}`, position: grid(i, cols), kind: 'fadette', properties: fadRow(c) })),
+    docs: calls.map((c, i) => ({ id: uuid(idRng), label: `${c.caller} ${c.callee}`, position: grid(i, cols), kind: 'appel', properties: callRow(c) })),
     edges: false,
     hostIndexes: true,
     note: `${calls.length} appels de data/medium importés comme éléments de l'hôte (massImport.ts : UUID, propriétés texte = colonnes du CSV, libellé « appelant appelé », index de points et plein texte)`,
@@ -853,8 +853,8 @@ for (const name of wanted) {
   else if (name === 'anfr-uuid') corpus = anfr(N_DOCS, 'uuid');
   else {
     calls ??= readCalls(N_CALLS);
-    if (name === 'fadettes-aretes') corpus = fadettesAretes(calls);
-    else if (name === 'fadettes-elements') corpus = fadettesElements(calls);
+    if (name === 'appels-aretes') corpus = appelsAretes(calls);
+    else if (name === 'appels-elements') corpus = appelsElements(calls);
     else throw new Error(`Corpus inconnu : ${name}`);
   }
   if (values['browser-only']) await bundleOnly(corpus, bundles);
