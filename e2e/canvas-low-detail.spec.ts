@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
+import { setupCleanEnvironment, waitForAppLoad, openImportedDossier } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
 
 /**
@@ -24,6 +24,7 @@ test('edges survive a round trip through the low-detail overview', async ({ page
   writeFileSync(file, buildLargeDossierJson(1000));
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node', { timeout: 120_000 });
   await page.waitForTimeout(4000);
   const snap = async () => page.evaluate(() => ({
@@ -83,6 +84,7 @@ test('the selection stays in sight in low detail', async ({ page }) => {
   writeFileSync(file, buildLargeDossierJson(1000));
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node', { timeout: 120_000 });
   await page.evaluate(async () => {
     const { useDossierStore } = await import('/src/stores/dossierStore.ts');

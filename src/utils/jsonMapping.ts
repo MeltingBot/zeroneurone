@@ -2,9 +2,12 @@ import { parseFlexibleDate } from './index';
 import { dayStampOf } from './dayStamp';
 import { isValidLngLat, parseLatLngPair } from './geo';
 import { lambert93ToWgs84 } from './lambert93';
-import { fromZonedWallClock, parseDateWithPrecision, toLocalDateKey, toLocalTimeKey } from './dates';
+import { fromZonedWallClock, isDayOnly, parseDateWithPrecision, toLocalDateKey, toLocalTimeKey } from './dates';
 import type { DatePrecision, DateRange, ElementEvent, GeoData, Property } from '../types';
 import { isNumericColumn, parseNumericText } from './numericText';
+import { dateFromText, dayOrderOf, isNumericDate, isUrl, textColumnType, urlsOf, type DayOrder } from './textColumnType';
+
+export { isUrl, urlsOf };
 
 /**
  * Pure helpers for the "Import JSON (mapping)" feature: turn an arbitrary JSON
@@ -198,10 +201,6 @@ export function detectPolygonFields(records: Record<string, unknown>[], fields: 
   return out;
 }
 
-/** True when a string value looks like a URL. */
-export function isUrl(v: unknown): boolean {
-  return typeof v === 'string' && /^(https?:\/\/|www\.)\S+$/i.test(v.trim());
-}
 
 /** Generic value-ratio detector: fields where ≥50% of non-blank values satisfy `test`. */
 function detectByValue(records: Record<string, unknown>[], fields: FieldInfo[], test: (v: unknown) => boolean): Set<string> {
@@ -227,9 +226,9 @@ function coordinatesIn(records: Record<string, unknown>[], key: string, max: num
   }).has(key);
 }
 
-/** Detect fields whose values are mostly URLs (→ link properties). */
+/** Detect fields whose values are mostly URLs, or lists of URLs (→ link properties). */
 export function detectLinkFields(records: Record<string, unknown>[], fields: FieldInfo[]): Set<string> {
-  return detectByValue(records, fields, isUrl);
+  return detectByValue(records, fields, (v) => urlsOf(v) !== null);
 }
 
 /**
@@ -781,18 +780,25 @@ export function applyTemplate(template: string, flat: Record<string, unknown>): 
   return template.replace(/\{([^}]+)\}/g, (_, p) => valueToString(flat[p.trim()])).trim();
 }
 
-/** Coerce a raw value to the typed value expected by a target; null when unusable. */
+/**
+ * Coerce a raw value to the typed value expected by a target; null when unusable.
+ * `dayOrder` reads the `NN/NN/YYYY` dates of a 'date' column (see
+ * {@link dateColumnsOf}); null when its values tell both orders: they are not read.
+ */
 export function coerceForTarget(
   value: unknown,
   target: MappingTarget,
   /** Zone the hours of a date without zone are written in (see {@link inTimeZone}); absent = the system one */
   timeZone?: string,
+  dayOrder?: DayOrder | null,
 ): string | number | Date | null {
   if (isBlank(value)) return null;
   switch (target) {
     case 'date': {
       const s = valueToString(value);
-      const d = parseFlexibleDate(s) ?? compactDate(s)?.date ?? null;
+      const d = dayOrder !== undefined && isNumericDate(s)
+        ? (dayOrder ? dateFromText(s, dayOrder) : null)
+        : parseFlexibleDate(s) ?? compactDate(s)?.date ?? null;
       return d && timeZone ? inTimeZone({ date: d, approximate: false }, s, timeZone).date : d;
     }
     case 'country': {
@@ -807,9 +813,39 @@ export function coerceForTarget(
     case 'number':
       // A value that is no number stays as its text rather than being lost
       return typeof value === 'number' ? value : (parseNumericText(valueToString(value)) ?? valueToString(value));
+    case 'link':
+      // One URL per line, whether the field holds a list or an array of them
+      return urlsOf(value)?.join('\n') ?? valueToString(value);
     default:
       return valueToString(value);
   }
+}
+
+/** How the values of a 'date' field are read, decided on the whole column. */
+export interface DateColumn {
+  /** Order of its `NN/NN/YYYY` dates; null when they tell both (left unread) */
+  dayOrder: DayOrder | null;
+  /** No value told the order: day first was assumed */
+  assumed: boolean;
+  /** A value has a time of day: every value is a date-time */
+  timed: boolean;
+}
+
+/** Enabled 'date' fields of a table and how their values are read. */
+export function dateColumnsOf(records: Record<string, unknown>[], mapping: Record<string, FieldMapping>): Map<string, DateColumn> {
+  const columns = new Map<string, DateColumn>();
+  for (const [key, m] of Object.entries(mapping)) {
+    if (!m.enabled || m.target !== 'date') continue;
+    const values = records.map((r) => r[key]);
+    const { order, assumed, conflict } = dayOrderOf(values.map((v) => (isBlank(v) ? v : valueToString(v))));
+    const dayOrder = conflict ? null : (order ?? 'dmy');
+    const timed = values.some((v) => {
+      const d = coerceForTarget(v, 'date', undefined, dayOrder);
+      return d instanceof Date && !isDayOnly(d);
+    });
+    columns.set(key, { dayOrder, assumed: !!assumed, timed });
+  }
+  return columns;
 }
 
 // ─── Several tables in one payload ─────────────────────────────────────────
@@ -972,6 +1008,8 @@ export function autoFieldMappings(
   for (const f of scalarFields) {
     const g = guessTarget(f.key);
     const crossTarget = crossRefs.get(f.key);
+    // Every value a date, whatever the field's name: a date property
+    const textType = g === 'property' ? textColumnType(records.map((r) => r[f.key])) : null;
     if (f.key === idFieldKey && g !== 'id') {
       // A reference set and different on every record: the record's id (a second import finds it again)
       mapping[f.key] = { enabled: true, target: 'id', propKey: lastSegment(f.key) };
@@ -995,6 +1033,8 @@ export function autoFieldMappings(
     } else if (g === 'property' && isNumericColumn(records.map((r) => r[f.key]))) {
       // Every value a number (phone numbers, postcodes and long ids excluded)
       mapping[f.key] = { enabled: true, target: 'number', propKey: lastSegment(f.key) };
+    } else if (textType && textType.type !== 'link') {
+      mapping[f.key] = { enabled: true, target: 'date', propKey: lastSegment(f.key) };
     } else {
       // Noise fields (id, hash, score…) and columns empty in every record
       // start disabled but keep a sane target if re-enabled.

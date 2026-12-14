@@ -67,6 +67,7 @@
     "customIconSkipped": "Pominięto ikonę niestandardową: {{name}}",
     "warnings": "Ostrzeżenia:",
     "andMore": "... i jeszcze {{count}}",
+    "openDossier": "Otwórz dossier",
     "fec": {
       "optionsTitle": "Opcje importu FEC",
       "summary": "{{lines}} wierszy · {{entries}} zapisów · {{aux}} kontrahentów · od {{from}} do {{to}}",
@@ -205,6 +206,7 @@
     "zip": {
       "standard": "Standardowy",
       "encrypted": "Zaszyfrowany hasłem",
+      "integrity": "Dołącz skrót SHA",
       "password": "Hasło",
       "confirm": "Potwierdź hasło",
       "mismatch": "Hasła nie są zgodne",
@@ -245,7 +247,11 @@
       "shownProperties": "Wyświetlane właściwości",
       "routes": "Przebieg powiązań"
     },
-    "dataLakeRedacted": "DataLake nie może zostać zanonimizowany"
+    "dataLakeRedacted": "DataLake nie może zostać zanonimizowany",
+    "fingerprint": {
+      "title": "Skrót SHA-256",
+      "copy": "Kopiuj skrót"
+    }
   },
   "search": {
     "title": "Szukaj",
@@ -679,7 +685,7 @@
     "serverHelp": "Użyj serwera kompatybilnego z y-websocket. Możesz hostować własny za pomocą",
     "shareDescription": "Udostępnij to teczka, aby współpracować w czasie rzeczywistym. Każdy uczestnik zobaczy zmiany natychmiast.",
     "asyncMode": "Współpraca asynchroniczna",
-    "asyncModeHelp": "Pozwala współpracownikom pracować w różnych momentach. Zmiany są przechowywane na serwerze przez 7 dni.",
+    "asyncModeHelp": "Pozwala współpracownikom pracować w różnych momentach. Przekaźnik przechowuje zmiany przez ograniczony czas, określony w jego konfiguracji.",
     "serverRequired": "Najpierw skonfiguruj serwer synchronizacji, aby włączyć udostępnianie.",
     "share": "Udostępnij",
     "sharing": "Udostępnianie...",

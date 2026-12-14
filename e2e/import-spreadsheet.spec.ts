@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { setupCleanEnvironment, createTestDossier } from './fixtures/test-utils';
+import { setupCleanEnvironment, createTestDossier, openImportedDossier } from './fixtures/test-utils';
 import { readStore } from './fixtures/stored-rows';
 
 /**
@@ -25,7 +25,10 @@ async function importAndPick(page: Page, file: string, sheet: string, mapping: b
   // The empty sheet is not offered
   await expect(picker.getByRole('button', { name: /Vide/ })).toHaveCount(0);
   await picker.getByRole('button', { name: new RegExp(`^${sheet}`) }).click();
-  if (!mapping) return;
+  if (!mapping) {
+    await openImportedDossier(page);
+    return;
+  }
   const modal = page.locator('[data-testid="json-mapping-modal"]');
   await expect(modal).toBeVisible({ timeout: 15000 });
   await modal.locator('[data-testid="json-mapping-import"]').click();

@@ -57,7 +57,7 @@ import { linkVisualState, type LinkVisualContext } from '../../utils/linkVisualS
 import { estimateHandles } from './estimatedHandles';
 import { ViewToolbar } from '../common/ViewToolbar';
 
-import { useDossierStore, useSelectionStore, useViewStore, useInsightsStore, useHistoryStore, useUIStore, useSyncStore, useTabStore, useQueryStore, useClipboardStore, useTagSetStore } from '../../stores';
+import { useDossierStore, useSelectionStore, useViewStore, useInsightsStore, useHistoryStore, useUIStore, useSyncStore, useTabStore, useQueryStore, useClipboardStore, useTagSetStore, toast } from '../../stores';
 import type { Element, Link, OrthogonalRoute, Position, Asset } from '../../types';
 import type { Point } from '../../utils/freeBends';
 import { CLEARED_ROUTE, routeFields } from '../../utils/routeFollow';
@@ -69,6 +69,8 @@ import { withDossierLinkDefaults } from '../../utils/dossierOptions';
 import { useEvaluationModel } from '../../hooks/useEvaluationModel';
 import type { RemoteUserPresence } from './ElementNode';
 import { generateUUID, sanitizeLinkLabel, isUrl, toUrl } from '../../utils';
+import { urlsOf } from '../../utils/textColumnType';
+import { downloadMedia, linkPropertyUrls } from '../../services/linkedMedia';
 import { getDimmedElementIds } from '../../utils/filterUtils';
 import { useHiddenElementIds } from '../../hooks/useHiddenElementIds';
 import { dateLocale, formatPropertyValue } from '../../utils/dates';
@@ -87,7 +89,7 @@ import { useCanvasPaste } from './useCanvasPaste';
 import { useCanvasSelectionActions } from './useCanvasSelectionActions';
 import { useImportPlacement } from './useImportPlacement';
 import { useCanvasEdges } from './useCanvasEdges';
-import type { ContextMenuState } from './canvasHookTypes';
+import type { ContextMenuState, PreviewState } from './canvasHookTypes';
 import { useShallow } from 'zustand/react/shallow';
 
 interface LinkContextMenuState {
@@ -257,7 +259,7 @@ export function Canvas() {
   const elementPlugins = usePlugins('contextMenu:element');
   const linkPlugins = usePlugins('contextMenu:link');
 
-  const [previewAsset, setPreviewAsset] = useState<Asset | null>(null);
+  const [preview, setPreview] = useState<PreviewState | null>(null);
 
   // Global in-memory clipboard (module-level store) — survives dossier switch,
   // which is what enables cross-dossier paste. See clipboardStore.
@@ -2349,10 +2351,10 @@ export function Canvas() {
 
       const element = elementMap.get(node.id);
       if (element) {
-        // Find first previewable asset (image or PDF)
-        const previewableAsset = element.assetIds
+        // Previewable assets (image, PDF, video, audio), the first one opened
+        const previewAssets = element.assetIds
           .map(id => assets.find(a => a.id === id))
-          .find(a => a && (a.mimeType.startsWith('image/') || a.mimeType === 'application/pdf')) || null;
+          .filter((a): a is Asset => !!a && /^(image|video|audio)\/|^application\/pdf$/.test(a.mimeType));
 
         // For annotations, show a notes excerpt instead of "unnamed"
         let elementLabel = element.label;
@@ -2366,7 +2368,8 @@ export function Canvas() {
           y: event.clientY,
           elementId: element.id,
           elementLabel: elementLabel || t('empty.unnamed'),
-          previewAsset: previewableAsset,
+          previewAsset: previewAssets[0] ?? null,
+          previewAssets,
         });
       }
     },
@@ -2376,6 +2379,23 @@ export function Canvas() {
   const closeContextMenu = useCallback(() => {
     setContextMenu(null);
   }, []);
+
+  /** The URLs of the link properties of these elements, and their download (media only) */
+  const mediaDownload = (ids: readonly string[], close: () => void) => {
+    const jobs = ids
+      .map((id) => ({ elementId: id, urls: linkPropertyUrls(elementMap.get(id)?.properties ?? []) }))
+      .filter((job) => job.urls.length > 0);
+    const count = jobs.reduce((n, job) => n + job.urls.length, 0);
+    const start = () => {
+      close();
+      toast.info(tPages('dossier.contextMenu.downloadingMedia', { count }));
+      void downloadMedia(jobs, addAsset, true).then(({ ok, failed, skipped }) => {
+        const message = tPages('dossier.contextMenu.downloadMediaResult', { ok, failed, skipped });
+        if (ok > 0) toast.success(message); else toast.warning(message);
+      });
+    };
+    return { count, start };
+  };
 
   const closeCanvasContextMenu = useCallback(() => {
     setCanvasContextMenu(null);
@@ -2566,7 +2586,7 @@ export function Canvas() {
     closeContextMenu,
     canvasContextMenu,
     setMergeElements,
-    setPreviewAsset,
+    setPreview,
     overviewActiveRef,
     overviewSceneRef,
     selectedElementIds,
@@ -3475,18 +3495,25 @@ export function Canvas() {
             // Markdown, plus any URL property (type 'link' or a value that
             // looks like a URL).
             const ctxEl = selectedElementIds.size <= 1 ? elementMap.get(contextMenu.elementId) : undefined;
-            const propertyUrls = (ctxEl?.properties ?? [])
-              .filter(p => {
-                const v = String(p.value ?? '').trim();
-                return v.length > 0 && (p.type === 'link' || isUrl(v));
-              })
-              .map(p => ({ key: p.key, url: toUrl(String(p.value)) }));
+            const propertyUrls = (ctxEl?.properties ?? []).flatMap(p => {
+              const v = String(p.value ?? '').trim();
+              if (!v || (p.type !== 'link' && !isUrl(v))) return [];
+              // A link property may hold several URLs, one per line
+              const urls = (p.type === 'link' && urlsOf(v)) || [v];
+              return urls.map((u, i) => ({ key: urls.length > 1 ? `${p.key} ${i + 1}` : p.key, url: toUrl(u) }));
+            });
             const sourceUrls = !ctxEl?.source
               ? []
               : isUrl(ctxEl.source) && !/\s/.test(ctxEl.source.trim())
                 ? [{ key: t('labels.source'), url: toUrl(ctxEl.source) }]
                 : sourceWebLinks(ctxEl.source).map(l => ({ key: `${t('labels.source')} · ${l.label}`, url: l.target }));
             const elementUrls = [...sourceUrls, ...propertyUrls];
+            // Media behind the link properties of the right-clicked element, or of the selection holding it
+            const media = mediaDownload(
+              selectedElementIds.size > 1 && selectedElementIds.has(contextMenu.elementId)
+                ? [...selectedElementIds] : [contextMenu.elementId],
+              closeContextMenu,
+            );
             // Shown alone: every element still shown is a target or a group
             // holding one (what "show only" keeps)
             let shownAloneHiddenCount = 0;
@@ -3577,6 +3604,8 @@ export function Canvas() {
               urls={elementUrls}
               onOpenUrl={handleOpenUrl}
               onCopyUrl={handleCopyUrl}
+              mediaUrlCount={media.count}
+              onDownloadMedia={media.start}
               pluginExtensions={elementPlugins}
               menuContext={{
                 elementIds: selectedElementIds.size > 1
@@ -3584,7 +3613,7 @@ export function Canvas() {
                   : [contextMenu.elementId],
                 linkIds: [],
                 dossierId: currentDossier?.id || '',
-                hasTextAssets: !!contextMenu.previewAsset,
+                hasTextAssets: contextMenu.previewAssets.some((a) => a.mimeType.startsWith('image/') || a.mimeType === 'application/pdf'),
               }}
               onClose={closeContextMenu}
             />
@@ -3593,7 +3622,9 @@ export function Canvas() {
 
           {/* Context menu for canvas (empty space) */}
           <DataLakePointMenu />
-          {canvasContextMenu && (
+          {canvasContextMenu && (() => {
+            const media = mediaDownload([...selectedElementIds], closeCanvasContextMenu);
+            return (
             <CanvasContextMenu
               x={canvasContextMenu.x}
               y={canvasContextMenu.y}
@@ -3623,6 +3654,8 @@ export function Canvas() {
               onMerge={selectedElementIds.size >= 2 ? handleMergeElements : undefined}
               onLinkSelection={canLinkSelection ? handleLinkSelection : undefined}
               onSelectNeighbors={handleSelectNeighbors}
+              mediaUrlCount={media.count}
+              onDownloadMedia={media.start}
               onFindSimilar={handleFindSimilar}
               onQueryFromSelection={handleQueryFromSelection}
               onSelectLinks={allEdges.length > 0 || (overviewScene?.linkCount ?? 0) > 0 ? handleSelectLinks : undefined}
@@ -3648,7 +3681,8 @@ export function Canvas() {
                 dossierId: currentDossier?.id || '',
               }}
             />
-          )}
+            );
+          })()}
 
           {/* Context menu for links */}
           {linkContextMenu && linkMap.has(linkContextMenu.linkId) && (
@@ -3772,10 +3806,11 @@ export function Canvas() {
         )}
 
         {/* Asset Preview Modal */}
-        {previewAsset && (
+        {preview && (
           <AssetPreviewModal
-            asset={previewAsset}
-            onClose={() => setPreviewAsset(null)}
+            asset={preview.asset}
+            assets={preview.list}
+            onClose={() => setPreview(null)}
           />
         )}
       </div>

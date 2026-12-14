@@ -1,6 +1,6 @@
 import type { Dossier } from '../types';
 import { withExportProgress } from './exportProgress';
-import { exportService } from './exportService';
+import { exportService, type ExportedFile } from './exportService';
 import { loadDossierSnapshot } from './dossierSnapshot';
 import { downloadBlob } from '../utils/download';
 import { toLocalDateKey } from '../utils/dates';
@@ -10,14 +10,14 @@ import { toLocalDateKey } from '../utils/dates';
  * progress shown; encrypted with `password` when given (.znzip, as the export
  * window makes it).
  */
-export async function exportDossierZip(dossier: Dossier, password?: string): Promise<void> {
-  await withExportProgress(async () => {
+export async function exportDossierZip(dossier: Dossier, password?: string): Promise<ExportedFile | undefined> {
+  return withExportProgress(async () => {
     const s = await loadDossierSnapshot(dossier.id);
     if (!password) {
-      await exportService.exportDossier(
+      // Its SHA-256 given back, to be shown
+      return exportService.exportDossier(
         'zip', dossier, s.elements, s.links, s.assets, s.report, s.tabs, s.views, s.queries, s.queryHistory, s.comments,
       );
-      return;
     }
     const blob = await exportService.exportToEncryptedZip(
       password, dossier, s.elements, s.links, s.assets, s.report, s.tabs, s.views, s.queries, s.queryHistory, s.comments,
@@ -25,6 +25,7 @@ export async function exportDossierZip(dossier: Dossier, password?: string): Pro
     const now = new Date();
     const timestamp = `${toLocalDateKey(now)}_${now.toTimeString().slice(0, 8).replace(/:/g, '-')}`;
     downloadBlob(blob, `${dossier.name.replace(/[^a-z0-9]/gi, '_')}_${timestamp}.znzip`);
+    return undefined;
   });
 }
 

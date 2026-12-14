@@ -4,7 +4,7 @@ import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { connect } from 'node:net';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, openImportedDossier } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
 
 /**
@@ -60,6 +60,7 @@ test('opening another dossier while a shared one loads keeps them apart', async 
   writeFileSync(file, buildLargeDossierJson(6));
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node', { timeout: 60_000 });
   await page.waitForTimeout(1500);
   const a = await page.evaluate(async () => {

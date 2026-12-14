@@ -37,6 +37,18 @@ Tags are kept: a tag holding a name ("Smith family") therefore appears in the ex
 
 ---
 
+## SHA-256 fingerprint
+
+After a ZIP, encrypted ZIP or JSON export, the export window stays open and shows the **SHA-256 fingerprint** of the downloaded file, with a button to copy it. From the dossier list, the fingerprint is shown in a small window.
+
+- Write it down elsewhere (official report, document, email). At the import, ZeroNeurone shows the one of the file received (see [Import]({{< relref "import#integrity-check" >}})). Anyone can also compute it again without ZeroNeurone and check that the file has not changed: `sha256sum file.zip` on Linux, `shasum -a 256 file.zip` on macOS, `Get-FileHash file.zip` on Windows.
+- The fingerprint applies to **that file only**. Two exports of the same dossier, even with no change in between, give two different fingerprints (export date, names of the attached files in the archive): keep and hand over the file whose fingerprint you wrote down.
+- The ZIP archive also contains `SHA256SUMS`, the fingerprint of each of its files (ZIP option **Include the SHA fingerprint**, checked by default). Once the archive is unzipped, `sha256sum -c SHA256SUMS` checks them; the import checks them too (see [Import]({{< relref "import" >}})).
+
+{{< hint warning >}}
+`SHA256SUMS` detects a file damaged or changed after the export, not a deliberate change: whoever changes a file can rewrite the list too. Only the fingerprint written down elsewhere can show it.
+{{< /hint >}}
+
 ## Available Formats
 
 ### ZIP (Recommended)
@@ -55,6 +67,7 @@ Archive structure:
 ```
 dossier_2024-01-15.zip
 ├── dossier.json          # Complete metadata
+├── SHA256SUMS            # Fingerprint of each file
 └── assets/               # Attached files
     ├── a1b2c3.pdf
     ├── d4e5f6.png
@@ -272,13 +285,13 @@ When exporting, choose how notes are filed:
 - **One folder per main tag**: notes are filed by **main tag** (the element's first tag), one sub-folder per entity type. Untagged elements stay at the root of the elements folder. To change where an element is filed, reorder its tags in the detail panel (see [Tags and Properties]({{< relref "features/tags-properties" >}})).
 - **Flat folder**: all notes in the same folder.
 
-Each note carries as properties (frontmatter) the element's tags, confidence, grading, source, dates, location (`location`, compatible with the Map View plugin), parent group and properties. The element's notes form the body, followed by its events and attached files.
+Each note carries as properties (frontmatter) the element's tags, confidence, grading, source, dates, location (`location`, compatible with the Map View plugin), parent group and properties; a graded property is followed by a "Phone (cotation)" property (`B2`, `70%`). The element's notes form the body, followed by its events (with their grading and properties) and attached files.
 
 In sources (`source` property, relations, events), a link to a dossier file becomes a link to its copy in `attachments/`. This applies to `asset:` links and to extension links that point to a file, such as highlighted passages: those open the PDF at the right page (`[[attachments/PV.pdf#page=3|PV.pdf p.3]]`). The `source` property is a list, one entry per source.
 
 Obsidian has no typed links, so relations are written three ways:
 
-- a **Relations** section in each note, with the label, direction (→, ←, ↔), dates, confidence, source and notes of the link. Relations show up in the graph view and in backlinks;
+- a **Relations** section in each note, with the label, direction (→, ←, ↔), dates, confidence, source, properties and notes of the link. Relations show up in the graph view and in backlinks;
 - one property per relation label in the originating note (`employed by: [[ACME]]`), queryable with Dataview or Bases. An undirected relation is written on both sides;
 - one **Canvas** file per tab, reproducing the canvas layout with link labels, colours and direction. Groups become Canvas groups, annotations become text cards.
 
@@ -302,10 +315,13 @@ Obsidian has no typed links, so relations are written three ways:
 Content:
 
 - **Geolocated elements** → Point
+- **Geolocated events** → Point of type `event`, tied to its element (`element`, `elementId`)
 - **Links between geolocated elements** → LineString
 
+A graded property is followed by a "prop_Phone (cotation)" field. When a GeoJSON exported by ZeroNeurone is imported, this grading goes back onto the property; event points are skipped.
+
 {{< hint warning >}}
-Only elements with coordinates are exported.
+Only elements and events with coordinates are exported.
 {{< /hint >}}
 
 

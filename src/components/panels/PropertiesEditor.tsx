@@ -6,6 +6,7 @@ import type { Property, PropertyType, PropertyDefinition } from '../../types';
 import { DropdownPortal } from '../common';
 import { getLocalizedCountries, getCountryName, getCountryByCode, type LocalizedCountry } from '../../data/countries';
 import { parseFlexibleDate, formatDateForCopy } from '../../utils';
+import { urlsOf } from '../../utils/textColumnType';
 import { dateFromInputKeys, dateInputKeys, parsePropertyDate, toLocalDateKey, toLocalTimeKey } from '../../utils/dates';
 import { TimeZoneButton } from '../common/TimeZoneButton';
 import { propertyRowKeys, removePropertyAt, updatePropertyAt, withGrading, type GradingPatch } from '../../utils/propertyRows';
@@ -868,37 +869,17 @@ function PropertyValueInput({
       );
 
     case 'link': {
-      const isValidUrl = localText && (localText.startsWith('http://') || localText.startsWith('https://') || localText.startsWith('www.'));
-      const openUrl = isValidUrl
-        ? localText.startsWith('www.') ? `https://${localText}` : localText
-        : null;
+      // Several URLs are stored one per line, one row each
+      const stored = String(value ?? '').trim();
       return (
-        <div className="relative flex items-center gap-1">
-          <input
-            type="url"
-            value={localText}
-            onChange={(e) => setLocalText(e.target.value)}
-            onBlur={() => {
-              const newVal = localText || null;
-              if (newVal !== value) {
-                onChange(newVal);
-              }
-            }}
-            onKeyDown={onKeyDown}
-            placeholder={placeholder || 'https://...'}
-            className={`${baseInputClass} ${openUrl ? 'pr-7' : ''}`}
-          />
-          {openUrl && (
-            <button
-              type="button"
-              onClick={() => window.open(openUrl, '_blank', 'noopener,noreferrer')}
-              className="absolute right-1.5 p-0.5 text-text-tertiary hover:text-accent transition-colors"
-              title={t('detail.labels.openInNewTab')}
-            >
-              <ExternalLink size={12} />
-            </button>
-          )}
-        </div>
+        <LinkListInput
+          lines={stored ? stored.split('\n') : ['']}
+          onChange={onChange}
+          onKeyDown={onKeyDown}
+          placeholder={placeholder}
+          inputClass={baseInputClass}
+          t={t}
+        />
       );
     }
 
@@ -920,6 +901,141 @@ function PropertyValueInput({
         />
       );
   }
+}
+
+/** URL opened from a link property: `www.` gets its scheme. */
+function openableUrl(text: string): string | null {
+  const s = text.trim();
+  if (s.startsWith('http://') || s.startsWith('https://')) return s;
+  return s.startsWith('www.') ? `https://${s}` : null;
+}
+
+interface LinkRowProps {
+  text: string;
+  onText: (text: string) => void;
+  onBlur: () => void;
+  onKeyDown?: (e: React.KeyboardEvent) => void;
+  onRemove?: () => void;
+  onAdd?: () => void;
+  inputRef?: (el: HTMLInputElement | null) => void;
+  placeholder?: string;
+  inputClass: string;
+  t: (key: string, options?: Record<string, unknown>) => string;
+}
+
+const ROW_ICON = 'p-0.5 text-text-tertiary hover:text-accent transition-colors';
+const ROW_ICON_HOVER = `${ROW_ICON} opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100`;
+
+/** One URL: its field, the buttons removing it or adding a row, then the one opening it (always rightmost) */
+function LinkRow({ text, onText, onBlur, onKeyDown, onRemove, onAdd, inputRef, placeholder, inputClass, t }: LinkRowProps) {
+  const openUrl = openableUrl(text);
+  const icons = (openUrl ? 1 : 0) + (onRemove ? 1 : 0) + (onAdd ? 1 : 0);
+  const padding = ['', 'pr-7', 'pr-12', 'pr-16'][icons];
+  return (
+    <div className="group relative flex items-center gap-1">
+      <input
+        ref={inputRef}
+        type="url"
+        value={text}
+        onChange={(e) => onText(e.target.value)}
+        onBlur={onBlur}
+        onKeyDown={onKeyDown}
+        placeholder={placeholder || 'https://...'}
+        className={`${inputClass} ${padding}`}
+      />
+      {icons > 0 && (
+        <div className="absolute right-1.5 flex items-center gap-0.5">
+          {onRemove && (
+            <button type="button" onClick={onRemove} className={ROW_ICON_HOVER} title={t('detail.labels.removeUrl')} aria-label={t('detail.labels.removeUrl')}>
+              <X size={12} />
+            </button>
+          )}
+          {onAdd && (
+            <button type="button" onClick={onAdd} className={ROW_ICON_HOVER} title={t('detail.labels.addUrl')} aria-label={t('detail.labels.addUrl')}>
+              <Plus size={12} />
+            </button>
+          )}
+          {openUrl && (
+            <button
+              type="button"
+              onClick={() => window.open(openUrl, '_blank', 'noopener,noreferrer')}
+              className={ROW_ICON}
+              title={t('detail.labels.openInNewTab')}
+            >
+              <ExternalLink size={12} />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface LinkListInputProps {
+  lines: string[];
+  onChange: (value: Property['value']) => void;
+  onKeyDown?: (e: React.KeyboardEvent) => void;
+  placeholder?: string;
+  inputClass: string;
+  t: (key: string, options?: Record<string, unknown>) => string;
+}
+
+/**
+ * Link property: one row per URL, rows added and removed by hand. Several
+ * URLs typed in one row ("a, b") become rows; an emptied row is dropped; a
+ * row that is no URL stays a row (nothing is merged or lost).
+ */
+function LinkListInput({ lines, onChange, onKeyDown, placeholder, inputClass, t }: LinkListInputProps) {
+  const stored = lines.join('\n').trim();
+  const [rows, setRows] = useState(lines);
+  // Resynced when the value changes elsewhere (undo, collaboration); the
+  // inputs stay mounted, so the focus survives a commit
+  const [synced, setSynced] = useState(stored);
+  if (synced !== stored) {
+    setSynced(stored);
+    setRows(lines);
+  }
+  const inputs = useRef<(HTMLInputElement | null)[]>([]);
+  // A row just added takes the focus once rendered
+  const focusRow = useRef<number | null>(null);
+  useEffect(() => {
+    if (focusRow.current === null) return;
+    inputs.current[focusRow.current]?.focus();
+    focusRow.current = null;
+  });
+
+  const commit = (next: string[]) => {
+    const value = next.flatMap((r) => urlsOf(r) ?? (r.trim() ? [r.trim()] : [])).join('\n');
+    if (value !== stored) onChange(value || null);
+  };
+  const remove = (i: number) => {
+    const next = rows.filter((_, j) => j !== i);
+    setRows(next.length > 0 ? next : ['']);
+    commit(next);
+  };
+  const add = () => {
+    focusRow.current = rows.length;
+    setRows([...rows, '']);
+  };
+  return (
+    <div className="flex flex-col gap-0.5">
+      {rows.map((row, i) => (
+        <LinkRow
+          key={i}
+          text={row}
+          onText={(text) => setRows((r) => r.map((x, j) => (j === i ? text : x)))}
+          onBlur={() => commit(rows)}
+          onKeyDown={onKeyDown}
+          onRemove={rows.length > 1 ? () => remove(i) : undefined}
+          onAdd={i === rows.length - 1 && row.trim() ? add : undefined}
+          inputRef={(el) => { inputs.current[i] = el; }}
+          placeholder={i === 0 ? placeholder : undefined}
+          inputClass={inputClass}
+          t={t}
+        />
+      ))}
+    </div>
+  );
 }
 
 interface CountryPickerProps {

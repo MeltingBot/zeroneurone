@@ -227,7 +227,8 @@
     "assetError": "Bijlage overgeslagen: {{name}} - {{message}}",
     "skippedElements": "{{count}} element(en) overgeslagen (geen positie)",
     "skippedLinks": "{{count}} verbinding(en) overgeslagen (ongeldige elementen)",
-    "nodeNoId": "Knooppunt zonder ID overgeslagen"
+    "nodeNoId": "Knooppunt zonder ID overgeslagen",
+    "ambiguousDayMonth": "Datums gelezen als dag/maand, geen waarde geeft de volgorde aan: {{keys}}"
   },
   "archive": {
     "tooLarge": "Archief te groot. Max. grootte: {{max}} MB",
@@ -249,7 +250,11 @@
     "dataLakePresent": "Dit dossier heeft al een DataLake",
     "referentialArchive": "Archief van een gedeelde DataLake (“{{name}}”): importeer het vanuit het tabblad DataLakes van de startpagina.",
     "referentialsMissing_one": "Gedeelde DataLake ontbreekt in deze browser: {{names}}. Zijn kopieën blijven bewaard; importeer zijn archief vanuit het tabblad DataLakes.",
-    "referentialsMissing_other": "Gedeelde DataLakes ontbreken in deze browser: {{names}}. Hun kopieën blijven bewaard; importeer hun archieven vanuit het tabblad DataLakes."
+    "referentialsMissing_other": "Gedeelde DataLakes ontbreken in deze browser: {{names}}. Hun kopieën blijven bewaard; importeer hun archieven vanuit het tabblad DataLakes.",
+    "integrityChanged": "Integriteitscontrole: {{name}} is na de export gewijzigd",
+    "integrityMissing": "Integriteitscontrole: {{name}} ontbreekt in het archief",
+    "integrityAdded": "Integriteitscontrole: {{name}} is na de export toegevoegd",
+    "integrityUnreadable": "Integriteitscontrole onmogelijk: SHA256SUMS onleesbaar"
   },
   "json": {
     "unrecognized": "JSON-formaat niet herkend. Ondersteunde formaten: {{formats}}"

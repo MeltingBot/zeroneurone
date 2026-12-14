@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, openImportedDossier } from './fixtures/test-utils';
 
 declare global {
   interface Window {
@@ -105,6 +105,7 @@ test('the Export window puts the element images into the .anx', async ({ page })
   await page.locator('[data-testid="import-file-input"]').setInputFiles({
     name: 'personnes.csv', mimeType: 'text/csv', buffer: Buffer.from('type,label\nelement,Sophie Arnaud\nelement,Marc Lemaire', 'utf-8'),
   });
+  await openImportedDossier(page);
   await expect(page.locator('.react-flow__node')).toHaveCount(2, { timeout: 15000 });
   // A photo attached to one of them
   await page.evaluate(async () => {

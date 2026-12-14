@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
+import { setupCleanEnvironment, waitForAppLoad, openImportedDossier } from './fixtures/test-utils';
 
 declare global {
   interface Window {
@@ -102,6 +102,7 @@ test('right-angle links get a handle per segment: move, bend, split, undo, reset
   writeFileSync(file, twoNodeDossier());
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
 
   // Right angles, auto anchors, the link selected

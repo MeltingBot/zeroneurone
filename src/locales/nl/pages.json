@@ -246,7 +246,10 @@
       "suggestLinks": "Verbindingen voorstellen",
       "openDetail": "Details openen",
       "importedInZone": "Geïmporteerde gegevens in deze zone",
-      "locateInDataLake": "Tonen in het DataLake"
+      "locateInDataLake": "Tonen in het DataLake",
+      "downloadMedia": "Media downloaden ({{count}})",
+      "downloadingMedia": "{{count}} URL's downloaden…",
+      "downloadMediaResult": "Media bijgevoegd: {{ok}} · geen media: {{skipped}} · mislukt: {{failed}}"
     },
     "linkSegmentHandle": "Slepen: verplaatsen · Dubbelklik: splitsen",
     "linkBendPoint": "Slepen: verplaatsen · Dubbelklik: verwijderen",

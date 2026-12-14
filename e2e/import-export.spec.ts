@@ -12,6 +12,7 @@ import {
   getElementCount,
   goToHomePage,
   navigateHomeViaBackButton,
+  openImportedDossier,
 } from './fixtures/test-utils';
 
 /**
@@ -105,8 +106,8 @@ test.describe('Import/Export Operations', () => {
     const fileInput = page.locator('[data-testid="import-file-input"]');
     await fileInput.setInputFiles(downloadPath);
 
-    // Wait for import to complete
-    await page.waitForTimeout(2000);
+    // Wait for import to complete, then open the dossier from the result
+    await openImportedDossier(page);
 
     // Go back to home and wait for dossier list
     await goHomeAndWaitForList(page);

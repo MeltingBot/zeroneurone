@@ -25,9 +25,9 @@
  */
 
 import type {
-  Asset, AssetId, CanvasTab, Dossier, Element, ElementEvent, Link, Position, Property, Report,
+  Asset, AssetId, CanvasTab, Dossier, Element, ElementEvent, EvaluationModel, Link, Position, Property, Report,
 } from '../types';
-import { formatEvaluation } from '../utils/evaluation';
+import { formatEvaluation, getEvaluationModel, gradingCode, GRADING_COLUMN_SUFFIX } from '../utils/evaluation';
 import { getGeoCenter } from '../utils/geo';
 import { computeElementDimensions } from '../utils/elementDimensions';
 import { linkDirectionOf, resolveAbsolutePosition } from '../utils/graphFormat';
@@ -209,6 +209,22 @@ function propertyValue(prop: Property): YamlScalar | null {
   return String(value);
 }
 
+/**
+ * Properties of a link or an event as nested list lines under its own line:
+ * "  - key: value · B2" (grading in the dossier model, as in the app).
+ */
+function propertyLines(properties: Property[] | undefined, model: EvaluationModel): string[] {
+  const lines: string[] = [];
+  for (const prop of properties ?? []) {
+    const value = propertyValue(prop);
+    const key = prop.key?.trim();
+    if (value === null || !key) continue;
+    const grading = gradingCode(prop, model);
+    lines.push(`  - ${key}: ${String(value).replace(/\s*\n\s*/g, ' ')}${grading ? ` · ${grading}` : ''}`);
+  }
+  return lines;
+}
+
 // ============================================================================
 // RELATIONS
 // ============================================================================
@@ -240,6 +256,7 @@ function viewFrom(link: Link, selfId: string): RelationView {
 export function buildObsidianVault(input: ObsidianVaultInput): ObsidianVaultOutput {
   const { dossier, elements, links, tabs = [], report, assets = [], labels, folderByTag = false } = input;
   const files: { path: string; content: string }[] = [];
+  const model = getEvaluationModel(dossier);
   const elementsMap = new Map(elements.map((e) => [e.id, e]));
   const linkIds = new Set(links.map((l) => l.id));
 
@@ -341,16 +358,28 @@ export function buildObsidianVault(input: ObsidianVaultInput): ObsidianVaultOutp
     const parentName = el.parentGroupId ? basenames.get(el.parentGroupId) : undefined;
     if (parentName) fm.push(['group', wikilink(parentName)]);
 
-    // Element properties (repeated keys become lists)
+    // Element properties (repeated keys become lists). A graded property gets a
+    // "<key> (cotation)" property right after it, as the CSV columns: the value
+    // itself stays clean for Dataview / Bases.
     const props = new Map<string, YamlScalar[]>();
+    const gradings = new Map<string, string[]>();
     for (const prop of el.properties) {
       const value = propertyValue(prop);
       const key = prop.key?.trim();
       if (value === null || !key) continue;
       const finalKey = RESERVED_KEYS.has(key) ? `${key} (zn)` : key;
       props.set(finalKey, [...(props.get(finalKey) ?? []), value]);
+      gradings.set(finalKey, [...(gradings.get(finalKey) ?? []), gradingCode(prop, model)]);
     }
-    for (const [key, values] of props) fm.push([key, values.length === 1 ? values[0] : values]);
+    const usedKeys = new Set(props.keys());
+    for (const [key, values] of props) {
+      fm.push([key, values.length === 1 ? values[0] : values]);
+      const codes = gradings.get(key)!;
+      const gradingKey = `${key}${GRADING_COLUMN_SUFFIX}`;
+      if (!codes.some(Boolean) || usedKeys.has(gradingKey)) continue;
+      fm.push([gradingKey, codes.length === 1 ? codes[0] : codes]);
+      usedKeys.add(gradingKey);
+    }
 
     // Outgoing relations as typed properties
     const relations = relationsByElement.get(el.id) ?? [];
@@ -358,7 +387,7 @@ export function buildObsidianVault(input: ObsidianVaultInput): ObsidianVaultOutp
     for (const rel of relations) {
       if (!rel.outgoing) continue;
       let key = rel.link.label.trim() || labels.related;
-      if (RESERVED_KEYS.has(key) || props.has(key)) key = `${key} (relation)`;
+      if (RESERVED_KEYS.has(key) || usedKeys.has(key)) key = `${key} (relation)`;
       const target = wikilink(basenames.get(rel.otherId)!);
       const list = relProps.get(key) ?? [];
       if (!list.includes(target)) list.push(target);
@@ -389,6 +418,7 @@ export function buildObsidianVault(input: ObsidianVaultInput): ObsidianVaultOutp
         const label = l.label.trim() ? `${l.label.trim()} ` : '';
         const other = elementsMap.get(rel.otherId)!;
         body.push(`- ${rel.arrow} ${label}${wikilink(basenames.get(rel.otherId)!, other.label)}${meta.length ? ` · ${meta.join(' · ')}` : ''}`);
+        body.push(...propertyLines(l.properties, model));
         for (const line of (l.notes ?? '').trim().split('\n').filter(Boolean)) body.push(`  > ${line}`);
       }
       body.push('');
@@ -406,7 +436,7 @@ export function buildObsidianVault(input: ObsidianVaultInput): ObsidianVaultOutp
     if (el.events?.length) {
       body.push(`## ${labels.events}`, '');
       const sorted = [...el.events].sort((a, b) => (parseDateValue(a.date)?.getTime() ?? 0) - (parseDateValue(b.date)?.getTime() ?? 0));
-      for (const ev of sorted) body.push(...eventLines(ev, sourceLine));
+      for (const ev of sorted) body.push(...eventLines(ev, sourceLine, model));
       body.push('');
     }
 
@@ -472,9 +502,11 @@ export function buildObsidianVault(input: ObsidianVaultInput): ObsidianVaultOutp
   return { files, assetPaths };
 }
 
-function eventLines(ev: ElementEvent, sourceLine: (source: string) => string): string[] {
+function eventLines(ev: ElementEvent, sourceLine: (source: string) => string, model: EvaluationModel): string[] {
   const head = [formatPeriod(ev.date, ev.dateEnd, ev.timeZone), ev.label].filter(Boolean).join(' — ');
   const extra: string[] = [];
+  const grading = gradingCode(ev, model);
+  if (grading) extra.push(grading);
   if (ev.geo) {
     const { lat, lng } = getGeoCenter(ev.geo);
     extra.push(`${lat}, ${lng}`);
@@ -482,6 +514,7 @@ function eventLines(ev: ElementEvent, sourceLine: (source: string) => string): s
   if (ev.source) extra.push(sourceLine(ev.source));
   const lines = [`- **${head}**${extra.length ? ` · ${extra.join(' · ')}` : ''}`];
   for (const line of (ev.description ?? '').trim().split('\n').filter(Boolean)) lines.push(`  ${line}`);
+  lines.push(...propertyLines(ev.properties, model));
   return lines;
 }
 

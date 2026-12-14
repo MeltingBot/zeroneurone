@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { reportExportProgress, yieldForPaint } from './exportProgress';
-import type { Dossier, Element, Link, Asset, Report, CanvasTab, View, SavedQuery, Comment, TagSetDefaultVisual, SuggestedProperty, Property, Evaluation, EvaluationModel } from '../types';
+import type { Dossier, Element, Link, Asset, Report, CanvasTab, View, SavedQuery, Comment, TagSetDefaultVisual, SuggestedProperty, Property, Evaluation, EvaluationModel, GeoData } from '../types';
 import { isCustomIconName, customIconIdFromName } from '../types';
 import { useTagSetStore, useCustomIconStore } from '../stores';
 import { getPlugins } from '../plugins/pluginRegistry';
@@ -17,6 +17,7 @@ import { emitExport } from '../plugins/pluginEventBus';
 import { replaceReportRefs } from '../utils/reportRefs';
 import { referencedAssets } from '../utils/assetReferences';
 import { downloadBlob } from '../utils/download';
+import { addIntegrityManifest, sha256Hex } from './archiveIntegrity';
 import { escapeXml } from '../utils/escapeHtml';
 import { escapeCsvField } from '../utils/csv';
 import { hexToRgb } from '../utils/themeColors';
@@ -44,6 +45,22 @@ export interface CSVExportOptions {
   excel?: boolean;
   /** Model the gradings of properties are written in ("<key> (cotation)" columns) */
   evaluationModel?: EvaluationModel;
+}
+
+/** A file downloaded by an export and its SHA-256, as `sha256sum` gives it. */
+export interface ExportedFile {
+  filename: string;
+  sha256: string;
+}
+
+/** The SHA-256 of a file already downloaded: none if it cannot be computed (the file is there anyway). */
+async function fingerprint(filename: string, data: Blob | Uint8Array): Promise<ExportedFile | undefined> {
+  try {
+    return { filename, sha256: await sha256Hex(data) };
+  } catch (error) {
+    console.warn('SHA-256 of the export failed:', error);
+    return undefined;
+  }
 }
 
 export type ExportFormat = 'json' | 'csv' | 'graphml' | 'gexf' | 'gml' | 'dot' | 'geojson' | 'anx' | 'obsidian' | 'zip';
@@ -216,7 +233,7 @@ class ExportService {
     queryHistory?: string[],
     comments?: Comment[],
     /** `imported: false` leaves the dossier's imported mass out (a redacted export: the mass is not redacted). */
-    options: { pluginHooks?: boolean; imported?: boolean } = {}
+    options: { pluginHooks?: boolean; imported?: boolean; integrity?: boolean } = {}
   ): Promise<Blob> {
     const zip = new JSZip();
     // Only the files still in use: those left behind by a deleted element or
@@ -291,6 +308,8 @@ class ExportService {
 
     reportExportProgress('compress', 0, 100);
     await yieldForPaint();
+    // Last, so the list covers every file, those of the plugins included
+    if (options.integrity !== false) await addIntegrityManifest(zip);
     return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }, ({ percent }) => reportExportProgress('compress', percent, 100));
   }
 
@@ -311,7 +330,7 @@ class ExportService {
     queryHistory?: string[],
     comments?: Comment[],
     /** `imported: false` leaves the dossier's imported mass out (a redacted export: the mass is not redacted). */
-    options: { pluginHooks?: boolean; imported?: boolean } = {}
+    options: { pluginHooks?: boolean; imported?: boolean; integrity?: boolean } = {}
   ): Promise<Blob> {
     const zipBlob = await this.exportToZip(dossier, elements, links, assets, report, tabs, views, queries, queryHistory, comments, options);
     reportExportProgress('encrypt', 0, 1);
@@ -754,6 +773,8 @@ ${edges}
    * Export to GeoJSON format for GIS tools
    * Only includes elements with valid geo coordinates
    * Links are exported as LineStrings if both endpoints have geo
+   * Located events are exported as features of type "event", tied to their element
+   * A graded property gets a "prop_<key> (cotation)" field, as the CSV columns
    */
   exportToGeoJSON(
     dossier: Dossier,
@@ -761,28 +782,36 @@ ${edges}
     links: Link[]
   ): string {
     const elementMap = new Map(elements.map(el => [el.id, el]));
-
-    const geoElements = elements.filter(el => {
-      if (!el.geo) return false;
-      const c = getGeoCenter(el.geo);
+    const model = getEvaluationModel(dossier);
+    const hasGeo = (geo: GeoData | null | undefined): geo is GeoData => {
+      if (!geo) return false;
+      const c = getGeoCenter(geo);
       return c.lat !== 0 || c.lng !== 0;
-    });
+    };
+    const toGeometry = (geo: GeoData): GeoJSON.Geometry => {
+      if (isGeoPolygon(geo)) {
+        return { type: 'Polygon', coordinates: [[...geo.coordinates, geo.coordinates[0]]] };
+      }
+      const c = getGeoCenter(geo);
+      return { type: 'Point', coordinates: [c.lng, c.lat] };
+    };
+    const customProperties = (props: Property[] | undefined): Record<string, unknown> => {
+      const out: Record<string, unknown> = {};
+      // A repeated key keeps its last value, and that value's grading only
+      for (const p of props ?? []) {
+        const gradingKey = `prop_${p.key}${GRADING_COLUMN_SUFFIX}`;
+        out[`prop_${p.key}`] = p.value;
+        const grading = gradingCode(p, model);
+        if (grading) out[gradingKey] = grading;
+        else delete out[gradingKey];
+      }
+      return out;
+    };
+
+    const geoElements = elements.filter(el => hasGeo(el.geo));
 
     const elementFeatures = geoElements.map(el => {
-      const geo = el.geo!;
-      let geometry: GeoJSON.Geometry;
-      if (isGeoPolygon(geo)) {
-        geometry = {
-          type: 'Polygon',
-          coordinates: [[...geo.coordinates, geo.coordinates[0]]],
-        };
-      } else {
-        const c = getGeoCenter(geo);
-        geometry = {
-          type: 'Point',
-          coordinates: [c.lng, c.lat],
-        };
-      }
+      const geometry = toGeometry(el.geo!);
       return {
         type: 'Feature' as const,
         id: el.id,
@@ -798,12 +827,33 @@ ${edges}
           date: el.date ? new Date(el.date).toISOString() : null,
           color: el.visual.color,
           shape: el.visual.shape,
-          ...Object.fromEntries(
-            el.properties?.map(p => [`prop_${p.key}`, p.value]) ?? []
-          ),
+          ...customProperties(el.properties),
         },
       };
     });
+
+    const eventFeatures = elements.flatMap(el => (el.events ?? [])
+      .filter(ev => hasGeo(ev.geo))
+      .map(ev => ({
+        type: 'Feature' as const,
+        id: ev.id,
+        geometry: toGeometry(ev.geo!),
+        properties: {
+          name: ev.label,
+          type: 'event',
+          element: el.label,
+          elementId: el.id,
+          notes: ev.description || null,
+          confidence: ev.confidence ?? null,
+          evaluation: ev.evaluation ?? null,
+          source: ev.source || null,
+          date: ev.date ? new Date(ev.date).toISOString() : null,
+          dateEnd: ev.dateEnd ? new Date(ev.dateEnd).toISOString() : null,
+          // Zone the hours were given in at the source (IANA), if any
+          timeZone: ev.timeZone ?? null,
+          ...customProperties(ev.properties),
+        },
+      })));
 
     // Build features from links (as LineStrings if both endpoints have geo)
     const linkFeatures = links
@@ -848,9 +898,7 @@ ${edges}
             color: link.visual.color,
             style: link.visual.style,
             // Include custom properties
-            ...Object.fromEntries(
-              link.properties?.map(p => [`prop_${p.key}`, p.value]) ?? []
-            ),
+            ...customProperties(link.properties),
           },
         };
       })
@@ -871,11 +919,12 @@ ${edges}
         stats: {
           totalElements: elements.length,
           elementsWithGeo: geoElements.length,
+          eventsWithGeo: eventFeatures.length,
           totalLinks: links.length,
           linksWithGeo: linkFeatures.length,
         },
       },
-      features: [...elementFeatures, ...linkFeatures],
+      features: [...elementFeatures, ...eventFeatures, ...linkFeatures],
     };
 
     return JSON.stringify(geojson, null, 2);
@@ -941,9 +990,11 @@ ${edges}
     anxOptions?: ANXExportOptions,
     redact = false,
     jsonCompact = false,
+    /** ZIP: SHA256SUMS, the fingerprint of each file, in the archive */
+    zipIntegrity = true,
     /** ZIP: with the dossier's DataLake (never in a redacted export) */
     withDataLake = true,
-  ): Promise<void> {
+  ): Promise<ExportedFile | undefined> {
     if (redact) {
       ({ dossier, elements, links, assets, report, tabs, views, queries, queryHistory, comments } =
         redactExport({ dossier, elements, links, assets, report, tabs, views, queries, queryHistory, comments }));
@@ -952,15 +1003,19 @@ ${edges}
     const timestamp = `${toLocalDateKey(now)}_${now.toTimeString().slice(0, 8).replace(/:/g, '-')}`;
     const baseName = `${redact ? REDACTED_FILE_BASE : dossier.name.replace(/[^a-z0-9]/gi, '_')}_${timestamp}`;
 
+    // Fingerprint of the archive downloaded (ZIP, JSON), to be kept apart from it
+    let exported: ExportedFile | undefined;
     switch (format) {
       case 'zip': {
-        const zipBlob = await this.exportToZip(dossier, elements, links, assets || [], report, tabs, views, queries, queryHistory, comments, { pluginHooks: !redact, imported: withDataLake && !redact });
+        const zipBlob = await this.exportToZip(dossier, elements, links, assets || [], report, tabs, views, queries, queryHistory, comments, { pluginHooks: !redact, imported: withDataLake && !redact, integrity: zipIntegrity });
         downloadBlob(zipBlob, `${baseName}.zip`);
+        exported = await fingerprint(`${baseName}.zip`, zipBlob);
         break;
       }
       case 'json': {
         const json = this.exportToJSON(dossier, elements, links, undefined, undefined, tabs, views, queries, queryHistory, comments, jsonCompact);
         this.download(json, `${baseName}.json`, 'application/json');
+        exported = await fingerprint(`${baseName}.json`, new TextEncoder().encode(json));
         break;
       }
       case 'csv': {
@@ -1008,6 +1063,7 @@ ${edges}
       }
     }
     emitExport(format, redact ? { redacted: true } : undefined, dossier.id);
+    return exported;
   }
 }
 

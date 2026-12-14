@@ -32,8 +32,8 @@ interface ImportIntoCurrentModalProps {
   onClose: () => void;
   /** Open the column mapping modal (closes this one first), with a CSV
    *  file the native import does not understand */
-  /** The field mapping, opened on a text, or on a file read there (a big CSV is never read here as one text) */
-  onOpenJsonMapping?: (initial?: { content?: string; file?: File; name: string }) => void;
+  /** The field mapping, opened on a text, or on a file read there (a big CSV is never read here as one text); `source`: the file chosen, when not the one read (a workbook), whose SHA-256 is kept */
+  onOpenJsonMapping?: (initial?: { content?: string; file?: File; name: string; source?: File }) => void;
   /** File chosen elsewhere (home page): processed as soon as the modal opens. */
   initialFile?: File | null;
 }
@@ -193,7 +193,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
           if (fileInputRef.current) fileInputRef.current.value = '';
           return;
         }
-        enterImportPlacementMode({ boundingBox, file, dossierId, onComplete: () => setError(null) });
+        enterImportPlacementMode({ boundingBox, file, sourceFile: chosen, dossierId, onComplete: () => setError(null) });
         onClose();
         return;
       }
@@ -202,7 +202,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
       if (/\.(dot|gv)$/i.test(file.name)) {
         const content = await importService.readFileAsText(file);
         if (stopped()) return;
-        const res = startDotPlacement(content, dossierId);
+        const res = startDotPlacement(content, dossierId, chosen);
         if (res.ok) onClose();
         else setError(res.error);
         return;
@@ -212,7 +212,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
       if (/\.(mmd|mermaid|md|markdown)$/i.test(file.name)) {
         const content = await importService.readFileAsText(file);
         if (stopped()) return;
-        const res = startMermaidPlacement(content, dossierId);
+        const res = startMermaidPlacement(content, dossierId, chosen);
         if (res.ok) onClose();
         else setError(res.error);
         return;
@@ -262,6 +262,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
           enterImportPlacementMode({
             boundingBox: parseResult.boundingBox,
             file,
+            sourceFile: chosen,
             dossierId,
             onComplete: () => setError(null),
           });
@@ -307,7 +308,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
         setIsProcessing(false);
         if (fileInputRef.current) fileInputRef.current.value = '';
         onClose();
-        onOpenJsonMapping(isCsv || massGeo ? { file, name: file.name } : { content: await readAll(), name: file.name });
+        onOpenJsonMapping(isCsv || massGeo ? { file, name: file.name, source: chosen } : { content: await readAll(), name: file.name, source: chosen });
         return;
       }
 
@@ -352,6 +353,7 @@ export function ImportIntoCurrentModal({ isOpen, onClose, onOpenJsonMapping, ini
           elementCount,
         },
         file,
+        sourceFile: chosen,
         dossierId,
         fileContent: content,
         onComplete: () => setError(null),

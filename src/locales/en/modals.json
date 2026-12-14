@@ -67,6 +67,7 @@
     "customIconSkipped": "Custom icon skipped: {{name}}",
     "warnings": "Warnings:",
     "andMore": "... and {{count}} more",
+    "openDossier": "Open the dossier",
     "fec": {
       "optionsTitle": "FEC import options",
       "summary": "{{lines}} lines · {{entries}} entries · {{aux}} third parties · from {{from}} to {{to}}",
@@ -201,6 +202,7 @@
     "zip": {
       "standard": "Standard",
       "encrypted": "Encrypted with password",
+      "integrity": "Include the SHA fingerprint",
       "password": "Password",
       "confirm": "Confirm password",
       "mismatch": "Passwords do not match",
@@ -241,7 +243,11 @@
       "shownProperties": "Shown properties",
       "routes": "Link routes"
     },
-    "dataLakeRedacted": "The DataLake cannot be redacted"
+    "dataLakeRedacted": "The DataLake cannot be redacted",
+    "fingerprint": {
+      "title": "SHA-256 fingerprint",
+      "copy": "Copy the fingerprint"
+    }
   },
   "search": {
     "title": "Search",
@@ -663,7 +669,7 @@
     "serverHelp": "Use a compatible y-websocket server. You can host your own with",
     "shareDescription": "Share this dossier to collaborate in real time. Each participant will see changes instantly.",
     "asyncMode": "Async collaboration",
-    "asyncModeHelp": "Allow collaborators to work at different times. Changes are stored on the server for 7 days.",
+    "asyncModeHelp": "Allow collaborators to work at different times. The relay keeps changes for a limited time, set in its configuration.",
     "serverRequired": "Configure a sync server first to enable sharing.",
     "share": "Share",
     "sharing": "Sharing...",

@@ -1,9 +1,11 @@
 import { useCallback, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import type { TFunction } from 'i18next';
 
-import { useDossierStore, useViewStore, useTabStore, toast, type ImportPlacementData } from '../../stores';
+import { useDossierStore, useViewStore, useTabStore, useUIStore, toast, type ImportPlacementData } from '../../stores';
+import { downloadMedia } from '../../services/linkedMedia';
 import type { Element } from '../../types';
 import { importService } from '../../services/importService';
+import { recordImportedFile } from '../../services/importedFiles';
 import { snapshotBeforeImport, commitImportToYDoc } from '../../services/importCommit';
 import { withImportProgress } from '../../services/importProgress';
 import { elementRepository } from '../../db/repositories/elementRepository';
@@ -30,6 +32,14 @@ export interface ImportPlacementParams {
 }
 
 /** Import placement mode: the click on the canvas that drops the pending import there */
+/** The file chosen for this import, kept with the dossier and its SHA-256 shown (none for a paste). */
+async function recordImportSource(data: ImportPlacementData): Promise<void> {
+  const source = data.sourceFile ?? data.file;
+  if (!source) return;
+  const recorded = await recordImportedFile(data.dossierId, source);
+  if (recorded) useUIStore.getState().setImportFingerprint(recorded);
+}
+
 export function useImportPlacement({
   reactFlowWrapper,
   elements,
@@ -117,6 +127,7 @@ export function useImportPlacement({
           });
           selectElements([...placedIds, ...before.map((b) => b.id)]);
           toast.success(tPages('dossier.importPlacement.success', { count: shifted.length }));
+          await recordImportSource(importPlacementData);
           if (before.length > 0) {
             toast.info(tPages('dossier.importPlacement.attached', { count: before.length, events: attachedEvents }));
           }
@@ -129,20 +140,8 @@ export function useImportPlacement({
           const assetJobs = importPlacementData.prebuilt.assets ?? [];
           if (assetJobs.length > 0) {
             void (async () => {
-              let ok = 0, fail = 0;
-              for (const job of assetJobs) {
-                for (const url of job.urls) {
-                  try {
-                    const res = await fetch(url);
-                    if (!res.ok) { fail++; continue; }
-                    const blob = await res.blob();
-                    if (blob.size > 50 * 1024 * 1024) { fail++; continue; } // 50 MB hard cap
-                    const name = (url.split('/').pop() || 'media').split('?')[0] || 'media';
-                    await addAsset(job.elementId, new File([blob], name, { type: blob.type || 'application/octet-stream' }));
-                    ok++;
-                  } catch { fail++; }
-                }
-              }
+              // The fields mapped as media: whatever the server sends is attached
+              const { ok, failed: fail } = await downloadMedia(assetJobs, addAsset, false);
               if (ok > 0 || fail > 0) toast.success(tPages('dossier.importPlacement.mediaResult', { ok, fail }));
             })();
           }
@@ -260,6 +259,7 @@ export function useImportPlacement({
           toast.success(tPages('dossier.importPlacement.success', {
             count: result.elementsImported
           }));
+          await recordImportSource(importPlacementData);
 
           // The import wrote to Dexie: bring it into the open Y.Doc (kept, with
           // its comments and shared session), then reload assets and report.

@@ -227,7 +227,8 @@
     "assetError": "Attachment skipped: {{name}} - {{message}}",
     "skippedElements": "{{count}} element(s) skipped (no position)",
     "skippedLinks": "{{count}} link(s) skipped (invalid elements)",
-    "nodeNoId": "Node without ID skipped"
+    "nodeNoId": "Node without ID skipped",
+    "ambiguousDayMonth": "Dates read as day/month, no value telling the order: {{keys}}"
   },
   "archive": {
     "tooLarge": "Archive too large. Max size: {{max}} MB",
@@ -249,7 +250,11 @@
     "dataLakePresent": "This dossier already has a DataLake",
     "referentialArchive": "A shared DataLake's archive (“{{name}}”): import it from the DataLakes tab of the home page.",
     "referentialsMissing_one": "Shared DataLake missing from this browser: {{names}}. Its copies are kept; import its archive from the DataLakes tab.",
-    "referentialsMissing_other": "Shared DataLakes missing from this browser: {{names}}. Their copies are kept; import their archives from the DataLakes tab."
+    "referentialsMissing_other": "Shared DataLakes missing from this browser: {{names}}. Their copies are kept; import their archives from the DataLakes tab.",
+    "integrityChanged": "Integrity check: {{name}} was changed after the export",
+    "integrityMissing": "Integrity check: {{name}} is missing from the archive",
+    "integrityAdded": "Integrity check: {{name}} was added after the export",
+    "integrityUnreadable": "Integrity check impossible: SHA256SUMS unreadable"
   },
   "json": {
     "unrecognized": "Unrecognized JSON format. Supported formats: {{formats}}"

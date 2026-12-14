@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Plus, Clipboard, Group, StickyNote, Copy, Scissors, CopyPlus, Trash2, Eye, EyeOff, Spline, Layers, ArrowRight, X, RotateCcw } from 'lucide-react';
+import { Plus, Clipboard, Group, StickyNote, Copy, Scissors, CopyPlus, Trash2, Eye, EyeOff, Spline, Layers, ArrowRight, X, RotateCcw, Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CanvasTab, TabId } from '../../types';
 import type { ContextMenuExtension, MenuContext } from '../../types/plugins';
@@ -46,6 +46,9 @@ interface CanvasContextMenuProps {
   onMerge?: () => void;
   onLinkSelection?: () => void;
   onSelectNeighbors?: () => void;
+  /** URLs of the link properties of the selection, and their download */
+  mediaUrlCount?: number;
+  onDownloadMedia?: () => void;
   // Query actions
   onFindSimilar?: () => void;
   onQueryFromSelection?: () => void;
@@ -99,6 +102,8 @@ function CanvasContextMenuComponent({
   onMerge,
   onLinkSelection,
   onSelectNeighbors,
+  mediaUrlCount = 0,
+  onDownloadMedia,
   onFindSimilar,
   onQueryFromSelection,
   onSelectLinks,
@@ -137,6 +142,12 @@ function CanvasContextMenuComponent({
           onCutSelection && { id: 'cut', label: cm('cut'), icon: Scissors, shortcut: 'Ctrl+X', onSelect: onCutSelection },
           onDuplicateSelection && { id: 'duplicate', label: cm('duplicate'), icon: CopyPlus, shortcut: 'Ctrl+D', onSelect: onDuplicateSelection },
           selectedCount > 1 && copyAsItem(cm, onCopyAsMermaid, onCopyAsDot),
+          mediaUrlCount > 0 && onDownloadMedia && {
+            id: 'download-media',
+            label: t('dossier.contextMenu.downloadMedia', { count: mediaUrlCount }),
+            icon: Download,
+            onSelect: onDownloadMedia,
+          },
         ] : [],
         hasSelection ? [linkSelectionItem(cm, onLinkSelection)] : [],
         hasSelection ? [

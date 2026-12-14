@@ -2,7 +2,7 @@ import { test, expect, type Page, type CDPSession } from '@playwright/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
+import { setupCleanEnvironment, waitForAppLoad, openImportedDossier } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
 
 /**
@@ -240,6 +240,7 @@ test('volume limits: elements and properties', async ({ page }) => {
     await page.click('[data-testid="import-button"]');
     await expect(page.locator('[data-testid="import-modal"]')).toBeVisible();
     await page.setInputFiles('input[type="file"]', file);
+    await openImportedDossier(page);
     // Not '.react-flow__node': a large dossier may open in the overview
     // layer, drawn on a canvas, with no node in the DOM.
     await page.waitForSelector('[data-testid="canvas"]', { timeout: 20 * 60 * 1000 });

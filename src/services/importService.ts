@@ -1,6 +1,14 @@
 import JSZip from 'jszip';
-import { ZIP_LIMITS, ZipEntryTooLargeError, maxArchiveBytes, readZipEntryBuffer, readZipEntryText } from './zipLimits';
+import { ZIP_LIMITS, ZipEntryTooLargeError, maxArchiveBytes, readZipEntryBuffer, readZipEntryBytes, readZipEntryText } from './zipLimits';
 import { MASS_MANIFEST } from './massArchive';
+import { ArchiveIntegrityCheck } from './archiveIntegrity';
+
+/** Import warning for a file that does not match the SHA256SUMS of its archive. */
+const INTEGRITY_MESSAGES = {
+  changed: 'archive.integrityChanged',
+  missing: 'archive.integrityMissing',
+  added: 'archive.integrityAdded',
+} as const;
 import { selectZipTabs, zipTabsOverview, type ImportedTabPlan, type ZipTabSelection, type ZipTabsOverview } from './zipTabSelection';
 import { db } from '../db/database';
 import { storage } from '../db/storage';
@@ -54,6 +62,12 @@ function importedProperties<T extends Property[] | undefined>(properties: T, exa
     const value = exact ? parseDateValue(p.value) : parsePropertyDate(p.value);
     return value ? { ...p, value } : p;
   }) as T;
+}
+
+/** Creation / modification date of an archive item, the import date when missing or unreadable */
+function importedTimestamp(value: unknown): Date {
+  const date = value instanceof Date ? value : typeof value === 'string' || typeof value === 'number' ? new Date(value) : null;
+  return date && !isNaN(date.getTime()) ? date : new Date();
 }
 
 /** A property or an event of an archive, its optional grading kept only when valid */
@@ -247,10 +261,15 @@ export class ImportService {
         return result;
       }
 
+      // Fingerprints listed at the export (SHA256SUMS), checked as the files are read
+      const integrity = await ArchiveIntegrityCheck.load(zip, ZIP_LIMITS.MAX_JSON_SIZE);
+
       // ========== SECURITY CHECK: JSON size, enforced while decompressing ==========
       let jsonContent: string;
       try {
-        jsonContent = await readZipEntryText(jsonFile, ZIP_LIMITS.MAX_JSON_SIZE);
+        const jsonBytes = await readZipEntryBytes(jsonFile, ZIP_LIMITS.MAX_JSON_SIZE);
+        await integrity?.check(jsonFile.name, jsonBytes);
+        jsonContent = new TextDecoder().decode(jsonBytes);
       } catch (error) {
         if (!(error instanceof ZipEntryTooLargeError)) throw error;
         const maxMB = (ZIP_LIMITS.MAX_JSON_SIZE / 1024 / 1024).toFixed(0);
@@ -344,6 +363,7 @@ export class ImportService {
             let arrayBuffer: ArrayBuffer;
             try {
               arrayBuffer = await readZipEntryBuffer(assetFile, ZIP_LIMITS.MAX_FILE_SIZE_IN_ZIP);
+              await integrity?.check(assetMeta.archivePath, arrayBuffer);
             } catch (error) {
               if (!(error instanceof ZipEntryTooLargeError)) throw error;
               const maxMB = (ZIP_LIMITS.MAX_FILE_SIZE_IN_ZIP / 1024 / 1024).toFixed(0);
@@ -396,11 +416,22 @@ export class ImportService {
         return result;
       }
 
+      if (integrity) {
+        const problems = await integrity.finish(zip, ZIP_LIMITS.MAX_FILE_SIZE_IN_ZIP);
+        if (problems.length > 0) {
+          // First, so the list shown (5 lines at most) does not hide them
+          result.warnings.unshift(...problems.map((problem) => problem.kind === 'unreadable'
+            ? importMessage('archive.integrityUnreadable')
+            : importMessage(INTEGRITY_MESSAGES[problem.kind], { name: problem.path })));
+        }
+      }
+
       // Import tag families and custom icons, remapping icon references
       await this.importTagSetsAndCustomIcons(data, result);
 
       // Adopt the evaluation model of the archive (before elements land in the dossier)
       await this.applyImportedEvaluationModel(data.dossier?.evaluationModel, targetDossierId, result);
+      const intoNewDossier = await this.isEmptyClosedDossier(targetDossierId);
 
       // Import elements and links (with optional position offset)
       await this.importElementsAndLinks(data, targetDossierId, elementIdMap, assetIdMap, linkIdMap, result, positionOffset);
@@ -423,6 +454,7 @@ export class ImportService {
       await this.applyImportedDismissedSuggestions(data.dossier?.dismissedSuggestions, targetDossierId, elementIdMap);
       await this.applyImportedOptions(data.dossier?.options, targetDossierId);
       await this.applyImportedLegend(data.dossier?.legend, targetDossierId);
+      if (intoNewDossier) await this.applyImportedDossierDates(data.dossier, targetDossierId);
 
       // Import report if present (with element and link ID remapping)
       if (data.report && data.report.sections && data.report.sections.length > 0 && (!selection || selection.includeReport)) {
@@ -647,6 +679,30 @@ export class ImportService {
    * import). An existing dossier keeps its model: the user stays in control,
    * and a warning tells them the gradings may show as another scale.
    */
+  /** A dossier created for the import: not open, nothing in it yet */
+  private async isEmptyClosedDossier(dossierId: DossierId): Promise<boolean> {
+    const { useDossierStore } = await import('../stores/dossierStore');
+    if (useDossierStore.getState().currentDossier?.id === dossierId) return false;
+    return (await db.elements.where('dossierId').equals(dossierId).count()) === 0;
+  }
+
+  /**
+   * A dossier created for the import takes the creation and modification
+   * dates of the archive's dossier: the import does not make it new.
+   */
+  private async applyImportedDossierDates(
+    imported: { createdAt?: unknown; updatedAt?: unknown } | undefined,
+    dossierId: DossierId
+  ): Promise<void> {
+    const createdAt = importedTimestamp(imported?.createdAt);
+    const updatedAt = importedTimestamp(imported?.updatedAt);
+    if (!imported?.createdAt && !imported?.updatedAt) return;
+    await db.dossiers.update(dossierId, {
+      ...(imported.createdAt ? { createdAt } : {}),
+      ...(imported.updatedAt ? { updatedAt } : {}),
+    });
+  }
+
   private async applyImportedEvaluationModel(
     rawModel: unknown,
     targetDossierId: DossierId,
@@ -868,12 +924,14 @@ export class ImportService {
 
       // Adopt the evaluation model of the file (before elements land in the dossier)
       await this.applyImportedEvaluationModel(data.dossier?.evaluationModel, targetDossierId, result);
+      const intoNewDossier = await this.isEmptyClosedDossier(targetDossierId);
 
       // Import elements and links (no assets for JSON-only import)
       await this.importElementsAndLinks(data, targetDossierId, elementIdMap, assetIdMap, linkIdMap, result);
       await this.applyImportedDismissedSuggestions(data.dossier?.dismissedSuggestions, targetDossierId, elementIdMap);
       await this.applyImportedOptions(data.dossier?.options, targetDossierId);
       await this.applyImportedLegend(data.dossier?.legend, targetDossierId);
+      if (intoNewDossier) await this.applyImportedDossierDates(data.dossier, targetDossierId);
 
       // Import report if present (with element and link ID remapping)
       if (data.report && data.report.sections && data.report.sections.length > 0) {
@@ -1127,8 +1185,9 @@ export class ImportService {
                 : null,
             }
           : null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        // History of the element: its own dates, the import date only when they are missing
+        createdAt: importedTimestamp(importedElement.createdAt),
+        updatedAt: importedTimestamp(importedElement.updatedAt),
         parentGroupId: newParentGroupId,
         childIds: newChildIds,
       };
@@ -1172,8 +1231,8 @@ export class ImportService {
         date: importedLink.date ? new Date(importedLink.date) : null,
         // Handle direction with backwards compatibility
         direction: importedLink.direction || (importedLink.directed ? 'forward' : 'none'),
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        createdAt: importedTimestamp(importedLink.createdAt),
+        updatedAt: importedTimestamp(importedLink.updatedAt),
       };
 
       links.push(link);

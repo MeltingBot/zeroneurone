@@ -1,6 +1,7 @@
 import { db } from '../database';
 import { byDossier, storage } from '../storage';
 import { generateUUID } from '../../utils';
+import { oneAtATime } from './oneAtATime';
 import type {
   Element,
   ElementId,
@@ -239,12 +240,12 @@ export const elementRepository = {
   },
 
   async addAsset(dossierId: DossierId, id: ElementId, assetId: string): Promise<void> {
-    const element = await store(dossierId).get(id);
-    if (!element) return;
-
-    if (!element.assetIds.includes(assetId)) {
+    // One at a time per element: files attached at the same time to one element all stay
+    await oneAtATime(`element:${dossierId}:${id}`, async () => {
+      const element = await store(dossierId).get(id);
+      if (!element || element.assetIds.includes(assetId)) return;
       await store(dossierId).patch([{ id, changes: { assetIds: [...element.assetIds, assetId], updatedAt: new Date() } }]);
-    }
+    });
   },
 
   async removeAsset(dossierId: DossierId, id: ElementId, assetId: string): Promise<void> {

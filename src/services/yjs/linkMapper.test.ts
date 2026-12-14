@@ -108,3 +108,12 @@ describe('linkMapper — route offsets', () => {
     expect(yMapToLink(ymap).orthogonalRoute).toBeUndefined();
   });
 });
+
+describe('linkMapper — creation and modification dates', () => {
+  it('keeps the link dates when written to the Y.Doc', () => {
+    const { ymap } = attach(makeLink({ createdAt: new Date('2024-04-01T12:00:00Z'), updatedAt: new Date('2024-06-01T12:00:00Z') }));
+    const loaded = yMapToLink(ymap);
+    expect(loaded.createdAt.toISOString()).toBe('2024-04-01T12:00:00.000Z');
+    expect(loaded.updatedAt.toISOString()).toBe('2024-06-01T12:00:00.000Z');
+  });
+});

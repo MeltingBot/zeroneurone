@@ -227,7 +227,8 @@
     "assetError": "Angehängte Datei übersprungen: {{name}} - {{message}}",
     "skippedElements": "{{count}} Element(e) übersprungen (ohne Position)",
     "skippedLinks": "{{count}} Verbindung(en) übersprungen (ungültige Elemente)",
-    "nodeNoId": "Knoten ohne ID übersprungen"
+    "nodeNoId": "Knoten ohne ID übersprungen",
+    "ambiguousDayMonth": "Daten als Tag/Monat gelesen, kein Wert legt die Reihenfolge fest: {{keys}}"
   },
   "archive": {
     "tooLarge": "Archiv zu groß. Maximale Größe: {{max}} MB",
@@ -249,7 +250,11 @@
     "dataLakePresent": "Dieses Dossier hat bereits einen DataLake",
     "referentialArchive": "Archiv eines geteilten DataLakes („{{name}}“): im Tab DataLakes der Startseite importieren.",
     "referentialsMissing_one": "Geteilter DataLake fehlt in diesem Browser: {{names}}. Seine Kopien bleiben erhalten; sein Archiv im Tab DataLakes importieren.",
-    "referentialsMissing_other": "Geteilte DataLakes fehlen in diesem Browser: {{names}}. Ihre Kopien bleiben erhalten; ihre Archive im Tab DataLakes importieren."
+    "referentialsMissing_other": "Geteilte DataLakes fehlen in diesem Browser: {{names}}. Ihre Kopien bleiben erhalten; ihre Archive im Tab DataLakes importieren.",
+    "integrityChanged": "Integritätsprüfung: {{name}} wurde nach dem Export geändert",
+    "integrityMissing": "Integritätsprüfung: {{name}} fehlt im Archiv",
+    "integrityAdded": "Integritätsprüfung: {{name}} wurde nach dem Export hinzugefügt",
+    "integrityUnreadable": "Integritätsprüfung nicht möglich: SHA256SUMS unlesbar"
   },
   "json": {
     "unrecognized": "JSON-Format nicht erkannt. Unterstützte Formate: {{formats}}"

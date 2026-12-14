@@ -246,7 +246,10 @@
       "suggestLinks": "Запропонувати зв'язки",
       "openDetail": "Відкрити деталі",
       "importedInZone": "Імпортовані дані в цій зоні",
-      "locateInDataLake": "Знайти в DataLake"
+      "locateInDataLake": "Знайти в DataLake",
+      "downloadMedia": "Завантажити медіа ({{count}})",
+      "downloadingMedia": "Завантаження {{count}} URL…",
+      "downloadMediaResult": "Медіа додано: {{ok}} · не медіа: {{skipped}} · невдало: {{failed}}"
     },
     "linkSegmentHandle": "Перетягніть: перемістити · Подвійний клік: розділити",
     "linkBendPoint": "Перетягніть: перемістити · Подвійний клік: видалити",

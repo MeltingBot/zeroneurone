@@ -246,7 +246,10 @@
       "suggestLinks": "Loturak iradoki",
       "openDetail": "Ireki xehetasuna",
       "importedInZone": "Eremu honetako datu inportatuak",
-      "locateInDataLake": "DataLake-n kokatu"
+      "locateInDataLake": "DataLake-n kokatu",
+      "downloadMedia": "Deskargatu multimedia ({{count}})",
+      "downloadingMedia": "{{count}} URL deskargatzen…",
+      "downloadMediaResult": "Erantsitako multimedia: {{ok}} · ez da multimedia: {{skipped}} · hutsegiteak: {{failed}}"
     },
     "linkSegmentHandle": "Arrastatu: mugitu · Klik bikoitza: zatitu",
     "linkBendPoint": "Arrastatu: mugitu · Klik bikoitza: kendu",

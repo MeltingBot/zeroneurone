@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
+import { setupCleanEnvironment, waitForAppLoad, openImportedDossier } from './fixtures/test-utils';
 
 declare global {
   interface Window {
@@ -98,6 +98,7 @@ test('path search narrowed by constraints, context menu search left unconstraine
   await page.click('[data-testid="import-button"]');
   await expect(page.locator('[data-testid="import-modal"]')).toBeVisible();
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node', { timeout: 60_000 });
   await expect.poll(() => page.evaluate(async () => {
     const { useDossierStore } = await window.__znImport('/src/stores/dossierStore.ts');

@@ -11,7 +11,7 @@ import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { connect } from 'node:net';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, openImportedDossier } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
 
 const RELAY_PORT = 4471;
@@ -63,6 +63,7 @@ for (const { elements: size, photos, name } of SIZES) {
     writeFileSync(file, JSON.stringify(dossier));
     await desktop.click('[data-testid="import-button"]');
     await desktop.setInputFiles('input[type="file"]', file);
+    await openImportedDossier(desktop);
     await desktop.waitForSelector('.react-flow__node', { timeout: 300_000 });
     await desktop.waitForTimeout(3000);
     if (photos > 0) {

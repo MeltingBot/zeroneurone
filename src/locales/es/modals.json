@@ -67,6 +67,7 @@
     "customIconSkipped": "Icono personalizado omitido: {{name}}",
     "warnings": "Advertencias:",
     "andMore": "... y {{count}} más",
+    "openDossier": "Abrir el expediente",
     "fec": {
       "optionsTitle": "Opciones de importación FEC",
       "summary": "{{lines}} líneas · {{entries}} asientos · {{aux}} terceros · del {{from}} al {{to}}",
@@ -201,6 +202,7 @@
     "zip": {
       "standard": "Estándar",
       "encrypted": "Cifrado con contraseña",
+      "integrity": "Incluir la huella SHA",
       "password": "Contraseña",
       "confirm": "Confirmar contraseña",
       "mismatch": "Las contraseñas no coinciden",
@@ -241,7 +243,11 @@
       "shownProperties": "Propiedades mostradas",
       "routes": "Trazado de los vínculos"
     },
-    "dataLakeRedacted": "El DataLake no se puede anonimizar"
+    "dataLakeRedacted": "El DataLake no se puede anonimizar",
+    "fingerprint": {
+      "title": "Huella SHA-256",
+      "copy": "Copiar la huella"
+    }
   },
   "search": {
     "title": "Buscar",
@@ -663,7 +669,7 @@
     "serverHelp": "Use un servidor compatible con y-websocket. Puede alojar el suyo con",
     "shareDescription": "Comparta este expediente para colaborar en tiempo real. Cada participante verá las modificaciones instantáneamente.",
     "asyncMode": "Colaboración asíncrona",
-    "asyncModeHelp": "Permite a los colaboradores trabajar en diferentes momentos. Los cambios se conservan 7 días en el servidor.",
+    "asyncModeHelp": "Permite a los colaboradores trabajar en diferentes momentos. El relé conserva los cambios durante un tiempo limitado, fijado en su configuración.",
     "serverRequired": "Configure primero un servidor de sincronización para activar el uso compartido.",
     "share": "Compartir",
     "sharing": "Compartiendo...",

@@ -4,7 +4,7 @@ import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import JSZip from 'jszip';
-import { setupCleanEnvironment, createTestDossier, goToHomePage } from './fixtures/test-utils';
+import { setupCleanEnvironment, createTestDossier, goToHomePage, openImportedDossier } from './fixtures/test-utils';
 
 /**
  * The DataLake apart from the dossier ZIP: left out of the ZIP unless its box
@@ -68,6 +68,8 @@ test('the DataLake travels apart from the dossier ZIP', async ({ page }) => {
   await expect(box).not.toBeChecked();
   if (process.env.ZN_SHOTS) await dialog.screenshot({ path: `${process.env.ZN_SHOTS}/export-zip.png` });
   const zip = await download(page, () => dialog.getByRole('button', { name: 'Export', exact: true }).click());
+  // The fingerprint shown after the export: closed
+  await page.keyboard.press('Escape');
   const graph = await JSZip.loadAsync(readFileSync(zip.path));
   expect(graph.file('dossier.json')).not.toBeNull();
   expect(graph.file('imported/manifest.json')).toBeNull();
@@ -107,11 +109,43 @@ test('the DataLake travels apart from the dossier ZIP', async ({ page }) => {
   await goToHomePage(page);
   await page.click('[data-testid="import-button"]');
   await page.locator('[data-testid="import-file-input"]').setInputFiles(lake.path);
+  await openImportedDossier(page);
   await page.waitForURL(/\/dossier\//, { timeout: 30_000 });
   const fresh = idOf(page);
   expect(fresh).not.toBe(source);
   expect(fresh).not.toBe(target);
   await expect.poll(() => massOf(page, fresh)).toMatchObject({ elements: 1500, links: 300 });
+});
+
+test('the dossier ZIP takes its DataLake and its fingerprints by their own boxes', async ({ page }) => {
+  test.setTimeout(120_000);
+  await setupCleanEnvironment(page);
+  await createTestDossier(page, 'Source');
+  await fillDataLake(page, idOf(page));
+  const exportZip = async (withDataLake: boolean, withSums: boolean) => {
+    const dialog = await openExport(page);
+    await dialog.getByText('ZIP (complete)', { exact: true }).click();
+    await dialog.getByLabel('DataLake', { exact: true }).setChecked(withDataLake);
+    await dialog.getByLabel('Include the SHA fingerprint').setChecked(withSums);
+    const zip = await download(page, () => dialog.getByRole('button', { name: 'Export', exact: true }).click());
+    await page.keyboard.press('Escape');
+    return JSZip.loadAsync(readFileSync(zip.path));
+  };
+
+  // Both: the DataLake in the archive, and the fingerprints cover its files
+  let archive = await exportZip(true, true);
+  expect(archive.file('imported/manifest.json')).not.toBeNull();
+  const sums = await archive.file('SHA256SUMS')!.async('string');
+  expect(sums).toMatch(/ {2}dossier\.json$/m);
+  expect(sums).toMatch(/ {2}imported\/manifest\.json$/m);
+
+  // The DataLake without the fingerprints, then the fingerprints without the DataLake
+  archive = await exportZip(true, false);
+  expect(archive.file('imported/manifest.json')).not.toBeNull();
+  expect(archive.file('SHA256SUMS')).toBeNull();
+  archive = await exportZip(false, true);
+  expect(archive.file('imported/manifest.json')).toBeNull();
+  expect(archive.file('SHA256SUMS')).not.toBeNull();
 });
 
 test('the open dossier import stays blocked while a DataLake loads, and Cancel leaves none', async ({ page }) => {

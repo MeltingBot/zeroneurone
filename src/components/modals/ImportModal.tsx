@@ -2,10 +2,11 @@ import { useState, useCallback, useRef, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { storage } from '../../db/storage';
 import type { DossierId } from '../../types';
-import { X, AlertCircle, CheckCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { X, AlertCircle, CheckCircle, Eye, EyeOff, Loader2, Copy, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { importService, isEncryptedZipFile, decryptZipFile, type ImportResult } from '../../services/importService';
 import { InvalidEncryptedZipError, WrongZipPasswordError } from '../../services/encryption/zipEncryption';
+import { recordImportedFile } from '../../services/importedFiles';
 import { importGEXF } from '../../services/importGephi';
 import { importANX, isANXFormat } from '../../services/importANX';
 import { importANB, isANBFormat } from '../../services/importANB';
@@ -45,6 +46,10 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
     answer?.(yes);
   }, []);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
+  /** Dossier just imported, opened by the user once the result is read */
+  const [importedDossierId, setImportedDossierId] = useState<string | null>(null);
+  const [importedFile, setImportedFile] = useState<{ filename: string; sha256: string } | null>(null);
+  const [fingerprintCopied, setFingerprintCopied] = useState(false);
   const [targetDossierId, setTargetDossierId] = useState<string>('new');
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Import in progress: Cancel aborts it (ZIP: between two media files)
@@ -78,9 +83,13 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
     navigate(`/dossier/${targetDossierId}`);
   }, [targetDossierId, setPendingDossierImport, onClose, navigate]);
 
-  const processFile = useCallback(async (file: File) => {
+  /** `source`: the file chosen, when `file` was derived from it (decrypted .znzip) */
+  const processFile = useCallback(async (file: File, source: File = file) => {
     setIsProcessing(true);
     setImportResult(null);
+    setImportedDossierId(null);
+    setImportedFile(null);
+    setFingerprintCopied(false);
 
     // Decrypted .znzip into an existing dossier
     if (targetDossierId !== 'new') {
@@ -209,15 +218,16 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
       setImportResult(result);
 
       if (result.success) {
+        // Fingerprint of the file received, shown here and with the dossier
+        const recorded = await recordImportedFile(dossierId, source);
+        if (recorded) setImportedFile(recorded);
         emitImported(dossierId, importFormatOf(file.name), false,
           { elements: result.elementsImported, links: result.linksImported, assets: result.assetsImported });
         toast.success(t('import.success'));
         // Request fitView to show the entire graph after import
         requestFitView();
-        setTimeout(() => {
-          onClose();
-          navigate(`/dossier/${dossierId}`);
-        }, 1500);
+        // The result (warnings, fingerprint) stays shown: the dossier opens on demand
+        setImportedDossierId(dossierId);
       } else if (createdNewDossier) {
         // Import failed — delete the empty dossier we just created
         await releaseStorage();
@@ -260,7 +270,7 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
       const decryptedFile = await decryptZipFile(encFile, password);
       setPendingEncryptedFile(null);
       setZnzipPassword('');
-      await withImportProgress(() => processFile(decryptedFile));
+      await withImportProgress(() => processFile(decryptedFile, encFile));
     } catch (err) {
       setZnzipError(
         err instanceof WrongZipPasswordError ? t('import.wrongPassword')
@@ -312,6 +322,9 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
       // A GeoJSON offered in mass goes to the field mapping (processFile)
       if (!isMassGeoJSON(content) && openOptionStep(file, content)) {
         setImportResult(null);
+        setImportedDossierId(null);
+        setImportedFile(null);
+        setFingerprintCopied(false);
         if (fileInputRef.current) fileInputRef.current.value = '';
         return;
       }
@@ -319,6 +332,9 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
 
     setIsProcessing(true);
     setImportResult(null);
+    setImportedDossierId(null);
+    setImportedFile(null);
+    setFingerprintCopied(false);
     await withImportProgress(() => processFile(file));
     setIsProcessing(false);
   }, [processFile, targetDossierId, importIntoExistingDossier, openOptionStep, toCsv]);
@@ -428,6 +444,9 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
     // While importing, only Cancel can close the modal
     if (abortRef.current) return;
     setImportResult(null);
+    setImportedDossierId(null);
+    setImportedFile(null);
+    setFingerprintCopied(false);
     setTargetDossierId('new');
     setPendingFEC(null);
     setPendingGeoJSON(null);
@@ -724,6 +743,49 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
                   {importResult.warnings.length > 5 && (
                     <p>{t('import.andMore', { count: importResult.warnings.length - 5 })}</p>
                   )}
+                </div>
+              )}
+
+              {importedFile && (
+                <div className="mt-2 pt-2 border-t border-border-default" data-testid="import-fingerprint-panel">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-xs font-medium text-text-secondary">{t('export.fingerprint.title')}</span>
+                    <span className="text-xs text-text-tertiary truncate">{importedFile.filename}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <code data-testid="import-fingerprint" className="flex-1 text-xs font-mono text-text-primary break-all select-all">
+                      {importedFile.sha256}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => navigator.clipboard.writeText(importedFile.sha256).then(() => setFingerprintCopied(true), () => {})}
+                      title={t('export.fingerprint.copy')}
+                      aria-label={t('export.fingerprint.copy')}
+                      className="p-1 rounded text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+                    >
+                      {fingerprintCopied ? <Check size={14} /> : <Copy size={14} />}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {importedDossierId && (
+                <div className="mt-3 flex justify-end">
+                  <button
+                    type="button"
+                    data-testid="import-open-dossier"
+                    autoFocus
+                    onClick={() => {
+                      const id = importedDossierId;
+                      setImportedDossierId(null);
+                      setImportedFile(null);
+                      onClose();
+                      navigate(`/dossier/${id}`);
+                    }}
+                    className="bg-accent text-white hover:bg-accent-hover px-3 py-1.5 text-sm font-medium rounded sketchy-border"
+                  >
+                    {t('import.openDossier')}
+                  </button>
                 </div>
               )}
             </div>

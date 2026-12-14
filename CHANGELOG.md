@@ -1,5 +1,124 @@
 # Changelog
 
+## 2.99.1
+
+### Analyse
+
+- **Panneau d'analyse plus rapide** — sur un gros dossier, l'affichage des
+  groupes et des noms des résultats ne parcourt plus tout le dossier pour
+  chacun : le passage à l'onglet « Tout » avec le panneau ouvert est plus
+  court.
+
+## 2.99.0
+
+### Intégrité des archives
+
+- **Empreinte SHA-256 à l'export** — après un export ZIP, ZIP chiffré ou
+  JSON, la fenêtre d'export (ou, depuis la liste des dossiers, une petite
+  fenêtre) affiche l'empreinte SHA-256 du fichier téléchargé, avec un bouton
+  pour la copier : à noter à part (procès-verbal, rapport), elle se
+  recalcule sans ZeroNeurone (`sha256sum`, `Get-FileHash`). Elle vaut pour ce
+  fichier-là : deux exports du même dossier ont deux empreintes différentes.
+- **`SHA256SUMS` dans l'archive ZIP** — l'empreinte de chacun de ses fichiers,
+  au format de `sha256sum -c` ; option « Inclure l'empreinte SHA », cochée par
+  défaut.
+- **Contrôle à l'import** — les fichiers modifiés, retirés ou ajoutés depuis
+  l'export sont signalés ; l'import a lieu quand même. Ce contrôle repère un
+  fichier abîmé, pas une modification volontaire (la liste peut être
+  réécrite) : seule l'empreinte notée à part le permet.
+- **Fenêtre d'import** — après un import depuis la liste des dossiers, elle
+  reste ouverte sur le résultat (avertissements d'intégrité en premier,
+  empreinte SHA-256 du fichier reçu) ; « Ouvrir le dossier » l'affiche.
+- **Fichiers importés** — après une fusion dans le dossier ouvert ou un
+  import par association des colonnes, une petite fenêtre affiche l'empreinte
+  SHA-256 du fichier. Le dossier garde la liste de ses fichiers importés, avec
+  date et empreinte (panneau du dossier, section Dates), à comparer avec celle
+  notée à l'export. Donnée locale : ni exportée, ni sauvegardée, ni partagée.
+
+### Import
+
+- **Listes d'URL reconnues** — une valeur qui tient plusieurs URL (séparées
+  par une virgule, un point-virgule ou un saut de ligne, comme les médias
+  d'un carrousel dans un export SocialLinks) ou un tableau d'URL en JSON
+  donne une propriété lien ; elle restait en texte. La propriété lien garde
+  ses URL une par ligne, chacune avec son bouton d'ouverture, et le menu
+  contextuel de l'élément les propose toutes. Au survol d'une ligne, « + »
+  ajoute une URL et « × » la retire, y compris pour passer d'une URL à
+  plusieurs.
+- **Télécharger les médias** — clic droit sur un ou plusieurs éléments :
+  chaque URL de leurs propriétés lien est téléchargée, et ce qui revient
+  comme image, vidéo, son ou PDF est joint à l'élément ; les pages web ne
+  sont pas jointes, mais chaque URL est demandée, celle du post comprise. Le
+  téléchargement part du navigateur, sans `Referer` ni cookie ; la plateforme
+  voit l'adresse IP publique de l'analyste et l'URL de l'instance ZeroNeurone
+  (documentation, Fichiers joints).
+
+### Aperçu
+
+- **Carrousel** — quand un élément a plusieurs fichiers, l'aperçu passe de
+  l'un à l'autre (flèches, touches ← →). « Aperçu » du menu de l'élément
+  parcourt ses images, PDF, vidéos et sons.
+- **Vidéo et son** — lus dans l'aperçu ; ils n'avaient pas d'aperçu.
+- **Métadonnées** — bouton « i » : volet à droite de l'image avec toutes les
+  balises lues (EXIF, GPS, IPTC, XMP, ICC, en-tête PNG), appareil, date de
+  prise de vue et position en tête, copie en texte. Lecture seule.
+- **Infobulles** — l'URL d'un lien ne s'affiche plus qu'une fois dans le
+  menu ; « Ouvrir dans un nouvel onglet » devient « Ouvrir ».
+
+### Correctifs
+
+- **Fichiers joints en même temps** — plusieurs fichiers ajoutés au même
+  instant à un même élément ou lien sont tous gardés ; seul le dernier
+  pouvait rester.
+- **Durée du mode asynchrone** — l'aide du partage n'annonce plus « 7 jours » :
+  la durée dépend du relais (48 heures par défaut, `BUFFER_AGE_HOURS`).
+
+## 2.98.8
+
+### Import
+
+- **Dates de modification conservées** — à la première ouverture d'un
+  dossier importé, les éléments et les liens gardent leur date de
+  modification ; elle passait à l'heure d'ouverture.
+- **Dates du dossier** — un dossier créé pour l'import d'une archive
+  ZeroNeurone reprend ses dates de création et de modification.
+
+## 2.98.7
+
+### Import
+
+- **Dates d'origine conservées** — à l'import d'une archive ZeroNeurone (ZIP
+  ou JSON), les éléments et les liens gardent leurs dates de création et de
+  modification ; ils n'étaient plus datés que du jour de l'import.
+
+## 2.98.6
+
+### Export
+
+- **Cotation des propriétés et des événements** — l'export Obsidian écrit
+  après une propriété cotée une propriété « Téléphone (cotation) » (`B2`,
+  `70%`), la cotation et les propriétés de chaque événement, et les
+  propriétés des liens dans la section Relations. L'export GeoJSON ajoute un
+  champ « prop_Téléphone (cotation) » et un point par événement géolocalisé ;
+  à l'import d'un GeoJSON ZeroNeurone, la cotation revient sur sa propriété
+  et les points d'événement sont ignorés.
+
+## 2.98.5
+
+### Import
+
+- **Dates et liens reconnus** — une propriété importée dont toutes les
+  valeurs sont des dates devient une propriété date (date-heure si une
+  heure est écrite), une dont toutes les valeurs sont des URL une propriété
+  lien : CSV, GraphML, GEXF, Gephi Lite, GML, DOT et GeoJSON. Le mapping
+  JSON propose la cible Date d'après les valeurs, plus seulement d'après le
+  nom du champ. Une valeur qui contient une date parmi d'autres caractères,
+  une adresse IP ou un numéro de version reste du texte.
+- **Jour et mois** — l'ordre des dates `03/04/2024` se décide pour toute la
+  colonne d'après une valeur qui tranche (`15/03/2024` ou `12/25/2024`). Une
+  colonne qui tranche dans les deux sens reste du texte ; une colonne où
+  rien ne tranche est lue jour/mois, et l'import la nomme en avertissement.
+
 ## 2.98.4
 
 ### Collaboration

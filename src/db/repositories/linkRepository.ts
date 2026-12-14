@@ -1,6 +1,7 @@
 import { db } from '../database';
 import { byDossier, storage } from '../storage';
 import { generateUUID } from '../../utils';
+import { oneAtATime } from './oneAtATime';
 import type { Link, LinkId, LinkVisual, ElementId, DossierId } from '../../types';
 import { DEFAULT_LINK_VISUAL } from '../../types';
 
@@ -154,11 +155,13 @@ export const linkRepository = {
 
   /** A file attached to the link (ZN 2.96: files on links), as on an element */
   async addAsset(dossierId: DossierId, id: LinkId, assetId: string): Promise<void> {
-    const link = await store(dossierId).get(id);
-    if (!link) return;
-    const current = link.assetIds ?? [];
-    if (current.includes(assetId)) return;
-    await store(dossierId).patch([{ id, changes: { assetIds: [...current, assetId], updatedAt: new Date() } }]);
+    // One at a time per link: files attached at the same time to one link all stay
+    await oneAtATime(`link:${dossierId}:${id}`, async () => {
+      const link = await store(dossierId).get(id);
+      const current = link?.assetIds ?? [];
+      if (!link || current.includes(assetId)) return;
+      await store(dossierId).patch([{ id, changes: { assetIds: [...current, assetId], updatedAt: new Date() } }]);
+    });
   },
 
   async removeAsset(dossierId: DossierId, id: LinkId, assetId: string): Promise<void> {

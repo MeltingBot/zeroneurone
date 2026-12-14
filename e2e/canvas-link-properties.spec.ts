@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, openImportedDossier } from './fixtures/test-utils';
 
 const CSV = [
   'type,label,de,vers,montant',
@@ -14,6 +14,7 @@ test('a property ticked in the Views panel shows on the links, not only on the e
   await page.locator('[data-testid="import-file-input"]').setInputFiles({
     name: 'virements.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV, 'utf-8'),
   });
+  await openImportedDossier(page);
   await expect(page.locator('.react-flow__edge-custom')).toHaveCount(1, { timeout: 15000 });
   const shown = page.locator('.react-flow__edge-custom text', { hasText: 'montant: 120' });
   await expect(shown).toHaveCount(0);

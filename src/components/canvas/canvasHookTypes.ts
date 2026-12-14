@@ -25,6 +25,12 @@ export interface CanvasMenuPosition {
   canvasY: number;
 }
 
+/** A file shown in the preview, with the files browsed from it */
+export interface PreviewState {
+  asset: Asset;
+  list: Asset[];
+}
+
 /** Right-click on an element */
 export interface ContextMenuState {
   x: number;
@@ -32,4 +38,6 @@ export interface ContextMenuState {
   elementId: string;
   elementLabel: string;
   previewAsset: Asset | null;
+  /** Every image and PDF of the element, browsed from the preview */
+  previewAssets: Asset[];
 }

@@ -37,6 +37,18 @@ Les tags restent : un tag nominatif (« Famille Dupont ») apparaît donc dans l
 
 ---
 
+## Empreinte SHA-256
+
+Après un export ZIP, ZIP chiffré ou JSON, la fenêtre d'export reste ouverte et affiche l'**empreinte SHA-256** du fichier téléchargé, avec un bouton pour la copier. Depuis la liste des dossiers, l'empreinte s'affiche dans une petite fenêtre.
+
+- Notez-la à part (procès-verbal, rapport, courriel). À l'import, ZeroNeurone affiche celle du fichier reçu (voir [Importer]({{< relref "import#controle-integrite" >}})). N'importe qui peut aussi la recalculer sans ZeroNeurone et vérifier que le fichier n'a pas changé : `sha256sum fichier.zip` sous Linux, `shasum -a 256 fichier.zip` sous macOS, `Get-FileHash fichier.zip` sous Windows.
+- L'empreinte vaut pour **ce fichier-là**. Deux exports du même dossier, même sans aucune modification entre les deux, donnent deux empreintes différentes (date d'export, noms des fichiers joints dans l'archive) : conservez et transmettez le fichier dont vous avez noté l'empreinte.
+- L'archive ZIP contient aussi `SHA256SUMS`, l'empreinte de chacun de ses fichiers (option **Inclure l'empreinte SHA** du ZIP, cochée par défaut). Une fois l'archive décompressée, `sha256sum -c SHA256SUMS` les vérifie ; l'import les vérifie aussi (voir [Importer]({{< relref "import" >}})).
+
+{{< hint warning >}}
+`SHA256SUMS` repère un fichier abîmé ou modifié après l'export, pas une modification volontaire : qui modifie un fichier peut aussi réécrire la liste. Seule l'empreinte notée à part permet de le démontrer.
+{{< /hint >}}
+
 ## Formats disponibles
 
 ### ZIP (Recommandé)
@@ -55,6 +67,7 @@ Structure de l'archive :
 ```
 enquete_2024-01-15.zip
 ├── dossier.json          # Métadonnées complètes
+├── SHA256SUMS            # Empreinte de chaque fichier
 └── assets/               # Fichiers joints
     ├── a1b2c3.pdf
     ├── d4e5f6.png
@@ -272,13 +285,13 @@ Au moment de l'export, choisissez le classement des fiches :
 - **Un dossier par tag principal** : les fiches sont rangées par **tag principal** (le premier tag de l'élément), un sous-dossier par type d'entité. Les éléments sans tag restent à la racine du dossier des éléments. Pour changer le classement d'un élément, réordonnez ses tags dans le panneau de détail (voir [Tags et propriétés]({{< relref "features/tags-properties" >}})).
 - **Dossier à plat** : toutes les fiches dans le même dossier.
 
-Chaque fiche porte en propriétés (frontmatter) les tags, la confiance, l'évaluation, la source, les dates, la position géographique (`location`, compatible avec le plugin Map View), le groupe parent et les propriétés de l'élément. Les notes de l'élément forment le corps de la fiche, suivies de ses événements et de ses fichiers joints.
+Chaque fiche porte en propriétés (frontmatter) les tags, la confiance, l'évaluation, la source, les dates, la position géographique (`location`, compatible avec le plugin Map View), le groupe parent et les propriétés de l'élément ; une propriété cotée est suivie d'une propriété « Téléphone (cotation) » (`B2`, `70%`). Les notes de l'élément forment le corps de la fiche, suivies de ses événements (avec leur cotation et leurs propriétés) et de ses fichiers joints.
 
 Dans les sources (propriété `source`, relations, événements), un lien vers un fichier joint du dossier devient un lien vers sa copie dans `attachments/`. Cela vaut pour les liens `asset:` et pour les liens d'extension qui désignent un fichier, comme les passages surlignés : ces liens ouvrent le PDF à la bonne page (`[[attachments/PV.pdf#page=3|PV.pdf p.3]]`). La propriété `source` est une liste, une entrée par source.
 
 Obsidian ne connaît pas les liens typés. Les relations sont donc écrites de trois façons :
 
-- une section **Relations** dans chaque fiche, avec le libellé, le sens (→, ←, ↔), les dates, la confiance, la source et les notes du lien. Les relations apparaissent dans la vue graphe et dans les rétroliens ;
+- une section **Relations** dans chaque fiche, avec le libellé, le sens (→, ←, ↔), les dates, la confiance, la source, les propriétés et les notes du lien. Les relations apparaissent dans la vue graphe et dans les rétroliens ;
 - une propriété par libellé de relation dans la fiche d'origine (`employé de: [[ACME]]`), interrogeable avec Dataview ou Bases. Une relation sans sens est écrite des deux côtés ;
 - un fichier **Canvas** par onglet, qui reproduit la disposition du canvas avec les libellés, les couleurs et le sens des liens. Les groupes deviennent des groupes Canvas, les annotations des cartes de texte.
 
@@ -302,10 +315,13 @@ Les fichiers `.canvas` désignent les fiches par leur chemin depuis la racine du
 Contenu :
 
 - **Éléments géolocalisés** → Point
+- **Événements géolocalisés** → Point de type `event`, rattaché à son élément (`element`, `elementId`)
 - **Liens entre éléments géolocalisés** → LineString
 
+Une propriété cotée est suivie d'un champ « prop_Téléphone (cotation) ». À l'import d'un GeoJSON exporté par ZeroNeurone, cette cotation revient sur la propriété ; les points d'événement sont ignorés.
+
 {{< hint warning >}}
-Seuls les éléments avec coordonnées sont exportés.
+Seuls les éléments et événements avec coordonnées sont exportés.
 {{< /hint >}}
 
 

@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, createDataLake, dataLakeCard, dataLakeAction } from './fixtures/test-utils';
+import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, createDataLake, dataLakeCard, dataLakeAction, openImportedDossier } from './fixtures/test-utils';
 
 /**
  * A referential exported, deleted and imported back (step 6 of docs/datalake-commun-v1.md, §6, §11): its
@@ -218,6 +218,7 @@ test('a dossier\'s ZIP names its referentials: a missing one said, its copies si
   await page.click('[data-testid="import-button"]');
   await page.locator('[data-testid="import-file-input"]').setInputFiles(dossierZip.path);
   await expect(page.getByText('Shared DataLake missing from this browser: Sociétés')).toBeVisible();
+  await openImportedDossier(page);
   await page.waitForURL(/\/dossier\//, { timeout: 30_000 });
   const urlC = page.url();
   expect(urlC).not.toBe(urlA);

@@ -246,7 +246,10 @@
       "suggestLinks": "Sugerir ligações",
       "openDetail": "Abrir o detalhe",
       "importedInZone": "Dados importados nesta zona",
-      "locateInDataLake": "Localizar no DataLake"
+      "locateInDataLake": "Localizar no DataLake",
+      "downloadMedia": "Transferir multimédia ({{count}})",
+      "downloadingMedia": "A transferir {{count}} URL…",
+      "downloadMediaResult": "Multimédia anexados: {{ok}} · não multimédia: {{skipped}} · falhados: {{failed}}"
     },
     "linkSegmentHandle": "Arrastar: mover · Duplo clique: dividir",
     "linkBendPoint": "Arrastar: mover · Duplo clique: remover",

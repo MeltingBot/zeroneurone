@@ -16,6 +16,10 @@ test('an undated DataLake dated from a property, from its Timeline', async ({ pa
   const modal = page.locator('[data-testid="json-mapping-modal"]');
   await expect(modal).toBeVisible({ timeout: 30_000 });
   await modal.locator('[data-testid="json-mapping-mass-mass"]').check();
+  // A column whose values all read as dates is mapped as one from the start: kept as text here
+  const target = modal.locator('[data-testid="json-mapping-target-mise_en_service"]');
+  await expect(target).toHaveValue('date');
+  await target.selectOption('property');
   // At the import already: a column that reads as dates offered to date the elements, when none is mapped as one
   const by = modal.getByTestId('json-mapping-mass-date-by');
   await expect(by.locator('option', { hasText: 'mise_en_service' })).toHaveCount(1);

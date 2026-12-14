@@ -246,7 +246,10 @@
       "suggestLinks": "Suggerir enllaços",
       "openDetail": "Obre el detall",
       "importedInZone": "Dades importades en aquesta zona",
-      "locateInDataLake": "Localitzar al DataLake"
+      "locateInDataLake": "Localitzar al DataLake",
+      "downloadMedia": "Baixa els mèdia ({{count}})",
+      "downloadingMedia": "S'estan baixant {{count}} URL…",
+      "downloadMediaResult": "Mèdia adjuntats: {{ok}} · no són mèdia: {{skipped}} · fallits: {{failed}}"
     },
     "linkSegmentHandle": "Arrossegar: moure · Doble clic: dividir",
     "linkBendPoint": "Arrossegar: moure · Doble clic: treure",

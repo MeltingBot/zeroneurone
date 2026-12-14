@@ -227,7 +227,8 @@
     "assetError": "Ficheiro anexo ignorado: {{name}} - {{message}}",
     "skippedElements": "{{count}} elemento(s) ignorado(s) (sem posição)",
     "skippedLinks": "{{count}} ligação(ões) ignorada(s) (elementos inválidos)",
-    "nodeNoId": "Nó sem ID ignorado"
+    "nodeNoId": "Nó sem ID ignorado",
+    "ambiguousDayMonth": "Datas lidas como dia/mês, nenhum valor indica a ordem: {{keys}}"
   },
   "archive": {
     "tooLarge": "Arquivo demasiado grande. Tamanho máx.: {{max}} MB",
@@ -249,7 +250,11 @@
     "dataLakePresent": "Este dossiê já tem um DataLake",
     "referentialArchive": "Arquivo de um DataLake partilhado («{{name}}»): importe-o a partir do separador DataLakes da página inicial.",
     "referentialsMissing_one": "DataLake partilhado ausente deste navegador: {{names}}. As suas cópias são mantidas; importe o seu arquivo a partir do separador DataLakes.",
-    "referentialsMissing_other": "DataLakes partilhados ausentes deste navegador: {{names}}. As suas cópias são mantidas; importe os seus arquivos a partir do separador DataLakes."
+    "referentialsMissing_other": "DataLakes partilhados ausentes deste navegador: {{names}}. As suas cópias são mantidas; importe os seus arquivos a partir do separador DataLakes.",
+    "integrityChanged": "Controlo de integridade: {{name}} foi alterado após a exportação",
+    "integrityMissing": "Controlo de integridade: {{name}} falta no arquivo",
+    "integrityAdded": "Controlo de integridade: {{name}} foi adicionado após a exportação",
+    "integrityUnreadable": "Controlo de integridade impossível: SHA256SUMS ilegível"
   },
   "json": {
     "unrecognized": "Formato JSON não reconhecido. Formatos suportados: {{formats}}"

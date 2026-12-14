@@ -227,7 +227,8 @@
     "assetError": "Erantsitako fitxategia baztertua: {{name}} - {{message}}",
     "skippedElements": "Baztertutako elementuak (posiziorik gabe): {{count}}",
     "skippedLinks": "Baztertutako loturak (elementu baliogabeak): {{count}}",
-    "nodeNoId": "IDrik gabeko nodoa baztertua"
+    "nodeNoId": "IDrik gabeko nodoa baztertua",
+    "ambiguousDayMonth": "Datak egun/hilabete gisa irakurriak, ezein baliok ez du ordena adierazten: {{keys}}"
   },
   "archive": {
     "tooLarge": "Artxiboa handiegia da. Gehienezko tamaina: {{max}} MB",
@@ -249,7 +250,11 @@
     "dataLakePresent": "Dosier honek badu DataLake bat",
     "referentialArchive": "DataLake partekatu baten artxiboa («{{name}}»): inportatu hasierako orriko DataLake fitxatik.",
     "referentialsMissing_one": "DataLake partekatua falta da nabigatzaile honetan: {{names}}. Bere kopiak gordetzen dira; inportatu bere artxiboa DataLake fitxatik.",
-    "referentialsMissing_other": "DataLake partekatuak falta dira nabigatzaile honetan: {{names}}. Beren kopiak gordetzen dira; inportatu beren artxiboak DataLake fitxatik."
+    "referentialsMissing_other": "DataLake partekatuak falta dira nabigatzaile honetan: {{names}}. Beren kopiak gordetzen dira; inportatu beren artxiboak DataLake fitxatik.",
+    "integrityChanged": "Osotasun-egiaztapena: {{name}} esportazioaren ondoren aldatu da",
+    "integrityMissing": "Osotasun-egiaztapena: {{name}} falta da artxiboan",
+    "integrityAdded": "Osotasun-egiaztapena: {{name}} esportazioaren ondoren gehitu da",
+    "integrityUnreadable": "Ezin da osotasuna egiaztatu: SHA256SUMS irakurtezina"
   },
   "json": {
     "unrecognized": "JSON formatua ez da ezagutu. Onartutako formatuak: {{formats}}"

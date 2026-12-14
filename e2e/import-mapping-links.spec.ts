@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { setupCleanEnvironment, closeImportFingerprint } from './fixtures/test-utils';
 import { readStore } from './fixtures/stored-rows';
 
 // A statement of transfers: one row per transfer, the date and the time
@@ -100,6 +100,7 @@ test('a field put on an end already in the dossier is added to it; one undo take
   await modal.locator('[data-testid="json-mapping-record-as"]').selectOption('link');
   await modal.locator('[data-testid="json-mapping-import"]').click();
   await page.locator('.react-flow__pane').click({ position: { x: 400, y: 300 } });
+  await closeImportFingerprint(page);
   await expect.poll(async () => (await readStore(page, 'links')).length, { timeout: 10000 }).toBe(1);
 
   const second = ['donneur;beneficiaire;ville_beneficiaire', 'Anne Petit;Paul Durand;Lyon', 'Jean Martin;Paul Durand;Lyon'].join('\n');
@@ -113,6 +114,7 @@ test('a field put on an end already in the dossier is added to it; one undo take
   await modal.locator('[data-testid="json-mapping-attach-existing"]').check();
   await modal.locator('[data-testid="json-mapping-import"]').click();
   await page.locator('.react-flow__pane').click({ position: { x: 200, y: 200 } });
+  await closeImportFingerprint(page);
 
   const payee = async () => {
     const els = await readStore<{ label: string; properties: { key: string; value: unknown }[] }>(page, 'elements');
@@ -145,6 +147,7 @@ test('the hours of the file are read in the zone chosen for it', async ({ page }
   await page.getByRole('button', { name: 'Asia/Tokyo', exact: true }).click();
   await modal.locator('[data-testid="json-mapping-import"]').click();
   await page.locator('.react-flow__pane').click({ position: { x: 400, y: 300 } });
+  await closeImportFingerprint(page);
   await expect.poll(async () => (await readStore(page, 'links')).length, { timeout: 10000 }).toBe(1);
   const [link] = await readStore<StoredLink & { dateRange: { start: Date; timeZone?: string } }>(page, 'links');
   expect(new Date(link.dateRange.start).toISOString()).toBe('2024-02-10T00:15:30.000Z');

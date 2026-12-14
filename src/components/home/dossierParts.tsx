@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MoreHorizontal, Trash2, Edit2, Upload, Star, Tag, Archive, Eye, EyeOff, HardDrive, HardDriveUpload, Users } from 'lucide-react';
 import { IconButton, DropdownMenu, DropdownItem } from '../common';
 import type { Dossier } from '../../types';
 import { exportDossierZip } from '../../services/dossierZipExport';
+import type { ExportedFile } from '../../services/exportService';
+import { FingerprintDialog } from '../modals/FingerprintDialog';
 import { toast } from '../../stores';
 import { isStorageError, storageErrorText } from '../../utils/storageErrorText';
 
@@ -72,12 +75,15 @@ export function FavoriteButton({ dossier, onToggle, className = '' }: { dossier:
 export function DossierMenu({ dossier, actions, redacted = false }: { dossier: Dossier; actions: DossierActions; redacted?: boolean }) {
   const { t } = useTranslation('pages');
   const { onDelete, onRename, onEditTags, onToggleArchive, onToggleHidden, inOldStorage = false, onMoveStorage } = actions;
+  // Fingerprint of the archive just exported, shown until closed
+  const [exportedFile, setExportedFile] = useState<ExportedFile | null>(null);
 
   const handleExport = async () => {
     try {
       // Progress shown in a window while the archive is built
-      await exportDossierZip(dossier);
+      const exported = await exportDossierZip(dossier);
       toast.success(t('home.card.exportSuccess'));
+      if (exported) setExportedFile(exported);
     } catch (error) {
       console.error('[DossierCard] Export error:', error);
       // An error of the dossier's storage (open in another tab…) says why; another one stays generic
@@ -156,6 +162,8 @@ export function DossierMenu({ dossier, actions, redacted = false }: { dossier: D
       >
         {items}
       </DropdownMenu>
+      {/* In the wrapper that keeps clicks from the card: a click in the window does not open the dossier */}
+      {exportedFile && <FingerprintDialog file={exportedFile} onClose={() => setExportedFile(null)} />}
     </div>
   );
 }

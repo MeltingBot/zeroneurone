@@ -249,3 +249,24 @@ export async function runMassQuery(page: Page): Promise<void> {
   const ready = await expect(run).toBeEnabled({ timeout: 2000 }).then(() => true, () => false);
   if (ready) await run.click();
 }
+
+/**
+ * After an import from the home page: the import window stays on the result
+ * (warnings, SHA-256 of the file) and the dossier opens on demand. Formats
+ * that open on the field mapping go to the dossier at once: nothing to click.
+ */
+export async function openImportedDossier(page: Page) {
+  const button = page.getByTestId('import-open-dossier');
+  await Promise.race([
+    button.waitFor({ timeout: 60_000 }).catch(() => {}),
+    page.waitForURL(/\/dossier\//, { timeout: 60_000 }).catch(() => {}),
+  ]);
+  if (await button.isVisible()) await button.click();
+}
+
+/** After an import placed on the canvas: close the window that shows the SHA-256 of the file. */
+export async function closeImportFingerprint(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'SHA-256 fingerprint' });
+  await dialog.waitFor({ timeout: 10_000 }).catch(() => {});
+  if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+}

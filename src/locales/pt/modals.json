@@ -67,6 +67,7 @@
     "customIconSkipped": "Ícone personalizado ignorado: {{name}}",
     "warnings": "Avisos:",
     "andMore": "... e mais {{count}}",
+    "openDossier": "Abrir o dossiê",
     "fec": {
       "optionsTitle": "Opções de importação FEC",
       "summary": "{{lines}} linhas · {{entries}} lançamentos · {{aux}} terceiros · de {{from}} a {{to}}",
@@ -201,6 +202,7 @@
     "zip": {
       "standard": "Padrão",
       "encrypted": "Encriptado com palavra-passe",
+      "integrity": "Incluir a impressão digital SHA",
       "password": "Palavra-passe",
       "confirm": "Confirmar palavra-passe",
       "mismatch": "As palavras-passe não coincidem",
@@ -241,7 +243,11 @@
       "shownProperties": "Propriedades mostradas",
       "routes": "Traçado das ligações"
     },
-    "dataLakeRedacted": "O DataLake não pode ser anonimizado"
+    "dataLakeRedacted": "O DataLake não pode ser anonimizado",
+    "fingerprint": {
+      "title": "Impressão digital SHA-256",
+      "copy": "Copiar a impressão digital"
+    }
   },
   "search": {
     "title": "Pesquisar",
@@ -663,7 +669,7 @@
     "serverHelp": "Use um servidor compatível com y-websocket. Pode alojar o seu com",
     "shareDescription": "Partilhe esto dossiê para colaborar em tempo real. Cada participante verá as modificações instantaneamente.",
     "asyncMode": "Colaboração assíncrona",
-    "asyncModeHelp": "Permite que os colaboradores trabalhem em momentos diferentes. As alterações são conservadas 7 dias no servidor.",
+    "asyncModeHelp": "Permite que os colaboradores trabalhem em momentos diferentes. O relé conserva as alterações durante um tempo limitado, definido na sua configuração.",
     "serverRequired": "Configure primeiro um servidor de sincronização para ativar a partilha.",
     "share": "Partilhar",
     "sharing": "A partilhar...",

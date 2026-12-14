@@ -246,7 +246,10 @@
       "suggestLinks": "Zaproponuj połączenia",
       "openDetail": "Otwórz szczegóły",
       "importedInZone": "Dane zaimportowane w tej strefie",
-      "locateInDataLake": "Pokaż w DataLake"
+      "locateInDataLake": "Pokaż w DataLake",
+      "downloadMedia": "Pobierz multimedia ({{count}})",
+      "downloadingMedia": "Pobieranie {{count}} URL…",
+      "downloadMediaResult": "Dołączone multimedia: {{ok}} · nie multimedia: {{skipped}} · nieudane: {{failed}}"
     },
     "linkSegmentHandle": "Przeciągnij: przesuń · Dwuklik: podziel",
     "linkBendPoint": "Przeciągnij: przesuń · Dwuklik: usuń",

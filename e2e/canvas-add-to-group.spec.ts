@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { setupCleanEnvironment, waitForAppLoad } from './fixtures/test-utils';
+import { setupCleanEnvironment, waitForAppLoad, openImportedDossier } from './fixtures/test-utils';
 import { buildLargeDossierJson } from './fixtures/large-dossier';
 
 declare global {
@@ -69,6 +69,7 @@ test('free elements of the selection can be added to its group', async ({ page }
   writeFileSync(file, buildLargeDossierJson(10));
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
   await page.waitForTimeout(1000);
 
@@ -142,6 +143,7 @@ test('an element left over from a deleted group can be grouped again', async ({ 
   writeFileSync(file, buildLargeDossierJson(4));
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
   await page.waitForTimeout(1000);
 
@@ -180,6 +182,7 @@ test('a group takes the background of a palette colour', async ({ page }) => {
   writeFileSync(file, buildLargeDossierJson(2));
   await page.click('[data-testid="import-button"]');
   await page.setInputFiles('input[type="file"]', file);
+  await openImportedDossier(page);
   await page.waitForSelector('.react-flow__node');
 
   const background = async (color: string) => {

@@ -227,7 +227,8 @@
     "assetError": "Archivo adjunto omitido: {{name}} - {{message}}",
     "skippedElements": "{{count}} elemento(s) omitido(s) (sin posición)",
     "skippedLinks": "{{count}} enlace(s) omitido(s) (elementos no válidos)",
-    "nodeNoId": "Nodo sin ID omitido"
+    "nodeNoId": "Nodo sin ID omitido",
+    "ambiguousDayMonth": "Fechas leídas como día/mes, ningún valor indica el orden: {{keys}}"
   },
   "archive": {
     "tooLarge": "Archivo comprimido demasiado grande. Tamaño máx.: {{max}} MB",
@@ -249,7 +250,11 @@
     "dataLakePresent": "Este dossier ya tiene un DataLake",
     "referentialArchive": "Archivo de un DataLake compartido («{{name}}»): impórtelo desde la pestaña DataLakes de la página de inicio.",
     "referentialsMissing_one": "DataLake compartido ausente de este navegador: {{names}}. Sus copias se conservan; importe su archivo desde la pestaña DataLakes.",
-    "referentialsMissing_other": "DataLakes compartidos ausentes de este navegador: {{names}}. Sus copias se conservan; importe sus archivos desde la pestaña DataLakes."
+    "referentialsMissing_other": "DataLakes compartidos ausentes de este navegador: {{names}}. Sus copias se conservan; importe sus archivos desde la pestaña DataLakes.",
+    "integrityChanged": "Control de integridad: {{name}} se modificó después de la exportación",
+    "integrityMissing": "Control de integridad: falta {{name}} en el archivo",
+    "integrityAdded": "Control de integridad: {{name}} se añadió después de la exportación",
+    "integrityUnreadable": "Control de integridad imposible: SHA256SUMS ilegible"
   },
   "json": {
     "unrecognized": "Formato JSON no reconocido. Formatos admitidos: {{formats}}"

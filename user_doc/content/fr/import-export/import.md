@@ -14,6 +14,8 @@ Intégrez des données externes ou restaurez un dossier sauvegardé.
 
 Menu **⋯** → **Importer**
 
+Depuis la liste des dossiers, une fois l'import terminé, la fenêtre reste ouverte sur le résultat : éléments importés, erreurs et avertissements (ceux du contrôle d'intégrité en premier), empreinte SHA-256 du fichier avec un bouton pour la copier. **Ouvrir le dossier** l'affiche.
+
 ---
 
 ## Formats supportés
@@ -45,11 +47,22 @@ Quand l'archive a des onglets, la fusion propose de choisir lesquels importer (t
 Le ZIP d'un dossier contient ses copies de lignes d'un [DataLake partagé]({{< relref "../features/referentials" >}}) et le nom de ces DataLakes partagés, pas les DataLakes partagés eux-mêmes. Si l'un d'eux manque dans ce navigateur, un avertissement le nomme : les copies sont gardées, importez l'archive du DataLake partagé depuis l'onglet **DataLakes** de l'accueil.
 
 
+#### Contrôle d'intégrité {#controle-integrite}
+
+Quand l'archive contient `SHA256SUMS` (voir [Empreinte SHA-256]({{< relref "export#empreinte-sha-256" >}})), l'import vérifie chacun de ses fichiers et signale ceux qui ont été **modifiés**, **retirés** ou **ajoutés** depuis l'export. L'import a lieu quand même : à vous de juger. Une archive sans `SHA256SUMS` (versions antérieures, autres outils) est importée sans contrôle.
+
+L'empreinte SHA-256 du fichier choisi s'affiche après chaque import : dans le résultat de l'import pour un nouveau dossier, dans une petite fenêtre après une fusion dans le dossier ouvert ou un import par association des colonnes. Le dossier garde la liste de ses fichiers importés, avec leur date et leur empreinte : panneau du dossier (aucune sélection), section **Dates**, **Fichiers importés**, avec un bouton pour copier chaque empreinte. Pour un ZIP chiffré, c'est l'empreinte du fichier `.znzip` reçu ; pour un classeur, celle du classeur. Un contenu collé n'a pas d'empreinte. Comparez-la à celle notée à l'export : identiques, le fichier reçu est bien celui qui a été exporté.
+
+{{< hint warning >}}
+La liste **Fichiers importés** reste sur cet appareil : elle n'est ni dans les exports, ni dans la sauvegarde complète, ni partagée en collaboration. Après une restauration de sauvegarde, un changement de poste ou un effacement des données du navigateur, elle est vide. Elle ne suffit donc pas comme trace : notez l'empreinte du fichier reçu dans le procès-verbal ou le rapport, à côté de celle notée à l'export.
+{{< /hint >}}
+
 ### Contenu attendu
 
 ```
 enquete.zip
 ├── dossier.json          # Requis
+├── SHA256SUMS            # Optionnel (contrôle d'intégrité)
 └── assets/               # Optionnel
     └── ...
 ```
@@ -205,6 +218,14 @@ L'import se fait en un seul lot **annulable** (Ctrl+Z).
 Un CSV est importé directement s'il suit le format natif : une colonne `type` qui ne contient que `element`, `lien`/`link` ou `event`, ou, sans colonne `type`, une colonne `label` (ou `nom`, `name`), ou les deux colonnes d'un lien (`de`/`vers`, `from`/`to`). Tout autre CSV, par exemple l'export d'un autre outil, ouvre l'assistant de [mapping](#json-ou-tableur-par-mapping), où l'on choisit le libellé et le rôle de chaque colonne ; le mapping peut être enregistré comme modèle et se repropose pour un CSV aux mêmes colonnes.
 
 **Nombres :** une colonne dont toutes les valeurs sont des nombres donne des propriétés de type **nombre** (triables et comparables comme des nombres) ; la virgule décimale est acceptée (`12,5`). Restent du texte les valeurs qui ressemblent seulement à des nombres : zéro en tête (téléphones, codes postaux, identifiants), espaces (`06 39 98 33 17`), plus de 12 chiffres (IMEI, IMSI, numéros de compte). Une colonne dont les virgules peuvent séparer des milliers (`1,234`, `25,000`, ou des virgules à côté de points décimaux) reste aussi du texte, plutôt que de donner des nombres faux. Dans le mapping, la cible **Propriété (nombre)** peut être choisie à la main.
+
+**Dates et liens :** une colonne dont toutes les valeurs sont des dates donne des propriétés de type **date** (ou **date-heure** si une heure est écrite), une colonne dont toutes les valeurs sont des URL des propriétés de type **lien**. Une valeur peut tenir plusieurs URL, séparées par une virgule, un point-virgule ou un saut de ligne (les médias d'un carrousel dans un export SocialLinks, un tableau d'URL en JSON) : la propriété lien les garde, une par ligne, chacune avec son bouton d'ouverture. Il en va de même pour les attributs des imports GraphML, GEXF, Gephi Lite, GML, DOT et GeoJSON, et le mapping JSON propose la cible **Date** pour une telle colonne. Sont reconnues les dates entières `2024-03-15`, `2024-03-15T10:30` (avec ou sans fuseau) et `15/03/2024` (aussi avec `.` ou `-`, année sur quatre chiffres) ; une valeur qui contient une date parmi d'autres caractères, une adresse IP ou un numéro de version reste du texte, et une seule valeur d'une autre nature laisse toute la colonne en texte.
+
+{{< hint warning >}}
+Les adresses des photos et vidéos des réseaux sociaux (`scontent-…cdninstagram.com`, `fbcdn.net`) sont signées et expirent en général quelques jours après la collecte : le lien importé ne s'ouvrira plus ensuite. Seule l'adresse du post (`instagram.com/p/…`) reste valable. Pour garder les médias, téléchargez-les tant que les liens fonctionnent : clic droit sur les éléments → **Télécharger les médias** (voir [Fichiers joints]({{< relref "/features/attachments#télécharger-les-médias-des-liens" >}}), qui précise aussi ce que la plateforme voit de ce téléchargement).
+{{< /hint >}}
+
+L'ordre du jour et du mois se décide pour toute la colonne : une valeur comme `15/03/2024` la lit jour/mois, une valeur comme `12/25/2024` mois/jour (fichier américain). Une colonne qui contient les deux reste du texte. Si aucune valeur ne tranche (`03/04/2024`, `05/06/2023`…), la colonne est lue jour/mois et le compte rendu de l'import la nomme : vérifiez l'origine du fichier, car le type d'une propriété ne se change pas ensuite.
 
 
 #### Colonnes requises

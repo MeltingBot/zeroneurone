@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupCleanEnvironment, createTestDossier, createElementOnCanvas } from './fixtures/test-utils';
+import { setupCleanEnvironment, createTestDossier, createElementOnCanvas, closeImportFingerprint } from './fixtures/test-utils';
 import { readStore } from './fixtures/stored-rows';
 
 // A phone bill: one row per call. Each row becomes an event of the caller
@@ -159,6 +159,7 @@ test('a second file adds to the numbers already in the dossier; one undo takes i
   await asEvents();
   await modal.locator('[data-testid="json-mapping-import"]').click();
   await page.locator('.react-flow__pane').click({ position: { x: 400, y: 300 } });
+  await closeImportFingerprint(page);
   await expect(page.locator('.react-flow__node')).toHaveCount(3, { timeout: 10000 });
 
   // Second file: two numbers of the dossier, and a new one
@@ -174,6 +175,7 @@ test('a second file adds to the numbers already in the dossier; one undo takes i
   await modal.locator('[data-testid="json-mapping-attach-existing"]').check();
   await modal.locator('[data-testid="json-mapping-import"]').click();
   await page.locator('.react-flow__pane').click({ position: { x: 200, y: 200 } });
+  await closeImportFingerprint(page);
 
   const counts = async () => {
     const els = await readStore<{ label: string; events?: unknown[] }>(page, 'elements');
@@ -209,6 +211,7 @@ test('two writings of a number stay two elements (Insights offers to merge them)
   await modal.locator('[data-testid="json-mapping-target-appele"]').selectOption('pivot');
   await modal.locator('[data-testid="json-mapping-import"]').click();
   await page.locator('.react-flow__pane').click({ position: { x: 400, y: 300 } });
+  await closeImportFingerprint(page);
   await expect.poll(async () => (await readStore(page, 'elements')).length, { timeout: 10000 }).toBe(4);
 });
 

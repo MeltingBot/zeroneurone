@@ -19,6 +19,7 @@ import type {
 } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
 import { emptyImportResult, importedElement, importedLink, importT } from './importCommon';
+import { dayMonthWarning, typeTextProperties } from './importPropertyTypes';
 import type { ImportResult } from './importService';
 
 // ============================================================================
@@ -241,6 +242,7 @@ export async function importGEXF(
       parsedNodes[i].element.visual.size = scaledSizes[i];
     }
     spreadGephiPositions(parsedNodes);
+    const dayMonthKeys = typeTextProperties(parsedNodes.map((n) => n.element), ['gephi_id']);
     for (let i = 0; i < parsedNodes.length; i++) {
       await storage().insertByDossier({ elements: [parsedNodes[i].element] });
       result.elementsImported++;
@@ -257,6 +259,7 @@ export async function importGEXF(
     // the first. Edges left unmatched so far, by "from|to|label".
     const unmatchedUndirected = new Map<string, number>();
     let reciprocalMerged = 0;
+    const links: Link[] = [];
 
     for (const edge of edges) {
       const sourceId = edge.getAttribute('source');
@@ -347,6 +350,11 @@ export async function importGEXF(
         },
       });
 
+      links.push(link);
+    }
+    const dayMonth = dayMonthWarning([...dayMonthKeys, ...typeTextProperties(links)]);
+    if (dayMonth) result.warnings.push(dayMonth);
+    for (const link of links) {
       await storage().insertByDossier({ links: [link] });
       result.linksImported++;
     }
@@ -616,6 +624,7 @@ export async function importGephiLiteJSON(
       parsedLiteNodes[i].element.visual.size = scaledLiteSizes[i];
     }
     spreadGephiPositions(parsedLiteNodes);
+    const liteDayMonthKeys = typeTextProperties(parsedLiteNodes.map((n) => n.element), ['gephi_id']);
     for (let i = 0; i < parsedLiteNodes.length; i++) {
       await storage().insertByDossier({ elements: [parsedLiteNodes[i].element] });
       result.elementsImported++;
@@ -735,6 +744,8 @@ export async function importGephiLiteJSON(
       }
     }
 
+    const liteDayMonth = dayMonthWarning([...liteDayMonthKeys, ...typeTextProperties(parsedLiteEdges.map((e) => e.link))]);
+    if (liteDayMonth) result.warnings.push(liteDayMonth);
     for (const parsed of parsedLiteEdges) {
       await storage().insertByDossier({ links: [parsed.link] });
       result.linksImported++;

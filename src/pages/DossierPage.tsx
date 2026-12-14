@@ -7,6 +7,7 @@ import { WriteLockBanner } from '../components/common/WriteLockBanner';
 import { Layout, IconButton, Modal, Button, ErrorBoundary } from '../components/common';
 import { HeaderUtilities } from '../components/common/HeaderUtilities';
 import { SidePanel } from '../components/panels';
+import { FingerprintDialog } from '../components/modals/FingerprintDialog';
 import { SearchModal, ExportModal, SynthesisModal, ShortcutsModal, MetadataImportModal, ImportIntoCurrentModal, JsonMappingImportModal, TagSetManagerModal } from '../components/modals';
 import { CollaborationInfo } from '../components/collaboration';
 
@@ -147,6 +148,9 @@ export function DossierPage() {
   const [jsonMappingInitial, setJsonMappingInitial] = useState<string | undefined>(undefined);
   const [jsonMappingName, setJsonMappingName] = useState<string | undefined>(undefined);
   const [jsonMappingFile, setJsonMappingFile] = useState<File | undefined>(undefined);
+  /** The file chosen, when not the one read (a workbook): its SHA-256 is kept with the dossier */
+  const [jsonMappingSource, setJsonMappingSource] = useState<File | undefined>(undefined);
+  const importFingerprint = useUIStore((state) => state.importFingerprint);
 
   // A dossier created on the home page for an import that is given up
   // (mapping closed, placement cancelled) is deleted while still empty
@@ -785,6 +789,7 @@ export function DossierPage() {
         onOpenJsonMapping={(initial) => {
           setJsonMappingInitial(initial?.content);
           setJsonMappingFile(initial?.file);
+          setJsonMappingSource(initial?.source);
           setJsonMappingName(initial?.name);
           setJsonMappingOpen(true);
         }}
@@ -792,7 +797,7 @@ export function DossierPage() {
       <JsonMappingImportModal
         isOpen={jsonMappingOpen || mappingRequested}
         onClose={() => {
-          setJsonMappingOpen(false); setJsonMappingInitial(undefined); setJsonMappingFile(undefined); setJsonMappingName(undefined);
+          setJsonMappingOpen(false); setJsonMappingInitial(undefined); setJsonMappingFile(undefined); setJsonMappingSource(undefined); setJsonMappingName(undefined);
           useUIStore.getState().setPendingJsonMapping(null);
           discardIfProvisional();
         }}
@@ -800,8 +805,12 @@ export function DossierPage() {
         initialName={jsonMappingName}
         // Read once: the text of the file is let go (the form keeps the records read from it)
         initialFile={jsonMappingFile}
+        initialSource={jsonMappingSource}
         onInitialTaken={() => { setJsonMappingInitial(undefined); setJsonMappingFile(undefined); }}
       />
+      {importFingerprint && (
+        <FingerprintDialog file={importFingerprint} onClose={() => useUIStore.getState().setImportFingerprint(null)} />
+      )}
 
       <SynthesisModal
         isOpen={synthesisOpen}

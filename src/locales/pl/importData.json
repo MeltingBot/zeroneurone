@@ -229,7 +229,8 @@
     "assetError": "Pominięto załącznik: {{name}} - {{message}}",
     "skippedElements": "Pominięte elementy (bez pozycji): {{count}}",
     "skippedLinks": "Pominięte połączenia (nieprawidłowe elementy): {{count}}",
-    "nodeNoId": "Pominięto węzeł bez ID"
+    "nodeNoId": "Pominięto węzeł bez ID",
+    "ambiguousDayMonth": "Daty odczytane jako dzień/miesiąc, żadna wartość nie wskazuje kolejności: {{keys}}"
   },
   "archive": {
     "tooLarge": "Archiwum jest zbyt duże. Maks. rozmiar: {{max}} MB",
@@ -253,7 +254,11 @@
     "referentialsMissing_one": "Brak współdzielonego DataLake'a w tej przeglądarce: {{names}}. Jego kopie są zachowane; zaimportuj jego archiwum z karty DataLake'i.",
     "referentialsMissing_few": "Brak współdzielonych DataLake'ów w tej przeglądarce: {{names}}. Ich kopie są zachowane; zaimportuj ich archiwa z karty DataLake'i.",
     "referentialsMissing_many": "Brak współdzielonych DataLake'ów w tej przeglądarce: {{names}}. Ich kopie są zachowane; zaimportuj ich archiwa z karty DataLake'i.",
-    "referentialsMissing_other": "Brak współdzielonych DataLake'ów w tej przeglądarce: {{names}}. Ich kopie są zachowane; zaimportuj ich archiwa z karty DataLake'i."
+    "referentialsMissing_other": "Brak współdzielonych DataLake'ów w tej przeglądarce: {{names}}. Ich kopie są zachowane; zaimportuj ich archiwa z karty DataLake'i.",
+    "integrityChanged": "Kontrola integralności: {{name}} zmieniono po eksporcie",
+    "integrityMissing": "Kontrola integralności: brak {{name}} w archiwum",
+    "integrityAdded": "Kontrola integralności: {{name}} dodano po eksporcie",
+    "integrityUnreadable": "Kontrola integralności niemożliwa: nieczytelny SHA256SUMS"
   },
   "json": {
     "unrecognized": "Nierozpoznany format JSON. Obsługiwane formaty: {{formats}}"

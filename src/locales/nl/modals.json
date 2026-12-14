@@ -67,6 +67,7 @@
     "customIconSkipped": "Aangepast pictogram overgeslagen: {{name}}",
     "warnings": "Waarschuwingen:",
     "andMore": "... en nog {{count}}",
+    "openDossier": "Dossier openen",
     "fec": {
       "optionsTitle": "FEC-importopties",
       "summary": "{{lines}} regels · {{entries}} boekingen · {{aux}} derden · van {{from}} tot {{to}}",
@@ -201,6 +202,7 @@
     "zip": {
       "standard": "Standaard",
       "encrypted": "Versleuteld met wachtwoord",
+      "integrity": "SHA-vingerafdruk opnemen",
       "password": "Wachtwoord",
       "confirm": "Wachtwoord bevestigen",
       "mismatch": "De wachtwoorden komen niet overeen",
@@ -241,7 +243,11 @@
       "shownProperties": "Getoonde eigenschappen",
       "routes": "Lijnvoering"
     },
-    "dataLakeRedacted": "Het DataLake kan niet worden geanonimiseerd"
+    "dataLakeRedacted": "Het DataLake kan niet worden geanonimiseerd",
+    "fingerprint": {
+      "title": "SHA-256-vingerafdruk",
+      "copy": "Vingerafdruk kopiëren"
+    }
   },
   "search": {
     "title": "Zoeken",
@@ -663,7 +669,7 @@
     "serverHelp": "Gebruik een server die compatibel is met y-websocket. U kunt uw eigen hosten met",
     "shareDescription": "Deel dit dossier om in realtime samen te werken. Elke deelnemer ziet wijzigingen direct.",
     "asyncMode": "Asynchrone samenwerking",
-    "asyncModeHelp": "Laat medewerkers op verschillende tijden werken. Wijzigingen worden 7 dagen op de server bewaard.",
+    "asyncModeHelp": "Laat medewerkers op verschillende tijden werken. De relay bewaart wijzigingen gedurende een beperkte tijd, ingesteld in zijn configuratie.",
     "serverRequired": "Configureer eerst een synchronisatieserver om delen te activeren.",
     "share": "Delen",
     "sharing": "Delen...",

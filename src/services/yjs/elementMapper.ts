@@ -109,10 +109,11 @@ export function elementToYMap(element: Element): Y.Map<unknown> {
   // ChildIds as plain array
   map.set('childIds', Array.isArray(element.childIds) ? element.childIds : []);
 
-  // Metadata
+  // Metadata: the element's own dates (loading a dossier, an import or an
+  // undone deletion must not make it look modified now)
   map.set('_meta', {
     createdAt: dateToYjs(element.createdAt) || new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    updatedAt: dateToYjs(element.updatedAt) || new Date().toISOString(),
   });
 
   return map;
