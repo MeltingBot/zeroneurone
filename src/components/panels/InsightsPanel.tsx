@@ -346,21 +346,23 @@ export function InsightsPanel() {
   };
 
   // Find the group that contains all cluster elements (if any)
+  // Elements by id: a cluster's elements read without scanning the dossier for each one
+  const elementById = useMemo(() => new Map(elements.map((el) => [el.id, el])), [elements]);
+
   const getClusterGroupId = useCallback(
     (elementIds: string[]): string | null => {
-      const clusterElements = elements.filter(
-        (el) => elementIds.includes(el.id) && !el.isGroup
-      );
-      if (clusterElements.length === 0) return null;
-      const firstParent = clusterElements[0].parentGroupId;
-      if (!firstParent) return null;
-      // All cluster elements must share the same parent group
-      if (clusterElements.every((el) => el.parentGroupId === firstParent)) {
-        return firstParent;
+      // All cluster elements (groups aside) must share the same parent group
+      let parent: string | null = null;
+      for (const id of elementIds) {
+        const el = elementById.get(id);
+        if (!el || el.isGroup) continue;
+        if (!el.parentGroupId) return null;
+        if (parent === null) parent = el.parentGroupId;
+        else if (el.parentGroupId !== parent) return null;
       }
-      return null;
+      return parent;
     },
-    [elements]
+    [elementById]
   );
 
   const toggleHideElements = useCallback(
@@ -547,10 +549,9 @@ export function InsightsPanel() {
 
   const getElementLabel = useCallback(
     (elementId: string) => {
-      const element = elements.find((el) => el.id === elementId);
-      return element?.label || t('insights.noName');
+      return elementById.get(elementId)?.label || t('insights.noName');
     },
-    [elements, t]
+    [elementById, t]
   );
 
   // Elements sorted by label for path finding dropdown
