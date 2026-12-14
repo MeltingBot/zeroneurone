@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.99.1
+
+### Analyse
+
+- **Panneau d'analyse plus rapide** — sur un gros dossier, l'affichage des
+  groupes et des noms des résultats ne parcourt plus tout le dossier pour
+  chacun : le passage à l'onglet « Tout » avec le panneau ouvert est plus
+  court.
+
 ## 2.99.0
 
 ### Intégrité des archives
