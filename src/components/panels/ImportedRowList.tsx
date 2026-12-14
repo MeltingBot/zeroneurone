@@ -133,9 +133,14 @@ export function ImportedRowList({ testId, lake, listKey, rows, loaded, more, rea
     try {
       const freeOf = () => latest.current.rows.filter((r) => !latest.current.inGraph.has(r.id));
       while (freeOf().length < ADD_LIMIT && latest.current.more !== null) {
+        const before = latest.current.rows;
         await latest.current.more();
-        // The page in the parent's state, then here
-        await new Promise((r) => setTimeout(r, 0));
+        // The page in the parent's state, then here: rendered later in some engines (WebKit), so
+        // waited for, else the same page is asked again; none (the read failed): stopped there
+        for (let i = 0; i < 100 && latest.current.rows === before && latest.current.more !== null; i++) {
+          await new Promise((r) => setTimeout(r, 10));
+        }
+        if (latest.current.rows === before) break;
       }
       setChecked(new Set(freeOf().slice(0, ADD_LIMIT).map((r) => r.id)));
     } finally {

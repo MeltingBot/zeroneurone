@@ -91,11 +91,14 @@ export function ImportedZoneSection({ dossierId, zone, query: searched, inGraph,
 
   const more = async () => {
     if (!shown || shown.next === null) return;
+    const from = shown.next;
     setReading(true);
     try {
-      const page = await readPage(dossierId, zone, query, shown.next);
+      const page = await readPage(dossierId, zone, query, from);
       if (!page) return;
-      setLoaded((prev) => (prev && prev.key === key ? { key, rows: [...prev.rows, ...page.rows], next: page.next, filters: page.filters } : prev));
+      // Added only where the list ends: a page asked twice (a click again, « select all » before the
+      // list rendered) is not listed twice
+      setLoaded((prev) => (prev && prev.key === key && prev.next === from ? { key, rows: [...prev.rows, ...page.rows], next: page.next, filters: page.filters } : prev));
       setFailed(null);
     } catch (err) {
       fail(err);

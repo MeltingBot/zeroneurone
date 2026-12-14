@@ -168,7 +168,9 @@ export function QueryMassResults({ dossierId, shared = false, bare = false }: { 
     setReading(true);
     try {
       const page = await readPage(ids, from);
-      setRows((prev) => (prev === null || prev.key !== key ? { key, rows: page } : { key, rows: [...prev.rows, ...page] }));
+      // Added only where the list ends: a page asked twice (a click again, « select all » before the
+      // list rendered) is not listed twice
+      setRows((prev) => (prev === null || prev.key !== key ? { key, rows: page } : prev.rows.length === from ? { key, rows: [...prev.rows, ...page] } : prev));
       setFailed(null);
     } catch (err) {
       setFailed(readFailed(err));
