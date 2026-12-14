@@ -151,8 +151,10 @@ export async function setupCleanEnvironment(page: Page) {
   // stops at it the same way, and Chromium logs no failed load in the console
   await page.route('**/plugins/manifest.json', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"plugins":[]}' }));
 
-  // Navigate to the app
+  // Navigate to the app, started before the reload: WebKit reports the module imports a reload cuts as
+  // uncaught errors of the page
   await page.goto('/');
+  await waitForAppLoad(page);
 
   // Clear any existing data
   await clearIndexedDB(page);
