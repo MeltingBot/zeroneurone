@@ -326,7 +326,8 @@ function leafPlan(leaf: Leaf, present: ReadonlySet<string>): { exact: boolean } 
   if (leaf.path === 'id' && ((leaf.op === 'exists' && leaf.exists === undefined) || ((leaf.op === 'eq' || leaf.op === 'in') && leaf.fold === undefined && leaf.cast === undefined))) return { exact: true };
   const needs = needsOf(leaf);
   if (needs.length === 0) return null;
-  // The trigrams (and for LIKE, the words too, then better): candidates to check
+  // The trigrams (and for LIKE, the words too, then better): candidates checked by the engine on the
+  // values its text index keeps (an index written before 3.0 counts as missing: outdated, made again)
   if (!present.has(needKey(needs[0]!))) return null;
   if (leaf.op === 'contains' || leaf.op === 'starts' || leaf.op === 'ends' || leaf.op === 'regex' || leaf.op === 'fuzzy') {
     // Too short a text gives no trigram to narrow by; a pattern may hold no literal (the engine then reads all)
@@ -334,7 +335,7 @@ function leafPlan(leaf: Leaf, present: ReadonlySet<string>): { exact: boolean } 
     // An empty approximate text matches nothing: the words index says so, exactly
     if (leaf.op === 'fuzzy' && v === '' && needs.every((n) => present.has(needKey(n)))) return { exact: true };
     const min = leaf.op === 'contains' || leaf.op === 'fuzzy' ? 3 : leaf.op === 'regex' ? 0 : 2;
-    return v.length >= min ? { exact: false } : null;
+    return v.length >= min ? { exact: true } : null;
   }
   // Field indexes folded as the condition, and points: their keys are the answer
   return { exact: true };

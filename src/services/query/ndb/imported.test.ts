@@ -215,6 +215,18 @@ describe('ZNQuery on the imported mass, random elements and queries', () => {
     expect(counts.refused).toBeGreaterThan(0);
   }, 120_000);
 
+  it('counts an index to make again as missing (built again before the query)', async () => {
+    const indexes = [
+      { kind: 'ngram' as const, path: 'properties.ville', fold: true as const },
+      { kind: 'field' as const, path: 'properties.code', fold: false as const },
+    ];
+    const base = (outdated?: number[]) => ({ collections: async () => [{ name: IMPORTED_ELEMENTS, edges: null, indexes, ...(outdated ? { outdated } : {}) }] });
+    const all = await presentIndexes(base());
+    expect(all.size).toBe(2);
+    const left = await presentIndexes(base([0]));
+    expect([...left]).toEqual([...all].filter((k) => !k.startsWith('ngram|')));
+  });
+
   it('says what it does not translate, and what it leaves to the scan', () => {
     const keys = keysByCase(['Ville', 'ville', 'adm.nom', 'Opérateur']);
     const tr = (q: string) => translateImported(parseQuery(q).ast!, keys);

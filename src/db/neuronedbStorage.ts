@@ -34,6 +34,8 @@ export interface CollectionInfo {
     | { kind: 'words'; path: string; expr?: IndexExpr }
     | { kind: 'geo'; path: string; expr?: IndexExpr }
   )[];
+  /** Ranks (in `indexes`) of indexes to make again to serve at their best (declaring them again does it) */
+  outdated?: number[];
 }
 
 /** Declares a collection and its indexes in another base, as `collections()` describes them. */

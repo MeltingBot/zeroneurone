@@ -80,7 +80,9 @@ export async function recordedKeys(base: Pick<NeuroneDBHandle, 'getMany' | 'coll
 /** The indexes of the imported elements, in needKey's form. */
 export async function presentIndexes(base: Pick<NeuroneDBHandle, 'collections'>): Promise<Set<string>> {
   const info = (await base.collections()).find((c) => c.name === IMPORTED_ELEMENTS);
-  return new Set((info?.indexes ?? []).map((x) => needKey(x as Parameters<typeof needKey>[0])));
+  // An index to make again (a text index written before 3.0) counts as missing: built again before the query
+  const outdated = new Set(info?.outdated ?? []);
+  return new Set((info?.indexes ?? []).filter((_, i) => !outdated.has(i)).map((x) => needKey(x as Parameters<typeof needKey>[0])));
 }
 
 /** Builds an index over the whole mass (the engine reads every imported element once). */
