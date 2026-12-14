@@ -140,7 +140,7 @@ test('the hours of the file are read in the zone chosen for it', async ({ page }
   await modal.locator('[data-testid="json-mapping-record-as"]').selectOption('link');
   await expect(modal.locator('[data-testid="json-mapping-link-timeField"]')).toHaveValue('heure');
   // The zone button next to the date: Tokyo (no summer time)
-  await modal.getByTitle(/^Time zone/).click();
+  await modal.locator('[data-testid="json-mapping-link-timezone"]').getByTitle(/^Time zone/).click();
   await page.getByPlaceholder('City or zone').fill('Tokyo');
   await page.getByRole('button', { name: 'Asia/Tokyo', exact: true }).click();
   await modal.locator('[data-testid="json-mapping-import"]').click();

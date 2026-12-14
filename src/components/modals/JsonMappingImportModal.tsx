@@ -2466,7 +2466,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                     {datePair(<>
                       {fieldSelect(linkMapping, setLinkMapping, 'dateField', 'json-mapping-link-dateField', 'eventDate', true)}
                       {linkMapping.dateField && fieldSelect(linkMapping, setLinkMapping, 'timeField', 'json-mapping-link-timeField', 'fieldTime', true, true)}
-                      {linkMapping.dateField && <TimeZoneButton keepSystem={importTimeZone !== undefined} value={linkMapping.timeZone} onChange={(timeZone) => setLinkMapping({ ...linkMapping, timeZone })} />}
+                      {linkMapping.dateField && <span data-testid="json-mapping-link-timezone" className="inline-flex"><TimeZoneButton keepSystem={importTimeZone !== undefined} value={linkMapping.timeZone} onChange={(timeZone) => setLinkMapping({ ...linkMapping, timeZone })} /></span>}
                     </>)}
                     {linkMapping.dateField && datePair(<>
                       {fieldSelect(linkMapping, setLinkMapping, 'endField', 'json-mapping-link-endField', 'eventEnd', true)}
