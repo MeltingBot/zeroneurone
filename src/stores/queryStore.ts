@@ -63,7 +63,7 @@ interface QueryState {
   // Actions
   /** The query typed; `run`: run at once on a DataLake too (a query chosen, not typed: execute). */
   setText: (text: string, opts?: { run?: boolean }) => void;
-  setAst: (ast: QueryNode | null) => void;
+  setAst: (ast: QueryNode | null, opts?: { run?: boolean }) => void;
   /** Write the filters' query, when the query is empty or already theirs */
   setFilterPart: (part: QueryNode | null) => void;
   setEditorMode: (mode: 'visual' | 'text' | 'guided') => void;
@@ -357,7 +357,7 @@ export const useQueryStore = create<QueryState>((set, get) => ({
     }
   },
 
-  setAst: (ast: QueryNode | null) => {
+  setAst: (ast: QueryNode | null, opts) => {
     const text = ast ? serializeQuery(ast) : '';
     // Built without text (visual builder): a MATCHES pattern the engine cannot run is said, as when
     // typed; the query is kept for editing, and execute() does not run it
@@ -373,7 +373,7 @@ export const useQueryStore = create<QueryState>((set, get) => ({
       if (get().outputMode === 'none') {
         set({ outputMode: 'canvas' });
       }
-      get().execute();
+      get().execute(opts);
     } else {
       runSeq++; // an engine answer still coming is not shown
       set({ results: null, matchingElementIds: new Set(), matchingLinkIds: new Set(), isFilterActive: false });

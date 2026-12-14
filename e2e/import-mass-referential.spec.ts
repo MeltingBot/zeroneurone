@@ -213,7 +213,8 @@ test('a referential of sites in mass: searched by its fields, drawn on the map, 
   await expect.poll(async () => {
     await page.mouse.move(middle.x + 1, middle.y);
     await page.mouse.move(middle.x, middle.y);
-    return page.locator('.imported-mass-popup').textContent().catch(() => '');
+    // Bounded: a pointer moved before the map stopped shows nothing, moved again on the next try
+    return page.locator('.imported-mass-popup').textContent({ timeout: 1_000 }).catch(() => '');
   }, { timeout: 15_000 }).toContain('(+3)');
   await page.mouse.click(middle.x, middle.y);
   await expect(page.getByTestId('imported-zone')).toContainText(/À proximité|Nearby/);
@@ -246,7 +247,8 @@ test('a referential of sites in mass: searched by its fields, drawn on the map, 
   await expect.poll(async () => {
     await page.mouse.move(centre.x + 1, centre.y);
     await page.mouse.move(centre.x, centre.y);
-    return page.locator('.imported-mass-popup').textContent().catch(() => '');
+    // Bounded: a pointer moved before the map stopped shows nothing, moved again on the next try
+    return page.locator('.imported-mass-popup').textContent({ timeout: 1_000 }).catch(() => '');
   }, { timeout: 15_000 }).toBe('SFR');
   await page.mouse.click(centre.x, centre.y);
   await expect(props).toContainText('50000');

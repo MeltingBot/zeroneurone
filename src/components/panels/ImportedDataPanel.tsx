@@ -514,16 +514,16 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
     // The DataLake this row is read from
     query.setMassTarget(useTabStore.getState().dataLake ?? DOSSIER_LAKE);
     query.setEditorMode('text');
-    query.setAst({ type: 'condition', field: key, operator: 'eq', value: v });
+    query.setAst({ type: 'condition', field: key, operator: 'eq', value: v }, { run: true });
     useUIStore.getState().setSidePanelTab('query');
   };
 
-  /** The DataLake's elements within PLACE_RADIUS_M of `geo`, in the query panel (aimed at the DataLake) */
+  /** The DataLake's elements within PLACE_RADIUS_M of `geo`, in the query panel (aimed at the DataLake), run at once */
   const samePlace = (geo: { lat: number; lng: number }) => {
     const query = useQueryStore.getState();
     query.setMassTarget(useTabStore.getState().dataLake ?? DOSSIER_LAKE);
     query.setEditorMode('text');
-    query.setAst({ type: 'condition', field: 'geo', operator: 'near', value: `${geo.lat},${geo.lng},${PLACE_RADIUS_M / 1000}` });
+    query.setAst({ type: 'condition', field: 'geo', operator: 'near', value: `${geo.lat},${geo.lng},${PLACE_RADIUS_M / 1000}` }, { run: true });
     useUIStore.getState().setSidePanelTab('query');
   };
 
