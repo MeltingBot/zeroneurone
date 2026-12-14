@@ -742,7 +742,7 @@ async function merge(ws: Writers, sources: MergeSource[], opts: MergeOptions): P
     indexStep();
     indexes[specKey(b.spec)] =
       b.spec.kind === 'ngram' || b.spec.kind === 'words'
-        ? await writeNgramIndex(ws.dir, ws.ring, ws.blockBytes, b.grams)
+        ? await writeNgramIndex(ws.dir, ws.ring, ws.blockBytes, b.grams, b.spec.kind === 'ngram' ? { at: b.valueRows, texts: b.valueTexts } : undefined)
         : await writePointIndex(ws.dir, ws.ring, ws.blockBytes, b.xs, b.ys, b.rows, b.spec.kind === 'geo');
   }
   for (const spec of sortedSpecs) {

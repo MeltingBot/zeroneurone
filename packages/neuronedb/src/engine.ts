@@ -24,10 +24,10 @@ import { canonical, checkName, fieldKeys, fieldValues, foldsAtCompare, IndexBuil
 import { tokenize } from './indexes/fulltext/tokenize';
 import { PointIndex, type Rect } from './storage/points';
 import { canonical as canonicalVector, cosineRow, dotRow, MAX_DIMS, quantize, readVector, rowValue, setVector, VectorIndex, type VectorPath } from './storage/vectors';
-import { NgramIndex } from './storage/ngrams';
+import { NgramIndex, type NgramFiles } from './storage/ngrams';
 import { fuzzyGroups, gramsNeeded, regexGrams, type GramGroup } from './indexes/ngrams';
 import { findDuplicateId, mergeSegments } from './storage/compact';
-import { allowedTypos, boundedDistance, compileQuery, haversineKm, MAX_ID_IN, matches as matchesQuery, words, type Compiled, type CompiledLeaf, type QueryExpr } from './planner/query';
+import { allowedTypos, boundedDistance, compileQuery, haversineKm, MAX_ID_IN, matches as matchesQuery, matchValues as matchLeafValues, words, type Compiled, type CompiledLeaf, type QueryExpr } from './planner/query';
 import { compileValue, type ValuePick } from './planner/values';
 import { nearCover } from './indexes/spatial/geo';
 import { Dictionary } from './storage/dictionary';
@@ -174,6 +174,12 @@ export interface CollectionInfo {
   edges: EdgeFields | null;
   /** Index déclarés : { kind: 'field', path, fold }, { kind: 'interval', name, start, end? }, { kind: 'point', name, x, y }, { kind: 'text', name, paths }. */
   indexes: IndexSpec[];
+  /**
+   * Rangs (dans `indexes`) des index à refaire pour servir au mieux : un index de morceaux de mots écrit
+   * sans sa colonne des valeurs (avant la 3.0) sert encore, en revérifiant ses candidats ; le redéclarer
+   * (ensureNgramIndex) le refait. Absent quand il n'y en a pas.
+   */
+  outdated?: number[];
 }
 
 /** Requête suivie par `subscribe` : une lecture du moteur, avec ses paramètres. */
@@ -2453,7 +2459,10 @@ export class Engine {
   /** Collections et leurs déclarations (arêtes, index), pour un export complet. */
   collections(): CollectionInfo[] {
     this.check();
-    return [...this.colls.entries()].map(([name, c]) => ({ name, edges: c.edges, indexes: structuredClone(c.meta.indexes) }));
+    return [...this.colls.entries()].map(([name, c]) => {
+      const outdated = c.meta.indexes.flatMap((spec, i) => (spec.kind === 'ngram' && c.segments.some((seg) => (seg.meta.indexes?.[specKey(spec)] as NgramFiles | undefined)?.values === undefined) ? [i] : []));
+      return { name, edges: c.edges, indexes: structuredClone(c.meta.indexes), ...(outdated.length > 0 ? { outdated } : {}) };
+    });
   }
 
   /** Document d'id donné, ou null s'il n'existe pas. */
@@ -2506,10 +2515,15 @@ export class Engine {
     if (this.loading.has(collection)) throw new NeuroneDBError('INVALID', `Chargement en masse en cours : ${collection}`);
     const key = specKey(spec);
     const prev = c.meta.indexes.find((x) => specKey(x) === key);
+    // Index de morceaux de mots écrit sans sa colonne des valeurs (avant la 3.0) : ses segments qui ne
+    // l'ont pas sont refaits, l'index restant servi par les autres fichiers jusqu'à la publication
+    const outdated = (i: number) => spec.kind === 'ngram' && (c.segments[i]!.meta.indexes?.[key] as NgramFiles | undefined)?.values === undefined;
     if (prev !== undefined) {
       if (!sameSpec(prev, spec)) throw new NeuroneDBError('INVALID', `Index ${key} déjà déclaré autrement`);
-      return;
+      if (!c.segments.some((_, i) => outdated(i))) return;
     }
+    const redone = c.segments.map((_, i) => prev === undefined || outdated(i)); // avant la publication, qui les change
+    const redo = (i: number) => redone[i]!;
     // Un vecteur indexé n'est plus dans le corps relu par la compaction et par les autres index : aucun
     // autre index ne porte sur son chemin, ni sur un chemin qui le contient ou qu'il contient
     const overlaps = (a: string, b: string) => a === b || a.startsWith(b + '.') || b.startsWith(a + '.');
@@ -2527,20 +2541,20 @@ export class Engine {
     }
     const files: SegmentIndexFiles[] = [];
     const segments = c.segments.map((seg) => ({ ...seg.meta }));
-    const meta: CollectionMeta = { ...c.meta, indexes: [...c.meta.indexes, spec], segments };
+    const meta: CollectionMeta = { ...c.meta, indexes: prev === undefined ? [...c.meta.indexes, spec] : c.meta.indexes, segments };
     let exec: IndexExecutor | null = null;
     let aux = false;
     try {
       // Avancement en documents relus, par paquet de l'itération (le client espace les messages)
-      const total = c.segments.reduce((n, seg) => n + seg.meta.docs, 0);
+      const total = c.segments.reduce((n, seg, i) => n + (redo(i) ? seg.meta.docs : 0), 0);
       let done = 0;
       if (total > 0) onProgress?.({ step: 'build', done, total });
       const report = onProgress && ((n: number) => onProgress({ step: 'build', done: (done += n), total }));
-      const built: (SegmentIndexFiles | null)[] = c.segments.map(() => null);
+      const built: (SegmentIndexFiles | null)[] = c.segments.map((seg, i) => (redo(i) ? null : seg.meta.indexes![key]!));
       const credit: number[] = c.segments.map(() => 0);
       // Segments confiables à des auxiliaires : sans arêtes ni vecteurs retirés des corps (`recompose`), les
       // seuls documents que leurs colonnes d'ids et de corps suffisent à reconstruire
-      const eligible = c.edges !== null ? [] : c.segments.flatMap((seg, i) => (seg.meta.docs > 0 && (seg.meta.stripped?.length ?? 0) === 0 ? [i] : []));
+      const eligible = c.edges !== null ? [] : c.segments.flatMap((seg, i) => (redo(i) && seg.meta.docs > 0 && (seg.meta.stripped?.length ?? 0) === 0 ? [i] : []));
       if (eligible.length > 0 && eligible.reduce((n, i) => n + c.segments[i]!.meta.docs, 0) >= this.indexMinDocs) {
         exec = this.indexExecutor?.({ dir: this.dir, ring: this.manifest.ring, blockBytes: this.body.blockBytes, cacheBytes: this.cacheBudget, wantSweep: () => this.wantSweep() }) ?? null;
       }
@@ -2598,9 +2612,10 @@ export class Engine {
     for (let i = 0; i < c.segments.length; i++) {
       const seg = c.segments[i]!;
       seg.meta.indexes = segments[i]!.indexes;
-      seg.indexes.set(key, await openIndex(this.dir, this.manifest.ring, this.cache, files[i]!, seg.meta.docs));
+      if (redo(i)) seg.indexes.set(key, await openIndex(this.dir, this.manifest.ring, this.cache, files[i]!, seg.meta.docs));
     }
     if (aux) await this.endBulk(); // purge différée : fichiers partiels d'un auxiliaire tombé en cours d'écriture
+    if (prev !== undefined) await this.sweep(); // fichiers de l'index refait, plus référencés
   }
 
   /**
@@ -3248,10 +3263,11 @@ export class Engine {
     else if (known !== null && known.collection === collection && known.key === key && known.stamp === stamp) plan = { sorted: known.sorted, exact: true };
     else {
       const p = await this.planQuery(collection, c, compiled);
-      if (p !== null && !p.exact && p.bySeg !== undefined) {
-        // Candidats rangés par segment (index de texte) : vérifiés depuis leur position, dans l'ordre des
-        // blocs, sans chercher leurs positions par leurs ids ; la réponse gardée pour un ensemble d'ids
-        const answer = await this.verifyAt(c, compiled, p.ids, p.bySeg);
+      if (p !== null && p.bySeg !== undefined) {
+        // Réponse rangée par segment (index de texte) : exacte (vérifiée sur les valeurs de l'index), ou
+        // candidats vérifiés depuis leur position, dans l'ordre des blocs, sans chercher leurs positions
+        // par leurs ids ; gardée pour les pages suivantes et un ensemble d'ids
+        const answer = p.exact ? { sorted: [...p.ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), hits: p.bySeg, segments: [...c.segments] } : await this.verifyAt(c, compiled, p.ids, p.bySeg);
         this.lastAnswer = { collection, key, stamp, ...answer };
         plan = { sorted: answer.sorted, exact: true };
       } else plan = p === null ? null : { sorted: [...p.ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), exact: p.exact };
@@ -3431,7 +3447,7 @@ export class Engine {
     q: CompiledLeaf,
     shape: string,
     grams: Extract<IndexSpec, { kind: 'ngram' }> | undefined,
-  ): Promise<{ ids: Set<string>; exact: boolean } | null | undefined> {
+  ): Promise<{ ids: Set<string>; exact: boolean; bySeg?: SegmentHits } | null | undefined> {
     const { leaf } = q;
     const wordsSpec = c.meta.indexes.find(
       (x): x is Extract<IndexSpec, { kind: 'words' }> =>
@@ -3445,6 +3461,8 @@ export class Engine {
     if (whole === null) return null; // la requête entière, trop courte pour ses trigrammes
     const asked = words(query);
     const ids = new Set<string>();
+    const bySeg: SegmentHits = new Map();
+    let exact = true;
     for (const seg of c.segments) {
       const gramIdx = seg.indexes.get(specKey(grams));
       const wordIdx = seg.indexes.get(specKey(wordsSpec));
@@ -3478,11 +3496,11 @@ export class Engine {
       if (!restricted) return null;
       const rows = new Set<number>([...(contained ?? []), ...(each ?? [])]);
       if (rows.size === 0) continue;
-      const masks = c.masks.get(seg.meta.id);
-      for (const id of await seg.idsAtPositions([...rows].sort((a, b) => a - b))) if (masks === undefined || !masks.has(id)) ids.add(id);
+      // Vérifiés sur les valeurs de l'index de morceaux de mots (même lecture que la condition)
+      if (!(await this.textHits(c, seg, gramIdx, rows, q, (grams.expr === undefined) === q.expr.plain, ids, bySeg))) exact = false;
     }
     for (const doc of c.docs.values()) if (matchesQuery(doc, q)) ids.add(doc.id);
-    return { ids, exact: false };
+    return { ids, exact, bySeg };
   }
 
   /**
@@ -3600,6 +3618,10 @@ export class Engine {
     const key = specKey(spec);
     const ids = new Set<string>();
     const bySeg: SegmentHits = new Map();
+    // Les valeurs gardées par l'index sont celles que lit la condition (même lecture : chemin seul, ou même
+    // expression) : ses candidats y sont vérifiés, la réponse est exacte si tous les segments les ont
+    const sameRead = (spec.expr === undefined) === q.expr.plain;
+    let exact = true;
     for (const seg of c.segments) {
       const idx = seg.indexes.get(key);
       if (!(idx instanceof NgramIndex)) throw new NeuroneDBError('CORRUPT', `Index ${key} manquant dans un segment`);
@@ -3621,19 +3643,36 @@ export class Engine {
         if (rows.size === 0) break;
       }
       if (rows === null || rows.size === 0) continue;
-      const masks = c.masks.get(seg.meta.id);
-      const at = [...rows].sort((a, b) => a - b);
-      const hits: { ids: string[]; at: number[] } = { ids: [], at: [] };
-      (await seg.idsAtPositions(at)).forEach((id, k) => {
-        if (masks !== undefined && masks.has(id)) return;
-        ids.add(id);
-        hits.ids.push(id);
-        hits.at.push(at[k]!);
-      });
-      bySeg.set(seg, hits);
+      if (!(await this.textHits(c, seg, idx, rows, q, sameRead, ids, bySeg))) exact = false;
     }
     for (const doc of c.docs.values()) if (matchesQuery(doc, q)) ids.add(doc.id);
-    return { ids, exact: false, bySeg };
+    return { ids, exact, bySeg };
+  }
+
+  /**
+   * Candidats d'une condition de texte dans un segment (positions `rows` données par un index de morceaux
+   * de mots `idx`) : vérifiés sur la colonne des valeurs de l'index quand il l'a et qu'elle est ce que lit la
+   * condition (`sameRead`), puis leurs ids (versions courantes hors delta) ajoutés à `ids` et rangés dans
+   * `bySeg`. Rend vrai si les candidats ont été vérifiés.
+   */
+  private async textHits(c: Collection, seg: Segment, idx: NgramIndex, rows: Iterable<number>, q: CompiledLeaf, sameRead: boolean, ids: Set<string>, bySeg: SegmentHits): Promise<boolean> {
+    const masks = c.masks.get(seg.meta.id);
+    let at = [...rows].sort((a, b) => a - b);
+    const checked = sameRead && idx.hasValues;
+    if (checked) {
+      const values = await idx.valuesAt(at);
+      at = at.filter((_, k) => matchLeafValues(q, values[k]!));
+    }
+    const hits: { ids: string[]; at: number[] } = { ids: [], at: [] };
+    (await seg.idsAtPositions(at)).forEach((id, k) => {
+      // Une version masquée, ou remplacée dans le delta (vérifié à part), n'est pas la courante
+      if ((masks !== undefined && masks.has(id)) || (checked && c.docs.has(id))) return;
+      ids.add(id);
+      hits.ids.push(id);
+      hits.at.push(at[k]!);
+    });
+    if (hits.ids.length > 0) bySeg.set(seg, hits);
+    return checked;
   }
 
   /**

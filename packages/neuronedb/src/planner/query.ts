@@ -216,7 +216,14 @@ function matchLeaf(doc: Doc, c: CompiledLeaf): boolean {
     const { values, list } = extract(doc, c.expr);
     return present(values, list, c.leaf.exists);
   }
-  const values = c.expr.plain ? valuesAt(doc, c.parts) : extract(doc, c.expr).values;
+  return matchValues(c, c.expr.plain ? valuesAt(doc, c.parts) : extract(doc, c.expr).values);
+}
+
+/**
+ * La condition (hors `near` et `exists` sur une liste) est-elle vraie pour ces valeurs, celles que la
+ * condition lit d'un document ? Sert aussi à vérifier un candidat sur les valeurs gardées par un index.
+ */
+export function matchValues(c: CompiledLeaf, values: readonly Scalar[]): boolean {
   const fold = c.leaf.fold;
   const v = c.value;
   switch (c.leaf.op) {

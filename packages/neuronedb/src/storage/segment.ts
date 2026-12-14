@@ -519,7 +519,7 @@ export type SegmentIndex = SortedIndex | PointIndex | NgramIndex | VectorIndex;
 /** Noms des fichiers d'un index annexe (purge des orphelins, suppression d'un segment). */
 export function indexFileNames(f: SegmentIndexFiles): string[] {
   if ('kind' in f && f.kind === 'point') return [f.pts, f.pos, f.bounds];
-  if ('kind' in f && f.kind === 'ngram') return [f.grams.bytes, f.grams.offsets, f.grams.fence, f.starts, f.postings];
+  if ('kind' in f && f.kind === 'ngram') return [f.grams.bytes, f.grams.offsets, f.grams.fence, f.starts, f.postings, ...(f.values === undefined ? [] : [f.values.offsets, f.values.data])];
   if ('kind' in f && f.kind === 'vector') return [f.rows];
   return [(f as IndexFiles).bytes, (f as IndexFiles).offsets, (f as IndexFiles).fence];
 }

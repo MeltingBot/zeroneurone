@@ -161,7 +161,7 @@ export async function writeIndexes(dir: Dir, ring: KeyRing | null, blockBytes: n
     } else if (b.spec.kind === 'ngram' || b.spec.kind === 'words') {
       const lists = new Map<string, number[]>();
       for (const [g, rows] of b.grams) lists.set(g, rows.map(positionOf));
-      out[key] = await writeNgramIndex(dir, ring, blockBytes, lists);
+      out[key] = await writeNgramIndex(dir, ring, blockBytes, lists, b.spec.kind === 'ngram' ? { at: b.valueRows.map(positionOf), texts: b.valueTexts } : undefined);
     } else {
       const f = await writeSortedIndex(dir, ring, blockBytes, b.keys.sort());
       if (b.spec.kind === 'interval') {

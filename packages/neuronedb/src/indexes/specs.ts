@@ -96,9 +96,18 @@ export function fieldValues(doc: Doc, spec: Extract<IndexSpec, { kind: 'field' }
 
 /** Trigrammes (sans doublon) des valeurs texte d'un document pour un index de morceaux de mots, repliées comme lui. */
 export function ngramsOf(doc: Doc, spec: Extract<IndexSpec, { kind: 'ngram' }>): Set<string> {
+  return gramsOfTexts(ngramTexts(doc, spec), spec);
+}
+
+/** Valeurs texte d'un document pour un index de morceaux de mots, non repliées (sa colonne des valeurs). */
+export function ngramTexts(doc: Doc, spec: Extract<IndexSpec, { kind: 'ngram' }>): string[] {
   const values = spec.expr === undefined ? valuesAt(doc, parsePath(spec.path)) : extract(doc, compiledOf(spec)).values;
+  return values.filter((v): v is string => typeof v === 'string');
+}
+
+function gramsOfTexts(texts: readonly string[], spec: Extract<IndexSpec, { kind: 'ngram' }>): Set<string> {
   const out = new Set<string>();
-  for (const v of values) if (typeof v === 'string') gramsOf(foldScalar(v, spec.fold) as string, out);
+  for (const v of texts) gramsOf(foldScalar(v, spec.fold) as string, out);
   return out;
 }
 
@@ -189,6 +198,9 @@ export class IndexBuilder {
   readonly rows: number[] = [];
   /** Vecteurs : la valeur au chemin, par document (dans l'ordre de `rows`). */
   readonly vectors: unknown[] = [];
+  /** Morceaux de mots : les lignes des documents qui ont des valeurs texte, et ces valeurs en JSON (colonne des valeurs). */
+  readonly valueRows: number[] = [];
+  readonly valueTexts: string[] = [];
   private readonly a: string[];
   private readonly b: string[] | null;
   private readonly texts: string[][] = [];
@@ -210,7 +222,16 @@ export class IndexBuilder {
     if (s.kind === 'field') {
       for (const k of fieldKeys(doc, s)) this.keys.push(k);
     } else if (s.kind === 'ngram' || s.kind === 'words') {
-      for (const g of s.kind === 'ngram' ? ngramsOf(doc, s) : wordsOfDoc(doc, s)) {
+      let grams: Set<string>;
+      if (s.kind === 'ngram') {
+        const texts = ngramTexts(doc, s);
+        if (texts.length > 0) {
+          this.valueRows.push(row);
+          this.valueTexts.push(JSON.stringify(texts));
+        }
+        grams = gramsOfTexts(texts, s);
+      } else grams = wordsOfDoc(doc, s);
+      for (const g of grams) {
         const rows = this.grams.get(g);
         if (rows === undefined) this.grams.set(g, [row]);
         else rows.push(row);

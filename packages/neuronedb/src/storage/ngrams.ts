@@ -5,12 +5,16 @@
 // Fichiers : `grams` (les trigrammes distincts, triés : les fichiers d'un index trié), `starts` (début
 // de la liste de chaque trigramme dans `postings`, u32, une entrée de plus que de trigrammes),
 // `postings` (positions des documents dans le segment, u32, croissantes pour chaque trigramme).
+// Colonne des valeurs (index de morceaux de mots écrits depuis la 3.0) : `valueOffs` (début du texte de
+// chaque position dans `values`, u32, une entrée de plus que de positions couvertes) et `values` (pour
+// chaque position, ses valeurs texte telles que l'index les lit, non repliées, en JSON UTF-8 ; rien
+// pour un document sans valeur texte) : un candidat se vérifie sans relire son document.
 
 import { fileCipher, type KeyRing } from '../crypto/keys';
 import { NeuroneDBError } from '../errors';
 import type { BlockCache, PagedFile } from './cache';
 import type { Dir, SyncFile } from './fs';
-import { opaqueName, SortedIndex, writeSortedIndex, type IndexFiles } from './segment';
+import { opaqueName, SortedIndex, utf8, writeSortedIndex, type IndexFiles } from './segment';
 import { StreamWriter } from './writer';
 
 export interface NgramFiles {
@@ -20,7 +24,18 @@ export interface NgramFiles {
   postings: string;
   /** Positions rangées, tous trigrammes confondus. */
   count: number;
+  /** Colonne des valeurs : `docs` positions couvertes (les suivantes n'ont pas de valeur texte). */
+  values?: { offsets: string; data: string; docs: number };
 }
+
+/** Valeurs texte des documents, par position (dans un ordre quelconque) : la colonne de l'index. */
+export interface NgramValues {
+  at: readonly number[];
+  /** Valeurs de chaque position, en JSON (tableau de textes) */
+  texts: readonly string[];
+}
+
+const encoder = new TextEncoder();
 
 const bytesOf = (v: ArrayBufferView) => new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
 
@@ -37,7 +52,7 @@ async function whole(dir: Dir, ring: KeyRing | null, blockBytes: number, data: U
 }
 
 /** Écrit l'index : pour chaque trigramme, les positions (dans le segment) des documents qui le contiennent. */
-export async function writeNgramIndex(dir: Dir, ring: KeyRing | null, blockBytes: number, lists: ReadonlyMap<string, readonly number[]>): Promise<NgramFiles> {
+export async function writeNgramIndex(dir: Dir, ring: KeyRing | null, blockBytes: number, lists: ReadonlyMap<string, readonly number[]>, values?: NgramValues): Promise<NgramFiles> {
   const grams = [...lists.keys()].sort();
   let total = 0;
   for (const g of grams) total += lists.get(g)!.length;
@@ -58,7 +73,55 @@ export async function writeNgramIndex(dir: Dir, ring: KeyRing | null, blockBytes
     starts: await whole(dir, ring, blockBytes, bytesOf(starts)),
     postings: await whole(dir, ring, blockBytes, bytesOf(postings)),
     count: total,
+    ...(values === undefined ? {} : { values: await writeValues(dir, ring, blockBytes, values) }),
   };
+}
+
+/** Écrit la colonne des valeurs : les positions sans valeur ont un texte vide. */
+async function writeValues(dir: Dir, ring: KeyRing | null, blockBytes: number, v: NgramValues): Promise<{ offsets: string; data: string; docs: number }> {
+  const order = Array.from(v.at.keys()).sort((a, b) => v.at[a]! - v.at[b]!);
+  const docs = v.at.length === 0 ? 0 : v.at[order[order.length - 1]!]! + 1;
+  const offsets = new Uint32Array(docs + 1);
+  const parts: Uint8Array[] = [];
+  let bytes = 0;
+  let next = 0;
+  for (const i of order) {
+    const p = v.at[i]!;
+    if (p < next) throw new NeuroneDBError('INTERNAL', 'Colonne des valeurs : position en double');
+    offsets.fill(bytes, next, p + 1);
+    const b = encoder.encode(v.texts[i]!);
+    parts.push(b);
+    bytes += b.length;
+    if (bytes > 0xffffffff) throw new NeuroneDBError('INVALID', 'Index de morceaux de mots : plus de 4 Gio de valeurs dans un segment');
+    next = p + 1;
+  }
+  offsets.fill(bytes, next);
+  const data = new Uint8Array(bytes);
+  let at = 0;
+  for (const b of parts) {
+    data.set(b, at);
+    at += b.length;
+  }
+  return { offsets: await whole(dir, ring, blockBytes, bytesOf(offsets)), data: await whole(dir, ring, blockBytes, data), docs };
+}
+
+/**
+ * Lit des plages d'octets d'un fichier (croissantes), regroupées quand elles sont voisines (moins de
+ * RUN_GAP octets d'écart) ; `each(i, octets)` pour la plage i, dans l'ordre.
+ */
+async function readRuns(cache: BlockCache, file: PagedFile, spans: readonly (readonly [number, number])[], each: (i: number, bytes: Uint8Array) => void): Promise<void> {
+  const RUN_GAP = 8192;
+  const RUN_MAX = 1 << 22;
+  for (let i = 0; i < spans.length; ) {
+    let j = i + 1;
+    while (j < spans.length && spans[j]![0] - spans[j - 1]![1] < RUN_GAP && spans[j]![1] - spans[i]![0] <= RUN_MAX) j++;
+    const from = spans[i]![0];
+    const buf = new Uint8Array(spans[j - 1]![1] - from);
+    await cache.read([{ file, from, to: from + buf.length, out: buf, outAt: 0 }]);
+    for (let k = i; k < j; k++) each(k, buf.subarray(spans[k]![0] - from, spans[k]![1] - from));
+    buf.fill(0);
+    i = j;
+  }
 }
 
 export class NgramIndex {
@@ -69,7 +132,51 @@ export class NgramIndex {
     private readonly postings: PagedFile,
     private readonly handles: SyncFile[],
     private readonly docs: number,
+    private readonly values: { offsets: PagedFile; data: PagedFile; docs: number } | null,
   ) {}
+
+  /** L'index a-t-il sa colonne des valeurs (écrit depuis la 3.0) ? */
+  get hasValues(): boolean {
+    return this.values !== null;
+  }
+
+  /**
+   * Valeurs texte (telles que l'index les lit, non repliées) des documents aux positions données,
+   * croissantes : lues par plages voisines regroupées. Une position sans valeur : tableau vide.
+   */
+  async valuesAt(at: readonly number[]): Promise<string[][]> {
+    const v = this.values;
+    if (v === null) throw new NeuroneDBError('INTERNAL', 'Index sans colonne des valeurs');
+    const out: string[][] = at.map(() => []);
+    // Début et fin de chaque position couverte, lus par plages d'offsets voisines
+    const inside: number[] = [];
+    for (let k = 0; k < at.length; k++) {
+      if (at[k]! >= this.docs || (k > 0 && at[k]! <= at[k - 1]!)) throw new NeuroneDBError('INTERNAL', 'Positions non croissantes');
+      if (at[k]! < v.docs) inside.push(k);
+    }
+    const ends = new Uint32Array(2 * inside.length);
+    await readRuns(this.cache, v.offsets, inside.map((k) => [4 * at[k]!, 4 * at[k]! + 8]), (r, bytes) => {
+      const u = new Uint32Array(bytes.buffer, bytes.byteOffset, 2);
+      ends[2 * r] = u[0]!;
+      ends[2 * r + 1] = u[1]!;
+    });
+    const spans: [number, number][] = [];
+    const which: number[] = [];
+    inside.forEach((k, r) => {
+      const [a, b] = [ends[2 * r]!, ends[2 * r + 1]!];
+      if (b < a || b > v.data.bytes) throw new NeuroneDBError('CORRUPT', 'Valeur de morceaux de mots hors du fichier');
+      if (b > a) {
+        spans.push([a, b]);
+        which.push(k);
+      }
+    });
+    await readRuns(this.cache, v.data, spans, (r, bytes) => {
+      const parsed: unknown = JSON.parse(utf8(bytes));
+      if (!Array.isArray(parsed) || parsed.some((x) => typeof x !== 'string')) throw new NeuroneDBError('CORRUPT', 'Valeur de morceaux de mots illisible');
+      out[which[r]!] = parsed as string[];
+    });
+    return out;
+  }
 
   /** `docs` : documents du segment, borne des positions rangées. */
   static async open(dir: Dir, ring: KeyRing | null, cache: BlockCache, files: NgramFiles, docs: number): Promise<NgramIndex> {
@@ -77,16 +184,21 @@ export class NgramIndex {
     const handles: SyncFile[] = [];
     try {
       const paged: PagedFile[] = [];
-      for (const name of [files.starts, files.postings]) {
+      const names = [files.starts, files.postings, ...(files.values === undefined ? [] : [files.values.offsets, files.values.data])];
+      for (const name of names) {
         const f = await dir.open(name, false);
         handles.push(f);
         paged.push(await cache.add(f, await fileCipher(ring, name), name));
       }
-      const [starts, postings] = paged as [PagedFile, PagedFile];
+      const [starts, postings, offsets, data] = paged as [PagedFile, PagedFile, PagedFile?, PagedFile?];
       if (!Number.isSafeInteger(files.count) || files.count < 0 || starts.bytes !== 4 * (grams.count + 1) || postings.bytes !== 4 * files.count) {
         throw new NeuroneDBError('CORRUPT', 'Index de morceaux de mots incohérent avec le manifeste');
       }
-      return new NgramIndex(cache, grams, starts, postings, handles, docs);
+      const vd = files.values?.docs;
+      if (files.values !== undefined && (!Number.isSafeInteger(vd) || vd! < 0 || vd! > docs || offsets!.bytes !== 4 * (vd! + 1))) {
+        throw new NeuroneDBError('CORRUPT', 'Colonne des valeurs incohérente avec le manifeste');
+      }
+      return new NgramIndex(cache, grams, starts, postings, handles, docs, files.values === undefined ? null : { offsets: offsets!, data: data!, docs: vd! });
     } catch (err) {
       grams.close();
       for (const h of handles) h.close();
