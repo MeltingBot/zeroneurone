@@ -99,7 +99,7 @@ neuronedb/
 │   │   └── vector/        # colonnes quantifiées, parcours préfiltré (P3)
 │   ├── planner/           # statistiques exactes des segments et ordre d'exécution
 │   └── types.ts           # types publics
-├── generator/             # générateur de jeu de données simulé (fadettes, GPS, messages, vérité de terrain)
+├── generator/             # générateur de jeu de données simulé (relevés d'appels, GPS, messages, vérité de terrain)
 ├── bench/                 # bancs : Dexie, SQLite, prototypes segments (et leurs briques : colonnes, CSR v3, index inversé et temporel)
 ├── rust/neuronedb-crypto/  # XChaCha20-Poly1305 en Rust/WASM : module de banc, non utilisé en production
 ├── tests/
@@ -133,7 +133,7 @@ Seuil de référence validé : **2 sauts en moins de 100 ms (p95) sur 5 M d'év�
 ## Jeu de données (entièrement simulé)
 
 - Volumes paramétrables (petit, moyen, 5 M d'événements), **graine fixe** pour reproduire les tirages.
-- **Formats réalistes** : fadettes d'opérateurs (appelant, appelé, horodatage, durée, type, cellule, IMEI) et points GPS (EXIF, historiques de localisation, bornages).
+- **Formats réalistes** : relevés d'appels d'opérateurs (appelant, appelé, horodatage, durée, type, cellule, IMEI) et points GPS (EXIF, historiques de localisation, bornages).
 - Messages courts générés à partir de modèles de phrases par thème, pour la recherche sémantique.
 - **Vérité de terrain injectée** (réseau caché, numéro-relais, changement de téléphone). Les bancs vérifient que les résultats sont justes, pas seulement qu'ils sont rapides.
 - **Aucune donnée réelle**, jamais, ni dans le dépôt ni dans les tests.

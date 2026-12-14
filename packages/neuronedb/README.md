@@ -83,7 +83,7 @@ construit son Worker avec l'application. Les bancs (`bench/`), le générateur d
 module Rust gardent leurs propres dépendances, décrites dans [docs/DEV.md](docs/DEV.md) : ils ne font
 pas partie de l'application.
 
-Les données de test sont **entièrement simulées** (générateur à graine fixe : fadettes, positions,
+Les données de test sont **entièrement simulées** (générateur à graine fixe : relevés d'appels, positions,
 messages, avec une vérité de terrain injectée) ; aucune donnée réelle n'entre dans le dépôt.
 
 ## Arborescence

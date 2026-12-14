@@ -13,7 +13,7 @@ Le motif mesuré, « qui a appelé le même numéro que A à moins d'une heure ?
 2. pour chaque x, `edgesBetween(A, x)` : les dates des appels de A vers x ;
 3. pour chaque fenêtre de ± une heure autour de ces dates, `contacts(x, { window })` : ceux qui ont appelé x.
 
-Sur les fadettes simulées du jeu `large` (5 000 452 appels, Chromium), les réponses sont justes. Pour le plus gros appelant du jeu (6 606 correspondants, 5 093 numéros appelés), le calcul prend 5,2 s à chaud :
+Sur les relevés d'appels simulés du jeu `large` (5 000 452 appels, Chromium), les réponses sont justes. Pour le plus gros appelant du jeu (6 606 correspondants, 5 093 numéros appelés), le calcul prend 5,2 s à chaud :
 
 | Étape | Appels au Worker | Temps (série, à chaud) |
 |---|---|---|
