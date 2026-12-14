@@ -12,7 +12,8 @@ import { buildLargeDossierJson } from './fixtures/large-dossier';
  * slow. For each action it records main-thread long tasks during the action
  * and the settle window after it (the 500 ms safety resync writes to Dexie
  * there), plus the functions with the most self time from a CPU profile.
- * Chromium only (CDP). Run it explicitly:
+ * The CPU profile in Chromium only (CDP). Firefox has no long tasks either: there, only the
+ * durations of the actions and the checks count. Run it explicitly:
  *
  *   BENCH_ELEMENTS=10000 npx playwright test interaction-perf --project=chromium --reporter=list
  */
@@ -59,17 +60,17 @@ function topSelfTime(profile: { nodes: ProfileNode[]; samples?: number[]; timeDe
     .map(([fn, ms]) => `${Math.round(ms)}ms ${fn}`);
 }
 
-async function measure(page: Page, cdp: CDPSession, name: string, action: () => Promise<void>) {
+async function measure(page: Page, cdp: CDPSession | undefined, name: string, action: () => Promise<void>) {
   await page.evaluate(() => {
     const w = window as unknown as { __longTasks: number[] };
     w.__longTasks = [];
   });
-  await cdp.send('Profiler.start');
+  if (cdp) await cdp.send('Profiler.start');
   const start = Date.now();
   await action();
   const actionMs = Date.now() - start;
   await page.waitForTimeout(SETTLE_MS);
-  const { profile } = await cdp.send('Profiler.stop');
+  const profile = cdp ? (await cdp.send('Profiler.stop')).profile : undefined;
   const tasks = await page.evaluate(() => (window as unknown as { __longTasks: number[] }).__longTasks);
   const dom = await page.evaluate(() => {
     const t = (document.querySelector('.react-flow__viewport') as HTMLElement | null)?.style.transform ?? '';
@@ -88,7 +89,7 @@ async function measure(page: Page, cdp: CDPSession, name: string, action: () => 
     longTasks: tasks.length,
     ...dom,
     ...lastFrames,
-    top: topSelfTime(profile as never),
+    top: profile ? topSelfTime(profile as never) : [],
   };
   lastFrames = null;
   console.log(JSON.stringify(result, null, 2));
@@ -173,7 +174,7 @@ async function elementCount(page: Page) {
   });
 }
 
-test('interaction performance on a heavy dossier', async ({ page }) => {
+test('interaction performance on a heavy dossier', async ({ page, browserName }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { __longTasks: number[] };
     w.__longTasks = [];
@@ -206,9 +207,9 @@ test('interaction performance on a heavy dossier', async ({ page }) => {
   // Initial edge rendering, insights and the post-import Dexie copy.
   await page.waitForTimeout(8000);
 
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Profiler.enable');
-  await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+  const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : undefined;
+  await cdp?.send('Profiler.enable');
+  await cdp?.send('Profiler.setSamplingInterval', { interval: 500 });
 
   const results: unknown[] = [];
 

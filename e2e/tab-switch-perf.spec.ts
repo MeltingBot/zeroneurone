@@ -7,7 +7,8 @@ import { buildLargeDossierJson } from './fixtures/large-dossier';
 
 /**
  * Switching from a canvas tab to "All" on a heavy dossier: main-thread long
- * tasks and the functions with the most self time. Chromium only (CDP):
+ * tasks and the functions with the most self time (Chromium only, CDP). Firefox has no long tasks:
+ * there, the run only checks that the switch works.
  *
  *   BENCH_ELEMENTS=6000 BENCH_URL=http://localhost:5190 npx playwright test tab-switch-perf --project=chromium --reporter=list
  */
@@ -68,20 +69,20 @@ async function switchTo(page: Page, tabId: string | null) {
   }, tabId);
 }
 
-async function measure(page: Page, cdp: CDPSession, name: string, action: () => Promise<void>) {
+async function measure(page: Page, cdp: CDPSession | undefined, name: string, action: () => Promise<void>) {
   await page.evaluate(() => { (window as unknown as { __longTasks: number[] }).__longTasks = []; });
-  await cdp.send('Profiler.start');
+  if (cdp) await cdp.send('Profiler.start');
   await action();
   await page.waitForTimeout(4000);
-  const { profile } = await cdp.send('Profiler.stop');
+  const profile = cdp ? (await cdp.send('Profiler.stop')).profile : undefined;
   const tasks = await page.evaluate(() => (window as unknown as { __longTasks: number[] }).__longTasks);
   const result = {
     name,
     longTaskTotalMs: Math.round(tasks.reduce((a, b) => a + b, 0)),
     longTaskMaxMs: Math.round(Math.max(0, ...tasks)),
     longTasks: tasks.map(Math.round),
-    top: topSelfTime(profile as never),
-    inclusive: topInclusive(profile as never),
+    top: profile ? topSelfTime(profile as never) : [],
+    inclusive: profile ? topInclusive(profile as never) : [],
     dom: await page.evaluate(() => ({
       nodes: document.querySelectorAll('.react-flow__node').length,
       edges: document.querySelectorAll('.react-flow__edge').length,
@@ -92,7 +93,7 @@ async function measure(page: Page, cdp: CDPSession, name: string, action: () => 
   return result;
 }
 
-test('switching to "All" on a heavy dossier', async ({ page }) => {
+test('switching to "All" on a heavy dossier', async ({ page, browserName }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { __longTasks: number[] };
     w.__longTasks = [];
@@ -126,9 +127,9 @@ test('switching to "All" on a heavy dossier', async ({ page }) => {
   });
   await page.waitForTimeout(5000);
 
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Profiler.enable');
-  await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+  const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : undefined;
+  await cdp?.send('Profiler.enable');
+  await cdp?.send('Profiler.setSamplingInterval', { interval: 500 });
 
   await measure(page, cdp, 'tab → All (detail panel)', () => switchTo(page, null));
   await switchTo(page, tabId);
