@@ -68,7 +68,7 @@ function decryptValue(encrypted: string, key: Uint8Array): unknown {
 // and avoid trying to decrypt plaintext data (migration)
 const ENCRYPTED_PREFIX = '__zn_enc__:';
 
-function isEncrypted(value: unknown): boolean {
+export function isEncrypted(value: unknown): boolean {
   return typeof value === 'string' && value.startsWith(ENCRYPTED_PREFIX);
 }
 
@@ -304,4 +304,11 @@ export const DEFAULT_ENCRYPTED_TABLES = new Set([
   'canvasTabs',
   'pluginData',
   'comments',
+  'savedQueries',
 ]);
+
+/**
+ * Tables encrypted only since a later version: in a base encrypted before, their rows were written in clear
+ * and stay so until rewritten (encryptLateTables, after unlocking). savedQueries: since 2.99.2.
+ */
+export const LATE_ENCRYPTED_TABLES = ['savedQueries'] as const;
