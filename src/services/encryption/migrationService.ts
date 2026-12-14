@@ -17,7 +17,7 @@
  */
 
 import { db } from '../../db/database';
-import { DEFAULT_ENCRYPTED_TABLES } from './dexieEncryptionMiddleware';
+import { DEFAULT_ENCRYPTED_TABLES, LATE_ENCRYPTED_TABLES, isEncrypted } from './dexieEncryptionMiddleware';
 import { initializeEncryption } from './encryptionService';
 import {
   migrateToEncrypted,
@@ -163,6 +163,42 @@ async function migrateDexieToEncrypted(onProgress: ProgressCallback): Promise<st
 
   onProgress({ phase: 'Dexie chiffrée', current: tables.length, total: tables.length });
   return failures;
+}
+
+/**
+ * A row with a field the middleware would have encrypted (neither the key nor an index, not null) still in
+ * clear: written before its table was encrypted.
+ */
+function hasPlainField(row: Record<string, unknown>, indexed: Set<string>): boolean {
+  return Object.keys(row).some((k) => !indexed.has(k) && row[k] !== undefined && row[k] !== null && !isEncrypted(row[k]));
+}
+
+/**
+ * Tables encrypted since a later version (LATE_ENCRYPTED_TABLES), in a base encrypted before: their rows
+ * written in clear are rewritten once, encrypted by the middleware. Called after unlocking (middleware
+ * applied). Reads the stored rows as they are (IndexedDB itself) to know whether any is left in clear.
+ */
+export async function encryptLateTables(): Promise<void> {
+  if (!db.isOpen()) await db.open();
+  for (const name of LATE_ENCRYPTED_TABLES) {
+    const table = db.table(name);
+    const indexed = new Set<string>();
+    for (const spec of [table.schema.primKey, ...table.schema.indexes]) {
+      const path = spec.keyPath;
+      if (typeof path === 'string') indexed.add(path);
+      else if (Array.isArray(path)) path.forEach((p) => indexed.add(p));
+    }
+    const idb = db.backendDB();
+    const stored = await new Promise<Record<string, unknown>[]>((resolve, reject) => {
+      const req = idb.transaction(name, 'readonly').objectStore(name).getAll();
+      req.onsuccess = () => resolve(req.result as Record<string, unknown>[]);
+      req.onerror = () => reject(req.error);
+    });
+    if (!stored.some((row) => hasPlainField(row, indexed))) continue;
+    // Read through the middleware (rows in clear read as they are), written back encrypted
+    const rows = await table.toArray();
+    await table.bulkPut(rows);
+  }
 }
 
 // ============================================================================

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.99.2
+
+### Chiffrement
+
+- **Requêtes enregistrées chiffrées au repos** — avec le chiffrement au
+  repos, leur nom et leur texte restaient en clair sur le disque. Dans une
+  base déjà chiffrée, elles le sont au premier déverrouillage.
+
 ## 2.99.1
 
 ### Analyse

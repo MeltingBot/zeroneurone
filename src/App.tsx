@@ -227,6 +227,7 @@ function EncryptionGate({ children }: { children: React.ReactNode }) {
       // Keep the DEK in memory and unblock Dexie
       setDek(dek);
       setReady();
+      void import('./services/encryption/migrationService').then((m) => m.encryptLateTables()).catch((err) => console.warn('[EncryptionGate] Tables not encrypted yet left in clear:', err));
 
       // Silent PBKDF2 upgrade (v1 → v2): persist the new meta
       // once Dexie is open (setReady() allows DB operations).
@@ -266,6 +267,7 @@ function EncryptionGate({ children }: { children: React.ReactNode }) {
       syncService.setAtRestDek(dek);
       setDek(dek);
       setReady();
+      void import('./services/encryption/migrationService').then((m) => m.encryptLateTables()).catch((err) => console.warn('[EncryptionGate] Tables not encrypted yet left in clear:', err));
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg !== 'Authentication cancelled') {
