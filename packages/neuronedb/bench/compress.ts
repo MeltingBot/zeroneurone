@@ -1,3 +1,8 @@
+// Banc figé : il ne tourne plus sur le moteur actuel. Écrit pour décider du format 9 (blocs compressés,
+// adopté le 2026-11-09, DESIGN décision 18), il relit les blocs au format scellé 2, que le moteur n'écrit
+// ni ne lit plus. Ses résultats restent dans bench/results/2026-11-09-compress-*.json (les jeux d'appels
+// y portent leurs noms actuels, renommés le 2026-12-14 sans nouvelle mesure).
+//
 // Banc de mesure : compresser chaque bloc avant de le sceller (piste d'un format 9, non implémentée).
 // Le vrai moteur (src/engine.ts, MemoryDir) produit les fichiers ; on relit leur clair (base sans clé :
 // blocs `clair ‖ crc`, ouverts par openFile(CHECKSUM)) et on mesure, fichier par fichier :
