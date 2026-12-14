@@ -52,7 +52,7 @@ vi.stubGlobal('localStorage', {
 });
 
 import { db } from './database';
-import { dossiersToMove, moveDossier, moveDossiers, moveRoom, selectStorage } from './storageSelect';
+import { clearMovedLeftovers, dossiersToMove, moveDossier, moveDossiers, moveRoom, selectStorage } from './storageSelect';
 import { storage } from './storage';
 import { element } from './storage.contract';
 import { elementRepository } from './repositories/elementRepository';
@@ -111,5 +111,19 @@ describe('moveDossiers', () => {
     } finally {
       freeStorage = null;
     }
+  });
+
+  it('clears the Dexie rows a move stopped after its marker left, and only those of moved dossiers', async () => {
+    await inDexie('left', [element('l1', 'left', { label: 'moved' } as never)]);
+    await moveDossier('left' as DossierId);
+    // The tab closed between the marker and the removal of its rows: they are back in Dexie
+    await db.elements.bulkPut([element('l1', 'left', { label: 'stale' } as never), element('l2', 'left')]);
+    await inDexie('waiting', [element('w1', 'waiting')]);
+    expect(await clearMovedLeftovers()).toBe(1);
+    expect(await db.elements.where('dossierId').equals('left').count()).toBe(0);
+    expect((await storage().dossier('left' as DossierId).elements.get('l1'))?.label).toBe('moved');
+    // Not moved: its rows are its only copy
+    expect(await db.elements.where('dossierId').equals('waiting').count()).toBe(1);
+    expect(await clearMovedLeftovers()).toBe(0);
   });
 });

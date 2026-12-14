@@ -561,7 +561,23 @@ async function startNeuroneDB(): Promise<StorageAdapter> {
   }
   // Bases of dossiers deleted meanwhile go (in the background: nothing waits on them)
   void pool.sweepOrphans().catch((err) => console.warn('[ZN] Orphan bases not swept', err));
+  void clearMovedLeftovers().catch((err) => console.warn('[ZN] Rows of moved dossiers left in Dexie', err));
   return routed(pool, createDexieStorage());
+}
+
+/**
+ * The Dexie rows of dossiers already moved: a move stopped between the marker and the removal of its rows
+ * (the tab closed) leaves them there, never read again (the marker routes the dossier to its base), taking
+ * the room of a second copy. Removed in the background at the start; returns how many dossiers had some.
+ */
+export async function clearMovedLeftovers(): Promise<number> {
+  let cleared = 0;
+  for (const { dossierId } of await markers.all()) {
+    if (!(await inDexie(dossierId))) continue;
+    await clearDexie(dossierId);
+    cleared++;
+  }
+  return cleared;
 }
 
 /** A dossier that is served by Dexie before the user agreed: it has no base, and none is made unasked. */
