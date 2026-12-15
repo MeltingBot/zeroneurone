@@ -25,7 +25,10 @@ describe('api.db', () => {
     expect(warn).toHaveBeenCalledTimes(2);
     expect(String(warn.mock.calls[0][0])).toContain('api.db.elements');
 
-    // Its methods still work, bound to the real instance
+    // Dexie's own: its methods work on the proxy, its members keep their properties
     expect(await api.transaction('r', api.dossiers, () => api.dossiers.count())).toBe(0);
+    expect(api.on).toBe(db.on);
+    expect(api.on.ready).toBe(db.on.ready);
+    expect(api.Table).toBe(db.Table);
   });
 });

@@ -133,18 +133,18 @@ const dossierTables = new Set<string>(TABLE_NAMES);
 const warnedTables = new Set<string>();
 
 /**
- * The Dexie instance plugins receive. A dossier's own tables are in its
- * NeuroneDB base: read here they hold nothing of it, without error. The first
- * read of each says so in the console.
+ * The Dexie instance plugins receive. A dossier moved to NeuroneDB keeps its
+ * own rows in its base: read here, its tables hold nothing of it, without
+ * error. The first read of each says so in the console. Everything else is
+ * Dexie's own (its methods called on the proxy reach the instance).
  */
 const pluginDb: typeof db = new Proxy(db, {
-  get(target, prop) {
+  get(target, prop, receiver) {
     if (typeof prop === 'string' && dossierTables.has(prop) && !warnedTables.has(prop)) {
       warnedTables.add(prop);
-      console.warn(`[ZN] api.db.${prop}: a dossier's rows are in its NeuroneDB base, not in this table; read them through api.storage`);
+      console.warn(`[ZN] api.db.${prop}: the rows of a dossier moved to NeuroneDB are in its base, not in this table; read them through api.storage`);
     }
-    const value: unknown = Reflect.get(target, prop, target);
-    return typeof value === 'function' ? value.bind(target) : value;
+    return Reflect.get(target, prop, receiver);
   },
 });
 
@@ -303,8 +303,8 @@ export const pluginAPI = {
   // ─── Dexie database instance ────────────────────────────────
   // Shared tables (dossiers, tag sets, icons…), assets and pluginData. The
   // dossiers' own tables (elements, links, views, reports, tabs, queries,
-  // comments) are in NeuroneDB: read them through `storage`; read here, they
-  // hold nothing and the console says so (pluginDb).
+  // comments) of a dossier moved to NeuroneDB are in its base: read them
+  // through `storage`; read here, they hold nothing of it (pluginDb warns).
   db: pluginDb,
 
   // ─── File service (OPFS asset management) ───────────────────

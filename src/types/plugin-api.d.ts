@@ -1089,10 +1089,10 @@ export interface PluginAPI {
 
   /**
    * Dexie database instance: shared tables (dossiers, tag sets, icons…),
-   * `assets` and `pluginData`. A dossier's own tables (elements, links, views,
-   * reports, canvasTabs, savedQueries, comments) are in its NeuroneDB base:
-   * read them through `storage`. Read here, they hold nothing of it, and the
-   * console warns once per table.
+   * `assets` and `pluginData`. The rows of a dossier moved to NeuroneDB
+   * (elements, links, views, reports, canvasTabs, savedQueries, comments) are
+   * in its base: read them through `storage`. Read here, its tables hold
+   * nothing of it, and the console warns once per table.
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- public plugin API: plugins reach their tables untyped
   db: any;
