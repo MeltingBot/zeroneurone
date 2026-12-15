@@ -52,8 +52,11 @@ Press **?** in a dossier. Everything shows up. The full list is also in [Keyboar
 Nowhere. It stays in your browser. No server, no cloud, no "we analyze your data to improve our services". Your dossiers are your business.
 
 Technically:
-- Metadata → IndexedDB (a database in your browser)
-- Attached files → OPFS (a local file system)
+- Dossiers → one NeuroneDB database per dossier, in OPFS (a local file system)
+- Attached files → OPFS
+- Dossier list and settings → IndexedDB (a database in your browser)
+
+Details in [Data storage]({{< relref "reference/data-storage" >}}).
 
 ### How do I backup then?
 
@@ -75,7 +78,7 @@ Or use [collaboration]({{< relref "features/collaboration" >}}) to work together
 
 Since v2.17, yes. ZeroNeurone offers **at-rest encryption** for all your local data:
 
-- **AES-256-GCM** for metadata (IndexedDB)
+- **AES-256-GCM** for the dossiers' data (NeuroneDB databases, and IndexedDB for the former storage)
 - **XSalsa20-Poly1305** for attached files (OPFS)
 - **PBKDF2-SHA256** with 600,000 iterations to derive the key from your password
 
@@ -403,7 +406,7 @@ ZeroNeurone is measured and tested, collaboration included, on dossiers of **10,
 
 For a larger dossier, **split it into tabs** (by theme, source or period): a tab only draws its elements and their direct neighbours, so navigation stays fast whatever the total size of the dossier. See [Canvas tabs]({{< relref "features/canvas-tabs" >}}).
 
-**Properties** weigh too: an open dossier is loaded whole in memory. Measurements (import, opening, search, matrix) by number of elements and properties are in [Limits and performance]({{< relref "reference/performance" >}}).
+**Properties** weigh too: an open dossier's graph is loaded whole in memory. Bulk data (hundreds of thousands of rows and more) goes into the dossier's DataLake, read through queries and never loaded whole. Measurements (import, opening, search, matrix) by number of elements and properties are in [Limits and performance]({{< relref "reference/performance" >}}).
 
 ### Can I work offline during a shared session?
 

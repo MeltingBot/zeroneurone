@@ -164,6 +164,8 @@ ZeroNeurone utilise le hash SHA-256 pour éviter les doublons :
 | **Taille max par fichier** | Dépend du navigateur (~2 Go) |
 | **Espace total** | Quota navigateur |
 
+En navigation privée, Safari et Firefox refusent le stockage de fichiers (OPFS) : aucun fichier ne peut être joint (voir [Stockage des données]({{< relref "../reference/data-storage" >}})).
+
 ---
 
 ## Extraction de métadonnées

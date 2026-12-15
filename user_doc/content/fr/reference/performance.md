@@ -8,14 +8,14 @@ weight: 4
 Ce que ZeroNeurone tient, mesuré, et ce qui ne l'a pas encore été.
 
 {{< hint info >}}
-**Conditions de mesure** : version 2.89.2 de production, Chromium, chiffrement désactivé, un poste de développement récent, une mesure par taille. Sur une machine plus modeste, avec le chiffrement ou dans un autre navigateur, comptez plus lent. Ce sont des ordres de grandeur, pas des garanties.
+**Conditions de mesure** : version 2.89.2 de production (ancien stockage, avant NeuroneDB), Chromium, chiffrement désactivé, un poste de développement récent, une mesure par taille. Sur une machine plus modeste, avec le chiffrement ou dans un autre navigateur, comptez plus lent. Ce sont des ordres de grandeur, pas des garanties.
 {{< /hint >}}
 
 ## Le principe
 
-Un dossier ouvert est chargé **entier en mémoire**. Ce n'est donc pas la place sur le disque qui limite (500 000 propriétés tiennent en moins de 70 Mo), mais la mémoire de l'onglet et le temps d'ouverture.
+Le graphe d'un dossier ouvert est chargé **entier en mémoire**. Ce n'est donc pas la place sur le disque qui limite (500 000 propriétés tiennent en moins de 70 Mo), mais la mémoire de l'onglet et le temps d'ouverture.
 
-ZeroNeurone est fait pour un **graphe d'analyse** : quelques milliers à 10 000 éléments, quelques dizaines de propriétés chacun. Il n'est pas fait pour stocker des données brutes en masse. Au-delà de quelques centaines de milliers de propriétés, triez avant d'importer.
+ZeroNeurone est fait pour un **graphe d'analyse** : quelques milliers à 10 000 éléments, quelques dizaines de propriétés chacun. Les données brutes en masse vont dans le **DataLake** du dossier : elles restent sur le disque, lues par requêtes, jamais chargées en entier. Leurs performances ne sont pas encore mesurées sur cette page.
 
 ## Mesures
 

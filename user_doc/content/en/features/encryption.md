@@ -27,6 +27,10 @@ ZeroNeurone migrates all your existing data, then **automatically reloads the pa
 **Never refresh the page during activation.** The operation encrypts all your data one by one. Interrupting it can permanently corrupt your data. Wait for it to finish — it may take a while on large dossiers.
 {{< /hint >}}
 
+With dossiers migrated to NeuroneDB:
+- enabling (as disabling) is refused when a dossier or a shared DataLake is open in another tab: close the other ZeroNeurone tabs;
+- each database is copied under the new key before the old one is erased: it needs about the size of the largest dossier in free space. Without enough space, encryption stops; the remaining dossiers stay readable, in plaintext, and the **Finish encryption** button resumes once space is freed.
+
 {{< hint warning >}}
 **Keep your password safe.** ZeroNeurone cannot recover your data if you forget it. No reset is possible.
 {{< /hint >}}

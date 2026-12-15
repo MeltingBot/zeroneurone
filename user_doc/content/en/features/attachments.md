@@ -165,6 +165,8 @@ ZeroNeurone uses SHA-256 hash to avoid duplicates:
 | **Max size per file** | Depends on browser (~2 GB) |
 | **Total space** | Browser quota |
 
+In private browsing, Safari and Firefox refuse file storage (OPFS): no file can be attached (see [Data storage]({{< relref "../reference/data-storage" >}})).
+
 ---
 
 ## Metadata Extraction

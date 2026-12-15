@@ -8,14 +8,14 @@ weight: 4
 What ZeroNeurone handles, as measured, and what has not been measured yet.
 
 {{< hint info >}}
-**Measurement conditions**: production build of version 2.89.2, Chromium, encryption off, a recent development machine, one run per size. On a more modest machine, with encryption or in another browser, expect slower. These are orders of magnitude, not guarantees.
+**Measurement conditions**: production build of version 2.89.2 (former storage, before NeuroneDB), Chromium, encryption off, a recent development machine, one run per size. On a more modest machine, with encryption or in another browser, expect slower. These are orders of magnitude, not guarantees.
 {{< /hint >}}
 
 ## The principle
 
-An open dossier is loaded **whole in memory**. So disk space is not the limit (500,000 properties take less than 70 MB), but the tab's memory and the opening time.
+An open dossier's graph is loaded **whole in memory**. So disk space is not the limit (500,000 properties take less than 70 MB), but the tab's memory and the opening time.
 
-ZeroNeurone is built for an **analysis graph**: a few thousand to 10,000 elements, a few dozen properties each. It is not built to store raw data in bulk. Beyond a few hundred thousand properties, sort before importing.
+ZeroNeurone is built for an **analysis graph**: a few thousand to 10,000 elements, a few dozen properties each. Raw data in bulk goes into the dossier's **DataLake**: it stays on disk, read through queries, never loaded whole. Its performance is not yet measured on this page.
 
 ## Measurements
 

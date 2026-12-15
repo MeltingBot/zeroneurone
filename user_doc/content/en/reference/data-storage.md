@@ -9,11 +9,12 @@ How ZeroNeurone stores your data locally.
 
 ## Storage Architecture
 
-ZeroNeurone uses two browser storage technologies:
+ZeroNeurone uses three kinds of browser storage:
 
 | Technology | Usage | Data |
 |------------|-------|------|
-| **IndexedDB** | Database | Metadata (elements, links, dossiers) |
+| **NeuroneDB** (in OPFS) | One database per migrated dossier, and per shared DataLake | Elements, links, views, reports, tabs, saved queries, comments, DataLake |
+| **IndexedDB** | Database | Dossier list, settings, tag sets, plugin data; content of dossiers not yet migrated |
 | **OPFS** | File system | Attached files (images, PDFs) |
 
 ## New dossier storage
@@ -36,7 +37,6 @@ With no data at all in the former storage, everything goes straight to the new o
 
 The migration is final: a migrated dossier does not go back to the former storage. A version 2 of ZeroNeurone still opens its graph, but without its saved queries or its DataLake, and its card on the home page shows 0 elements. To go back without loss, keep the backup made before the migration.
 
-
 ### One dossier, one tab
 
 A migrated dossier opens in only one tab at a time. Opened in a second tab, it is refused there with a message and an **Open here** button: the tab that held it goes back to the home page once its last changes are saved, and the dossier opens in the new tab. During an import, an export, a long computation or a shared session, it keeps the dossier: the new tab says so. Two different dossiers open in two tabs without any problem.
@@ -55,11 +55,11 @@ This fallback only applies to a storage with no NeuroneDB base, which a private 
 
 | Table | Content |
 |-------|---------|
-| `investigations` | Dossiers and settings |
-| `elements` | Graph elements |
-| `links` | Links between elements |
-| `views` | Saved views |
-| `assets` | File metadata |
+| `dossiers` | Dossier list and settings |
+| `assets` | Attached files' metadata |
+| `elements`, `links`, `views`… | Content of a dossier in the former storage only |
+
+The `zeroneurone-storage` database tells which NeuroneDB database holds each migrated dossier.
 
 ### Inspection
 
@@ -67,6 +67,8 @@ In browser DevTools:
 
 1. **F12** → **Application** tab
 2. **IndexedDB** → **zeroneurone**
+
+NeuroneDB databases are in the origin's file storage (OPFS), folder `neuronedb/`. Their content is not readable in DevTools.
 
 
 ---
@@ -76,20 +78,19 @@ In browser DevTools:
 ### Structure
 
 ```
-/zeroneurone/
-└── assets/
-    ├── {sha256-hash-1}
-    ├── {sha256-hash-2}
-    └── ...
+/
+├── dossiers/
+│   └── {dossier id}/
+│       └── assets/
+│           ├── {sha256-hash}.{ext}
+│           └── ...
+└── neuronedb/
+    └── ...          (databases of dossiers and shared DataLakes)
 ```
 
 ### Deduplication
 
-Files are stored by their SHA-256 hash:
-
-- An identical file is stored only once
-- Saves disk space
-- Impossible to have duplicates
+Files are stored by their SHA-256 hash: within one dossier, an identical file is stored only once.
 
 ---
 
@@ -171,11 +172,9 @@ Data only leaves your machine through:
 
 ---
 
----
-
 ## At-Rest Encryption
 
-ZeroNeurone can encrypt all IndexedDB and OPFS data with a password.
+ZeroNeurone can encrypt the dossiers' data with a password.
 
 ### Activation
 
@@ -183,11 +182,11 @@ Click the lock icon (home page) to enable, change, or disable encryption.
 
 ### What Is Encrypted
 
-When encryption is active, all tables in the `zeroneurone` database containing dossier data are encrypted, as well as OPFS attached files. Data is only readable after entering the password at startup.
+When encryption is active, these are encrypted: the NeuroneDB databases of dossiers and shared DataLakes, the IndexedDB tables of dossiers in the former storage, and OPFS attached files. Data is only readable after entering the password at startup.
 
 ### DevTools Inspection
 
-When encryption is active, record fields in IndexedDB appear as `__zn_enc__:...` in DevTools — this is normal.
+For a dossier in the former storage, record fields in IndexedDB appear as `__zn_enc__:...` in DevTools — this is normal.
 
 ### Session Lock
 
@@ -203,6 +202,8 @@ If the application doesn't load:
 
 1. **F12** → **Console**: Check errors
 2. **Application** → **Clear site data**: Reset (⚠️ loses data)
+
+If only one dossier's database is unreadable, opening it offers **Try to recover the DataLake** (what is still readable is copied into a new database, with a report) or **Start again from an empty base** (the graph comes back; the DataLake, saved queries and views are lost).
 
 ### Insufficient Space
 

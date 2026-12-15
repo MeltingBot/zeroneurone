@@ -52,8 +52,11 @@ Touche **?** dans un dossier. Tout s'affiche. La liste complète est aussi dans 
 Nulle part. Elles restent dans votre navigateur. Pas de serveur, pas de cloud, pas de "on analyse vos données pour améliorer nos services". Vos dossiers ne regardent que vous.
 
 Techniquement :
-- Métadonnées → IndexedDB (une base de données dans votre navigateur)
-- Fichiers joints → OPFS (un système de fichiers local)
+- Dossiers → une base NeuroneDB par dossier, dans OPFS (un système de fichiers local)
+- Fichiers joints → OPFS
+- Liste des dossiers et réglages → IndexedDB (une base de données dans votre navigateur)
+
+Détails dans [Stockage des données]({{< relref "reference/data-storage" >}}).
 
 ### Comment je sauvegarde alors ?
 
@@ -75,7 +78,7 @@ Ou utilisez la [collaboration]({{< relref "features/collaboration" >}}) pour tra
 
 Depuis la v2.17, oui. ZeroNeurone propose un **chiffrement au repos** de toutes vos données locales :
 
-- **AES-256-GCM** pour les métadonnées (IndexedDB)
+- **AES-256-GCM** pour les données des dossiers (bases NeuroneDB, et IndexedDB pour l'ancien stockage)
 - **XSalsa20-Poly1305** pour les fichiers joints (OPFS)
 - **PBKDF2-SHA256** avec 600 000 itérations pour dériver la clé depuis votre mot de passe
 
@@ -403,7 +406,7 @@ ZeroNeurone est mesuré et testé, collaboration comprise, sur des dossiers de *
 
 Pour un dossier plus volumineux, **segmentez-le en onglets** (par thème, par source, par période) : un onglet ne dessine que ses éléments et leurs voisins directs, la navigation reste rapide quel que soit le volume total du dossier. Voir [Onglets du canvas]({{< relref "features/canvas-tabs" >}}).
 
-Ce qui pèse aussi, ce sont les **propriétés** : un dossier ouvert est chargé entier en mémoire. Les mesures (import, ouverture, recherche, matrice) selon le nombre d'éléments et de propriétés sont dans [Limites et performances]({{< relref "reference/performance" >}}).
+Ce qui pèse aussi, ce sont les **propriétés** : le graphe d'un dossier ouvert est chargé entier en mémoire. Les données en masse (des centaines de milliers de lignes et plus) vont dans le DataLake du dossier, lu par requêtes et jamais chargé en entier. Les mesures (import, ouverture, recherche, matrice) selon le nombre d'éléments et de propriétés sont dans [Limites et performances]({{< relref "reference/performance" >}}).
 
 ### Je peux bosser offline pendant une session partagée ?
 

@@ -1042,7 +1042,7 @@ export function autoFieldMappings(
       mapping[f.key] = { enabled: g !== 'ignore' && !empty, target: g === 'ignore' ? 'property' : g, propKey: lastSegment(f.key) };
     }
   }
-  // Coordinates in metres: a pair named x/y (imb_x, imb_y) or lat/lng whose values a projection places in France
+  // Coordinates in metres: a pair named x/y (x and y, coord_x and coord_y) or lat/lng whose values a projection places in France
   for (const [yKey, xKey] of projectedPairs(scalarFields)) {
     const crs = projectedCrs(records, yKey, xKey);
     if (!crs) continue;

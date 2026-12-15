@@ -113,7 +113,7 @@ dossier.zip
 
 For **arbitrary JSON** (an API export, another tool's output…) or **any CSV** that doesn't follow the native schema, a **mapping** assistant connects its fields to ZeroNeurone elements.
 
-**Open it:** import → *Map a JSON or spreadsheet* (paste the text, or cells copied from Excel or Calc, or pick a `.json`, `.csv`, `.tsv`, `.xlsx` or `.ods` file; for a workbook, pick the sheet, see [Spreadsheet](#spreadsheet-xlsx-ods)) — from a dossier, or from the home page, where the entry creates a new dossier (or opens the one picked in *Import into*) and shows the assistant there — or **paste (Ctrl+V) raw JSON directly onto the canvas**. A recognized format (ZeroNeurone, GeoJSON, STIX 2.1, Excalidraw, OSINT Industries, Gephi, PredicaGraph) is imported normally; generic JSON opens the mapper. Once loaded or pasted, the content folds into one line (name and size) to leave room for the mapping: **Show** opens it again.
+**Open it:** import → *Map a JSON or spreadsheet* (paste the text, or cells copied from Excel or Calc, or pick a `.json`, `.csv`, `.tsv`, `.xlsx`, `.ods` or `.parquet` file; for a workbook, pick the sheet, see [Spreadsheet](#spreadsheet-xlsx-ods)) — from a dossier, or from the home page, where the entry creates a new dossier (or opens the one picked in *Import into*) and shows the assistant there — or **paste (Ctrl+V) raw JSON directly onto the canvas**. A recognized format (ZeroNeurone, GeoJSON, STIX 2.1, Excalidraw, OSINT Industries, Gephi, PredicaGraph) is imported normally; generic JSON opens the mapper. Once loaded or pasted, the content folds into one line (name and size) to leave room for the mapping: **Show** opens it again.
 
 A CSV imported without the native format's columns (see [CSV](#csv)), like a `.json` file of no recognized format, opens the mapper too, from the home page as well: the dossier is created, then opens on the assistant. If the import is given up (assistant closed or placement cancelled) while this new dossier is still empty, it is deleted and you are back on the home page; an existing dossier is never touched. The CSV becomes a table named after the file: each row is a record, each column a field. The delimiter (`,`, `;`, tab or `|`) is detected; when it is misread, the **Separator** list, under the file, sets another one, or any character with **Other**. Every value is read as text.
 
@@ -122,7 +122,8 @@ A CSV imported without the native format's columns (see [CSV](#csv)), like a `.j
 - a **label template** (e.g. `{first_name} {last_name}`);
 - **date**, **country**, **latitude/longitude** (geo point, compound names such as `borne_lat`, `cellLng` included) and **identifier** fields;
 - **numeric** columns → **number** property (see below);
-- coordinates in **metres**: once the latitude and longitude fields are chosen, the **projection** next to them switches by itself to **Lambert 93** (`EPSG:2154`) or **Web Mercator** (`EPSG:3857`) when the values are not degrees. It picks the one that places the sample in France, and can be changed by hand. Two columns named x/y (`imb_x`, `imb_y`) whose values fall in France are taken as longitude and latitude from the start. The points are converted to degrees at import;
+- a single combined **`lat, lng`** field → geo point;
+- coordinates in **metres**: once the latitude and longitude fields are chosen, the **projection** next to them switches by itself to **Lambert 93** (`EPSG:2154`) or **Web Mercator** (`EPSG:3857`) when the values are not degrees. It picks the one that places the sample in France, and can be changed by hand. Two columns named x/y (`x` and `y`, `coord_x` and `coord_y`) whose values fall in France are taken as longitude and latitude from the start. The points are converted to degrees at import;
 - **URLs** → **link**-typed property;
 - **references**: a field holding the ids of other records creates the matching **links** (directed; reciprocal → bidirectional);
 - **pivot nodes**: a field can be turned into a **shared node** — each distinct value becomes a single node linking every record that has it (e.g. a shared email/phone reveals connections), deduplicated within the batch. The **Attached to** column links the pivot to the element of another column (the other end of a link, another pivot) rather than to the row's element: useful when a row describes two people, each with their own phone;
@@ -160,7 +161,7 @@ As soon as two arrays are ticked, a **diagram** shows the arrays and their links
 
 **Source:** the **Source** field (next to the tag) gives the source of what the import creates: elements, events and links. It takes the file name, and can be replaced by free text ("Operator reply of 12/09"). It only applies to what has no source: a column mapped to *Source* wins, row by row. It is not saved in templates.
 
-**Date time zone**: one zone button at the top of the mapping (above the tables, shown when a column is read as a date), the browser's by default, tells which time zone the file writes the hours of its date columns in, for those with neither `Z` nor an offset. It applies to the mass import (properties, the row's date, links) as to the canvas, and is saved with the mapping template (an older template loads with the browser's zone). A date without a time is never shifted: in mass it is stored as a day (`1987-11-19`). A date with a time is stored exactly as the file gives it, even at midnight UTC sharp: what tells a calendar day from an instant is a marker stored beside the row's date, not its value. The zone buttons of an event or a link take precedence over this setting for their own dates, including to pick the browser's zone.
+**Time zone**: one zone button at the top of the mapping (above the tables, shown when a column is read as a date), the browser's by default, tells which time zone the file writes the hours of its date columns in, for those with neither `Z` nor an offset. It applies to the mass import (properties, the row's date, links) as to the canvas, and is saved with the mapping template (an older template loads with the browser's zone). A date without a time is never shifted: in mass it is stored as a day (`1987-11-19`). A date with a time is stored exactly as the file gives it, even at midnight UTC sharp: what tells a calendar day from an instant is a marker stored beside the row's date, not its value. The zone buttons of an event or a link take precedence over this setting for their own dates, including to pick the browser's zone.
 
 **Existing elements:**
 - **Add to existing elements** (unticked by default): an element holding events or a pivot named like an element of the dossier is not created again; its events and links go on the existing element, without doubling a link that already exists. A single **Ctrl+Z** removes the created elements and the added events. Values are compared as written: `06 39 98 33 17` and `0639983317` make two elements. **Insights → Potential duplicates** pairs them (one number whatever its writing) and offers to merge them.
@@ -207,6 +208,16 @@ In JSON, an array of objects of a record (`calls: [...]`) can become **events of
 A template saves every ticked array (mapping, label template, tag, sub-elements, filters, cap) and the list of ticked arrays; loading it restores them. With a template selected, **Save** updates it; with none selected, you are asked for a name and a new template is created. Older single-array templates still apply to the open array.
 
 The import happens as a single **undoable** batch (Ctrl+Z).
+
+#### Destination: canvas or DataLake
+
+Past 20,000 records, the **Destination** setting appears:
+- **Canvas**: elements of the working graph, as described above;
+- **DataLake**: the dossier's DataLake, apart from the graph. Its rows are searched (search, queries, map, timeline), then added to the graph on demand. The button becomes **Import in bulk**.
+
+The DataLake is advised past 20,000 records, and the only choice past 100,000. It exists only for a dossier migrated to NeuroneDB (see [Data storage]({{< relref "../reference/data-storage" >}})): for a dossier in the former storage, this choice is unavailable.
+
+In the DataLake, the import cannot be undone with Ctrl+Z and is not shared with collaborators. A bar shows the writing and the estimated time left; **Cancel** stops it, except at the last step. Events, sub-arrays, attachments, geographic areas, folding and attaching to existing elements are not handled there: the wizard says so. If storage is full, the import stops and keeps the part already written.
 
 ---
 

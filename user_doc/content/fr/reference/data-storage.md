@@ -9,11 +9,12 @@ Comment ZeroNeurone stocke vos données localement.
 
 ## Architecture de stockage
 
-ZeroNeurone utilise deux technologies de stockage navigateur :
+ZeroNeurone utilise trois stockages du navigateur :
 
 | Technologie | Usage | Données |
 |-------------|-------|---------|
-| **IndexedDB** | Base de données | Métadonnées (éléments, liens, dossiers) |
+| **NeuroneDB** (dans OPFS) | Une base par dossier migré, et par DataLake partagé | Éléments, liens, vues, rapports, onglets, requêtes enregistrées, commentaires, DataLake |
+| **IndexedDB** | Base de données | Liste des dossiers, réglages, jeux de tags, données des plugins ; contenu des dossiers pas encore migrés |
 | **OPFS** | Système de fichiers | Fichiers joints (images, PDF) |
 
 ## Nouveau stockage des dossiers
@@ -36,7 +37,6 @@ Sans aucune donnée dans l'ancien stockage, tout va directement dans le nouveau,
 
 La migration est définitive : un dossier migré ne revient pas dans l'ancien stockage. Une version 2 de ZeroNeurone ouvre encore son graphe, mais sans ses requêtes enregistrées ni son DataLake, et sa carte sur l'accueil affiche 0 élément. Pour revenir en arrière sans perte, gardez la sauvegarde faite avant la migration.
 
-
 ### Un dossier, un onglet
 
 Un dossier migré ne s'ouvre que dans un onglet à la fois. Ouvert dans un second onglet, il y est refusé avec un message et un bouton **Ouvrir ici** : l'onglet qui le tenait revient à l'accueil, une fois ses dernières modifications enregistrées, et le dossier s'ouvre dans le nouvel onglet. Pendant un import, un export, un calcul long ou une session partagée, il garde le dossier : le nouvel onglet l'indique. Deux dossiers différents s'ouvrent sans problème dans deux onglets.
@@ -55,11 +55,11 @@ Ce repli ne vaut que pour un stockage sans base NeuroneDB, ce qui est toujours l
 
 | Table | Contenu |
 |-------|---------|
-| `investigations` | Dossiers et paramètres |
-| `elements` | Éléments du graphe |
-| `links` | Liens entre éléments |
-| `views` | Vues sauvegardées |
-| `assets` | Métadonnées des fichiers |
+| `dossiers` | Liste des dossiers et leurs paramètres |
+| `assets` | Métadonnées des fichiers joints |
+| `elements`, `links`, `views`… | Contenu d'un dossier de l'ancien stockage seulement |
+
+La base `zeroneurone-storage` indique dans quelle base NeuroneDB se trouve chaque dossier migré.
 
 ### Consultation
 
@@ -68,6 +68,7 @@ Dans les DevTools du navigateur :
 1. **F12** → Onglet **Application**
 2. **IndexedDB** → **zeroneurone**
 
+Les bases NeuroneDB sont dans le stockage de fichiers de l'origine (OPFS), dossier `neuronedb/`. Leur contenu n'est pas lisible dans les DevTools.
 
 ---
 
@@ -76,20 +77,19 @@ Dans les DevTools du navigateur :
 ### Structure
 
 ```
-/zeroneurone/
-└── assets/
-    ├── {sha256-hash-1}
-    ├── {sha256-hash-2}
-    └── ...
+/
+├── dossiers/
+│   └── {id du dossier}/
+│       └── assets/
+│           ├── {sha256-hash}.{ext}
+│           └── ...
+└── neuronedb/
+    └── ...          (bases des dossiers et des DataLakes partagés)
 ```
 
 ### Déduplication
 
-Les fichiers sont stockés par leur hash SHA-256 :
-
-- Un fichier identique n'est stocké qu'une fois
-- Économise l'espace disque
-- Impossible d'avoir des doublons
+Les fichiers sont stockés par leur hash SHA-256 : dans un même dossier, un fichier identique n'est stocké qu'une fois.
 
 ---
 
@@ -171,11 +171,9 @@ Les données ne quittent votre machine que par :
 
 ---
 
----
-
 ## Chiffrement at-rest
 
-ZeroNeurone peut chiffrer l'intégralité des données IndexedDB et OPFS avec un mot de passe.
+ZeroNeurone peut chiffrer les données des dossiers avec un mot de passe.
 
 ### Activation
 
@@ -183,11 +181,11 @@ Cliquez sur l'icône cadenas (page d'accueil) pour activer, changer ou désactiv
 
 ### Ce qui est chiffré
 
-Quand le chiffrement est actif, toutes les tables de la base `zeroneurone` contenant des données de dossier sont chiffrées, ainsi que les fichiers joints dans OPFS. Les données ne sont lisibles qu'après saisie du mot de passe au démarrage.
+Quand le chiffrement est actif, sont chiffrés : les bases NeuroneDB des dossiers et des DataLakes partagés, les tables IndexedDB des dossiers de l'ancien stockage, et les fichiers joints dans OPFS. Les données ne sont lisibles qu'après saisie du mot de passe au démarrage.
 
 ### Consultation DevTools
 
-Quand le chiffrement est actif, les champs des enregistrements IndexedDB apparaissent sous la forme `__zn_enc__:...` dans les DevTools — c'est normal.
+Pour un dossier de l'ancien stockage, les champs des enregistrements IndexedDB apparaissent sous la forme `__zn_enc__:...` dans les DevTools — c'est normal.
 
 ### Verrouillage de session
 
@@ -203,6 +201,8 @@ Si l'application ne charge pas :
 
 1. **F12** → **Console** : Vérifier les erreurs
 2. **Application** → **Clear site data** : Réinitialiser (⚠️ perd les données)
+
+Si la base d'un seul dossier est illisible, son ouverture propose **Tenter de récupérer le DataLake** (ce qui reste lisible est copié dans une nouvelle base, avec un compte rendu) ou **Repartir d'une base vide** (le graphe revient ; le DataLake, les requêtes enregistrées et les vues sont perdus).
 
 ### Espace insuffisant
 

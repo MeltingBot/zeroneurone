@@ -27,6 +27,10 @@ ZeroNeurone migre toutes vos données existantes, puis **recharge automatiquemen
 **Ne rafraîchissez jamais la page pendant l'activation.** L'opération chiffre toutes vos données une par une. L'interrompre peut les corrompre définitivement. Attendez que l'opération se termine — cela peut prendre un moment sur les gros dossiers.
 {{< /hint >}}
 
+Avec des dossiers migrés vers NeuroneDB :
+- l'activation (comme la désactivation) est refusée si un dossier ou un DataLake partagé est ouvert dans un autre onglet : fermez les autres onglets de ZeroNeurone ;
+- chaque base est recopiée sous la nouvelle clé avant d'effacer l'ancienne : il faut environ la taille du plus gros dossier en place libre. Faute de place, le chiffrement s'arrête ; les dossiers restants restent lisibles, en clair, et le bouton **Terminer le chiffrement** reprend une fois la place libérée.
+
 {{< hint warning >}}
 **Conservez votre mot de passe précieusement.** ZeroNeurone ne peut pas récupérer vos données si vous l'oubliez. Aucune réinitialisation n'est possible.
 {{< /hint >}}
