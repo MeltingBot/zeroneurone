@@ -144,7 +144,7 @@ tag = "Personne" AND SHARES CONTACT WITH tag = "suspect" WITHIN 2d
 - Trouve les éléments qui ont un contact en commun avec un élément de la condition, à moins de l'écart donné : par exemple, ceux qui ont appelé le même numéro que A dans l'heure.
 - `FROM` : les deux liens partent d'eux vers le contact (ils l'ont appelé) ; `TO` : ils arrivent du contact ; `WITH` : peu importe le sens.
 - Écart en `min`, `h` ou `d`. La date d'un lien est sa date, à défaut le début de sa période ; un lien sans date ne compte pas.
-- Il faut **un lien daté par appel**. Une fadette importée avec le numéro appelé en *pivot* donne un seul lien par paire de numéros, sans date : `SHARES CONTACT` n'y trouve rien, et un `VIA` sur une date n'y suit aucun lien. Importez-la avec **Chaque ligne crée** = *un lien* (De, Vers, Date début).
+- Il faut **un lien daté par appel**. Un relevé d'appels importé avec le numéro appelé en *pivot* donne un seul lien par paire de numéros, sans date : `SHARES CONTACT` n'y trouve rien, et un `VIA` sur une date n'y suit aucun lien. Importez-la avec **Chaque ligne crée** = *un lien* (De, Vers, Date début).
 - Sous chaque élément trouvé, la liste du DataLake et la table des résultats disent pourquoi : le contact commun, les deux dates et leur écart (`via +33600000021 : +33600000001 12/03 18:00, +33600000023 12/03 18:20, écart 20 min`), les trois correspondances les plus serrées au plus.
 - Les liens des correspondances sont trouvés aussi. Ni le contact commun, ni l'élément de départ ne le sont ; le filtre du canevas, qui garde en évidence les deux extrémités des liens trouvés, les montre pourtant.
 - Au plus 1 000 éléments de départ sur le DataLake.
