@@ -288,6 +288,7 @@
       "extractMetadata": "Витягти метадані",
       "noMetadata": "У цьому файлі метаданих не знайдено",
       "metadataFailed": "Не вдалося витягти метадані",
+      "storageUnavailable": "Сховище недоступне",
       "emlRaw": "Вихідний код",
       "emlFormatted": "Відформатовано",
       "emlFrom": "Від",

@@ -23,6 +23,20 @@ export class FileValidationError extends Error {
   }
 }
 
+/** The browser refuses its file storage (OPFS), as Safari's and Firefox's private browsing do: no file kept. */
+export class FileStorageUnavailableError extends Error {
+  readonly code = 'NO_OPFS';
+  constructor() {
+    super('OPFS is not available in this browser session');
+    this.name = 'FileStorageUnavailableError';
+  }
+}
+
+/** Whether `err` says the browser refuses its file storage (said to the analyst in a short toast). */
+export function isFileStorageRefused(err: unknown): boolean {
+  return err instanceof FileStorageUnavailableError;
+}
+
 class FileService {
   private root: FileSystemDirectoryHandle | null = null;
   private initialized = false;
@@ -64,7 +78,7 @@ class FileService {
       this.initialized = true;
     } catch (error) {
       console.error('Failed to initialize OPFS:', error);
-      throw new Error('OPFS is not supported in this browser');
+      throw new FileStorageUnavailableError();
     }
   }
 

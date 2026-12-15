@@ -8,6 +8,8 @@ import { startMermaidPlacement } from '../../services/mermaidPlacement';
 import { isDotGraph } from '../../services/importDOT';
 import { startDotPlacement } from '../../services/dotPlacement';
 import { importService } from '../../services/importService';
+import { isFileStorageRefused } from '../../services/fileService';
+import i18next from 'i18next';
 import { cloneClipboardForPaste } from './canvasClipboard';
 import type { CanvasMenuPosition, DossierStore, HistoryStore, MousePosRef, SelectionStore, TabStore, WrapperRef } from './canvasHookTypes';
 
@@ -105,7 +107,8 @@ export function useCanvasPaste({
           await addAsset(newElement.id, imageFile);
         } catch (assetError) {
           console.error('Failed to add asset:', assetError);
-          // Element was created, asset failed - still consider it a success
+          // Element was created, asset failed - still consider it a success (no file storage: said)
+          if (isFileStorageRefused(assetError)) toast.error(i18next.t('panels:detail.files.storageUnavailable'));
         }
 
         pushAction({

@@ -5,7 +5,7 @@ import { useDossierStore, useHistoryStore } from '../../stores';
 import { toast } from '../../stores';
 import { useUIStore, type MetadataImportBatch } from '../../stores/uiStore';
 import type { Element, Link, Asset } from '../../types';
-import { fileService } from '../../services/fileService';
+import { fileService, isFileStorageRefused } from '../../services/fileService';
 import { metadataService } from '../../services/metadataService';
 import { generateUUID } from '../../utils';
 import { formatBytes } from '../../utils/formatBytes';
@@ -133,11 +133,12 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
         }
       } catch (error) {
         console.error('Error pasting files:', error);
+        if (isFileStorageRefused(error)) toast.error(t('panels:detail.files.storageUnavailable'));
       } finally {
         setIsUploading(false);
       }
     },
-    [addAssetWithHistory, extractAndQueueMetadata]
+    [addAssetWithHistory, extractAndQueueMetadata, t]
   );
 
   // Listen for paste events when this element is selected
@@ -163,11 +164,12 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
         }
       } catch (error) {
         console.error('Error uploading files:', error);
+        if (isFileStorageRefused(error)) toast.error(t('panels:detail.files.storageUnavailable'));
       } finally {
         setIsUploading(false);
       }
     },
-    [addAssetWithHistory, extractAndQueueMetadata]
+    [addAssetWithHistory, extractAndQueueMetadata, t]
   );
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -194,6 +196,7 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
         }
       } catch (error) {
         console.error('Error uploading files:', error);
+        if (isFileStorageRefused(error)) toast.error(t('panels:detail.files.storageUnavailable'));
       } finally {
         setIsUploading(false);
       }
@@ -201,7 +204,7 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
       // Reset input
       e.target.value = '';
     },
-    [addAssetWithHistory, extractAndQueueMetadata]
+    [addAssetWithHistory, extractAndQueueMetadata, t]
   );
 
   const handleRemove = useCallback(

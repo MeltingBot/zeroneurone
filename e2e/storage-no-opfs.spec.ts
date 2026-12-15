@@ -4,7 +4,7 @@ import { setupCleanEnvironment, waitForAppLoad, createTestDossier, createElement
 /**
  * A browser that refuses its file storage (OPFS), as Safari's and Firefox's private browsing do: the
  * dossiers are kept in the former storage (Dexie) and read back after a reload, nothing offers to move
- * them, and the DataLakes are not offered.
+ * them, and the DataLakes are not offered. A file attached is refused, and said.
  */
 test('without the browser\'s file storage, dossiers are kept in the former storage, without DataLake', async ({ page }) => {
   const escaped: string[] = [];
@@ -22,6 +22,9 @@ test('without the browser\'s file storage, dossiers are kept in the former stora
   await createElementOnCanvas(page, 300, 250);
   await page.locator('[data-testid="element-label-input"]').fill('Gardé');
   await page.waitForTimeout(600);
+  // A file attached: refused, said in a short toast
+  await page.locator('input[type="file"][multiple]').first().setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('texte') });
+  await expect(page.getByText(/^(Storage unavailable|Stockage indisponible)$/)).toBeVisible();
   await page.locator('[data-testid="canvas"]').click({ position: { x: 100, y: 100 } });
   await page.waitForTimeout(800);
 

@@ -288,6 +288,7 @@
       "extractMetadata": "Wyodrębnij metadane",
       "noMetadata": "Nie znaleziono metadanych w tym pliku",
       "metadataFailed": "Nie udało się wyodrębnić metadanych",
+      "storageUnavailable": "Magazyn niedostępny",
       "emlRaw": "Surowe źródło",
       "emlFormatted": "Sformatowany",
       "emlFrom": "Od",

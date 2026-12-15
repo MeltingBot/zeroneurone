@@ -288,6 +288,7 @@
       "extractMetadata": "Extraer metadatos",
       "noMetadata": "No se han encontrado metadatos en este archivo",
       "metadataFailed": "Error al extraer los metadatos",
+      "storageUnavailable": "Almacenamiento no disponible",
       "emlRaw": "Fuente sin procesar",
       "emlFormatted": "Formateado",
       "emlFrom": "De",
