@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { setupCleanEnvironment, openImportedDossier } from './fixtures/test-utils';
 
 const CSV = [

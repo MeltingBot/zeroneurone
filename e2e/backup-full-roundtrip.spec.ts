@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 
 /**
  * A full backup carries what lives only in a dossier's Y.Doc once it has been

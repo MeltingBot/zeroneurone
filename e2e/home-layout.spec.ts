@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { setupCleanEnvironment, createTestDossier, goToHomePage, navigateHomeViaBackButton } from './fixtures/test-utils';
 
 /** Home page: grid / list switch kept on the device, "/" for the search, counts in the tabs, "Resume" on the presentation. */

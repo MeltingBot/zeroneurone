@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { runMassQuery } from './fixtures/test-utils';
 import { N, openDamagedLake, showDamagedLake, damagedLake, bases, graphElements } from './fixtures/damaged-lake';
 

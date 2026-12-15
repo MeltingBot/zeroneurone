@@ -1,4 +1,4 @@
-import { test, expect, type Locator } from '@playwright/test';
+import { test, expect, type Locator } from './fixtures/test';
 import { setupCleanEnvironment } from './fixtures/test-utils';
 
 /**

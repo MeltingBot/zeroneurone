@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { setupCleanEnvironment } from './fixtures/test-utils';
 
 const point = (lng: number, lat: number, properties: Record<string, unknown>) =>

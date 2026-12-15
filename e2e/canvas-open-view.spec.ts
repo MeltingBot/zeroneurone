@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { setupCleanEnvironment, openImportedDossier } from './fixtures/test-utils';
 
 const CSV = ['type,label', 'element,Jean Martin', 'element,Paul Durand'].join('\n');

@@ -3,7 +3,7 @@
  * (Safari on iPhone; Chromium on Linux too, which makes it testable): jsQR
  * reads the camera. The camera is faked with a video of a share link's QR code.
  */
-import { test, expect, chromium } from '@playwright/test';
+import { test, expect, chromium } from './fixtures/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';

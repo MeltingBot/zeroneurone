@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { setupCleanEnvironment, createTestDossier, navigateHomeViaBackButton } from './fixtures/test-utils';
 
 /** Favourites in their own titled group, ahead of the others; no titles while the list holds only one kind. */

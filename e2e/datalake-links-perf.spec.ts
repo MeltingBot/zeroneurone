@@ -4,7 +4,7 @@
 // panning, then the dossier reopened. Chromium; run explicitly, results printed and in OUT:
 //
 //   BENCH_LINKS=1 NUMS=500 PAIRS=5000 SIZES=1000,10000 OUT=/tmp/links.json npx playwright test datalake-links-perf --project=chromium
-import { test } from '@playwright/test';
+import { test } from './fixtures/test';
 import { writeFileSync } from 'node:fs';
 import { setupCleanEnvironment, createTestDossier } from './fixtures/test-utils';
 

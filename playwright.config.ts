@@ -35,6 +35,11 @@ export default defineConfig({
     // The dev server injects each stylesheet in module-evaluation order, so a
     // rule that only loses the cascade once CSS is extracted per chunk looks
     // fine here and breaks in production. Layout specs also run on the build.
+    // Safari's engine, on demand: ZN_E2E_WEBKIT=1 npx playwright test --project=webkit
+    ...(process.env.ZN_E2E_WEBKIT ? [{
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
+    }] : []),
     {
       name: 'chromium-build',
       testMatch: /canvas-(node-layout|export-png)\.spec\.ts/,

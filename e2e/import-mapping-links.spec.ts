@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { setupCleanEnvironment, closeImportFingerprint } from './fixtures/test-utils';
 import { readStore } from './fixtures/stored-rows';
 

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { connect } from 'node:net';
 import { openDamagedLake, showDamagedLake, bases, graphElements } from './fixtures/damaged-lake';

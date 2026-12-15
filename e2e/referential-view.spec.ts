@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { setupCleanEnvironment, createTestDossier, goToHomePage, openDataLakes, createDataLake, runMassQuery } from './fixtures/test-utils';
 
 /** The referential's record of the dossier's copies and attachment (docs/datalake-commun-v1.md §3.2). */

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { setupCleanEnvironment, createTestDossier, createElementOnCanvas } from './fixtures/test-utils';
 
 test('Escape closes the map location picker and nothing else', async ({ page }) => {

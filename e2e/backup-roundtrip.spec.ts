@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 
 test('backup round trip keeps rows and files', async ({ page }) => {
   await page.goto('/');

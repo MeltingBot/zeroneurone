@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { setupCleanEnvironment, createTestDossier } from './fixtures/test-utils';
 
 test('the dossier is renamed from its title in the header', async ({ page }) => {
