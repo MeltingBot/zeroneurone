@@ -43,6 +43,7 @@ import { useDossierStore, useUIStore, useViewStore, useSyncStore, useSelectionSt
 import { TabBar } from '../components/canvas/TabBar';
 import { searchService } from '../services/searchService';
 import { syncService } from '../services/syncService';
+import { answerReleaseRequests, askRelease } from '../services/dossierHandover';
 import { fileService } from '../services/fileService';
 import type { DisplayMode, DossierId } from '../types';
 import { useEvaluationModel } from '../hooks/useEvaluationModel';
@@ -211,6 +212,40 @@ export function DossierPage() {
       navigate('/');
     }
   }, [navigate, syncMode]);
+
+  // Asked by another tab, refused this dossier (BUSY, one tab per base): left here, its base closed
+  const openId = currentDossier?.id;
+  useEffect(() => {
+    if (!id || openId !== id) return;
+    return answerReleaseRequests(id, async () => {
+      toast.info(t('dossier.openedElsewhere'));
+      const closed = syncService.close();
+      navigate('/');
+      await closed;
+    });
+  }, [id, openId, navigate, t]);
+
+  // Refused here: the tab holding it lets it go, then it opens here
+  const [takingOver, setTakingOver] = useState(false);
+  const openHere = useCallback(async () => {
+    if (!id) return;
+    setTakingOver(true);
+    try {
+      if (!(await askRelease(id))) {
+        toast.warning(t('dossier.noAnswer'));
+        return;
+      }
+      // Its base just closed there: tried again a few times if this tab still finds it taken
+      for (let attempt = 0; attempt < 5; attempt++) {
+        await loadDossier(id);
+        if (useDossierStore.getState().errorCode !== 'BUSY') break;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      loadTabs(id).catch((err) => console.warn('[ZN] Tabs not loaded', id, err));
+    } finally {
+      setTakingOver(false);
+    }
+  }, [id, loadDossier, loadTabs, t]);
 
   const handleConfirmLeave = useCallback(() => {
     setCollabLeaveWarning(false);
@@ -490,6 +525,16 @@ export function DossierPage() {
           <span className="text-sm text-error">
             {error || t('dossier.notFound')}
           </span>
+          {errorCode === 'BUSY' && id && (
+            <button
+              onClick={() => void openHere()}
+              disabled={takingOver}
+              data-testid="dossier-open-here"
+              className="px-3 py-1.5 text-sm font-medium rounded bg-accent text-white hover:bg-accent-hover disabled:opacity-40"
+            >
+              {t('dossier.openHere')}
+            </button>
+          )}
           {errorCode === 'CORRUPT' && id && <DossierRecovery key={id} dossierId={id as DossierId} after={recoveryAfter} onKept={reopen} onBack={recoveryAfter ? reopen : undefined} />}
           <button
             onClick={handleGoHome}

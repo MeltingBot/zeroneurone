@@ -11,7 +11,7 @@ import {
 /**
  * Each dossier's data lands in its own NeuroneDB base (OPFS), not in the Dexie
  * tables, and comes back after a reload; two tabs on two dossiers work, the
- * same dossier in a second tab is refused clearly.
+ * same dossier in a second tab is refused clearly, and opened there on demand.
  */
 
 test('elements go to NeuroneDB and survive a reload', async ({ page }) => {
@@ -82,6 +82,34 @@ test('two tabs on two dossiers both work; the same dossier in a second tab is re
   await third.goto(second);
   await expect(third.getByText(/open in another tab|ouvert dans un autre onglet/)).toBeVisible({ timeout: 30_000 });
   await expect(third.locator('.react-flow__pane')).toHaveCount(0);
+});
+
+test('refused in a second tab, the dossier is opened there on demand: the first tab leaves it, its last edit kept', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await setupCleanEnvironment(page);
+  await createTestDossier(page, 'Repris');
+  await createElementOnCanvas(page, 300, 250);
+  await createElementOnCanvas(page, 500, 300);
+  const url = page.url();
+
+  const other = await context.newPage();
+  await other.goto(url);
+  await expect(other.getByText(/open in another tab|ouvert dans un autre onglet/)).toBeVisible({ timeout: 30_000 });
+
+  // "Open here": the first tab goes home, its base closed once its writes are done; the second opens it
+  await other.getByTestId('dossier-open-here').click();
+  await other.locator('.react-flow__pane').waitFor({ state: 'visible', timeout: 30_000 });
+  expect(await getElementCount(other)).toBe(2);
+  await expect(page.locator('.react-flow__pane')).toHaveCount(0);
+  await expect(page.getByText(/Opened in another tab|Ouvert dans un autre onglet/)).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+
+  // Written in its new tab, kept: read again after a reload
+  await createElementOnCanvas(other, 450, 400);
+  await other.waitForTimeout(1500);
+  await other.reload();
+  await other.locator('.react-flow__pane').waitFor({ state: 'visible', timeout: 30_000 });
+  expect(await getElementCount(other)).toBe(3);
 });
 
 test('a dossier open in another tab: its card keeps its counts, its deletion is refused before anything goes; left by Back, it is free', async ({ page, context }) => {

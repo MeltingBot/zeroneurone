@@ -37,6 +37,10 @@ With no data at all in the former storage, everything goes straight to the new o
 The migration is final: a migrated dossier does not go back to the former storage. A version 2 of ZeroNeurone still opens its graph, but without its saved queries or its DataLake, and its card on the home page shows 0 elements. To go back without loss, keep the backup made before the migration.
 
 
+### One dossier, one tab
+
+A migrated dossier opens in only one tab at a time. Opened in a second tab, it is refused there with a message and an **Open here** button: the tab that held it goes back to the home page once its last changes are saved, and the dossier opens in the new tab. Two different dossiers open in two tabs without any problem.
+
 ### Private browsing
 
 Safari and Firefox refuse OPFS in private browsing. ZeroNeurone then keeps every dossier in the former storage, without a DataLake: the DataLakes tab and mass import are not offered, and no migration is asked. Attached files, also kept in OPFS, cannot be added. Everything goes when the window closes: export the dossier before closing it.

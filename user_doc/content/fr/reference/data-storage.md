@@ -37,6 +37,10 @@ Sans aucune donnée dans l'ancien stockage, tout va directement dans le nouveau,
 La migration est définitive : un dossier migré ne revient pas dans l'ancien stockage. Une version 2 de ZeroNeurone ouvre encore son graphe, mais sans ses requêtes enregistrées ni son DataLake, et sa carte sur l'accueil affiche 0 élément. Pour revenir en arrière sans perte, gardez la sauvegarde faite avant la migration.
 
 
+### Un dossier, un onglet
+
+Un dossier migré ne s'ouvre que dans un onglet à la fois. Ouvert dans un second onglet, il y est refusé avec un message et un bouton **Ouvrir ici** : l'onglet qui le tenait revient à l'accueil, une fois ses dernières modifications enregistrées, et le dossier s'ouvre dans le nouvel onglet. Deux dossiers différents s'ouvrent sans problème dans deux onglets.
+
 ### Navigation privée
 
 Safari et Firefox refusent OPFS en navigation privée. ZeroNeurone garde alors tous les dossiers dans l'ancien stockage, sans DataLake : l'onglet DataLakes et l'import en masse ne sont pas proposés, et aucune migration n'est demandée. Les fichiers joints, eux aussi dans OPFS, ne peuvent pas être ajoutés. Tout disparaît à la fermeture de la fenêtre : exportez le dossier avant de la fermer.
