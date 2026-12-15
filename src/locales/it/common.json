@@ -124,6 +124,7 @@
       "CLOSED": "Il fascicolo è stato chiuso durante l'operazione. Riaprirlo.",
       "NO_BASE": "Questo fascicolo non ha ancora un DataLake.",
       "NOT_MOVED": "Questo fascicolo è nell'archiviazione precedente. Migralo a NeuroneDB dalla sua scheda nella pagina iniziale.",
+      "NO_OPFS": "Il browser rifiuta il suo archivio di file (navigazione privata): nessun DataLake qui. Apri ZeroNeurone in una finestra normale.",
       "INTERNAL": "Errore interno dell'archiviazione: {{message}}"
     }
   },

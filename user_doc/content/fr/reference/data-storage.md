@@ -37,6 +37,12 @@ Sans aucune donnée dans l'ancien stockage, tout va directement dans le nouveau,
 La migration est définitive : un dossier migré ne revient pas dans l'ancien stockage. Une version 2 de ZeroNeurone ouvre encore son graphe, mais sans ses requêtes enregistrées ni son DataLake, et sa carte sur l'accueil affiche 0 élément. Pour revenir en arrière sans perte, gardez la sauvegarde faite avant la migration.
 
 
+### Navigation privée
+
+Safari et Firefox refusent OPFS en navigation privée. ZeroNeurone garde alors tous les dossiers dans l'ancien stockage, sans DataLake : l'onglet DataLakes et l'import en masse ne sont pas proposés, et aucune migration n'est demandée. Les fichiers joints, eux aussi dans OPFS, ne peuvent pas être ajoutés. Tout disparaît à la fermeture de la fenêtre : exportez le dossier avant de la fermer.
+
+Ce repli ne vaut que pour un stockage sans base NeuroneDB, ce qui est toujours le cas d'une fenêtre privée. Si OPFS devient indisponible alors que des dossiers ont déjà migré, leur ouverture échoue avec un message : ils ne sont jamais affichés vides.
+
 ---
 
 ## IndexedDB (Dexie.js)

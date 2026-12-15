@@ -124,6 +124,7 @@
       "CLOSED": "The dossier was closed during the operation. Open it again.",
       "NO_BASE": "This dossier has no DataLake yet.",
       "NOT_MOVED": "This dossier is in the former storage. Migrate it to NeuroneDB from its card on the home page.",
+      "NO_OPFS": "The browser refuses its file storage (private browsing): no DataLake here. Open ZeroNeurone in a normal window.",
       "INTERNAL": "Internal storage error: {{message}}"
     }
   },

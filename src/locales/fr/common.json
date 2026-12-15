@@ -124,6 +124,7 @@
       "CLOSED": "Le dossier a été fermé pendant l'opération. Rouvrez-le.",
       "NO_BASE": "Ce dossier n'a pas encore de DataLake.",
       "NOT_MOVED": "Ce dossier est dans l'ancien stockage. Migrez-le vers NeuroneDB depuis sa carte sur l'accueil.",
+      "NO_OPFS": "Le navigateur refuse son stockage de fichiers (navigation privée) : pas de DataLake ici. Ouvrez ZeroNeurone dans une fenêtre normale.",
       "INTERNAL": "Erreur interne du stockage : {{message}}"
     }
   },

@@ -124,6 +124,7 @@
       "CLOSED": "Espedientea itxi egin da eragiketan zehar. Ireki berriro.",
       "NO_BASE": "Espediente honek ez du DataLake-rik oraindik.",
       "NOT_MOVED": "Espediente hau biltegiratze zaharrean dago. Migratu NeuroneDB-ra hasierako orriko bere txarteletik.",
+      "NO_OPFS": "Nabigatzaileak bere fitxategi-biltegia ukatzen du (nabigatze pribatua): ez dago DataLakerik hemen. Ireki ZeroNeurone leiho arrunt batean.",
       "INTERNAL": "Biltegiratzearen barne-errorea: {{message}}"
     }
   },

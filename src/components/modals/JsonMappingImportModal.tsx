@@ -5,6 +5,7 @@ import { storageErrorText } from '../../utils/storageErrorText';
 import { X, FileJson, AlertCircle, Save, FolderOpen, Check, HardDrive, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { useMoveOpenDossier } from '../../hooks/useMoveOpenDossier';
 import { dossierBaseState } from '../../db/storageSelect';
+import { useStorageMove } from '../../stores/storageMoveStore';
 import { useDossierStore, useTagSetStore, useJsonMappingStore, useTabStore, toast } from '../../stores';
 import { useUIStore } from '../../stores/uiStore';
 import { useViewStore } from '../../stores/viewStore';
@@ -422,6 +423,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     return () => { cancelled = true; };
   }, [isOpen, referential, openDossierId]);
   const inOldStorage = !referential && notMoved?.dossierId === openDossierId && notMoved?.notMoved === true;
+  // No NeuroneDB in this page (private browsing): no mass, said with its reason
+  const lakesOff = useStorageMove((s) => s.state === 'unavailable');
 
   // Possible record sources (arrays of objects + whole-object-as-single-record)
   // A CSV is one table: the object wrapping it is no record of its own
@@ -2979,7 +2982,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                     <label className="flex items-center gap-1.5 text-xs text-text-primary">
                       <input
                         type="radio" name="json-mapping-mass-choice" checked={massActive}
-                        disabled={creating}
+                        disabled={creating || lakesOff}
                         onChange={() => setMassChoice('mass')}
                         data-testid="json-mapping-mass-mass"
                       />
@@ -2993,7 +2996,9 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                       : t('importJsonMapping.massSuggest', { limit: MASS_SUGGEST.toLocaleString() })}
                   </p>
                   </>)}
-                  {massActive && massAvailable === false && (!inOldStorage ? (
+                  {massActive && massAvailable === false && (lakesOff ? (
+                    <p className="text-[10px] text-error" data-testid="json-mapping-mass-unavailable">{t('common:errors.storage.NO_OPFS')}</p>
+                  ) : !inOldStorage ? (
                     <p className="text-[10px] text-error" data-testid="json-mapping-mass-unavailable">{t('importJsonMapping.massUnavailable')}</p>
                   ) : (
                     <div className="flex items-center gap-2 text-[10px] text-text-secondary" data-testid="json-mapping-mass-unavailable">

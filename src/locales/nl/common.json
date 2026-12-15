@@ -124,6 +124,7 @@
       "CLOSED": "Het dossier is tijdens de bewerking gesloten. Open het opnieuw.",
       "NO_BASE": "Dit dossier heeft nog geen DataLake.",
       "NOT_MOVED": "Dit dossier staat in de vorige opslag. Migreer het naar NeuroneDB via zijn kaart op de startpagina.",
+      "NO_OPFS": "De browser weigert zijn bestandsopslag (privénavigatie): hier geen DataLake. Open ZeroNeurone in een normaal venster.",
       "INTERNAL": "Interne opslagfout: {{message}}"
     }
   },

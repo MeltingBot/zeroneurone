@@ -124,6 +124,7 @@
       "CLOSED": "Sprawa została zamknięta w trakcie operacji. Otwórz ją ponownie.",
       "NO_BASE": "Ta sprawa nie ma jeszcze DataLake.",
       "NOT_MOVED": "Ta sprawa jest w poprzednim magazynie. Zmigruj ją do NeuroneDB z jej karty na stronie głównej.",
+      "NO_OPFS": "Przeglądarka odmawia dostępu do magazynu plików (tryb prywatny): brak DataLake. Otwórz ZeroNeurone w zwykłym oknie.",
       "INTERNAL": "Wewnętrzny błąd pamięci: {{message}}"
     }
   },

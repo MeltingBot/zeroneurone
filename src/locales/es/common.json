@@ -124,6 +124,7 @@
       "CLOSED": "El expediente se cerró durante la operación. Vuelva a abrirlo.",
       "NO_BASE": "Este expediente aún no tiene DataLake.",
       "NOT_MOVED": "Este expediente está en el almacenamiento anterior. Mígrelo a NeuroneDB desde su tarjeta en la página de inicio.",
+      "NO_OPFS": "El navegador rechaza su almacenamiento de archivos (navegación privada): no hay DataLake aquí. Abra ZeroNeurone en una ventana normal.",
       "INTERNAL": "Error interno del almacenamiento: {{message}}"
     }
   },

@@ -269,7 +269,7 @@ export function StorageMoveButton({ footer = false }: { footer?: boolean }) {
   const { t } = useTranslation('pages');
   const state = useStorageMove((s) => s.state);
   const ask = useStorageMove((s) => s.ask);
-  if (state === null || state === 'agreed') return null;
+  if (state === null || state === 'agreed' || state === 'unavailable') return null;
   if (footer) {
     return (
       <button

@@ -37,6 +37,12 @@ With no data at all in the former storage, everything goes straight to the new o
 The migration is final: a migrated dossier does not go back to the former storage. A version 2 of ZeroNeurone still opens its graph, but without its saved queries or its DataLake, and its card on the home page shows 0 elements. To go back without loss, keep the backup made before the migration.
 
 
+### Private browsing
+
+Safari and Firefox refuse OPFS in private browsing. ZeroNeurone then keeps every dossier in the former storage, without a DataLake: the DataLakes tab and mass import are not offered, and no migration is asked. Attached files, also kept in OPFS, cannot be added. Everything goes when the window closes: export the dossier before closing it.
+
+This fallback only applies to a storage with no NeuroneDB base, which a private window always is. If OPFS becomes unavailable after dossiers were migrated, opening them fails with a message: they are never shown empty.
+
 ---
 
 ## IndexedDB (Dexie.js)

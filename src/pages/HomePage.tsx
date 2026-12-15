@@ -93,7 +93,10 @@ export function HomePage() {
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
   const [isStorageModalOpen, setIsStorageModalOpen] = useState(false);
   const [isNewDataLakeOpen, setIsNewDataLakeOpen] = useState(false);
-  const [tab, setTab] = useHomeTab();
+  const [askedTab, setTab] = useHomeTab();
+  // No NeuroneDB in this page (private browsing): no DataLake, the dossiers only
+  const lakesOff = useStorageMove((s) => s.state === 'unavailable');
+  const tab = lakesOff ? 'dossiers' : askedTab;
   const [homeView, setHomeView] = useHomeView();
   // Counted for the tab; the DataLakes tab reads its own list
   const { rows: lakeRows } = useReferentials();
@@ -519,7 +522,7 @@ export function HomePage() {
         <LandingSection
           onNewDossier={handleOpenCreateModal}
           onImport={() => setIsImportModalOpen(true)}
-          onReferentials={openDataLakes}
+          onReferentials={lakesOff ? undefined : openDataLakes}
           onAbout={() => setIsAboutModalOpen(true)}
           onStorage={() => setIsStorageModalOpen(true)}
           onEncryption={() => setIsEncryptionModalOpen(true)}
@@ -536,7 +539,7 @@ export function HomePage() {
             <Banner key={i} />
           ))}
           <div className="p-6 max-w-[1600px] mx-auto">
-          <HomeTabs tab={tab} onChange={setTab} counts={{ dossiers: dossiers.length, datalakes: lakeRows?.length ?? null }} />
+          <HomeTabs tab={tab} onChange={setTab} counts={{ dossiers: dossiers.length, datalakes: lakeRows?.length ?? null }} {...(lakesOff ? { tabs: ['dossiers' as const] } : {})} />
           {tab === 'datalakes' ? (
             <DataLakesTab actions={lakeActions} />
           ) : dossiers.length === 0 ? (

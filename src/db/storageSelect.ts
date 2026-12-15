@@ -261,6 +261,49 @@ async function clearDexie(dossierId: DossierId): Promise<void> {
 
 let pool: NeuroneDBPool | null = null;
 
+/**
+ * The browser refuses its file storage (OPFS), as Safari's and Firefox's private browsing do: NeuroneDB
+ * cannot run there. A DataLake asked for then is this error, said in the analyst's language (storageErrorText).
+ */
+export class StorageUnavailableError extends Error {
+  readonly code = 'NO_OPFS';
+  constructor() {
+    super('The browser refuses its file storage (OPFS): no NeuroneDB base in this session');
+  }
+}
+
+/** Does the browser refuse its file storage? Only a refusal counts: without the API (outside a browser), the engine is given its own. */
+async function opfsRefused(): Promise<boolean> {
+  if (typeof navigator === 'undefined' || typeof navigator.storage?.getDirectory !== 'function') return false;
+  try {
+    await navigator.storage.getDirectory();
+    return false;
+  } catch (err) {
+    console.warn('[ZN] File storage (OPFS) refused by the browser', err);
+    return true;
+  }
+}
+
+let dexieOnly: Promise<boolean> | null = null;
+
+/**
+ * Is every dossier served by Dexie in this page, NeuroneDB unavailable? When the browser refuses OPFS, on a
+ * storage that never had a base (a private window always starts empty): the dossiers are kept as an earlier
+ * ZN keeps them, without a DataLake, and nothing is offered to move. A storage with bases stays an error: a
+ * moved dossier has no rows left in Dexie, served from there it would show empty and be written beside its
+ * base. Decided once per page, never recorded.
+ */
+export function servedByDexieOnly(): Promise<boolean> {
+  dexieOnly ??= (async () => {
+    if (!(await opfsRefused())) return false;
+    return (await markers.all()).length === 0 && (await storageDb.referentials.count()) === 0;
+  })().catch((err) => {
+    console.warn('[ZN] Storage availability not checked', err);
+    return false;
+  });
+  return dexieOnly;
+}
+
 /** Whether the NeuroneDB storage has started (known at once: the query panel decides with it). */
 export function neuronedbStarted(): boolean {
   return pool !== null;
@@ -456,6 +499,7 @@ export async function dossiersToMove(): Promise<DossierId[]> {
  * meanwhile): none, they are asked about at the next opening of the home page.
  */
 export async function dossiersToResume(): Promise<DossierId[]> {
+  if (await servedByDexieOnly()) return [];
   return flag(MOVE_CONSENT) ? dossiersToMove() : [];
 }
 
@@ -464,6 +508,7 @@ export async function dossiersToResume(): Promise<DossierId[]> {
  * base (a new one too); after, those dossiersToMove lists.
  */
 export async function dossiersInOldStorage(): Promise<DossierId[]> {
+  if (await servedByDexieOnly()) return [];
   if (await agreed()) return dossiersToMove();
   const moved = new Set((await markers.all()).map((m) => m.dossierId));
   return ((await db.dossiers.toCollection().primaryKeys()) as DossierId[]).filter((id) => !moved.has(id));
@@ -472,9 +517,11 @@ export async function dossiersInOldStorage(): Promise<DossierId[]> {
 /**
  * Where the user stands: `agreed`, the new storage for every dossier (a move
  * interrupted then resumes without asking again); `later`, not now, not asked
- * again on its own; `ask`, never answered.
+ * again on its own; `ask`, never answered; `unavailable`, no NeuroneDB in this
+ * page (servedByDexieOnly): nothing asked, no DataLake.
  */
-export async function storageMoveState(): Promise<'agreed' | 'later' | 'ask'> {
+export async function storageMoveState(): Promise<'agreed' | 'later' | 'ask' | 'unavailable'> {
+  if (await servedByDexieOnly()) return 'unavailable';
   if (await agreed()) return 'agreed';
   return flag(MOVE_LATER) ? 'later' : 'ask';
 }
@@ -490,6 +537,7 @@ export function moveLater(): void {
  * rows written to Dexie during the copy would be lost. One way.
  */
 export async function moveDossier(dossierId: DossierId): Promise<void> {
+  if (await servedByDexieOnly()) throw new StorageUnavailableError();
   if ((await markers.get(dossierId)) !== null) return;
   await storage().using(dossierId, async () => {}); // the store started (the dossier itself still in Dexie)
   const target = pool;
@@ -515,6 +563,8 @@ export async function moveDossier(dossierId: DossierId): Promise<void> {
  * the end, each named, and tried again at the next move.
  */
 export async function moveDossiers(onProgress: (done: number, total: number) => void = () => {}): Promise<void> {
+  // Before the agreement is recorded: none given where nothing can move
+  if (await servedByDexieOnly()) throw new StorageUnavailableError();
   setFlag(MOVE_CONSENT, true);
   setFlag(MOVE_LATER, false);
   routes.clear();
@@ -543,6 +593,8 @@ export async function moveDossiers(onProgress: (done: number, total: number) => 
 
 /** NeuroneDB, each dossier in its base; the dossiers from before wait for the user's agreement. */
 async function startNeuroneDB(): Promise<StorageAdapter> {
+  // No OPFS (private browsing): every dossier in Dexie, no pool, none of its sweeps
+  if (await servedByDexieOnly()) return createDexieStorage();
   await dropOldSingleBase();
   pool = await createPool();
   pool.onReferentialLeader((id) => {
@@ -592,6 +644,7 @@ export class DossierNotMovedError extends Error {
 
 /** Does this dossier need moving (moveDossier) before its base can be used (withDossierBase)? */
 export async function needsMove(dossierId: DossierId): Promise<boolean> {
+  if (await servedByDexieOnly()) return false;
   return (await markers.get(dossierId)) === null && !(await agreed());
 }
 
@@ -602,6 +655,7 @@ export async function needsMove(dossierId: DossierId): Promise<boolean> {
  * adopts its rows); before, DossierNotMovedError (needsMove, moveDossier).
  */
 export async function withDossierBase<T>(dossierId: DossierId, fn: (base: BaseHandle) => Promise<T>): Promise<T> {
+  if (await servedByDexieOnly()) throw new StorageUnavailableError();
   if (await needsMove(dossierId)) throw new DossierNotMovedError(dossierId);
   await storage().using(dossierId, async () => {}); // the store started
   if (pool === null) throw new Error('NeuroneDB storage not started');
@@ -629,6 +683,8 @@ export async function withExistingDossierBase<T>(dossierId: DossierId, fn: (base
  */
 export async function dossierBaseState(dossierId: DossierId): Promise<'base' | 'new' | 'not-moved' | 'none'> {
   if ((await db.dossiers.get(dossierId)) === undefined) return 'none';
+  // No NeuroneDB in this page: every dossier stays in the former storage
+  if (await servedByDexieOnly()) return 'not-moved';
   if ((await markers.get(dossierId)) !== null) return 'base';
   return (await servedByDexie(dossierId)) ? 'not-moved' : 'new';
 }
@@ -706,7 +762,7 @@ let startStore: (() => Promise<StorageAdapter>) | null = null;
 async function startedPool(): Promise<NeuroneDBPool> {
   if (startStore === null) throw new Error('Storage not selected');
   await startStore();
-  if (pool === null) throw new Error('NeuroneDB storage not started');
+  if (pool === null) throw (await servedByDexieOnly()) ? new StorageUnavailableError() : new Error('NeuroneDB storage not started');
   return pool;
 }
 

@@ -4,9 +4,10 @@ import i18next from 'i18next';
  * What the analyst reads for an error of the dossier's storage (NeuroneDB):
  * its code said in their language, with what to do, instead of the engine's
  * technical text. An error without a known code keeps its own message.
- * `NO_BASE`: the dossier has no DataLake base; `NOT_MOVED`: it is in the former storage (ZN's own cases).
+ * `NO_BASE`: the dossier has no DataLake base; `NOT_MOVED`: it is in the former storage; `NO_OPFS`: the
+ * browser refuses its file storage, no NeuroneDB in this session (ZN's own cases).
  */
-const CODES = ['BUSY', 'WRONG_KEY', 'CORRUPT', 'FORMAT', 'CONFLICT', 'CLOSED', 'NO_BASE', 'NOT_MOVED'] as const;
+const CODES = ['BUSY', 'WRONG_KEY', 'CORRUPT', 'FORMAT', 'CONFLICT', 'CLOSED', 'NO_BASE', 'NOT_MOVED', 'NO_OPFS'] as const;
 
 export function storageErrorText(err: unknown): string {
   const code = (err as { code?: unknown } | null)?.code;

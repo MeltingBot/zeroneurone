@@ -124,6 +124,7 @@
       "CLOSED": "O dossiê foi fechado durante a operação. Abra-o novamente.",
       "NO_BASE": "Este dossiê ainda não tem DataLake.",
       "NOT_MOVED": "Este dossiê está no armazenamento anterior. Migre-o para o NeuroneDB a partir do seu cartão na página inicial.",
+      "NO_OPFS": "O navegador recusa o seu armazenamento de ficheiros (navegação privada): sem DataLake aqui. Abra o ZeroNeurone numa janela normal.",
       "INTERNAL": "Erro interno do armazenamento: {{message}}"
     }
   },

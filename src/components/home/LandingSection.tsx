@@ -19,7 +19,8 @@ interface LandingSectionProps {
   onNewDossier: () => void;
   onImport: () => void;
   /** The referentials (DataLakes shared by the dossiers): listed, made, imported again */
-  onReferentials: () => void;
+  /** The DataLakes' list; none without NeuroneDB (private browsing) */
+  onReferentials?: () => void;
   onAbout: () => void;
   onStorage: () => void;
   onEncryption: () => void;
@@ -124,10 +125,12 @@ export function LandingSection({
               <Download size={18} />
               {t('home.landing.importExisting')}
             </Button>
-            <Button variant="secondary" size="md" onClick={onReferentials} data-testid="referentials-button">
-              <Library size={18} />
-              {t('home.referentials')}
-            </Button>
+            {onReferentials && (
+              <Button variant="secondary" size="md" onClick={onReferentials} data-testid="referentials-button">
+                <Library size={18} />
+                {t('home.referentials')}
+              </Button>
+            )}
           </div>
         </div>
 
