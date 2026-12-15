@@ -126,7 +126,8 @@
       "NOT_MOVED": "This dossier is in the former storage. Migrate it to NeuroneDB from its card on the home page.",
       "NO_OPFS": "The browser refuses its file storage (private browsing): no DataLake here. Open ZeroNeurone in a normal window.",
       "INTERNAL": "Internal storage error: {{message}}"
-    }
+    },
+    "storageUnavailable": "Storage unavailable"
   },
   "confirm": {
     "delete": "Are you sure you want to delete?",

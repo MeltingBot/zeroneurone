@@ -126,7 +126,8 @@
       "NOT_MOVED": "Ce dossier est dans l'ancien stockage. Migrez-le vers NeuroneDB depuis sa carte sur l'accueil.",
       "NO_OPFS": "Le navigateur refuse son stockage de fichiers (navigation privée) : pas de DataLake ici. Ouvrez ZeroNeurone dans une fenêtre normale.",
       "INTERNAL": "Erreur interne du stockage : {{message}}"
-    }
+    },
+    "storageUnavailable": "Stockage indisponible"
   },
   "confirm": {
     "delete": "Êtes-vous sûr de vouloir supprimer ?",

@@ -126,7 +126,8 @@
       "NOT_MOVED": "Dieses Dossier liegt im bisherigen Speicher. Migrieren Sie es über seine Karte auf der Startseite zu NeuroneDB.",
       "NO_OPFS": "Der Browser verweigert seinen Dateispeicher (privates Surfen): hier kein DataLake. Öffnen Sie ZeroNeurone in einem normalen Fenster.",
       "INTERNAL": "Interner Speicherfehler: {{message}}"
-    }
+    },
+    "storageUnavailable": "Speicher nicht verfügbar"
   },
   "confirm": {
     "delete": "Sind Sie sicher, dass Sie löschen möchten?",

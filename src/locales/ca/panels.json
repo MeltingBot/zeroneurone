@@ -288,7 +288,6 @@
       "extractMetadata": "Extreu les metadades",
       "noMetadata": "No s'han trobat metadades en aquest fitxer",
       "metadataFailed": "Ha fallat l'extracció de metadades",
-      "storageUnavailable": "Emmagatzematge no disponible",
       "emlRaw": "Font en brut",
       "emlFormatted": "Formatat",
       "emlFrom": "De",

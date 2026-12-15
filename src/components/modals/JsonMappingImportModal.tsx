@@ -3002,7 +3002,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                   </p>
                   </>)}
                   {massActive && massAvailable === false && (lakesOff ? (
-                    <p className="text-[10px] text-error" data-testid="json-mapping-mass-unavailable">{t('common:errors.storage.NO_OPFS')}</p>
+                    <p className="text-[10px] text-error" data-testid="json-mapping-mass-unavailable">{t('common:errors.storageUnavailable')}</p>
                   ) : !inOldStorage ? (
                     <p className="text-[10px] text-error" data-testid="json-mapping-mass-unavailable">{t('importJsonMapping.massUnavailable')}</p>
                   ) : (

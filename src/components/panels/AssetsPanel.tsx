@@ -133,7 +133,7 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
         }
       } catch (error) {
         console.error('Error pasting files:', error);
-        if (isFileStorageRefused(error)) toast.error(t('panels:detail.files.storageUnavailable'));
+        if (isFileStorageRefused(error)) toast.error(t('common:errors.storageUnavailable'));
       } finally {
         setIsUploading(false);
       }
@@ -164,7 +164,7 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
         }
       } catch (error) {
         console.error('Error uploading files:', error);
-        if (isFileStorageRefused(error)) toast.error(t('panels:detail.files.storageUnavailable'));
+        if (isFileStorageRefused(error)) toast.error(t('common:errors.storageUnavailable'));
       } finally {
         setIsUploading(false);
       }
@@ -196,7 +196,7 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
         }
       } catch (error) {
         console.error('Error uploading files:', error);
-        if (isFileStorageRefused(error)) toast.error(t('panels:detail.files.storageUnavailable'));
+        if (isFileStorageRefused(error)) toast.error(t('common:errors.storageUnavailable'));
       } finally {
         setIsUploading(false);
       }

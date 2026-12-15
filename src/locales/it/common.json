@@ -126,7 +126,8 @@
       "NOT_MOVED": "Questo fascicolo è nell'archiviazione precedente. Migralo a NeuroneDB dalla sua scheda nella pagina iniziale.",
       "NO_OPFS": "Il browser rifiuta il suo archivio di file (navigazione privata): nessun DataLake qui. Apri ZeroNeurone in una finestra normale.",
       "INTERNAL": "Errore interno dell'archiviazione: {{message}}"
-    }
+    },
+    "storageUnavailable": "Archivio non disponibile"
   },
   "confirm": {
     "delete": "Sei sicuro di voler eliminare?",

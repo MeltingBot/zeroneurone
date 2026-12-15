@@ -1,6 +1,7 @@
 /** Import messages (errors and warnings) in the interface language */
 
 import i18next from 'i18next';
+import { isStorageError, storageErrorText } from '../utils/storageErrorText';
 import frImportData from '../locales/fr/importData.json';
 
 function interpolate(text: string, options?: Record<string, unknown>): string {
@@ -29,5 +30,7 @@ export function importMessage(key: string, options?: Record<string, unknown>): s
 
 /** Message of an unexpected error caught during an import */
 export function errorText(error: unknown): string {
+  // A storage error (NeuroneDB, no OPFS…) said in the analyst's language, with what to do
+  if (isStorageError(error)) return storageErrorText(error);
   return error instanceof Error ? error.message : importMessage('common.unknownError');
 }

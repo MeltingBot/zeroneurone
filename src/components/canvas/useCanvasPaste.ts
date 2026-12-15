@@ -108,7 +108,7 @@ export function useCanvasPaste({
         } catch (assetError) {
           console.error('Failed to add asset:', assetError);
           // Element was created, asset failed - still consider it a success (no file storage: said)
-          if (isFileStorageRefused(assetError)) toast.error(i18next.t('panels:detail.files.storageUnavailable'));
+          if (isFileStorageRefused(assetError)) toast.error(i18next.t('common:errors.storageUnavailable'));
         }
 
         pushAction({

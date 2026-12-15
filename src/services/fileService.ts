@@ -253,13 +253,22 @@ class FileService {
   }
 
   async deleteDossierAssets(dossierId: DossierId): Promise<void> {
-    await this.ensureInitialized();
+    // No file storage (private browsing): no file can have been kept there, its rows still go
+    const opfs = await this.ensureInitialized().then(
+      () => true,
+      (error: unknown) => {
+        if (error instanceof FileStorageUnavailableError) return false;
+        throw error;
+      },
+    );
 
-    try {
-      const dossiers = await this.root!.getDirectoryHandle('dossiers');
-      await dossiers.removeEntry(dossierId, { recursive: true });
-    } catch (error) {
-      console.warn('Failed to delete dossier directory:', error);
+    if (opfs) {
+      try {
+        const dossiers = await this.root!.getDirectoryHandle('dossiers');
+        await dossiers.removeEntry(dossierId, { recursive: true });
+      } catch (error) {
+        console.warn('Failed to delete dossier directory:', error);
+      }
     }
 
     await db.assets.where({ dossierId }).delete();

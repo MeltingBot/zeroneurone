@@ -126,7 +126,8 @@
       "NOT_MOVED": "Aquest expedient és a l'emmagatzematge anterior. Migreu-lo a NeuroneDB des de la seva targeta a la pàgina d'inici.",
       "NO_OPFS": "El navegador refusa el seu emmagatzematge de fitxers (navegació privada): aquí no hi ha DataLake. Obriu ZeroNeurone en una finestra normal.",
       "INTERNAL": "Error intern de l'emmagatzematge: {{message}}"
-    }
+    },
+    "storageUnavailable": "Emmagatzematge no disponible"
   },
   "confirm": {
     "delete": "Esteu segur que voleu eliminar?",

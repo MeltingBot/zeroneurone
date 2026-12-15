@@ -126,7 +126,8 @@
       "NOT_MOVED": "Dit dossier staat in de vorige opslag. Migreer het naar NeuroneDB via zijn kaart op de startpagina.",
       "NO_OPFS": "De browser weigert zijn bestandsopslag (privénavigatie): hier geen DataLake. Open ZeroNeurone in een normaal venster.",
       "INTERNAL": "Interne opslagfout: {{message}}"
-    }
+    },
+    "storageUnavailable": "Opslag niet beschikbaar"
   },
   "confirm": {
     "delete": "Weet u zeker dat u wilt verwijderen?",
