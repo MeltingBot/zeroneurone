@@ -6,7 +6,7 @@ import { icons } from 'lucide-react';
 import { registerPlugin, registerPlugins, unregisterPlugin, isPluginDisabled } from './pluginRegistry';
 import { provideService, getService, subscribeToServices, getServicesVersion, useService, scopedPluginServices, type ServiceHandle } from './pluginServices';
 import { db } from '../db/database';
-import { storage } from '../db/storage';
+import { storage, TABLE_NAMES } from '../db/storage';
 import i18n from '../i18n';
 
 // Expose React, ReactDOM, JSX runtime, and Dexie globally for pre-compiled
@@ -127,6 +127,26 @@ export async function runBeforeDisableHooks(dek: Uint8Array | null): Promise<voi
 
 // ─── Global pluginData sentinel ────────────────────────────────
 const GLOBAL_DOSSIER_ID = '__global__';
+
+// ─── Dexie for plugins ─────────────────────────────────────────
+const dossierTables = new Set<string>(TABLE_NAMES);
+const warnedTables = new Set<string>();
+
+/**
+ * The Dexie instance plugins receive. A dossier's own tables are in its
+ * NeuroneDB base: read here they hold nothing of it, without error. The first
+ * read of each says so in the console.
+ */
+const pluginDb: typeof db = new Proxy(db, {
+  get(target, prop) {
+    if (typeof prop === 'string' && dossierTables.has(prop) && !warnedTables.has(prop)) {
+      warnedTables.add(prop);
+      console.warn(`[ZN] api.db.${prop}: a dossier's rows are in its NeuroneDB base, not in this table; read them through api.storage`);
+    }
+    const value: unknown = Reflect.get(target, prop, target);
+    return typeof value === 'function' ? value.bind(target) : value;
+  },
+});
 
 /**
  * API surface exposed to external plugins loaded from /plugins/.
@@ -283,8 +303,9 @@ export const pluginAPI = {
   // ─── Dexie database instance ────────────────────────────────
   // Shared tables (dossiers, tag sets, icons…), assets and pluginData. The
   // dossiers' own tables (elements, links, views, reports, tabs, queries,
-  // comments) are in NeuroneDB: read them through `storage` (deprecated here).
-  db,
+  // comments) are in NeuroneDB: read them through `storage`; read here, they
+  // hold nothing and the console says so (pluginDb).
+  db: pluginDb,
 
   // ─── File service (OPFS asset management) ───────────────────
   fileService,

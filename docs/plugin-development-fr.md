@@ -789,7 +789,7 @@ la base d'un dossier déjà ouvert ailleurs (erreur `BUSY`).
 `api.db` donne toujours la base Dexie, pour les tables communes (dossiers, familles de tags, icônes,
 correspondances d'import), `assets` et `pluginData`. Ses tables `elements`, `links`, `views`, `reports`,
 `canvasTabs`, `savedQueries` et `comments` ne reçoivent plus rien : **dépréciées**, lisez-les par
-`api.storage`. Les dépôts (`api.repositories`) gardent leurs signatures ; un élément y est retrouvé dans
+`api.storage`. La première lecture de chacune écrit un avertissement dans la console. Les dépôts (`api.repositories`) gardent leurs signatures ; un élément y est retrouvé dans
 son dossier d'après son id.
 
 ## DataLake d'un dossier (`api.datalake`, contrat 8, NeuroneDB)

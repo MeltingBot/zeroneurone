@@ -823,6 +823,7 @@ dossier already open elsewhere (`BUSY` error).
 `api.db` still gives the Dexie database, for the shared tables (dossiers, tag sets, icons, import
 mappings), `assets` and `pluginData`. Its tables `elements`, `links`, `views`, `reports`, `canvasTabs`,
 `savedQueries` and `comments` no longer receive anything: **deprecated**, read them through `api.storage`.
+The first read of each of them writes a warning to the console.
 The repositories (`api.repositories`) keep their signatures; an element is found in its dossier from its id.
 
 ## Presence (`api.collab`, ZN 2.90+)
