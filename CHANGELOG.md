@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.99.3
+
+### Corrections
+
+- **Sous-menu contextuel** — un clic sur une entrée qui ouvre un sous-menu
+  l'ouvre à coup sûr : il pouvait se refermer aussitôt.
+- **Groupe créé juste après un élément** — l'élément est bien rattaché au
+  groupe : le groupe pouvait le lister sans que l'élément le suive.
+- **Suppression d'un dossier en navigation privée** — sans stockage de
+  fichiers (Firefox en navigation privée), la suppression d'un dossier
+  échouait ; elle va à son terme.
+
 ## 2.99.2
 
 ### Chiffrement

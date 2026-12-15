@@ -239,9 +239,9 @@ class FileService {
   }
 
   async deleteDossierAssets(dossierId: DossierId): Promise<void> {
-    await this.ensureInitialized();
-
+    // Without file storage (private browsing) no file was kept there: the rows still go
     try {
+      await this.ensureInitialized();
       const dossiers = await this.root!.getDirectoryHandle('dossiers');
       await dossiers.removeEntry(dossierId, { recursive: true });
     } catch (error) {

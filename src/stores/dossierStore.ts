@@ -2311,35 +2311,33 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       if (ydoc) {
         const { elements: elementsMap } = getYMaps(ydoc);
 
+        // The store catches up with the Y.Doc on the next animation frame: an
+        // element created just before is not there yet, its position is read
+        // from the Y.Doc.
+        const moved: { id: ElementId; x: number; y: number }[] = [];
         ydoc.transact(() => {
           for (const childId of childIds) {
+            const ymap = elementsMap.get(childId);
+            if (!ymap) continue;
             const child = elements.find(el => el.id === childId);
-            if (child) {
-              const ymap = elementsMap.get(childId);
-              if (ymap) {
-                const relX = child.position.x - position.x;
-                const relY = child.position.y - position.y;
-                ymap.set('parentGroupId', group.id);
-                ymap.set('positionX', relX);
-                ymap.set('positionY', relY);
-                ymap.set('position', { x: relX, y: relY });
-              }
-            }
+            const x = child?.position.x ?? (ymap.get('positionX') as number | undefined);
+            const y = child?.position.y ?? (ymap.get('positionY') as number | undefined);
+            if (typeof x !== 'number' || typeof y !== 'number') continue;
+            const rel = { id: childId, x: x - position.x, y: y - position.y };
+            ymap.set('parentGroupId', group.id);
+            ymap.set('positionX', rel.x);
+            ymap.set('positionY', rel.y);
+            ymap.set('position', { x: rel.x, y: rel.y });
+            moved.push(rel);
           }
         });
 
         // Persist to Dexie in background
-        for (const childId of childIds) {
-          const child = elements.find(el => el.id === childId);
-          if (child) {
-            elementRepository.update(childId, {
-              parentGroupId: group.id,
-              position: {
-                x: child.position.x - position.x,
-                y: child.position.y - position.y,
-              },
-            }).catch((err) => onPersistFailure(err, 'element.update(group)'));
-          }
+        for (const { id, x, y } of moved) {
+          elementRepository.update(id, {
+            parentGroupId: group.id,
+            position: { x, y },
+          }).catch((err) => onPersistFailure(err, 'element.update(group)'));
         }
       }
     }
