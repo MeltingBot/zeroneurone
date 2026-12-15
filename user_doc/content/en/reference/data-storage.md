@@ -39,7 +39,7 @@ The migration is final: a migrated dossier does not go back to the former storag
 
 ### One dossier, one tab
 
-A migrated dossier opens in only one tab at a time. Opened in a second tab, it is refused there with a message and an **Open here** button: the tab that held it goes back to the home page once its last changes are saved, and the dossier opens in the new tab. Two different dossiers open in two tabs without any problem.
+A migrated dossier opens in only one tab at a time. Opened in a second tab, it is refused there with a message and an **Open here** button: the tab that held it goes back to the home page once its last changes are saved, and the dossier opens in the new tab. During an import, an export, a long computation or a shared session, it keeps the dossier: the new tab says so. Two different dossiers open in two tabs without any problem.
 
 ### Private browsing
 

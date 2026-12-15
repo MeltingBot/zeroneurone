@@ -39,7 +39,7 @@ La migration est définitive : un dossier migré ne revient pas dans l'ancien st
 
 ### Un dossier, un onglet
 
-Un dossier migré ne s'ouvre que dans un onglet à la fois. Ouvert dans un second onglet, il y est refusé avec un message et un bouton **Ouvrir ici** : l'onglet qui le tenait revient à l'accueil, une fois ses dernières modifications enregistrées, et le dossier s'ouvre dans le nouvel onglet. Deux dossiers différents s'ouvrent sans problème dans deux onglets.
+Un dossier migré ne s'ouvre que dans un onglet à la fois. Ouvert dans un second onglet, il y est refusé avec un message et un bouton **Ouvrir ici** : l'onglet qui le tenait revient à l'accueil, une fois ses dernières modifications enregistrées, et le dossier s'ouvre dans le nouvel onglet. Pendant un import, un export, un calcul long ou une session partagée, il garde le dossier : le nouvel onglet l'indique. Deux dossiers différents s'ouvrent sans problème dans deux onglets.
 
 ### Navigation privée
 
