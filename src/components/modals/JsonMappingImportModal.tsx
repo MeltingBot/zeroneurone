@@ -897,15 +897,20 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   }, [parse, i18n.language]);
 
   /** A big CSV read from its bytes with `delimiter` (detected when empty); the file is kept to be read again */
+  // The last read of a big CSV asked: an earlier one ending after it (another delimiter chosen meanwhile) is dropped
+  const bigReadSeq = useRef(0);
   const readBigCsv = useCallback(async (file: File, delimiter: string) => {
+    const seq = ++bigReadSeq.current;
     // Too big for the canvas: a sample, the file read again by slices at the import
     const big = await openBigCsv(file, file.name, delimiter, SAMPLE);
+    if (seq !== bigReadSeq.current) return;
     if (big) {
       setDetectedDelim(big.detected);
       applyData(big.table, true, big.streamed);
       return;
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
+    if (seq !== bigReadSeq.current) return;
     setDetectedDelim(detectCSVBytesDelimiter(bytes));
     const data = csvBytesAsTable(bytes, file.name, delimiter);
     if (data === null) {

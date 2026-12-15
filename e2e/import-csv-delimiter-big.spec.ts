@@ -34,7 +34,9 @@ test('a big CSV: the pipe detected, another delimiter chosen reads the file agai
   modal = await openMapping('diese.csv', big('#'));
   await expect(modal.locator('[data-testid="json-mapping-target-appele"]')).toHaveCount(0);
   await modal.locator('[data-testid="json-mapping-delimiter"]').selectOption('custom');
-  await modal.locator('[data-testid="json-mapping-delimiter-custom"]').fill('#');
+  // Typed: under WebKit, fill's input event sometimes does not reach React's onChange (cause not
+  // established); keys typed and text inserted as a paste always do
+  await modal.locator('[data-testid="json-mapping-delimiter-custom"]').pressSequentially('#');
   await expect(modal.locator('[data-testid="json-mapping-target-appele"]')).toBeVisible({ timeout: 30_000 });
   await expect(modal.locator('[data-testid="json-mapping-target-commune"]')).toBeVisible();
 });
