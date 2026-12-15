@@ -31,6 +31,10 @@ ZeroNeurone migre toutes vos données existantes, puis **recharge automatiquemen
 **Conservez votre mot de passe précieusement.** ZeroNeurone ne peut pas récupérer vos données si vous l'oubliez. Aucune réinitialisation n'est possible.
 {{< /hint >}}
 
+{{< hint info >}}
+**Activez le chiffrement avant d'importer des données sensibles.** Les données déjà présentes sont chiffrées, mais leur ancienne copie en clair peut rester un temps sur le disque : le navigateur ne réécrit l'espace libéré de ses fichiers que lorsqu'il les compacte, à un moment qu'il choisit. Pour des données sensibles déjà présentes : exportez vos dossiers, effacez les données du site dans le navigateur, activez le chiffrement, puis réimportez-les.
+{{< /hint >}}
+
 ---
 
 ## Se connecter après activation
@@ -123,6 +127,7 @@ ZeroNeurone déchiffre toutes les données, puis recharge la page. L'application
 | Dossiers, éléments, liens | Oui |
 | Fichiers joints (images, PDF…) | Oui |
 | Rapports et vues | Oui |
+| Requêtes enregistrées | Oui (depuis la 2.99.2) |
 | Données des extensions | Oui |
 | DataLake (lignes importées en masse et leurs index) | Oui |
 | Configuration (types de tags) | Non |

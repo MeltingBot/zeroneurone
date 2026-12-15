@@ -31,6 +31,10 @@ ZeroNeurone migrates all your existing data, then **automatically reloads the pa
 **Keep your password safe.** ZeroNeurone cannot recover your data if you forget it. No reset is possible.
 {{< /hint >}}
 
+{{< hint info >}}
+**Enable encryption before importing sensitive data.** Data already present is encrypted, but its former plaintext copy can stay on the disk for a while: the browser only rewrites the freed space of its files when it compacts them, at a time of its choosing. For sensitive data already present: export your dossiers, clear the site's data in the browser, enable encryption, then import them again.
+{{< /hint >}}
+
 ---
 
 ## Unlocking After Activation
@@ -123,6 +127,7 @@ ZeroNeurone decrypts all data, then reloads the page. The application returns to
 | Dossiers, elements, links | Yes |
 | Attached files (images, PDFs…) | Yes |
 | Reports and views | Yes |
+| Saved queries | Yes (since 2.99.2) |
 | Extension data | Yes |
 | DataLake (rows imported in bulk and their indexes) | Yes |
 | Configuration (tag types) | No |
