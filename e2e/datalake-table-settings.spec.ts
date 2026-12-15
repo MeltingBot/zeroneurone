@@ -97,7 +97,7 @@ test('a long list keeps a bounded number of rows and reads them again when scrol
   await expect(range).toHaveText(/^Page 1 \/ 17 · rows 1–/);
 });
 
-test('hidden columns, their order and their widths are kept in the base of the DataLake', async ({ page }) => {
+test('hidden columns, their order and their widths are kept in the base of the DataLake', async ({ page, browserName }) => {
   const id = await open(page, 60);
   const names = () => headers(page).allTextContents();
   await expect.poll(names).toEqual(expect.arrayContaining(['Label', 'Tag', 'alpha', 'beta', 'gamma']));
@@ -112,6 +112,11 @@ test('hidden columns, their order and their widths are kept in the base of the D
   const before = (await names()).indexOf('alpha');
   await headers(page).filter({ hasText: /^alpha$/ }).locator('div[draggable="true"]').dragTo(headers(page).filter({ hasText: /^beta$/ }));
   await expect.poll(async () => (await names()).indexOf('alpha')).toBeGreaterThan(before);
+  // WebKit keeps the button pressed after a dragTo: the next press would be a chorded move, not a pointerdown
+  if (browserName === 'webkit') {
+    await page.mouse.down();
+    await page.mouse.up();
+  }
   const beta = headers(page).filter({ hasText: /^beta$/ });
   const w0 = (await beta.boundingBox())!.width;
   const edge = beta.getByTestId('datalake-resize');

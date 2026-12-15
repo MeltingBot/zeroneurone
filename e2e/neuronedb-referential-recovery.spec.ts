@@ -27,6 +27,8 @@ test('a shared DataLake whose base is damaged: recovered from its window, kept, 
   });
   // A new session: no base open; its Bloom filters damaged, as the manifest lists them
   await page.reload();
+  // The dossier shown again before going on: WebKit reports the module imports a navigation cuts as errors of the page
+  await page.waitForSelector('[data-testid="canvas"]', { timeout: 30_000 });
   const blooms = await page.evaluate(async (id) => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('neuronedb')).getDirectoryHandle(`znref-${id}`);
     const read = async (name: string) => new Uint8Array(await (await (await dir.getFileHandle(name)).getFile()).arrayBuffer());

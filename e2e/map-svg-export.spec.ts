@@ -19,7 +19,8 @@ const exposeImporter = (page: Page) =>
         .getEntriesByType('resource')
         .map((e) => e.name)
         .filter((name) => new URL(name).pathname === path);
-      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : path);
+      // Absolute: WebKit resolves a path imported from an init script against no page
+      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : new URL(path, location.href).href);
     };
   });
 
@@ -293,6 +294,14 @@ test('a zone outline is edited on the map from its menu', async ({ page, browser
     return JSON.stringify(useDossierStore.getState().elements.find((e: { label: string }) => e.label === 'Marseille').geo.coordinates);
   });
   const before = await zoneGeo();
+  // The map framed on Marseille first: in the opening frame its marker is below the map's edge, which
+  // Chromium scrolls to and WebKit does not
+  await page.evaluate(async () => {
+    const { useDossierStore } = await window.__znImport('/src/stores/dossierStore.ts');
+    const zone = useDossierStore.getState().elements.find((e: { label: string }) => e.label === 'Marseille');
+    window.dispatchEvent(new CustomEvent('map:flyToPolygon', { detail: { coordinates: zone.geo.coordinates } }));
+  });
+  await page.waitForTimeout(1500);
 
   // Marseille's marker: its menu, Edit shape (the map frames the zone)
   const editShape = async () => {

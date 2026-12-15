@@ -21,10 +21,11 @@ test('a move the storage left cannot hold is refused before the agreement', asyn
     } as never);
   });
   // A nearly full storage: 10 MiB left
+  // On the prototype: WebKit runs the script before the page's own navigator.storage, a change to the instance is lost
   await page.addInitScript(() => {
-    const estimate = navigator.storage.estimate.bind(navigator.storage);
-    navigator.storage.estimate = async () => {
-      const real = await estimate();
+    const estimate = StorageManager.prototype.estimate;
+    StorageManager.prototype.estimate = async function (this: StorageManager) {
+      const real = await estimate.call(this);
       return { ...real, quota: (real.usage ?? 0) + 10 * 2 ** 20 };
     };
   });
