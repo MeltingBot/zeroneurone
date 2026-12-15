@@ -45,9 +45,9 @@ function MenuRow({ item, isOpen, setOpenId, onClose, onCloseSubmenu }: MenuRowPr
   const handleClick = (e: MouseEvent<HTMLButtonElement>) => {
     if (item.disabled) return;
     if (hasChildren) {
-      // detail === 0: click synthesized by Enter/Space
-      if (isOpen && e.detail !== 0) setOpenId(null);
-      else open(e.detail === 0);
+      // Opened, never closed: the pointer over the row has already opened it (detail === 0: click
+      // synthesized by Enter/Space, its first entry focused)
+      open(e.detail === 0);
       return;
     }
     let result: void | Promise<void> | undefined;
