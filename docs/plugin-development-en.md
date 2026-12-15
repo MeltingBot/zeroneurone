@@ -505,7 +505,9 @@ if ((api.features?.datalake ?? 0) >= 2) api.registerPlugin('datalake:rowActions'
   offered only when it declares `referentials: true`. Without it, a plugin written before reference sets
   shows none of its actions there: it would look the row up in the dossier's DataLake, where another row may
   bear the same id. The context then carries `referentialId`, absent for the dossier's own DataLake.
-  `api.datalake` stays the dossier's: a plugin neither reads nor writes a reference set.
+  `api.datalake` stays the dossier's: a plugin reads a reference set through `referential(...)` (contract 7)
+  and never writes into one; `dl.originOf(element)` returns only the copies of the dossier's DataLake
+  (`copyOrigin` also tells the reference set).
 - `appliesTo` is optional (without it, the action applies to every row). If it throws, the action is not
   offered; if `run` fails, ZN logs a warning.
 - Permission: `datalake:read` (or `datalake:write`). Without it, the registration is ignored.
@@ -825,6 +827,293 @@ mappings), `assets` and `pluginData`. Its tables `elements`, `links`, `views`, `
 `savedQueries` and `comments` receive nothing of a dossier moved to NeuroneDB: **deprecated**, read them
 through `api.storage`. The first read of each of them writes a warning to the console.
 The repositories (`api.repositories`) keep their signatures; an element is found in its dossier from its id.
+
+## A dossier's DataLake (`api.datalake`, contract 11, NeuroneDB)
+
+The DataLake is the mass of a dossier's NeuroneDB base. It is read through queries (map, timeline, search,
+DataLake canvas), never loaded whole, and copied into the graph on demand (promotion). `api.datalake` lets a
+plugin write already structured rows into it (elements, and links between them), then read them back. The
+API is generic: ZN knows nothing of the plugin's notions.
+
+Test `api.features?.datalake`: it is the contract version. Each version adds:
+
+| Contract | Adds |
+|---|---|
+| 1 | Writing, re-analysis, removal, first reads, promotion |
+| 2 | Links' `label`, the `scope` of rows read back, the `datalake:rowActions` slot |
+| 3 | Elements' `of`, links' `geo` |
+| 4 | `locate` |
+| 5 | Cursors of `linksBetween` and `inPeriod` |
+| 6 | `get`, `contacts`, `query` |
+| 7 | `referentials`, `referential`, `copyOrigin`, `show` |
+| 8 | `scope`, `onScopeChange`, `linksAmong` |
+| 9 | `query`'s `build` |
+| 10 | `select` |
+| 11 | `groupBy`, `linkEnds` |
+
+Without it, ZN has no DataLake, and the plugin keeps its former behaviour. Contract 2 changes two behaviours
+for every plugin, whatever version it expects:
+- `promote` creates one graph link per pair, direction and type, no longer one per DataLake link; its origin
+  (`originProperty`) is the group's id (`<from> → <to> · <type>`), plus a row's id (see « Promotion »).
+- rows read back carry their `scope`: an exact comparison of a row read back with the row written fails.
+
+A plugin that does not call `promote` and does not compare whole rows read back works as is. For a
+`community` plugin, `datalake:read` gives the reads and `datalake:write` gives everything. Without either,
+`api.datalake` is absent. Types: `DataLakeAPI` in `src/types/plugin-api.d.ts`.
+
+```typescript
+const dl = api.datalake;
+if ((api.features?.datalake ?? 0) >= 1 && dl) {
+  const state = await dl.available(dossierId); // 'ready' | 'empty' | 'not-moved' | 'unsupported'
+  if (state === 'ready' || state === 'empty') {
+    const res = await dl.write(dossierId, {
+      elements: rowsOfElements(),   // iterable (async or not) of batches: T[] per batch
+      links: rowsOfLinks(),
+      counts: { elements: 120_000, links: 2_000_000 }, // optional: progress
+    }, {
+      scope: 'myplugin:import-42',  // origin of this write's rows
+      replaceScope: true,           // re-analysis: removes what the new write no longer has
+      onExisting: 'mergeProperties',
+      searchable: { links: ['properties.body'] },
+      signal: abort.signal,
+      onProgress: ({ phase, done, total }) => { /* index, elements, links, finishing, cleanup, done */ },
+    });
+    // res: { elements, links, existing, replaced, skippedLinks, duplicateIds, removed }
+  }
+}
+```
+
+### Writing
+
+- **The writer's ids**, links included. Writing the same row a second time replaces it (upsert): a
+  re-analysis doubles nothing. An id repeated within one write is counted (`duplicateIds`) and ignored, the
+  first one kept.
+- **Scope.** Every row of a write belongs to its `scope`, except `shared: true` elements, which have none (one
+  identity written by several origins). The scope is a generic origin that the plugin names (prefix it with
+  the plugin's id).
+- **Element already there** (`onExisting`): `replace` (default), `mergeProperties` (replaced, its properties
+  merged flat: the new ones win) or `keep`. A rewritten element keeps its place on the canvas, and the fields
+  the analyst corrected by hand keep their correction (the written value becomes their original value). A
+  link already there is always rewritten.
+- **Canvas.** New elements go on a near-square grid, whatever their number, below what the canvas shows.
+  `canvas: 'none'` places none of the write's rows. A `canvas: false` row is never placed (a GPS fix, read on
+  the map and the timeline).
+- **Links**: written after all elements. A link with an end missing from the DataLake is counted
+  (`skippedLinks`), except with `missingEnds: 'create'`, which creates the end with its id as label. `at`
+  (whole ms) dates the link on the timeline. Beyond JavaScript's dates, the link is undated.
+- **A link's label** (contract 2): `label`, a short text chosen by the writer (for example
+  `Channel · received · "See you at 6?"`). ZN shows it in place of the type: the panel's « links » list, the
+  DataLake timeline, a link copied into the graph. It enters the links' text index as soon as a writer
+  declares one. Write it only if `api.features.datalake >= 2`. A row without `label` reads as in contract 1.
+- **A device's position** (contract 3): `of` on an element row, the id of the element it is a position of (a
+  GPS fix and its device). **A link's place** (contract 3): `geo` on a link row, the position recorded with it
+  (never an estimate). The DataLake's link queries use them: `type = "link" AND geo NEAR 48.85,2.35 500m 10min`
+  finds the links placed within the radius, and those with no place one end of which has a position (`of`)
+  within the radius, within the margin (10 min by default). Write them only if `api.features.datalake >= 3`.
+- **Show in the DataLake's views** (contract 4, read): `locate(dossierId, target)` with `{ element: id }`,
+  `{ link: id }` or `{ point: { lat, lng } }`. When the DataLake is the open dossier's view shown, ZN brings
+  the view onto the element and rings it (for a link, its first end, the link unfolded in the DataLake panel
+  when it is opened), or centres the map on the place, without changing the side panel (yours stays open), and
+  returns `true`. Otherwise it returns `false` and does nothing: show it your own way.
+- **Search**: the elements' label is always searched. `searchable` adds `properties.<name>` paths to the
+  elements' or the links' text index. Links have no text index until a writer asks for one; from then on it
+  reads their `label` too. A new path rebuilds the dossier's link index on the next write (`index` phase of
+  the progress).
+- **Cancelling**: `signal` is read between two batches, and the write rejects with an `AbortError`. In an
+  empty DataLake, the write is a bulk load: cancelled, it leaves nothing. Otherwise, the batches already
+  written stay.
+- **Refusal**: a `not-moved` dossier (still in the former storage: that of an earlier installation, and any
+  dossier, even new, until the user has accepted the new storage) is refused. ZN offers the move, a plugin
+  never forces it. A closed dossier is refused too.
+
+### Re-analysis and removal
+
+```typescript
+await dl.write(dossierId, input, { scope, replaceScope: true, onExisting: 'mergeProperties' });
+await dl.remove(dossierId, { scope, pruneOrphans: true });
+```
+
+- `replaceScope`: after the write, the scope's rows the write did not rewrite are removed. Without `scope`, it
+  does nothing.
+- `remove` removes the scope's rows. With `pruneOrphans: true`, it also removes the `shared` elements that no
+  link touches any more.
+- A removed element takes the links touching it, whatever their scope: a link never names a missing element.
+
+### Reads
+
+| Read | Returns |
+|---|---|
+| `count(dossierId, { scope?, kind? })` | Elements and links of a scope. `kind` filters the elements. |
+| `linksBetween(dossierId, a, b, { period?, limit, types?, after? })` | The `limit` oldest links between `a` and `b`, both directions, by date then id, with `truncated`. Without a period, the undated come after. Loops are excluded. Contract 5: `next` (`{ at, id }`) to pass back as `after` for the next page; no link is skipped, even when many share a millisecond (a source dated to the second). |
+| `histogram(dossierId, id, buckets, period?)` | An element's dated links per equal bucket, both directions together. `null` when there are none. |
+| `inPeriod(dossierId, 'elements' \| 'links', [t0, t1], { limit, after? })` | Dated rows of the period, with `truncated`. Contract 5: the oldest first, by date then id, and `next` to pass back as `after`; before, a truncated page was an unordered sample. The first call on a DataLake builds its date index (one read of the whole mass, about 6 s for a million rows, once), reads being served meanwhile. |
+| `inArea(dossierId, bbox, { limit, period?, kind? })` | Elements of the area (degrees). `truncated` means there may be others. |
+| `search(dossierId, text, { limit?, after?, in? })` | Text search, the most relevant first, by pages (`next` to pass back as `after`). |
+| `get(dossierId, ids, { in? })` | Contract 6: the rows of these ids, elements or links (`in: 'links'`), in the order of `ids`; `null` for a missing id. |
+| `contacts(dossierId, id, { limit, period? })` | Contract 6: the elements linked to `id` (links of the period only), the most links first then by id, as the DataLake panel lists them. For each: `count`, `first`, `last` (ms), then `out` (links leaving `id`) and `in` (links arriving). `total`: their number. A loop makes the element its own contact. |
+| `query(dossierId, text, { limit?, after?, build? })` | Contract 6: a ZNQuery query on the DataLake, as the Query panel aimed at the DataLake runs it (elements; links with `type = "link"`; WITHIN, PATH, SHARES CONTACT; INSIDE). Contract 9: `build`. See below. |
+| `groupBy(dossierId, field, { query?, order?, limit? })` | Contract 11: the elements per value of a field. See « Counts per value ». |
+| `linkEnds(dossierId, { end, type?, order?, limit? })` | Contract 11: the links per element at one end. See « Counts per value ». |
+| `onChange(dossierId, cb)` | Called after each change of the DataLake (write, removal, ZN import). Returns the unsubscribe function. |
+
+Rows come back as the plugin wrote them, with their `scope` (contract 2; absent on a shared row or one
+imported by ZN), without what ZN keeps for itself (place on the canvas). A read never creates a dossier's base:
+without a base, it returns an empty result.
+
+`query` answers only with the indexes the DataLake already has, and never reads the whole mass. With
+`build: true` (contract 9), it first builds the indexes it lacks, as the Query panel does: each reads the
+DataLake once, and no existing index is dropped. Without `build`, it builds none. It touches neither the Query
+panel nor `query:executed`. Its answer says which of these outcomes applies (`status`):
+
+| `status` | Meaning |
+|---|---|
+| `done` | A page of rows (`rows`, `limit` rows: 100 by default, 1000 at most), `total` (all counted), `next` to pass back as `after`. `kind`: `elements`, or `links` for a link query (by date; `partial`: without place, end or period, the most recent only). |
+| `invalid` | The text is not ZNQuery: `message` (in English) and `position`. |
+| `refused` | Conditions meaningless on the DataLake (`refused`: `field`, `reason`), a graph predicate reaching too many elements (`reached`), or a link query that would read too many (`linksOver`: narrow the period or the place). |
+| `needsIndex` | Indexes are missing (`missing`: `kind`, `path`). Without `build`, the analyst runs the query from the Query panel, which builds them; then `query` answers it. With `build`, this outcome does not occur. |
+| `scanOnly`, `noIndex` | Only a scan of the whole mass answers it (the Query panel's button). |
+
+```typescript
+if ((api.features?.datalake ?? 0) >= 6 && dl?.query) {
+  const build = (api.features?.datalake ?? 0) >= 9;         // missing indexes built
+  const r = await dl.query(dossierId, 'city = "Lyon" AND status = "active"', { limit: 50, build });
+  if (r.status === 'done') show(r.rows, r.total);         // r.next: next page
+  else if (r.status === 'needsIndex') suggestQueryPanel(); // contracts 6 to 8: for the analyst to run
+}
+```
+
+### Counts per value (contract 11)
+
+`groupBy` and `linkEnds` count rows per value through the indexes, without reading the rows. The index needed
+is built first when missing, as with `query` and `build`, and no index is dropped.
+
+- `groupBy(dossierId, field, { query?, order?, limit? })`: the elements per value of `field`. The field is
+  named as in a query: `tag`, `label`, `source`, or a property (the case of its name does not matter). With
+  `query` (ZNQuery on elements), only the elements found are counted.
+- `linkEnds(dossierId, { end, type?, order?, limit? })`: the links per element at their end `end` (`'from'`
+  or `'to'`), with the element's label. With `type` (written exactly), only the links of that type count. An
+  element with no link at that end is in no group.
+
+The largest groups come first (`order: 'asc'`: the smallest), ties in the order of their value. `limit`: 20
+groups by default, 1000 at most. Answer:
+
+| `status` | Meaning |
+|---|---|
+| `done` | `groups` (`{ value, count }` for `groupBy`, `{ id, label, count }` for `linkEnds`), `distinct` (values counted), `total` (rows counted, all groups). `tied`: the groups tied with the first among those read; `tiesMore`: there may be more past them. |
+| `tooMany` | More than 200,000 distinct values (an identifier field): no group. `distinct`: those counted before stopping. |
+| `links` | `groupBy` only: the `query` is on links; `groupBy` counts elements. |
+| `invalid`, `refused`, `scanOnly`, `noIndex` | `groupBy` only: the `query` does not answer it, as with `query`. |
+
+```typescript
+if ((api.features?.datalake ?? 0) >= 11 && dl?.groupBy && dl.linkEnds) {
+  const cities = await dl.groupBy(dossierId, 'city', { query: 'status = "active"', limit: 10 });
+  if (cities.status === 'done') cities.groups.forEach((g) => console.log(g.value, g.count));
+  const callers = await dl.linkEnds(dossierId, { end: 'from', type: 'call', limit: 10 });
+}
+```
+
+### Reference sets (contract 7)
+
+A reference set is a DataLake shared by the dossiers. A dossier is attached to one as soon as one of its rows
+is copied into its graph. `referentials(dossierId)` returns the reference sets attached to the dossier, by
+name, with their size (`{ id, name, elements, links }`). `referential(dossierId, id)` returns their reads: the
+same as those of the dossier's DataLake (`count`, `linksBetween`, `histogram`, `inPeriod`, `inArea`, `search`,
+`get`, `contacts`, `query`, and depending on the contract `linksAmong`, `groupBy`, `linkEnds`), without the
+dossier as first argument. Each read is refused (`DataLakeReferentialError`) when the dossier is no longer
+attached to the reference set. Reading a reference set does not attach it, and nothing is written into it
+through the API. `copyOrigin(element)` tells where a graph copy comes from: `{ id, referential }`,
+`referential` being `null` for the dossier's DataLake; `null` when it is no copy. Row ids are unique only
+within one base: the same id in the dossier's DataLake and in a reference set names two rows.
+`show(dossierId, { element, referential? })` shows an element row in the views of its DataLake (the
+dossier's, or an attached reference set): the view switches to that DataLake if another one (or the graph) is
+shown, the row is brought on screen and ringed, ready in the DataLake panel; the side panel stays as it is.
+In the open dossier only; `false`, nothing done, when the row is missing or the reference set not attached.
+Unlike `locate`, which acts only when the dossier's DataLake is already shown.
+
+```typescript
+if ((api.features?.datalake ?? 0) >= 7 && dl?.referentials && dl.referential) {
+  for (const ref of await dl.referentials(dossierId)) {
+    const { hits } = await dl.referential(dossierId, ref.id).search('Lyon', { limit: 10 });
+  }
+}
+```
+
+### Rows to work on (contract 8)
+
+`scope(dossierId, { limit })` returns the rows to work on in the DataLake shown in the open dossier (its own,
+or an attached reference set): `{ referential, source, ids, total }`. `source` is:
+- `picked`: the rows the analyst picked (Ctrl+click, rectangle);
+- `shown`: those its views put forward (a query's answer, the temporal window);
+- `all`: the whole DataLake, when it holds `limit` elements at most;
+- `none`: more than that, nothing picked nor put forward (`ids` empty, `total` = its elements).
+
+`ids` holds `limit` at most (20,000 at most), `total` gives their real number. `null` when no DataLake is
+shown. `source: 'none'` without rows carries a `reason`: `reading` while what its views put forward is being
+read, `unattached` when the reference set shown is not attached to the dossier (none of its rows is given
+then). `onScopeChange(dossierId, cb)` warns when the scope may have changed (picking, query, window, DataLake
+shown, rows written); the changes of one tick call `cb` once. `linksAmong(dossierId, ids, { limit })` (and
+`referential(...).linksAmong(ids, { limit })`) returns the links between these elements, both ends among
+them, `limit` at most, with `truncated`; 5,000 elements at most. The ticks of the matrix and the timeline are
+not part of the scope.
+
+```typescript
+if ((api.features?.datalake ?? 0) >= 8 && dl?.scope) {
+  const s = await dl.scope(dossierId, { limit: 2000 });
+  if (s && s.ids.length > 0) {
+    const reads = s.referential === null ? null : dl.referential(dossierId, s.referential);
+    const rows = await (reads ? reads.get(s.ids) : dl.get(dossierId, s.ids));
+    const { links } = await (reads ? reads.linksAmong!(s.ids, { limit: 10000 }) : dl.linksAmong!(dossierId, s.ids, { limit: 10000 }));
+  }
+}
+```
+
+### Selection in the views (contract 10)
+
+`select(dossierId, { referential?, ids?, query? })` selects rows in a DataLake of the open dossier (its own,
+or a reference set attached or shown): those of `ids` and those `query` (ZNQuery) finds. Call it from an
+analyst's action (a click), never on its own. Answer:
+- `picked` (`count`): 500 rows at most become the DataLake's selection, and the view switches to it;
+- `query` (`total`, its rows when known): past 500, or for a link query, the query opens in the Query panel,
+  aimed at that DataLake;
+- `invalid` (`message`): the text is not ZNQuery;
+- `refused`: dossier not open, reference set neither attached nor shown, or nothing to select.
+
+```typescript
+if ((api.features?.datalake ?? 0) >= 10 && dl?.select) {
+  button.onclick = async () => {
+    const r = await dl.select(dossierId, { query: 'city = "Lyon"' });
+    if (r.status === 'refused') api.toast.warning('Nothing to select');
+  };
+}
+```
+
+### Promotion to the graph
+
+`dl.promote(dossierId, originId, contactIds?, { at? })` copies rows into the graph of the **open dossier**,
+as the DataLake panel does:
+- the origin is placed at `at`, or at the centre of the canvas;
+- the contacts are placed around it;
+- the DataLake's links between copied rows follow (contract 2): **one graph link per pair, direction and
+  type**, labelled « label or type (N) », dated from the first to the last date. Its notes give one line per
+  DataLake link (`date · label`, 200 at most, then `… +N`); its properties stay in the DataLake, unless it is
+  alone. Its origin (`originProperty`) is the group's id (`<from> → <to> · <type>`): a second addition updates
+  this link (count in the `DataLake N` property, period, and label and notes as long as the analyst has not
+  changed them) instead of creating another, only when the DataLake has more or fewer; this update is a
+  second undo step. At most 10,000 graph links, the oldest first. In contract 1, each DataLake link became a
+  graph link.
+
+A row already copied is reused, and the whole fits in one undo step. A copied element carries its row's id in
+the `dl.originProperty` property (`'DataLake'`): `dl.originOf(element)` returns it.
+
+### Actions on a row
+
+The `datalake:rowActions` slot (contract 2) adds actions to the DataLake rows shown in ZN: see
+« `datalake:rowActions` — Actions on a DataLake row » above.
+
+Not measured to date:
+- the cost of the links' text index on millions of rows;
+- batched writing (`putMany`) into an already filled DataLake;
+- `pruneOrphans` on tens of thousands of shared elements.
 
 ## Presence (`api.collab`, ZN 2.90+)
 
@@ -1425,6 +1714,8 @@ Since v2.39.0, ZN supports **manifest v2** with trust levels and permissions. Ma
 **Services:** `services:export`, `services:import`, `services:navigate`, `pluginServices` (services between plugins)
 
 **Collaboration:** `collab:read` (presence in the shared dossier, `api.collab`)
+
+**DataLake:** `datalake:read` (the reads of `api.datalake`), `datalake:write` (all of `api.datalake`: writing, removal, promotion)
 
 **Advanced access:** `fileService`, `encryption`, `network:fetch`, `writeLock`
 

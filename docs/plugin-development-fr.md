@@ -793,16 +793,30 @@ correspondances d'import), `assets` et `pluginData`. Ses tables `elements`, `lin
 la console. Les dépôts (`api.repositories`) gardent leurs signatures ; un élément y est retrouvé dans
 son dossier d'après son id.
 
-## DataLake d'un dossier (`api.datalake`, contrat 8, NeuroneDB)
+## DataLake d'un dossier (`api.datalake`, contrat 11, NeuroneDB)
 
 Le DataLake est la masse de la base NeuroneDB d'un dossier. Elle est lue par requêtes (carte, chronologie,
 recherche, canevas DataLake), jamais chargée en entier, et copiée dans le graphe à la demande (promotion).
 `api.datalake` permet à un plugin d'y écrire des lignes déjà structurées (éléments, et liens entre eux), puis
 de les relire. L'API est générique : ZN ne connaît rien des notions du plugin.
 
-Testez `api.features?.datalake` : c'est la version du contrat (`7` ; `6` avant `referentials`, `referential` et `copyOrigin` ; `5` avant `get`, `contacts` et `query` ; `4` avant les curseurs de `linksBetween` et `inPeriod` ; `3` avant `locate` ; `2` avant le `of` des
-éléments et le `geo` des liens ; `1` avant le `label` des liens). Sans
-elle, ZN n'a pas de DataLake, et le plugin garde son comportement d'avant. Le contrat 2 ajoute le `label` des
+Testez `api.features?.datalake` : c'est la version du contrat. Chaque version ajoute :
+
+| Contrat | Ajout |
+|---|---|
+| 1 | Écriture, ré-analyse, suppression, premières lectures, promotion |
+| 2 | `label` des liens, `scope` des lignes relues, slot `datalake:rowActions` |
+| 3 | `of` des éléments, `geo` des liens |
+| 4 | `locate` |
+| 5 | Curseurs de `linksBetween` et `inPeriod` |
+| 6 | `get`, `contacts`, `query` |
+| 7 | `referentials`, `referential`, `copyOrigin`, `show` |
+| 8 | `scope`, `onScopeChange`, `linksAmong` |
+| 9 | `build` de `query` |
+| 10 | `select` |
+| 11 | `groupBy`, `linkEnds` |
+
+Sans elle, ZN n'a pas de DataLake, et le plugin garde son comportement d'avant. Le contrat 2 ajoute le `label` des
 liens, le `scope` des lignes relues et le slot `datalake:rowActions`. Il change deux comportements, pour tous les
 plugins, quelle que soit la version qu'ils attendent :
 - `promote` crée un lien du graphe par paire, sens et type, et non plus un par lien du DataLake ; son origine
@@ -904,14 +918,18 @@ await dl.remove(dossierId, { scope, pruneOrphans: true });
 | `search(dossierId, texte, { limit?, after?, in? })` | Recherche texte, la plus pertinente d'abord, par pages (`next` à repasser en `after`). |
 | `get(dossierId, ids, { in? })` | Contrat 6 : les lignes de ces ids, éléments ou liens (`in: 'links'`), dans l'ordre de `ids` ; `null` pour un id absent. |
 | `contacts(dossierId, id, { limit, period? })` | Contrat 6 : les éléments liés à `id` (liens de la période seulement), le plus de liens d'abord puis par id, comme les liste le panneau DataLake. Pour chacun : `count`, `first`, `last` (ms), puis `out` (liens partant de `id`) et `in` (liens arrivant). `total` : leur nombre. Une boucle fait de l'élément son propre correspondant. |
-| `query(dossierId, texte, { limit?, after? })` | Contrat 6 : une requête ZNQuery sur le DataLake, comme le panneau Requête visant le DataLake (éléments ; liens avec `type = "link"` ; WITHIN, PATH, SHARES CONTACT ; INSIDE). Voir ci-dessous. |
+| `query(dossierId, texte, { limit?, after?, build? })` | Contrat 6 : une requête ZNQuery sur le DataLake, comme le panneau Requête visant le DataLake (éléments ; liens avec `type = "link"` ; WITHIN, PATH, SHARES CONTACT ; INSIDE). Contrat 9 : `build`. Voir ci-dessous. |
+| `groupBy(dossierId, champ, { query?, order?, limit? })` | Contrat 11 : les éléments par valeur d'un champ. Voir « Comptes par valeur ». |
+| `linkEnds(dossierId, { end, type?, order?, limit? })` | Contrat 11 : les liens par élément à une extrémité. Voir « Comptes par valeur ». |
 | `onChange(dossierId, cb)` | Lancé après chaque changement du DataLake (écriture, suppression, import ZN). Rend la fonction de désabonnement. |
 
 Les lignes reviennent comme le plugin les a écrites, avec leur `scope` (contrat 2 ; absent sur une ligne
 partagée ou importée par ZN), sans ce que ZN garde pour lui (place sur le canevas). Une lecture ne crée jamais la base d'un dossier : sans base, elle rend un résultat vide.
 
-`query` ne répond qu'avec les index que le DataLake a déjà : elle n'en construit aucun et ne lit jamais toute
-la masse. Elle ne touche ni au panneau Requête ni à `query:executed`. Sa réponse dit laquelle de ces issues
+`query` ne répond qu'avec les index que le DataLake a déjà, et ne lit jamais toute la masse. Avec `build: true`
+(contrat 9), elle construit d'abord les index qui lui manquent, comme le panneau Requête : chacun lit le
+DataLake une fois, et aucun index existant n'est retiré. Sans `build`, elle n'en construit aucun. Elle ne
+touche ni au panneau Requête ni à `query:executed`. Sa réponse dit laquelle de ces issues
 s'applique (`status`) :
 
 | `status` | Sens |
@@ -919,14 +937,45 @@ s'applique (`status`) :
 | `done` | Une page de lignes (`rows`, `limit` lignes : 100 par défaut, 1000 au plus), `total` (toutes comptées), `next` à repasser en `after`. `kind` : `elements`, ou `links` pour une requête de liens (par date ; `partial` : sans lieu, extrémité ni période, les plus récents seulement). |
 | `invalid` | Le texte n'est pas du ZNQuery : `message` (en anglais) et `position`. |
 | `refused` | Des conditions sans sens sur le DataLake (`refused` : `field`, `reason`), un prédicat de graphe qui atteint trop d'éléments (`reached`), ou une requête de liens qui en lirait trop (`linksOver` : réduire la période ou le lieu). |
-| `needsIndex` | Des index manquent (`missing` : `kind`, `path`). L'analyste lance la requête depuis le panneau Requête, qui les construit ; ensuite `query` y répond. |
+| `needsIndex` | Des index manquent (`missing` : `kind`, `path`). Sans `build`, l'analyste lance la requête depuis le panneau Requête, qui les construit ; ensuite `query` y répond. Avec `build`, cette issue ne se présente pas. |
 | `scanOnly`, `noIndex` | Seul un parcours de toute la masse y répond (le bouton du panneau Requête). |
 
 ```typescript
 if ((api.features?.datalake ?? 0) >= 6 && dl?.query) {
-  const r = await dl.query(dossierId, 'adm_lb_nom = "FREE MOBILE" AND sta_nm_dpt = "028"', { limit: 50 });
+  const build = (api.features?.datalake ?? 0) >= 9;         // index manquants construits
+  const r = await dl.query(dossierId, 'ville = "Lyon" AND statut = "actif"', { limit: 50, build });
   if (r.status === 'done') show(r.rows, r.total);         // r.next : page suivante
-  else if (r.status === 'needsIndex') suggestQueryPanel(); // à lancer par l'analyste
+  else if (r.status === 'needsIndex') suggestQueryPanel(); // contrat 6 à 8 : à lancer par l'analyste
+}
+```
+
+### Comptes par valeur (contrat 11)
+
+`groupBy` et `linkEnds` comptent des lignes par valeur à travers les index, sans lire les lignes. L'index
+nécessaire est construit d'abord s'il manque, comme avec `query` et `build`, et aucun index n'est retiré.
+
+- `groupBy(dossierId, champ, { query?, order?, limit? })` : les éléments par valeur de `champ`. Le champ se
+  nomme comme dans une requête : `tag`, `label`, `source`, ou une propriété (la casse de son nom ne compte
+  pas). Avec `query` (ZNQuery sur les éléments), seuls les éléments trouvés sont comptés.
+- `linkEnds(dossierId, { end, type?, order?, limit? })` : les liens par élément à leur extrémité `end`
+  (`'from'` ou `'to'`), avec le libellé de l'élément. Avec `type` (écrit exactement), seuls les liens de ce
+  type comptent. Un élément sans lien à cette extrémité n'est dans aucun groupe.
+
+Les groupes les plus nombreux viennent d'abord (`order: 'asc'` : les moins nombreux), à égalité dans l'ordre
+de leur valeur. `limit` : 20 groupes par défaut, 1000 au plus. Réponse :
+
+| `status` | Sens |
+|---|---|
+| `done` | `groups` (`{ value, count }` pour `groupBy`, `{ id, label, count }` pour `linkEnds`), `distinct` (valeurs comptées), `total` (lignes comptées, tous groupes). `tied` : les groupes à égalité avec le premier parmi ceux lus ; `tiesMore` : il peut y en avoir d'autres au-delà. |
+| `tooMany` | Plus de 200 000 valeurs distinctes (un champ d'identifiants) : aucun groupe. `distinct` : celles comptées avant l'arrêt. |
+| `links` | `groupBy` seulement : la `query` porte sur des liens ; `groupBy` compte des éléments. |
+| `invalid`, `refused`, `scanOnly`, `noIndex` | `groupBy` seulement : la `query` n'y répond pas, comme pour `query`. |
+
+```typescript
+if ((api.features?.datalake ?? 0) >= 11 && dl?.groupBy && dl.linkEnds) {
+  const villes = await dl.groupBy(dossierId, 'ville', { query: 'statut = "actif"', limit: 10 });
+  if (villes.status === 'done') villes.groups.forEach((g) => console.log(g.value, g.count));
+  const emetteurs = await dl.linkEnds(dossierId, { end: 'from', type: 'appel', limit: 10 });
 }
 ```
 
@@ -936,7 +985,8 @@ Un référentiel est un DataLake partagé par les dossiers. Un dossier y est rat
 copiée dans son graphe. `referentials(dossierId)` rend les référentiels rattachés au dossier, par nom, avec
 leurs effectifs (`{ id, name, elements, links }`). `referential(dossierId, id)` rend leurs lectures : les mêmes
 que celles du DataLake du dossier (`count`, `linksBetween`, `histogram`, `inPeriod`, `inArea`, `search`,
-`get`, `contacts`, `query`), sans le dossier en premier argument. Chaque lecture est refusée
+`get`, `contacts`, `query`, et selon le contrat `linksAmong`, `groupBy`, `linkEnds`), sans le dossier en
+premier argument. Chaque lecture est refusée
 (`DataLakeReferentialError`) quand le dossier n'est plus rattaché au référentiel. Lire un référentiel ne le
 rattache pas, et rien ne s'y écrit par l'API. `copyOrigin(element)` dit d'où vient une copie du graphe :
 `{ id, referential }`, `referential` à `null` pour le DataLake du dossier ; `null` si ce n'est pas une copie.
@@ -951,7 +1001,7 @@ est déjà affiché.
 ```typescript
 if ((api.features?.datalake ?? 0) >= 7 && dl?.referentials && dl.referential) {
   for (const ref of await dl.referentials(dossierId)) {
-    const { hits } = await dl.referential(dossierId, ref.id).search('FREE MOBILE', { limit: 10 });
+    const { hits } = await dl.referential(dossierId, ref.id).search('Lyon', { limit: 10 });
   }
 }
 ```
@@ -983,6 +1033,26 @@ if ((api.features?.datalake ?? 0) >= 8 && dl?.scope) {
     const rows = await (reads ? reads.get(s.ids) : dl.get(dossierId, s.ids));
     const { links } = await (reads ? reads.linksAmong!(s.ids, { limit: 10000 }) : dl.linksAmong!(dossierId, s.ids, { limit: 10000 }));
   }
+}
+```
+
+### Sélection dans les vues (contrat 10)
+
+`select(dossierId, { referential?, ids?, query? })` sélectionne des lignes dans un DataLake du dossier ouvert
+(le sien, ou un référentiel rattaché ou affiché) : celles de `ids` et celles que trouve `query` (ZNQuery).
+À appeler depuis une action de l'analyste (un clic), jamais de lui-même. Réponse :
+- `picked` (`count`) : 500 lignes au plus deviennent la sélection du DataLake, et la vue passe sur lui ;
+- `query` (`total`, ses lignes quand il est connu) : au-delà de 500, ou pour une requête de liens, la requête
+  s'ouvre dans le panneau Requête, visant ce DataLake ;
+- `invalid` (`message`) : le texte n'est pas du ZNQuery ;
+- `refused` : dossier non ouvert, référentiel ni rattaché ni affiché, ou rien à sélectionner.
+
+```typescript
+if ((api.features?.datalake ?? 0) >= 10 && dl?.select) {
+  button.onclick = async () => {
+    const r = await dl.select(dossierId, { query: 'ville = "Lyon"' });
+    if (r.status === 'refused') api.toast.warning('Rien à sélectionner');
+  };
 }
 ```
 
@@ -1034,8 +1104,9 @@ if ((api.features?.datalake ?? 0) >= 2) api.registerPlugin('datalake:rowActions'
   action n'est proposée que si elle déclare `referentials: true`. Sans ce champ, un plugin écrit avant les
   référentiels n'y voit aucune de ses actions : il chercherait la ligne dans le DataLake du dossier, où une
   autre ligne peut porter le même id. Le contexte reçoit alors `referentialId`, absent pour le DataLake du
-  dossier. `api.datalake` reste celui du dossier : un plugin ne lit ni n'écrit un référentiel, et
-  `dl.originOf(element)` ne rend que les copies du DataLake du dossier.
+  dossier. `api.datalake` reste celui du dossier : un plugin lit un référentiel par `referential(...)` (contrat 7),
+  sans jamais y écrire ; `dl.originOf(element)` ne rend que les copies du DataLake du dossier (`copyOrigin`
+  dit aussi le référentiel).
 - `appliesTo` est facultatif (sans lui, l'action vaut pour toutes les lignes). S'il lève une exception,
   l'action n'est pas proposée ; si `run` échoue, ZN logue un avertissement.
 - Permission : `datalake:read` (ou `datalake:write`). Sans elle, l'enregistrement est ignoré.

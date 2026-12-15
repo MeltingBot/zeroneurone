@@ -790,7 +790,7 @@ export interface DataLakeScope {
 }
 
 /**
- * `api.datalake` (contract version 8, `features.datalake >= 1`, the links' `label` from 2, `of` and a
+ * `api.datalake` (contract version 11, `features.datalake >= 1`, the links' `label` from 2, `of` and a
  * link's `geo` from 3, `locate` from 4, the cursors of `linksBetween` and `inPeriod` from 5, `get`,
  * `contacts` and `query` from 6, `referentials`, `referential`, `copyOrigin` and `show` from 7, `linksAmong`, `scope` and `onScopeChange` from 8, `query`'s `build` from 9, `select` from 10, `groupBy` and `linkEnds` from 11; ZN with NeuroneDB). Community plugins need `datalake:read` (reads) or
  * `datalake:write` (everything).
