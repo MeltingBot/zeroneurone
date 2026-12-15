@@ -112,6 +112,46 @@ test('refused in a second tab, the dossier is opened there on demand: the first 
   expect(await getElementCount(other)).toBe(3);
 });
 
+test('the tab holding a dossier keeps it while busy, and lets it go with the text being typed', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await setupCleanEnvironment(page);
+  await createTestDossier(page, 'Occupé');
+  await createElementOnCanvas(page, 300, 250);
+  const url = page.url();
+  const other = await context.newPage();
+  await other.goto(url);
+  await expect(other.getByTestId('dossier-open-here')).toBeVisible({ timeout: 30_000 });
+
+  // A long computation runs in the first tab: it keeps the dossier, the second tab is told
+  await page.evaluate(async () => {
+    const { useProgressStore } = await import(new URL('/src/stores/progressStore.ts', location.href).href);
+    useProgressStore.getState().start('zz-long', 'zz');
+  });
+  await other.getByTestId('dossier-open-here').click();
+  await expect(other.getByText(/Other tab busy|Autre onglet occupé/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.react-flow__pane')).toBeVisible();
+  await expect(other.getByTestId('dossier-open-here')).toBeEnabled();
+
+  // Done; a description being typed (not left yet) in the first tab: kept when it lets the dossier go
+  await page.evaluate(async () => {
+    const { useProgressStore } = await import(new URL('/src/stores/progressStore.ts', location.href).href);
+    useProgressStore.getState().end('zz-long');
+  });
+  await page.locator('.react-flow__pane').click({ position: { x: 600, y: 500 } });
+  // Shown as text until clicked, then edited in its field
+  await page.getByText(/^Markdown:/).first().click();
+  const description = page.getByPlaceholder(/^Markdown:/).first();
+  await description.click();
+  await description.pressSequentially('Texte en cours');
+  await other.getByTestId('dossier-open-here').click();
+  await other.locator('.react-flow__pane').waitFor({ state: 'visible', timeout: 30_000 });
+  await expect(page.locator('.react-flow__pane')).toHaveCount(0);
+  await expect.poll(() => other.evaluate(async () => {
+    const { useDossierStore } = await import(new URL('/src/stores/dossierStore.ts', location.href).href);
+    return useDossierStore.getState().currentDossier?.description;
+  })).toBe('Texte en cours');
+});
+
 test('a dossier open in another tab: its card keeps its counts, its deletion is refused before anything goes; left by Back, it is free', async ({ page, context }) => {
   test.setTimeout(120_000);
   await setupCleanEnvironment(page);

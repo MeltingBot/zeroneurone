@@ -60,6 +60,11 @@ export function reportDataLakeProgress(done: number, total: number): void {
 }
 
 /** Runs an import while counting what it writes. Nested calls share one count. */
+/** Whether an import runs in this tab (another tab asking for the dossier is told so). */
+export function importRunning(): boolean {
+  return running > 0;
+}
+
 export async function withImportProgress<T>(run: () => Promise<T>): Promise<T> {
   if (running++ === 0) {
     counts = { elements: 0, links: 0, media: null, dataLake: null };

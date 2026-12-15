@@ -44,6 +44,9 @@ import { TabBar } from '../components/canvas/TabBar';
 import { searchService } from '../services/searchService';
 import { syncService } from '../services/syncService';
 import { answerReleaseRequests, askRelease } from '../services/dossierHandover';
+import { importRunning } from '../services/importProgress';
+import { massWriteRunning } from '../services/massImport';
+import { useProgressStore } from '../stores/progressStore';
 import { fileService } from '../services/fileService';
 import type { DisplayMode, DossierId } from '../types';
 import { useEvaluationModel } from '../hooks/useEvaluationModel';
@@ -213,11 +216,17 @@ export function DossierPage() {
     }
   }, [navigate, syncMode]);
 
-  // Asked by another tab, refused this dossier (BUSY, one tab per base): left here, its base closed
+  // Asked by another tab, refused this dossier (BUSY, one tab per base): left here, its base closed. Kept
+  // while an import, an export or a long computation runs, or in a shared session (leaving asks first there)
   const openId = currentDossier?.id;
   useEffect(() => {
     if (!id || openId !== id) return;
-    return answerReleaseRequests(id, async () => {
+    const busy = () => importRunning() || massWriteRunning() || Object.keys(useProgressStore.getState().tasks).length > 0
+      || useSyncStore.getState().mode === 'shared';
+    return answerReleaseRequests(id, busy, async () => {
+      // A field being typed in commits on blur: its text is kept
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      await new Promise((r) => setTimeout(r, 50));
       toast.info(t('dossier.openedElsewhere'));
       const closed = syncService.close();
       navigate('/');
@@ -231,15 +240,21 @@ export function DossierPage() {
     if (!id) return;
     setTakingOver(true);
     try {
-      if (!(await askRelease(id))) {
-        toast.warning(t('dossier.noAnswer'));
+      const outcome = await askRelease(id);
+      if (outcome === 'busy') {
+        toast.warning(t('dossier.otherTabBusy'));
         return;
       }
-      // Its base just closed there: tried again a few times if this tab still finds it taken
-      for (let attempt = 0; attempt < 5; attempt++) {
+      // Released: its base just closed there, tried again a few times if this tab still finds it taken.
+      // No answer: tried once (the tab holding it may have gone meanwhile)
+      for (let attempt = 0; attempt < (outcome === 'released' ? 5 : 1); attempt++) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, 300));
         await loadDossier(id);
         if (useDossierStore.getState().errorCode !== 'BUSY') break;
-        await new Promise((r) => setTimeout(r, 300));
+      }
+      if (useDossierStore.getState().errorCode === 'BUSY') {
+        toast.warning(t('dossier.noAnswer'));
+        return;
       }
       loadTabs(id).catch((err) => console.warn('[ZN] Tabs not loaded', id, err));
     } finally {

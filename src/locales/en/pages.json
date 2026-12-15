@@ -411,6 +411,7 @@
     "openHere": "Open here",
     "openedElsewhere": "Opened in another tab",
     "noAnswer": "No answer",
+    "otherTabBusy": "Other tab busy",
     "urlCopied": "URL copied",
     "urlCopyFailed": "Failed to copy URL",
     "mermaidCopied": "Selection copied as Mermaid",

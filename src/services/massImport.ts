@@ -1294,7 +1294,23 @@ async function writeStats(base: MassBase, acc: StatsAccumulator | null, signal: 
  * shows (`avoid`: the working graph's box). `onProgress` after each batch:
  * the phase and the records done out of `total`.
  */
-export async function writeMass(
+export async function writeMass(...args: Parameters<typeof writeMassNow>): Promise<MassResult> {
+  massWrites++;
+  try {
+    return await writeMassNow(...args);
+  } finally {
+    massWrites--;
+  }
+}
+
+let massWrites = 0;
+
+/** Whether this tab is writing into an imported mass (another tab asking for the dossier is told so). */
+export function massWriteRunning(): boolean {
+  return massWrites > 0;
+}
+
+async function writeMassNow(
   base: MassBase,
   tables: readonly MassTable[],
   opts: Omit<MassOptions, 'origin' | 'cols'> & {
