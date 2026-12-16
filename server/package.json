@@ -1,6 +1,7 @@
 {
   "name": "zeroneurone-server",
   "private": true,
+  "license": "EUPL-1.2",
   "type": "module",
   "dependencies": {
     "redis": "^5.10.0",
