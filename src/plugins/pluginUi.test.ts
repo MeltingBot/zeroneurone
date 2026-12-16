@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { getGeoPickRequest, openGeoPicker, settleGeoPick } from './pluginUi';
+import {
+  closeLocation,
+  getGeoPickRequest,
+  getPluginUiRequest,
+  openGeoPicker,
+  settleGeoPick,
+  showLocation,
+} from './pluginUi';
 
 describe('openGeoPicker', () => {
   it('resolves with the point chosen in the picker', async () => {
@@ -36,5 +43,61 @@ describe('openGeoPicker', () => {
     expect(getGeoPickRequest()?.id).not.toBe(firstId);
     settleGeoPick(null);
     return Promise.all([first, second]);
+  });
+});
+
+describe('showLocation', () => {
+  it('shows the point and its labels, and resolves when closed', async () => {
+    const pending = showLocation({ lat: 46.53, lng: -0.59 }, { title: 'Point', subtitle: '2024-03-01' });
+    expect(getPluginUiRequest()).toMatchObject({
+      kind: 'location',
+      point: { lat: 46.53, lng: -0.59 },
+      title: 'Point',
+      subtitle: '2024-03-01',
+    });
+    expect(getGeoPickRequest()).toBeNull();
+    closeLocation();
+    await pending;
+    expect(getPluginUiRequest()).toBeNull();
+  });
+
+  it('accepts 0 as a coordinate', async () => {
+    const pending = showLocation({ lat: 0, lng: 0 });
+    expect(getPluginUiRequest()?.kind).toBe('location');
+    closeLocation();
+    await pending;
+  });
+
+  it('rejects coordinates out of range or not numbers', async () => {
+    await expect(showLocation({ lat: 91, lng: 0 })).rejects.toThrow(RangeError);
+    await expect(showLocation({ lat: 0, lng: -181 })).rejects.toThrow(RangeError);
+    await expect(showLocation({ lat: Number.NaN, lng: 0 })).rejects.toThrow(RangeError);
+    await expect(showLocation({ lat: '46' as unknown as number, lng: 0 })).rejects.toThrow(RangeError);
+    expect(getPluginUiRequest()).toBeNull();
+  });
+
+  it('closes an open picker, which resolves with null', async () => {
+    const pick = openGeoPicker();
+    const shown = showLocation({ lat: 1, lng: 2 });
+    expect(await pick).toBeNull();
+    closeLocation();
+    await shown;
+  });
+
+  it('is closed by a picker opened after it', async () => {
+    const shown = showLocation({ lat: 1, lng: 2 });
+    const pick = openGeoPicker();
+    await shown;
+    expect(getGeoPickRequest()).not.toBeNull();
+    settleGeoPick(null);
+    expect(await pick).toBeNull();
+  });
+
+  it('ignores a close meant for the other component', async () => {
+    const shown = showLocation({ lat: 1, lng: 2 });
+    settleGeoPick({ lat: 3, lng: 4 });
+    expect(getPluginUiRequest()?.kind).toBe('location');
+    closeLocation();
+    await shown;
   });
 });

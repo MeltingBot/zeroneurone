@@ -405,6 +405,17 @@ export interface UiAPI {
     initial?: { lat: number; lng: number },
     options?: { query?: string },
   ) => Promise<{ lat: number; lng: number } | null>;
+  /**
+   * Shows one point on ZN's map, read only, with ZN's own map tiles.
+   * `options.title` heads the dialog (the coordinates when absent);
+   * `options.subtitle` goes before the coordinates. Resolves when the dialog
+   * closes; rejects coordinates outside the WGS 84 ranges. Opening it closes
+   * a picker still open, which then resolves with null.
+   */
+  showLocation: (
+    point: { lat: number; lng: number },
+    options?: { title?: string; subtitle?: string },
+  ) => Promise<void>;
 }
 
 // ─── Services API ─────────────────────────────────────────────
