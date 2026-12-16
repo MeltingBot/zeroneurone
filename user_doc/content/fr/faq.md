@@ -17,7 +17,7 @@ Un tableau blanc infini qui comprend les relations. Imaginez Excalidraw qui aura
 
 ### C'est gratuit ?
 
-Oui. Open-source, gratuit, sans compte, sans tracking, sans "période d'essai de 14 jours". Vraiment gratuit.
+Oui. Open-source (licence EUPL-1.2), gratuit, sans compte, sans tracking, sans "période d'essai de 14 jours". Vraiment gratuit.
 
 ### Ça marche sur quoi ?
 

@@ -17,7 +17,7 @@ An infinite whiteboard that understands relationships. Imagine Excalidraw that w
 
 ### Is it free?
 
-Yes. Open-source, free, no account, no tracking, no "14-day trial period". Actually free.
+Yes. Open-source (EUPL-1.2 licence), free, no account, no tracking, no "14-day trial period". Actually free.
 
 ### What does it run on?
 
