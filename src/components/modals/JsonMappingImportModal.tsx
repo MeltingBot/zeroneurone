@@ -2292,7 +2292,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".json,application/json,.txt,.csv,text/csv,.tsv,.xlsx,.xlsm,.ods,.parquet"
+                accept=".json,.geojson,application/json,.txt,.csv,text/csv,.tsv,.xlsx,.xlsm,.ods,.parquet"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }}
                 className="hidden"
               />
