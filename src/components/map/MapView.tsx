@@ -817,7 +817,7 @@ export function MapView() {
     map.setLayoutProperty(DENSITY_LAYER, 'visibility', showDensity ? 'visible' : 'none');
   }, [heatPoints, massHeat, showDensity, densityIntensity, clusteringVersion]);
 
-  /** In the DataLake: the map framed on its elements (every one when they fit, else where they are densest) */
+  /** In the DataLake: the map framed on every element, the whole world in view if need be (DATALAKE_MIN_ZOOM) */
   const frameDataLakeMap = useCallback(async () => {
     const map = mapRef.current;
     const id = lakeId;

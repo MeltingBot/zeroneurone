@@ -24,8 +24,7 @@ async function numberIn(page: Page, testId: string): Promise<number> {
   return Number(text.replace(/[^\d]/g, ''));
 }
 
-test('a plugin writes 100 000 rows: the DataLake tab, map, timeline and search show them', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('a plugin writes 100 000 rows: the DataLake tab, map, timeline and search show them', async ({ page }) => {
   test.setTimeout(300_000);
   await setupCleanEnvironment(page);
   await createTestDossier(page, 'Lac du plugin');

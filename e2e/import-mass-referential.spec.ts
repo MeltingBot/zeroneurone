@@ -8,8 +8,7 @@ import { setupCleanEnvironment } from './fixtures/test-utils';
  * the map draws them from the base; the panel finds a site by its support
  * number and shows its position; added to the graph, it is a located element.
  */
-test('a referential of sites in mass: searched by its fields, drawn on the map, added to the graph with its place', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('a referential of sites in mass: searched by its fields, drawn on the map, added to the graph with its place', async ({ page }) => {
   test.setTimeout(180_000);
   await setupCleanEnvironment(page);
   const N = 24_000;
@@ -19,7 +18,7 @@ test('a referential of sites in mass: searched by its fields, drawn on the map, 
     const site = Math.floor(i / 4);
     rows.push(`${i + 1};${ops[i % 4]};${30000 + site};00${32750000 + site};Commune ${Math.floor(site / 5)};En service;${(45 + (site % 300) / 100).toFixed(4)} , ${(2 + Math.floor(site / 300) / 100).toFixed(4)}`);
   }
-  // 39 sites overseas (Réunion), too far to fit one view with the mainland ones, and one site alone
+  // 39 sites overseas (Réunion), far from the mainland ones (framed together: zoomed out), and one site alone
   for (let k = 0; k < 39; k++) rows.push(`${N + k + 1};ORANGE;${40000 + k};00${42750000 + k};Saint-Denis;En service;${(-20.9 - k / 1000).toFixed(4)} , 55.4500`);
   rows.push(`${N + 40};SFR;50000;0052750000;Isolée;En service;44.5000 , 2.5000`);
 
@@ -77,6 +76,8 @@ test('a referential of sites in mass: searched by its fields, drawn on the map, 
   // Nothing left selected of what was undone
   expect(await page.evaluate(async () => (await import('/src/stores/selectionStore.ts')).useSelectionStore.getState().selectedElementIds.size)).toBe(0);
   const camera = () => page.evaluate(async () => (await import('/src/stores/viewStore.ts')).useViewStore.getState().mapCamera);
+  // The map framed on the DataLake first (the mainland and the overseas sites: zoomed out), its animation over
+  await expect.poll(async () => (await camera())!.zoom, { timeout: 10_000 }).toBeLessThan(4);
   const zoomBefore = (await camera())!.zoom;
   await page.getByTestId('imported-hit').first().click();
   // Opened: the map moves to it, at the zoom it had
@@ -131,7 +132,7 @@ test('a referential of sites in mass: searched by its fields, drawn on the map, 
   await page.getByTestId('mass-layout-geo').click();
   await expect(layer).toHaveAttribute('data-mass-layout', 'geo');
   await expect(layer).toHaveAttribute('data-mass-mode', /density|detail/);
-  // Framed where the sites are densest (the mainland), not on the whole extent with Réunion (an empty sea)
+  // Framed on every site, the mainland and Réunion together
   await expect.poll(async () => Number(await layer.getAttribute('data-mass-drawn')), { timeout: 15_000 }).toBeGreaterThan(0);
   // Far away, then « fit » and « reset »: back on the DataLake, in each layout
   const away = () => page.evaluate(async () => (await import('/src/stores/viewStore.ts')).useViewStore.getState().requestViewportChange({ x: 5_000_000, y: 5_000_000, zoom: 1 }));

@@ -34,9 +34,7 @@ const exposeImporter = (page: Page) =>
  * without a script error: a smoke test over the modules they are built from.
  * Dev server only: reaches the stores through Vite's module URLs.
  */
-test('the map, timeline and matrix views open without errors', async ({ page, browserName }) => {
-  // MapLibre fails its WebGL setup in headless Firefox, before and after this change alike
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('the map, timeline and matrix views open without errors', async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));

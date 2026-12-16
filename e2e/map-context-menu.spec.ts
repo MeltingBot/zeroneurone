@@ -28,8 +28,7 @@ const element = (page: Page, id: string) =>
     return { locked: !!el?.isPositionLocked };
   }, id);
 
-test('a right-click on a map marker opens the element menu', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('a right-click on a map marker opens the element menu', async ({ page }) => {
   test.setTimeout(120_000);
   await exposeImporter(page);
   await setupCleanEnvironment(page);
@@ -86,8 +85,7 @@ test('a right-click on a map marker opens the element menu', async ({ page, brow
   })).toBe(2);
 });
 
-test('an element selected before opening the map is zoomed on, once', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('an element selected before opening the map is zoomed on, once', async ({ page }) => {
   test.setTimeout(120_000);
   await exposeImporter(page);
   await setupCleanEnvironment(page);

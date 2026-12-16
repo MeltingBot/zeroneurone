@@ -47,8 +47,7 @@ const shownCount = (page: Page) => numberIn(page, 'imported-zone-count');
 
 const elementCount = (page: Page) => page.evaluate(async () => (await import('/src/stores/dossierStore.ts')).useDossierStore.getState().elements.length);
 
-test('every element in a zone: drawn on the DataLake map or a zone of the graph, counted, listed, added in one undo step', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('every element in a zone: drawn on the DataLake map or a zone of the graph, counted, listed, added in one undo step', async ({ page }) => {
   test.setTimeout(180_000);
   await setupCleanEnvironment(page);
   const rows = ['id;adm_lb_nom;sup_id;commune;coordonnees'];

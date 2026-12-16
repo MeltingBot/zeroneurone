@@ -30,7 +30,11 @@ export default defineConfig({
     },
     {
       name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
+      use: {
+        ...devices['Desktop Firefox'],
+        // Headless Firefox turns WebGL off: forced on (software rendering), the map specs run
+        launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } },
+      },
     },
     // The dev server injects each stylesheet in module-evaluation order, so a
     // rule that only loses the cascade once CSS is extracted per chunk looks
@@ -48,7 +52,7 @@ export default defineConfig({
     {
       name: 'firefox-build',
       testMatch: /canvas-(node-layout|export-png)\.spec\.ts/,
-      use: { ...devices['Desktop Firefox'], baseURL: 'http://localhost:4173' },
+      use: { ...devices['Desktop Firefox'], baseURL: 'http://localhost:4173', launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } } },
     },
   ],
 
