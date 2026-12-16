@@ -58,6 +58,18 @@ Technically:
 
 Details in [Data storage]({{< relref "reference/data-storage" >}}).
 
+### What is the NeuroneDB migration?
+
+Since version 3, each dossier can have its own database, NeuroneDB. Only it can hold a DataLake (data imported in bulk). On first launch, ZeroNeurone offers to migrate your dossiers, after a ZIP backup. **Later** changes nothing. Details are in [Data storage]({{< relref "reference/data-storage" >}}).
+
+### My dossier is refused in a second tab?
+
+Expected: a migrated dossier opens in only one tab at a time. **Open here** takes it over: the other tab saves and goes back to the home page. In the middle of an import, an export or a shared session, it keeps the dossier.
+
+### And in private browsing?
+
+It works, but without DataLake or attachments: Safari and Firefox refuse file storage there. And everything is gone when the window closes: export first.
+
 ### How do I backup then?
 
 **ZIP export** via the menu. It's your lifeline. Do it regularly. We can't stress this enough.

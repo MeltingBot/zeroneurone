@@ -74,11 +74,19 @@ dossier_2024-01-15.zip
     └── ...
 ```
 
+When the dossier has a DataLake, the archive holds it too, in an `imported/` folder. A redacted export leaves it out.
+
 {{< hint info >}}
 **Recommended** for backup and transfer between machines.
 {{< /hint >}}
 
 While the archive is built (ZIP, encrypted ZIP, Obsidian vault), from the dossier or from the dossier list, a window follows the progress: attached files, dossier data, compression, encryption.
+
+---
+
+### DataLake
+
+**The DataLake alone**, without the graph, as a `.zip` (`.znzip` when encrypted). Offered under **Backup** when the dossier has a DataLake. The archive is imported back into a dossier that has no DataLake yet; otherwise the import is refused ("This dossier already has a DataLake").
 
 ---
 

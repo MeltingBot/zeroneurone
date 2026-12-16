@@ -74,11 +74,19 @@ enquete_2024-01-15.zip
     └── ...
 ```
 
+Si le dossier a un DataLake, l'archive le contient aussi, dans un dossier `imported/`. Un export caviardé le laisse de côté.
+
 {{< hint info >}}
 **Recommandé** pour la sauvegarde et le transfert entre machines.
 {{< /hint >}}
 
 Pendant la construction de l'archive (ZIP, ZIP chiffré, coffre Obsidian), depuis le dossier ou depuis la liste des dossiers, une fenêtre suit l'avancement : fichiers joints, données du dossier, compression, chiffrement.
+
+---
+
+### DataLake
+
+**Le DataLake seul**, sans le graphe, en `.zip` (`.znzip` si chiffré). Proposé dans **Sauvegarde** quand le dossier a un DataLake. L'archive se réimporte dans un dossier qui n'a pas encore de DataLake ; sinon, l'import est refusé (« Ce dossier a déjà un DataLake »).
 
 ---
 

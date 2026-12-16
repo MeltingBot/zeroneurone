@@ -58,6 +58,18 @@ Techniquement :
 
 Détails dans [Stockage des données]({{< relref "reference/data-storage" >}}).
 
+### C'est quoi la migration NeuroneDB ?
+
+Depuis la version 3, chaque dossier peut avoir sa propre base, NeuroneDB. Elle seule accueille un DataLake (les données importées en masse). Au premier lancement, ZeroNeurone propose de migrer vos dossiers, après une sauvegarde ZIP. **Plus tard** ne change rien. Le détail est dans [Stockage des données]({{< relref "reference/data-storage" >}}).
+
+### Mon dossier est refusé dans un second onglet ?
+
+Normal : un dossier migré ne s'ouvre que dans un onglet à la fois. **Ouvrir ici** le récupère : l'autre onglet enregistre et revient à l'accueil. En plein import, export ou session partagée, il garde le dossier.
+
+### Et en navigation privée ?
+
+Ça marche, mais sans DataLake ni fichiers joints : Safari et Firefox y refusent le stockage de fichiers. Et tout disparaît à la fermeture de la fenêtre : exportez avant.
+
 ### Comment je sauvegarde alors ?
 
 **Export ZIP** via le menu. C'est votre bouée de sauvetage. Faites-le régulièrement. On ne le répétera jamais assez.
