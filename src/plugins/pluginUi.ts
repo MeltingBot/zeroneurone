@@ -4,7 +4,11 @@
  * through PluginUiHost (mounted once in App).
  *
  * Network access stays ZN's: the geo picker loads its map tiles and runs its
- * address search itself, as it does from the element panel.
+ * address search itself, as it does from the element panel; the location
+ * preview loads the same tiles.
+ *
+ * One component at a time: opening one closes the one still shown, which
+ * resolves as if cancelled.
  */
 
 import { useSyncExternalStore } from 'react';
@@ -19,15 +23,34 @@ export interface GeoPickOptions {
   query?: string;
 }
 
+export interface LocationOptions {
+  /** Dialog heading; the coordinates when absent. */
+  title?: string;
+  /** Second line, before the coordinates (a date, a source…). */
+  subtitle?: string;
+}
+
 interface GeoPickRequest {
-  /** Changes with each request, so the host remounts the picker. */
+  kind: 'pick';
+  /** Changes with each request, so the host remounts the component. */
   id: number;
   initial?: PickedLocation;
   query?: string;
   resolve: (result: PickedLocation | null) => void;
 }
 
-let current: GeoPickRequest | null = null;
+interface LocationRequest {
+  kind: 'location';
+  id: number;
+  point: PickedLocation;
+  title?: string;
+  subtitle?: string;
+  resolve: () => void;
+}
+
+export type PluginUiRequest = GeoPickRequest | LocationRequest;
+
+let current: PluginUiRequest | null = null;
 let nextId = 1;
 const listeners = new Set<() => void>();
 
@@ -35,24 +58,65 @@ function notify(): void {
   listeners.forEach((fn) => fn());
 }
 
+/** Takes the request shown off the screen state and resolves it as cancelled. */
+function cancelCurrent(): void {
+  const request = current;
+  current = null;
+  if (request?.kind === 'pick') request.resolve(null);
+  else request?.resolve();
+}
+
 /**
  * Opens ZN's map picker. Resolves with the chosen point, or null when the
  * user cancels. A request still open is cancelled by a new one.
  */
 export function openGeoPicker(initial?: PickedLocation, options?: GeoPickOptions): Promise<PickedLocation | null> {
-  current?.resolve(null);
+  cancelCurrent();
   return new Promise((resolve) => {
-    current = { id: nextId++, initial, query: options?.query, resolve };
+    current = { kind: 'pick', id: nextId++, initial, query: options?.query, resolve };
+    notify();
+  });
+}
+
+/**
+ * Shows one point on ZN's map, read only. Resolves when the dialog closes.
+ * Rejects coordinates outside the WGS 84 ranges.
+ */
+export function showLocation(point: PickedLocation, options?: LocationOptions): Promise<void> {
+  const { lat, lng } = point ?? {};
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return Promise.reject(new RangeError(`showLocation: invalid coordinates (${lat}, ${lng})`));
+  }
+  cancelCurrent();
+  return new Promise((resolve) => {
+    current = {
+      kind: 'location',
+      id: nextId++,
+      point: { lat, lng },
+      title: options?.title,
+      subtitle: options?.subtitle,
+      resolve,
+    };
     notify();
   });
 }
 
 /** Called by the host when the picker closes. */
 export function settleGeoPick(result: PickedLocation | null): void {
+  if (current?.kind !== 'pick') return;
   const request = current;
   current = null;
   notify();
-  request?.resolve(result);
+  request.resolve(result);
+}
+
+/** Called by the host when the location preview closes. */
+export function closeLocation(): void {
+  if (current?.kind !== 'location') return;
+  const request = current;
+  current = null;
+  notify();
+  request.resolve();
 }
 
 function subscribe(listener: () => void): () => void {
@@ -60,11 +124,16 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Request currently shown, if any. */
-export function getGeoPickRequest(): GeoPickRequest | null {
+/** Component currently shown, if any. */
+export function getPluginUiRequest(): PluginUiRequest | null {
   return current;
 }
 
-export function useGeoPickRequest(): GeoPickRequest | null {
-  return useSyncExternalStore(subscribe, getGeoPickRequest);
+/** Picker request currently shown, if any. */
+export function getGeoPickRequest(): GeoPickRequest | null {
+  return current?.kind === 'pick' ? current : null;
+}
+
+export function usePluginUiRequest(): PluginUiRequest | null {
+  return useSyncExternalStore(subscribe, getPluginUiRequest);
 }

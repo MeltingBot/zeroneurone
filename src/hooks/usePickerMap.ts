@@ -1,4 +1,4 @@
-/** Map with one draggable marker, shared by GeoPicker and GeoRadiusPicker */
+/** Map with one marker, shared by GeoPicker, GeoRadiusPicker and LocationPreview */
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import * as maplibregl from 'maplibre-gl';
@@ -27,10 +27,12 @@ interface PickerMapOptions {
   initialZoom: number;
   /** Called once the map style is loaded */
   onLoad?: (map: maplibregl.Map) => void;
+  /** Shows the initial point only: the marker neither moves nor follows a click */
+  readOnly?: boolean;
 }
 
-/** A map with one draggable marker, placed by clicking or by `placeMarker`. */
-export function usePickerMap({ initialLat, initialLng, initialZoom, onLoad }: PickerMapOptions) {
+/** A map with one draggable marker, placed by clicking or by `placeMarker`; fixed when `readOnly`. */
+export function usePickerMap({ initialLat, initialLng, initialZoom, onLoad, readOnly = false }: PickerMapOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
@@ -42,6 +44,9 @@ export function usePickerMap({ initialLat, initialLng, initialZoom, onLoad }: Pi
   const [selectedLat, setSelectedLat] = useState<number | null>(initialLat ?? null);
   const [selectedLng, setSelectedLng] = useState<number | null>(initialLng ?? null);
 
+  // Fixed for the life of the map, like the initial position
+  const readOnlyRef = useRef(readOnly);
+
   const placeMarker = useCallback((lat: number, lng: number) => {
     const map = mapRef.current;
     if (!map) return;
@@ -51,7 +56,7 @@ export function usePickerMap({ initialLat, initialLng, initialZoom, onLoad }: Pi
       markerRef.current.setLngLat([lng, lat]);
       return;
     }
-    const marker = new maplibregl.Marker({ draggable: true }).setLngLat([lng, lat]).addTo(map);
+    const marker = new maplibregl.Marker({ draggable: !readOnlyRef.current }).setLngLat([lng, lat]).addTo(map);
     marker.on('dragend', () => {
       const pos = marker.getLngLat();
       setSelectedLat(pos.lat);
@@ -77,7 +82,9 @@ export function usePickerMap({ initialLat, initialLng, initialZoom, onLoad }: Pi
     mapRef.current = map;
     if (hasInitial) placeMarker(lat, lng);
     map.on('load', () => onLoadRef.current?.(map));
-    map.on('click', (e: maplibregl.MapMouseEvent) => placeMarker(e.lngLat.lat, e.lngLat.lng));
+    if (!readOnlyRef.current) {
+      map.on('click', (e: maplibregl.MapMouseEvent) => placeMarker(e.lngLat.lat, e.lngLat.lng));
+    }
 
     return () => {
       map.remove();
