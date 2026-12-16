@@ -3,12 +3,12 @@ import { coordsToDegrees, guessCoordCrs } from './jsonMapping';
 import { wgs84ToLambert93 } from './lambert93';
 import { geoOf } from '../services/massImport';
 
-// A row of the ARCEP buildings base: Web Mercator metres, in Saint-Georges-des-Groseillers (Orne)
-const IMB = { imb_x: '-63457.490106547186', imb_y: '6234556.336672695' };
+// A row in Web Mercator metres, in Saint-Georges-des-Groseillers (Orne)
+const ROW = { coord_x: '-63457.490106547186', coord_y: '6234556.336672695' };
 
 describe('coordinates in a projection', () => {
   it('Web Mercator metres read as degrees', () => {
-    const p = coordsToDegrees(Number(IMB.imb_y), Number(IMB.imb_x), 'webmercator')!;
+    const p = coordsToDegrees(Number(ROW.coord_y), Number(ROW.coord_x), 'webmercator')!;
     expect(p.lat).toBeCloseTo(48.763, 2);
     expect(p.lng).toBeCloseTo(-0.570, 2);
   });
@@ -24,29 +24,29 @@ describe('coordinates in a projection', () => {
 
   it('the system guessed on a sample: degrees, Web Mercator, Lambert 93', () => {
     expect(guessCoordCrs([{ y: '48.85', x: '2.35' }], 'y', 'x')).toBe('wgs84');
-    expect(guessCoordCrs([{ y: IMB.imb_y, x: IMB.imb_x }], 'y', 'x')).toBe('webmercator');
+    expect(guessCoordCrs([{ y: ROW.coord_y, x: ROW.coord_x }], 'y', 'x')).toBe('webmercator');
     const towns = [[2.3522, 48.8566], [4.8357, 45.764], [-1.5536, 47.2184], [7.2620, 43.7102]] as const;
     const lambert = towns.map(([lng, lat]) => { const [x, y] = wgs84ToLambert93([lng, lat]); return { y: String(y), x: String(x) }; });
     expect(guessCoordCrs(lambert, 'y', 'x')).toBe('lambert93');
   });
 
   it('the DataLake import places a record by its projected fields', () => {
-    const geo = geoOf(IMB, { lat: 'imb_y', lng: 'imb_x', crs: 'webmercator' })!;
+    const geo = geoOf(ROW, { lat: 'coord_y', lng: 'coord_x', crs: 'webmercator' })!;
     expect(geo.lat).toBeCloseTo(48.763, 2);
-    expect(geoOf(IMB, { lat: 'imb_y', lng: 'imb_x' })).toBeUndefined();
+    expect(geoOf(ROW, { lat: 'coord_y', lng: 'coord_x' })).toBeUndefined();
   });
 });
 
 describe('fields of projected coordinates mapped when the import opens', () => {
-  it('imb_x / imb_y in Web Mercator: longitude and latitude, the projection set; x/y that place nothing in France left alone', async () => {
+  it('coord_x / coord_y in Web Mercator: longitude and latitude, the projection set; x/y that place nothing in France left alone', async () => {
     const { autoFieldMappings, collectFields } = await import('./jsonMapping');
     const records = [
-      { imb_x: '-63457.490106547186', imb_y: '6234556.336672695' },
-      { imb_x: '-64251.786493132546', imb_y: '6234179.697614059' },
+      { coord_x: '-63457.490106547186', coord_y: '6234556.336672695' },
+      { coord_x: '-64251.786493132546', coord_y: '6234179.697614059' },
     ];
     const { mapping } = autoFieldMappings(records, collectFields(records), []);
-    expect(mapping.imb_x).toMatchObject({ target: 'lng', crs: 'webmercator' });
-    expect(mapping.imb_y).toMatchObject({ target: 'lat', crs: 'webmercator' });
+    expect(mapping.coord_x).toMatchObject({ target: 'lng', crs: 'webmercator' });
+    expect(mapping.coord_y).toMatchObject({ target: 'lat', crs: 'webmercator' });
 
     const pixels = [{ pos_x: '120', pos_y: '340' }, { pos_x: '80', pos_y: '15' }];
     const other = autoFieldMappings(pixels, collectFields(pixels), []).mapping;

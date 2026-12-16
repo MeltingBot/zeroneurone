@@ -270,19 +270,19 @@ test('the Sample column browses the records one by one, the filter applied', asy
 test('coordinates in Web Mercator metres: x/y mapped as longitude/latitude with their projection, the places in degrees', async ({ page }) => {
   await setupCleanEnvironment(page);
   const csv = [
-    'imb_code;imb_x;imb_y;commune',
-    'IMB/61391/X/00QO;-63457.490106547186;6234556.336672695;Saint-Georges-des-Groseillers',
-    'IMB/61391/X/00SW;-64251.786493132546;6234179.697614059;Saint-Georges-des-Groseillers',
+    'site_code;coord_x;coord_y;commune',
+    'S-61391-00QO;-63457.490106547186;6234556.336672695;Saint-Georges-des-Groseillers',
+    'S-61391-00SW;-64251.786493132546;6234179.697614059;Saint-Georges-des-Groseillers',
   ].join('\n');
   await page.click('[data-testid="import-button"]');
-  await page.locator('[data-testid="import-file-input"]').setInputFiles({ name: 'imb.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf-8') });
+  await page.locator('[data-testid="import-file-input"]').setInputFiles({ name: 'sites-mercator.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf-8') });
   const modal = page.locator('[data-testid="json-mapping-modal"]');
   await expect(modal).toBeVisible({ timeout: 15000 });
   // Named x/y and placed in France by Web Mercator: mapped as such when the import opens
-  await expect(modal.locator('[data-testid="json-mapping-target-imb_x"]')).toHaveValue('lng');
-  await expect(modal.locator('[data-testid="json-mapping-target-imb_y"]')).toHaveValue('lat');
-  await expect(modal.getByTestId('json-mapping-crs-imb_y')).toHaveValue('webmercator');
-  await expect(modal.getByTestId('json-mapping-crs-imb_x')).toHaveValue('webmercator');
+  await expect(modal.locator('[data-testid="json-mapping-target-coord_x"]')).toHaveValue('lng');
+  await expect(modal.locator('[data-testid="json-mapping-target-coord_y"]')).toHaveValue('lat');
+  await expect(modal.getByTestId('json-mapping-crs-coord_y')).toHaveValue('webmercator');
+  await expect(modal.getByTestId('json-mapping-crs-coord_x')).toHaveValue('webmercator');
   await modal.locator('[data-testid="json-mapping-import"]').click();
   await expect(modal).toBeHidden();
   await page.locator('.react-flow__pane').click({ position: { x: 400, y: 300 } });
