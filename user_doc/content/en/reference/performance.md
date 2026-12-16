@@ -8,14 +8,14 @@ weight: 4
 What ZeroNeurone handles, as measured, and what has not been measured yet.
 
 {{< hint info >}}
-**Measurement conditions**: production build of version 2.89.2 (former storage, before NeuroneDB), Chromium, encryption off, a recent development machine, one run per size. On a more modest machine, with encryption or in another browser, expect slower. These are orders of magnitude, not guarantees.
+**Graph measurement conditions**: production build of version 2.89.2 (former storage, before NeuroneDB), Chromium, encryption off, a recent development machine, one run per size. On a more modest machine, with encryption or in another browser, expect slower. These are orders of magnitude, not guarantees.
 {{< /hint >}}
 
 ## The principle
 
 An open dossier's graph is loaded **whole in memory**. So disk space is not the limit (500,000 properties take less than 70 MB), but the tab's memory and the opening time.
 
-ZeroNeurone is built for an **analysis graph**: a few thousand to 10,000 elements, a few dozen properties each. Raw data in bulk goes into the dossier's **DataLake**: it stays on disk, read through queries, never loaded whole. Its performance is not yet measured on this page.
+ZeroNeurone is built for an **analysis graph**: a few thousand to 10,000 elements, a few dozen properties each. Raw data in bulk goes into the dossier's **DataLake**: it stays on disk, read through queries, never loaded whole. Its measurements are in the [DataLake](#datalake) section.
 
 ## Measurements
 
@@ -54,10 +54,25 @@ The matrix shows one column per property key. What counts is the **number of dis
 
 With many keys, hide the columns you do not need (**Show/hide columns** button).
 
+## DataLake
+
+Measured on version 3 in development, in **Firefox**, unencrypted database, on a 16-core development machine. Mass import spreads its work over several cores: on a machine with fewer, expect it to take noticeably longer.
+
+| Operation | Volume | Time |
+|---|---|---|
+| CSV import | 500,000 rows | 42 s |
+| CSV import | 2 million rows | about 2 min |
+| Indexing a field | 5 million rows | about 27 s |
+| "Contains" query | 5 million rows, 16,454 found | 2.1 s (result map: 0.6 s) |
+| "Contains" query | 5 million rows, 414,151 found | 3.3 s (result map: 1.7 s) |
+
+- **Disk space**: about 440 MB per million rows, more with text indexes (3.2 GB for 5 million rows with a "contains" index).
+- **Indexing**: a field is indexed on the first query that needs it; the DataLake page shows **Indexing** meanwhile.
+
 ## Not measured yet
 
 - With **encryption** on.
-- On **Firefox** and **Safari**.
+- The graph on **Firefox** and **Safari**; the DataLake on **Chromium** and **Safari**, and its queries beyond 5 million rows.
 - In **collaboration**, on a large dossier.
 - With many **attachments** whose text is extracted (it is read on opening).
 

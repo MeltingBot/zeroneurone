@@ -322,10 +322,10 @@ Les prédicats de graphe (`WITHIN`, `PATH`, `SHARES CONTACT`) suivent les liens 
 - `PATH` et `SHARES CONTACT` ne trouvent que des éléments, pas de liens ;
 - `PATH` accepte 1 000 paires de départ et d'arrivée au plus, `SHARES CONTACT` 1 000 éléments de départ.
 
-{{< callout type="info" >}}
+{{< hint info >}}
 La marge, `INSIDE` et la recherche par la trace GPS sont propres au DataLake : un ZN qui ne les connaît pas
 refuse la requête. Sur le graphe, une requête de liens par lieu trouve peu de chose, car ses liens n'ont pas de position.
-{{< /callout >}}
+{{< /hint >}}
 
 ---
 

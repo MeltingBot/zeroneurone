@@ -5,162 +5,161 @@ weight: 4
 
 # Onglets du canvas
 
-Organisez un dossier en **onglets thématiques**. Chaque onglet contient un sous-ensemble d'éléments, permettant de scinder un dossier complexe en espaces de travail ciblés (ex : "Flux financiers", "Personnes d'interet", "Lieux").
+Organisez un dossier en **espaces de travail thématiques**. Chaque onglet contient un sous-ensemble d'éléments, pour scinder un dossier complexe en vues ciblées (par exemple « Flux financiers », « Personnes d'intérêt », « Lieux »).
+
+---
 
 {{< screenshot "canvas-tabs.webp" "Onglets du canvas : l'onglet « Flux financiers » estompe les éléments qui n'en font pas partie" >}}
 
 ## Barre d'onglets
 
-La barre d'onglets apparait sous la barre d'outils des qu'au moins un onglet existe. Elle affiche :
+La barre d'onglets apparaît sous la barre d'outils dès qu'au moins un onglet existe. Elle propose toujours la vue **Tous**, qui affiche chaque élément quel que soit son onglet.
 
-| Element | Description |
+| Élément | Description |
 |---------|-------------|
-| **Tous** | Vue globale, affiche tous les elements sans filtre d'onglet |
-| **Onglets nommes** | Un bouton par onglet cree |
-| **+** | Bouton de creation d'un nouvel onglet |
+| **Tous** | Affiche tous les éléments du dossier |
+| **Onglets nommés** | Les onglets créés, chacun avec son sous-ensemble d'éléments |
+| **+** | Crée un nouvel onglet |
 
 ---
 
-## Creer un onglet
+## Gérer les onglets
 
-1. Cliquez sur **+** dans la barre d'onglets
-2. Saisissez un nom
+### Créer un onglet
 
-Le nombre d'onglets est limite a **10** par dossier.
+Cliquez sur **+** dans la barre d'onglets : un onglet est ajouté, son nom prêt à être saisi. Un dossier compte au plus **10** onglets.
 
----
+### Renommer un onglet
 
-## Gerer les onglets
+**Double-cliquez** sur le nom de l'onglet dans la barre pour le modifier sur place.
 
-### Renommer
+### Supprimer un onglet
 
-**Double-clic** sur le nom d'un onglet dans la barre pour le renommer.
-
-### Reordonner
-
-**Glissez-deposez** un onglet dans la barre pour modifier l'ordre.
-
-### Supprimer
-
-Clic-droit sur un onglet → **Supprimer l'onglet**.
+Clic droit sur un onglet → **Supprimer l'onglet**.
 
 {{< hint info >}}
-**Suppression sans perte** : Supprimer un onglet ne supprime aucun element. Seule l'organisation en onglet est retiree. Les elements restent dans le dossier et sont visibles via **Tous**.
+**Aucune perte de données** : supprimer un onglet ne retire que le regroupement. Cette action ne supprime jamais d'élément : ils restent dans le dossier et visibles dans **Tous**.
 {{< /hint >}}
+
+### Réordonner les onglets
+
+**Glissez** les onglets dans la barre pour changer leur ordre.
 
 ---
 
-## Ajouter et retirer des elements
+## Travailler avec les éléments des onglets
 
-Clic-droit sur un element ou sur une selection, puis sous-menu **Onglets** :
+Clic droit sur un élément ou sur une sélection, puis sous-menu **Onglets** :
 
 | Action | Effet |
 |--------|-------|
-| **Nouvel onglet avec la selection** | Cree un onglet contenant la selection et l'ouvre. Depuis un onglet, la selection quitte l'onglet d'origine |
-| **Deplacer vers l'onglet...** | La selection rejoint l'onglet choisi et quitte l'onglet ouvert (visible uniquement dans un onglet) |
-| **Ajouter a l'onglet...** | La selection rejoint l'onglet choisi et reste aussi ou elle etait |
-| **Retirer de l'onglet** | La selection quitte l'onglet ouvert |
+| **Nouvel onglet avec la sélection** | Crée un onglet contenant la sélection et l'ouvre. Depuis un onglet, la sélection quitte son onglet d'origine |
+| **Déplacer vers l'onglet...** | La sélection rejoint l'onglet choisi et quitte l'onglet ouvert (proposé seulement dans un onglet) |
+| **Ajouter à l'onglet...** | La sélection rejoint l'onglet choisi et reste aussi là où elle était |
+| **Retirer de l'onglet** | La sélection quitte l'onglet ouvert |
 
 Ces actions s'annulent avec **Ctrl+Z**.
 
 {{< hint info >}}
-**Un element peut n'appartenir a aucun onglet.** Un element cree dans **Tous**, ou retire de son dernier onglet, reste dans le dossier et visible dans **Tous**. Il n'est jamais range automatiquement dans un onglet.
+**Un élément peut n'appartenir à aucun onglet.** Un élément créé dans **Tous**, ou retiré de son dernier onglet, reste dans le dossier et visible dans **Tous**. Il n'est jamais rangé automatiquement dans un onglet.
 {{< /hint >}}
 
+### Naviguer entre les onglets
+
+Cliquez sur le nom d'un onglet dans la barre pour l'ouvrir. Cliquez sur **Tous** pour voir tous les éléments.
+
+Chaque onglet retient son **zoom et son cadrage** : en revenant sur un onglet, la vue est celle que vous aviez laissée (enregistrée sur ce poste). Un onglet ouvert pour la première fois se cadre sur ses éléments. **Tous** retient aussi sa vue, le temps de la session. C'est vrai quelle que soit la façon de changer d'onglet (barre, Alt+flèches, recherche, Ctrl+Z, vues enregistrées).
+
+Un dossier s'ouvre sur la vue laissée la dernière fois. Si cette vue ne montre aucun de ses éléments (ajoutés ailleurs depuis, ou zoom sur un coin vide), elle se cadre sur eux.
+
 ---
 
-## Navigation
+## Éléments fantômes
 
-| Action | Methode |
-|--------|---------|
-| **Changer d'onglet** | Cliquez sur le nom de l'onglet dans la barre |
-| **Voir tout** | Cliquez sur **Tous** |
-| **Aller a l'onglet d'un element fantome** | Clic-droit sur l'element → **Aller a l'onglet [nom]** |
+Les éléments qui appartiennent à un autre onglet mais sont reliés à un élément de l'onglet courant apparaissent comme **éléments fantômes**.
 
-Chaque onglet retient son **zoom et son cadrage** : en revenant sur un onglet, la vue est celle que vous aviez laissee (enregistree sur le poste). Un onglet ouvert pour la premiere fois se cadre sur ses elements. **Tous** retient aussi sa vue, le temps de la session. C'est vrai quelle que soit la facon de changer d'onglet (barre, Alt+fleches, recherche, Ctrl+Z, vues enregistrees).
+| Aspect | Comportement |
+|--------|--------------|
+| **Apparence** | Semi-transparent, hachuré, bordure en pointillés |
+| **Onglets d'appartenance** | Affichés dans l'onglet **Détail** de l'élément |
+| **Navigation** | Clic droit → **Onglets** → **Aller à l'onglet [nom]** pour passer à l'onglet de l'élément |
+| **Ramener ici** | Clic droit → **Onglets** → **Déplacer dans cet onglet** : l'élément rejoint l'onglet ouvert et quitte ses autres onglets |
 
-Un dossier s'ouvre sur la vue laissee la derniere fois. Si cette vue ne montre aucun de ses elements (ajoutes ailleurs depuis, ou zoom sur un coin vide), elle se cadre sur eux.
+Les éléments fantômes assurent la continuité : les liens entre onglets restent visibles sans changer d'onglet.
+
 ---
 
-## Elements fantomes
+## Requêtes, filtres et disposition dans un onglet
 
-Un element qui appartient a un autre onglet mais qui est connecte a un element de l'onglet courant apparait comme **element fantome**.
+Dans un onglet, tout porte sur **ses éléments** :
 
-| Caracteristique | Description |
-|-----------------|-------------|
-| **Apparence** | Semi-transparent, hachure, bordure en pointilles |
-| **Onglets d'appartenance** | Affiches dans l'onglet **Detail** de l'element |
-| **Navigation** | Clic-droit → **Onglets** → **Aller a l'onglet [nom]** pour basculer |
-| **Ramener ici** | Clic-droit → **Onglets** → **Deplacer dans cet onglet** : l'element rejoint l'onglet ouvert et quitte ses autres onglets |
+| Fonctionnalité | Comportement dans un onglet |
+|----------------|-----------------------------|
+| **Requêtes et filtres** | Résultats, compteurs, **Sélectionner** et **Inverser** se limitent aux éléments de l'onglet. La requête est relancée quand on change d'onglet |
+| **Arranger** | Seuls les éléments de l'onglet bougent, autour de leur position actuelle. Le résultat est placé sans chevaucher les autres éléments du dossier : la vue **Tous** reste lisible |
+| **Analyses** | Clusters, centralité, ponts, isolés, chemins et cycles du panneau Analyses portent sur l'onglet. « Trouver les chemins », depuis le clic droit, cherche dans tout le dossier |
+| **Compteurs** | La barre du canvas affiche le nombre d'éléments de l'onglet et de liens entre eux |
+| **Extensions** (OneNeurone...) | Reçoivent les éléments de l'onglet |
 
-Les elements fantomes assurent la continuite visuelle : les connexions inter-onglets restent visibles sans changer d'onglet.
+{{< hint warning >}}
+**Éléments partagés** : un élément présent dans plusieurs onglets n'a qu'une position. Arranger un onglet le déplace aussi dans les autres. Le menu **Arranger** l'indique (« Inclut N éléments d'autres onglets »).
+{{< /hint >}}
+
+Dans **Tous**, le panneau **Filtres** propose un filtre **Onglets** : cochez un ou plusieurs onglets pour ne garder que leurs éléments, dans toutes les vues (canvas, carte, timeline, matrice).
+
+---
+
+## Interaction avec les autres fonctionnalités
+
+### Recherche
+
+Si un résultat de recherche (**Ctrl+K**) appartient à un autre onglet, la recherche bascule d'abord sur cet onglet, puis centre la vue sur l'élément.
+
+### Vues enregistrées
+
+Une vue retient l'onglet actif. Charger une vue rouvre cet onglet.
+
+### Annuler / Rétablir
+
+Les changements d'appartenance (ajout ou retrait d'éléments dans un onglet) sont suivis : **Ctrl+Z** / **Ctrl+Shift+Z** fonctionnent comme ailleurs.
+
+### Mode focus
+
+Le mode focus (clic droit sur un élément) génère une requête ZNQuery qui ne garde que les membres de l'onglet courant.
 
 ---
 
 ## Collaboration
 
-La structure des onglets est **synchronisee** entre collaborateurs.
+| Aspect | Comportement |
+|--------|--------------|
+| **Structure des onglets** | Synchronisée (noms, membres, ordre) |
+| **Onglet actif** | Propre à chaque utilisateur |
+| **Cadrage par onglet** | Propre à chaque utilisateur |
+| **Mises à jour en temps réel** | Les changements d'onglets apparaissent aussitôt chez tous les utilisateurs connectés |
 
-| Donnee | Synchronisation |
-|--------|-----------------|
-| **Noms des onglets** | Synchronise |
-| **Membres (elements)** | Synchronise |
-| **Ordre des onglets** | Synchronise |
-| **Onglet actif** | Local (chaque utilisateur navigue independamment) |
-| **Viewport par onglet** | Local |
-
-Les modifications d'onglets (creation, renommage, ajout/retrait d'elements) apparaissent en temps reel pour tous les utilisateurs connectes.
+Chaque collaborateur navigue entre les onglets de son côté. La création, le renommage, la suppression ou le réordonnancement d'un onglet sont visibles par tous.
 
 ---
 
 ## Import / Export
 
-| Scenario | Comportement |
-|----------|-------------|
+| Cas | Comportement |
+|-----|--------------|
 | **Export ZIP / JSON** | Les onglets sont inclus |
-| **Import d'un dossier** | Les onglets sont restaures |
-| **Import dans un dossier existant (fusion)** | Vous choisissez les onglets de l'archive a importer ; ils sont recrees (fusionnes avec un onglet du meme nom) ou tout va dans l'onglet actif. Voir [Importer]({{< relref "import-export/import" >}}). |
+| **Import dans un nouveau dossier** | Les onglets sont restaurés |
+| **Import dans un dossier existant (fusion)** | Vous choisissez les onglets de l'archive à importer ; ils sont recréés (fusionnés avec un onglet du même nom) ou tout va dans l'onglet actif. Voir [Importer]({{< relref "import-export/import" >}}). |
 
 ---
 
-## Requetes, filtres et disposition dans un onglet
+## Conseils
 
-Dans un onglet, tout porte sur **ses elements** :
-
-| Fonctionnalite | Comportement dans un onglet |
-|----------------|-----------------------------|
-| **Requetes et filtres** | Resultats, compteurs, **Selectionner** et **Inverser** se limitent aux elements de l'onglet. La requete est relancee quand on change d'onglet |
-| **Arranger** | Seuls les elements de l'onglet bougent, autour de leur position actuelle. Le resultat est place sans chevaucher les autres elements du dossier : la vue **Tous** reste lisible |
-| **Analyses** | Clusters, centralite, ponts, isoles, chemins et cycles du panneau Analyses portent sur l'onglet. « Trouver les chemins » depuis le clic droit cherche dans tout le dossier |
-| **Compteurs** | La barre du canvas affiche le nombre d'elements de l'onglet et de liens entre eux |
-| **Extensions** (OneNeurone...) | Recoivent les elements de l'onglet |
-
-{{< hint warning >}}
-**Elements partages** : un element present dans plusieurs onglets n'a qu'une position. Arranger un onglet le deplace aussi dans les autres. Le menu **Arranger** l'indique (« Inclut N elements d'autres onglets »).
-{{< /hint >}}
-
-Dans **Tous**, le panneau **Filtres** propose un filtre **Onglets** : cochez un ou plusieurs onglets pour ne garder que leurs elements, dans toutes les vues (canvas, carte, timeline, matrice).
+- Utilisez les onglets pour découper un dossier complexe par thème, par hypothèse ou par période.
+- Gros dossier : restez sous **environ 12 000 éléments par onglet**. Un onglet ne dessine que ses éléments et leurs voisins directs : la navigation reste fluide même si le dossier entier est bien plus gros.
+- La vue **Tous** est toujours disponible et affiche tous les éléments, quel que soit leur onglet.
+- Les éléments fantômes montrent les liens entre onglets sans changer de contexte.
+- Combinez onglets et vues enregistrées : chaque vue retient son onglet, ses filtres et son cadrage.
 
 ---
 
-## Interaction avec les autres fonctionnalites
-
-| Fonctionnalite | Comportement |
-|----------------|-------------|
-| **Recherche** (Ctrl+K) | Si le resultat se trouve dans un autre onglet, la recherche bascule automatiquement vers cet onglet |
-| **Vues sauvegardees** | La vue memorise l'onglet actif et le restaure au chargement |
-| **Annuler / Refaire** | L'ajout et le retrait d'elements dans un onglet sont reversibles (Ctrl+Z) |
-| **Mode Focus** | La requête générée ne garde que les membres de l'onglet courant |
-
----
-
-## Bonnes pratiques
-
-- Decoupez un dossier complexe par **theme** ou **hypothese** (un onglet par axe d'analyse)
-- Gros dossier : restez sous **environ 12 000 elements par onglet**. Un onglet ne dessine que ses elements et leurs voisins directs, la navigation reste fluide meme si le dossier entier est bien plus gros
-- La vue **Tous** affiche toujours l'integralite des elements, quel que soit leur onglet
-- Les elements fantomes offrent une vision des connexions inter-onglets sans navigation supplementaire
-
----
-
-**Voir aussi** : [Filtres et vues]({{< relref "filters-views" >}}), [Collaboration]({{< relref "collaboration" >}})
+**Voir aussi** : [Filtres et vues]({{< relref "filters-views" >}}), [Éléments et liens]({{< relref "elements-links" >}})

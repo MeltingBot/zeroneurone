@@ -321,11 +321,11 @@ The graph predicates (`WITHIN`, `PATH`, `SHARES CONTACT`) follow the DataLake's 
 - `PATH` and `SHARES CONTACT` find elements only, not links;
 - `PATH` accepts 1,000 pairs of start and end at most, `SHARES CONTACT` 1,000 starting elements.
 
-{{< callout type="info" >}}
+{{< hint info >}}
 The margin, `INSIDE` and the search through the GPS track belong to the DataLake: a ZN that does not know them
 refuses the query.
 On the graph, a link query by place finds little, as its links have no position.
-{{< /callout >}}
+{{< /hint >}}
 
 ---
 
