@@ -236,7 +236,7 @@
   "about": {
     "title": "Про програму",
     "version": "Версія {{version}}",
-    "license": "Ліцензія MIT",
+    "license": "Ліцензія EUPL-1.2",
     "docs": "Документація",
     "github": "Вихідний код",
     "kofi": "Підтримати на Ko-fi",

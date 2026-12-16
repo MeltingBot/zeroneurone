@@ -214,7 +214,7 @@
   "about": {
     "title": "Over",
     "version": "Versie {{version}}",
-    "license": "MIT-licentie",
+    "license": "EUPL-1.2-licentie",
     "docs": "Documentatie",
     "github": "Broncode",
     "kofi": "Steunen via Ko-fi",

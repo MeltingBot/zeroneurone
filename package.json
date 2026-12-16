@@ -1,8 +1,8 @@
 {
   "name": "zeroneurone-app",
   "private": true,
-  "version": "3.0.0-dev",
-  "license": "MIT",
+  "version": "3.0.0",
+  "license": "EUPL-1.2",
   "overrides": {
     "serialize-javascript": "7.1.4",
     "lodash": "4.17.21"

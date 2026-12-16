@@ -125,7 +125,7 @@ No code changes required — languages are loaded dynamically.
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the project's MIT license.
+By contributing, you agree that your contributions will be licensed under the project's licence, the EUPL-1.2.
 
 ---
 
@@ -252,4 +252,4 @@ Aucune modification de code requise — les langues sont chargées dynamiquement
 
 ## Licence
 
-En contribuant, vous acceptez que vos contributions soient sous licence MIT, comme le reste du projet.
+En contribuant, vous acceptez que vos contributions soient sous licence EUPL-1.2, comme le reste du projet.

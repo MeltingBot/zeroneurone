@@ -403,7 +403,7 @@
     },
     "license": {
       "title": "Licencja",
-      "text": "To oprogramowanie jest rozpowszechniane na licencji MIT.",
+      "text": "To oprogramowanie jest rozpowszechniane na licencji EUPL-1.2.",
       "copyright": "Copyright (c) {{year}} Yann PILPRÉ",
       "thirdParty": "Licencje innych podmiotów"
     }

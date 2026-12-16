@@ -214,7 +214,7 @@
   "about": {
     "title": "Honi buruz",
     "version": "{{version}} bertsioa",
-    "license": "MIT lizentzia",
+    "license": "EUPL-1.2 lizentzia",
     "docs": "Dokumentazioa",
     "github": "Iturburu-kodea",
     "kofi": "Ko-fi-n lagundu",

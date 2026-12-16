@@ -1,5 +1,76 @@
 # Changelog
 
+## 3.0.0
+
+Version majeure : les dossiers passent sur NeuroneDB, un moteur de stockage
+et de requêtes écrit pour ZeroNeurone (`packages/neuronedb/`), et chaque
+dossier reçoit un DataLake pour les gros volumes.
+
+### Licence
+
+- **EUPL-1.2** — ZeroNeurone, NeuroneDB et le relais passent sous licence
+  EUPL-1.2. Les versions 2.x et antérieures restent sous licence MIT.
+
+### Stockage NeuroneDB
+
+- **Une base par dossier** — les éléments, les liens, les vues, les
+  requêtes enregistrées et le DataLake d'un dossier sont rangés dans une
+  base NeuroneDB, dans le stockage de fichiers du navigateur (OPFS).
+- **Migration NeuroneDB** — le passage des anciens dossiers est proposé,
+  jamais imposé : il est annoncé, se fait dossier par dossier et vérifie
+  d'abord la place libre. Un dossier qui ne peut pas passer reste lisible
+  là où il était, et la fenêtre le nomme. Les anciennes lignes d'un
+  dossier passé sont effacées.
+- **Sans OPFS** (navigation privée de certains navigateurs) — les dossiers
+  restent sur l'ancien stockage ; un fichier joint est refusé, et c'est dit.
+- **Un dossier, un onglet** — un dossier ouvert dans un onglet est refusé
+  dans un second ; **Ouvrir ici** le reprend sur demande, sans perdre la
+  saisie en cours de l'autre onglet.
+- **Chiffrement au repos** — les bases NeuroneDB sont chiffrées
+  (AES-256-GCM) quand le chiffrement est activé ; il est refusé si un autre
+  onglet tient un dossier.
+- **Base illisible** — l'ouverture le dit et propose **Tenter de récupérer
+  le DataLake** (copie brute gardée, compte rendu, puis **Garder** ou
+  **Annuler**) ou **Repartir d'une base vide** depuis le document du
+  dossier.
+
+### DataLake
+
+- **Import en masse** — CSV, TSV, JSON, GeoJSON, XLSX, ODS et Parquet. Au-delà
+  de 20 000 lignes, le réglage **Destination** propose le canevas ou le
+  DataLake ; au-delà de 100 000, seul le DataLake reste possible. Les
+  lignes y sont gardées hors du graphe et lues par requêtes.
+- **Exploration** — le bouton **DataLake** de la barre d'onglets ouvre ses
+  lignes dans le panneau, le canevas, la carte, la chronologie et la
+  matrice ; une ligne s'ajoute au graphe à la demande.
+- **DataLakes partagés** — un onglet de l'accueil, communs à tous les
+  dossiers, créés depuis un fichier et réimportables. Chacun a sa page :
+  vues **Graphe** (lecture seule), **Carte** et **Table**, requêteur,
+  indicateur d'activité de la base. Une ligne copiée dans un dossier garde
+  son origine ; les copies qui diffèrent sont signalées, à réaligner ou à
+  ignorer. Export, import, renommage et suppression depuis sa fenêtre.
+- **Archive du dossier** — le ZIP contient le DataLake (sauf en export
+  caviardé) ; le format **DataLake** l'exporte seul.
+- **Carte** — cadrée sur tous les points, le monde entier s'il le faut.
+
+### Requêtes
+
+- **Servies par NeuroneDB** — les requêtes ZNQuery passent par les index du
+  dossier et du DataLake ; sur un DataLake, la durée s'affiche à côté du
+  nombre trouvé.
+- **`MATCHES` en temps linéaire** — un motif à retour arrière ne bloque plus
+  la page. Les références arrière et les assertions ne sont pas prises en
+  charge : un tel motif est une erreur d'analyse.
+- **Grouper par** — comptes des lignes par valeur d'une propriété.
+
+### Plugins
+
+- **`api.datalake`** (contrat 11) — lecture, requêtes, sélection dans les
+  vues, comptes par valeur, référentiels et actions sur les lignes. Voir la
+  doc des plugins.
+- **`api.db`** — un plugin qui lit une table de dossier est averti : les
+  données d'un dossier passé sont dans NeuroneDB.
+
 ## 2.99.3
 
 ### Corrections

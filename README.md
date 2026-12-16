@@ -10,8 +10,8 @@ Un tableau blanc infini avec des capacités d'analyse de graphe.
 
 *Langue : Français | [English](README.en.md)*
 
-![Version](https://img.shields.io/badge/version-2.99.3-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
+![Version](https://img.shields.io/badge/version-3.0.0-blue)
+![License](https://img.shields.io/badge/license-EUPL--1.2-blue)
 ![React](https://img.shields.io/badge/React-19-61dafb)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6)
 ![PWA](https://img.shields.io/badge/PWA-ready-5A0FC8)
@@ -222,4 +222,4 @@ Les contributions sont les bienvenues : ouvrez une issue ou une pull request.
 
 ## Licence
 
-[MIT](LICENSE) - Yann PILPRÉ 2026
+[EUPL-1.2](LICENSE) - Yann PILPRÉ 2026. Les versions 2.x et antérieures restent sous licence MIT.

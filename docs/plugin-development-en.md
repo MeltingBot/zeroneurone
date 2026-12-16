@@ -152,7 +152,7 @@ registerPlugin('home:card', {
   description: 'Short description of what the plugin does.',
   icon: 'Brain',                    // Lucide icon name
   version: '1.0.0',                 // Optional
-  license: 'MIT',                   // Optional
+  license: 'EUPL-1.2',              // Optional
   docUrl: 'https://example.com',    // Optional — Documentation link
   features: ['Analysis', 'Export'], // Optional — feature badges
   onConfigure: () => {              // Optional — settings button

@@ -399,7 +399,7 @@
     },
     "license": {
       "title": "Llicència",
-      "text": "Aquest programari es distribueix sota llicència MIT.",
+      "text": "Aquest programari es distribueix sota llicència EUPL-1.2.",
       "copyright": "Copyright (c) {{year}} Yann PILPRÉ",
       "thirdParty": "Llicències de tercers"
     }

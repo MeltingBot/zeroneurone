@@ -1,8 +1,8 @@
 ==============================================================================
-ZeroNeurone 3.0.0-dev — Licences des composants tiers
+ZeroNeurone 3.0.0 — Licences des composants tiers
 ==============================================================================
 
-ZeroNeurone est distribué sous licence MIT (voir le fichier LICENSE).
+ZeroNeurone est distribué sous licence EUPL-1.2 (voir le fichier LICENSE).
 
 Ce document reproduit les avis de copyright et les licences des composants
 tiers inclus dans la distribution, conformément à leurs termes respectifs.

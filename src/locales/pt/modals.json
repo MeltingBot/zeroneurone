@@ -399,7 +399,7 @@
     },
     "license": {
       "title": "Licença",
-      "text": "Este software é distribuído sob licença MIT.",
+      "text": "Este software é distribuído sob licença EUPL-1.2.",
       "copyright": "Copyright (c) {{year}} Yann PILPRÉ",
       "thirdParty": "Licenças de terceiros"
     }

@@ -214,7 +214,7 @@
   "about": {
     "title": "Acerca de",
     "version": "Versión {{version}}",
-    "license": "Licencia MIT",
+    "license": "Licencia EUPL-1.2",
     "docs": "Documentación",
     "github": "Código fuente",
     "kofi": "Apoyar en Ko-fi",

@@ -399,7 +399,7 @@
     },
     "license": {
       "title": "Lizentzia",
-      "text": "Software hau MIT lizentziapean banatzen da.",
+      "text": "Software hau EUPL-1.2 lizentziapean banatzen da.",
       "copyright": "Copyright (c) {{year}} Yann PILPRÉ",
       "thirdParty": "Hirugarrenen lizentziak"
     }

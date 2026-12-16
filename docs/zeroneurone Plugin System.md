@@ -4,7 +4,7 @@
 
 ## Destination : Claude Code
 
-Ce document spécifie l'implémentation du système de plugins dans ZeroNeurone. C'est un mécanisme générique et MIT ,il ouvre ZN aux extensions tierces.
+Ce document spécifie l'implémentation du système de plugins dans ZeroNeurone. C'est un mécanisme générique et libre : il ouvre ZN aux extensions tierces.
 
 ---
 
