@@ -1263,6 +1263,23 @@ export function MapView() {
     }
   };
 
+  // In the DataLake the navigator is the DataLake's: the graph's one, left on
+  // from the other tab or from before the mass was read, would stay shown
+  // under it (its toggle hidden) and keep filtering the graph's markers.
+  // Turned off during render, on entering the DataLake (React's "adjusting
+  // state when a prop changes").
+  const lakeNavigator = dataLake && massOnMap > 0;
+  const [lakeNavigatorSeen, setLakeNavigatorSeen] = useState(lakeNavigator);
+  if (lakeNavigator !== lakeNavigatorSeen) {
+    setLakeNavigatorSeen(lakeNavigator);
+    if (lakeNavigator && temporalMode) {
+      setTemporalMode(false);
+      setSelectedDate(null);
+      setPeriodEnd(null);
+      setIsPlaying(false);
+    }
+  }
+
   useMapPlayback({
     mapRef,
     eventDates,
@@ -1540,7 +1557,7 @@ export function MapView() {
 
             {/* Temporal mode toggle */}
             {/* In the DataLake: its own navigator, over its dates */}
-            {dataLake && massOnMap > 0 ? (
+            {lakeNavigator ? (
               <DataLakeTemporalToggle dossierId={lakeId} />
             ) : timeRange && (
               <TemporalToggleButton active={temporalMode} onClick={handleToggleTemporal} />
@@ -1606,7 +1623,7 @@ export function MapView() {
       />
 
       {/* Temporal slider */}
-      {temporalMode && timeRange && (
+      {temporalMode && timeRange && !lakeNavigator && (
         <TemporalNavigatorBar
           dates={eventDates}
           selectedDate={selectedDate}
@@ -1635,7 +1652,7 @@ export function MapView() {
         />
       )}
 
-      {dataLake && massOnMap > 0 ? <DataLakeTemporalBar dossierId={lakeId} /> : null}
+      {lakeNavigator ? <DataLakeTemporalBar dossierId={lakeId} /> : null}
 
       {/* Map container */}
       <div className="flex-1 relative min-h-0">
