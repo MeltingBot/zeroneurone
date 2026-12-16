@@ -102,6 +102,14 @@ Enable it from the lock icon on the home page. Once activated, your data is unre
 
 Your data is gone. No "forgot password", no backdoor, no "contact support". That's the price of real security. Make a ZIP export **before** enabling encryption, and keep it safe.
 
+### What about quantum computers?
+
+ZeroNeurone uses no "post-quantum" (PQC) algorithm, and your data doesn't need one:
+
+- **At-rest encryption and collaboration**: symmetric encryption only (AES-256-GCM, XSalsa20-Poly1305). A quantum computer can't break it: a 256-bit key keeps the equivalent of 128 bits of security, out of reach. The weak link is still your password: make it long.
+- **Collaboration key**: it lives in the share link, never sent to the server nor negotiated by a key exchange. So there is nothing to intercept today and decrypt tomorrow.
+- **Two uses are not post-quantum**: the signature (Ed25519) that keeps writing for holders of a write link, and the mobile companion's lock key (ECDH P-256). The first could at worst let someone forge a write right, not read your data. The second protects shares that never leave the phone.
+
 ### What's WebAuthn PRF?
 
 Since v2.18, you can unlock your encrypted dossiers with a **hardware security key** (YubiKey, for example) instead of typing your password. That's FIDO2 Level 3 for the connoisseurs.
