@@ -5,7 +5,7 @@ import { readStore } from './fixtures/stored-rows';
 // A phone bill: one row per call. Each row becomes an event of the caller
 // and of the called number (a pivot), linked once per pair; a number that
 // both calls and is called is one element.
-const FADETTE = [
+const CALLS = [
   'appelant;appele;date;duree;lat;lng',
   '0601010101;0602020202;14/03/2020 08:30;42;48.85;2.35',
   '0601010101;0602020202;14/03/2020 09:10;12;48.86;2.34',
@@ -20,7 +20,7 @@ test('CSV without native columns opens the mapping; rows become events and pivot
   await page.click('[data-testid="import-button"]');
   await expect(page.locator('[data-testid="import-modal"]')).toBeVisible();
   await page.locator('[data-testid="import-file-input"]').setInputFiles({
-    name: 'fadette.csv', mimeType: 'text/csv', buffer: Buffer.from(FADETTE, 'utf-8'),
+    name: 'appels.csv', mimeType: 'text/csv', buffer: Buffer.from(CALLS, 'utf-8'),
   });
 
   // The dossier is created and opens on the mapping assistant
@@ -47,8 +47,8 @@ test('CSV without native columns opens the mapping; rows become events and pivot
 
   // The file name is the source of what the import created
   const els = await readStore<{ source: string; events?: { source?: string }[] }>(page, 'elements');
-  expect(els.every((e) => e.source === 'fadette.csv')).toBe(true);
-  expect(els.flatMap((e) => e.events ?? []).every((ev) => ev.source === 'fadette.csv')).toBe(true);
+  expect(els.every((e) => e.source === 'appels.csv')).toBe(true);
+  expect(els.flatMap((e) => e.events ?? []).every((ev) => ev.source === 'appels.csv')).toBe(true);
 });
 
 test('a CSV template applies to another file with the same columns', async ({ page }) => {
@@ -56,7 +56,7 @@ test('a CSV template applies to another file with the same columns', async ({ pa
   const openMapping = async (name: string) => {
     await page.click('[data-testid="import-button"]');
     await page.locator('[data-testid="import-file-input"]').setInputFiles({
-      name, mimeType: 'text/csv', buffer: Buffer.from(FADETTE, 'utf-8'),
+      name, mimeType: 'text/csv', buffer: Buffer.from(CALLS, 'utf-8'),
     });
     const modal = page.locator('[data-testid="json-mapping-modal"]');
     await expect(modal).toBeVisible({ timeout: 15000 });
@@ -64,22 +64,22 @@ test('a CSV template applies to another file with the same columns', async ({ pa
   };
 
   // Set up and save a template on a first file
-  let modal = await openMapping('fadette-mars.csv');
+  let modal = await openMapping('appels-mars.csv');
   await modal.locator('[data-testid="json-mapping-record-as"]').selectOption('event');
   await modal.locator('[data-testid="json-mapping-hostField"]').selectOption('appele');
   await modal.locator('[data-testid="json-mapping-target-duree"]').selectOption('notes');
   await modal.locator('[data-testid="json-mapping-save-template"]').click();
-  await modal.locator('[data-testid="json-mapping-template-name"]').fill('Fadette');
+  await modal.locator('[data-testid="json-mapping-template-name"]').fill('Appels');
   await modal.locator('[data-testid="json-mapping-template-name"]').press('Enter');
-  await expect(modal.locator('[data-testid="json-mapping-template"] option', { hasText: 'Fadette' })).toHaveCount(1);
+  await expect(modal.locator('[data-testid="json-mapping-template"] option', { hasText: 'Appels' })).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(modal).toBeHidden();
   // Nothing imported: back to the home page, the empty dossier deleted
   await expect(page.locator('[data-testid="landing-section"]')).toBeVisible({ timeout: 10000 });
 
   // A file with another name: the template restores every setting
-  modal = await openMapping('fadette-avril.csv');
-  const tplId = await modal.locator('[data-testid="json-mapping-template"] option', { hasText: 'Fadette' }).getAttribute('value');
+  modal = await openMapping('appels-avril.csv');
+  const tplId = await modal.locator('[data-testid="json-mapping-template"] option', { hasText: 'Appels' }).getAttribute('value');
   await modal.locator('[data-testid="json-mapping-template"]').selectOption(tplId!);
   await expect(modal.locator('[data-testid="json-mapping-record-as"]')).toHaveValue('event');
   await expect(modal.locator('[data-testid="json-mapping-hostField"]')).toHaveValue('appele');
@@ -106,7 +106,7 @@ test('a CSV import cancelled at placement leaves no dossier', async ({ page }) =
   await setupCleanEnvironment(page);
   await page.click('[data-testid="import-button"]');
   await page.locator('[data-testid="import-file-input"]').setInputFiles({
-    name: 'fadette.csv', mimeType: 'text/csv', buffer: Buffer.from(FADETTE, 'utf-8'),
+    name: 'appels.csv', mimeType: 'text/csv', buffer: Buffer.from(CALLS, 'utf-8'),
   });
   const modal = page.locator('[data-testid="json-mapping-modal"]');
   await expect(modal).toBeVisible({ timeout: 15000 });
@@ -146,7 +146,7 @@ test('a second file adds to the numbers already in the dossier; one undo takes i
   await setupCleanEnvironment(page);
   await page.click('[data-testid="import-button"]');
   await page.locator('[data-testid="import-file-input"]').setInputFiles({
-    name: 'fadette.csv', mimeType: 'text/csv', buffer: Buffer.from(FADETTE, 'utf-8'),
+    name: 'appels.csv', mimeType: 'text/csv', buffer: Buffer.from(CALLS, 'utf-8'),
   });
   let modal = page.locator('[data-testid="json-mapping-modal"]');
   const asEvents = async () => {
@@ -249,7 +249,7 @@ test('the Sample column browses the records one by one, the filter applied', asy
   await setupCleanEnvironment(page);
   await page.click('[data-testid="import-button"]');
   await page.locator('[data-testid="import-file-input"]').setInputFiles({
-    name: 'fadette.csv', mimeType: 'text/csv', buffer: Buffer.from(FADETTE, 'utf-8'),
+    name: 'appels.csv', mimeType: 'text/csv', buffer: Buffer.from(CALLS, 'utf-8'),
   });
   const modal = page.locator('[data-testid="json-mapping-modal"]');
   await expect(modal).toBeVisible({ timeout: 15000 });
