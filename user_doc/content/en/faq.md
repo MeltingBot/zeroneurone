@@ -107,7 +107,7 @@ Your data is gone. No "forgot password", no backdoor, no "contact support". That
 ZeroNeurone uses no "post-quantum" (PQC) algorithm, and your data doesn't need one:
 
 - **At-rest encryption and collaboration**: symmetric encryption only (AES-256-GCM, XSalsa20-Poly1305). A quantum computer can't break it: a 256-bit key keeps the equivalent of 128 bits of security, out of reach. The weak link is still your password: make it long.
-- **Collaboration key**: it lives in the share link, never sent to the server nor negotiated by a key exchange. So there is nothing to intercept today and decrypt tomorrow.
+- **Collaboration key**: it lives in the share link, never sent to the server nor negotiated by a key exchange. The weak point is the channel that carries the link: messaging apps and email are usually not post-quantum. Someone who records that message today could one day extract the key from it and read the session. For a sensitive dossier, hand the link over in person or through a post-quantum channel (recent Signal, iMessage).
 - **Two uses are not post-quantum**: the signature (Ed25519) that keeps writing for holders of a write link, and the mobile companion's lock key (ECDH P-256). The first could at worst let someone forge a write right, not read your data. The second protects shares that never leave the phone.
 
 ### What's WebAuthn PRF?

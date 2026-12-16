@@ -107,7 +107,7 @@ Vos données sont perdues. Pas de "mot de passe oublié", pas de backdoor, pas d
 ZeroNeurone n'utilise pas d'algorithme « post-quantique » (PQC), et vos données n'en ont pas besoin :
 
 - **Chiffrement au repos et collaboration** : uniquement du chiffrement symétrique (AES-256-GCM, XSalsa20-Poly1305). Un ordinateur quantique n'en vient pas à bout : une clé de 256 bits garde l'équivalent de 128 bits de sécurité, hors de portée. Le maillon faible reste votre mot de passe : choisissez-le long.
-- **Clé de collaboration** : elle est dans le lien de partage, jamais envoyée au serveur ni négociée par un échange de clés. Il n'y a donc rien à intercepter aujourd'hui pour le déchiffrer demain.
+- **Clé de collaboration** : elle est dans le lien de partage, jamais envoyée au serveur ni négociée par un échange de clés. Le point faible est le canal qui transporte le lien : messagerie et mail ne sont en général pas post-quantiques. Quelqu'un qui enregistre ce message aujourd'hui pourrait, un jour, en tirer la clé et lire la session. Pour un dossier sensible, transmettez le lien en main propre ou par un canal post-quantique (Signal, iMessage récents).
 - **Deux usages ne sont pas post-quantiques** : la signature (Ed25519) qui réserve l'écriture aux détenteurs d'un lien d'écriture, et la clé du verrou du compagnon mobile (ECDH P-256). Le premier permettrait au pire de forger un droit d'écriture, pas de lire vos données. Le second protège des partages qui ne quittent pas le téléphone.
 
 ### C'est quoi WebAuthn PRF ?
