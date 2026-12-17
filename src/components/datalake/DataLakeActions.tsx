@@ -9,7 +9,7 @@ import { sharedRows, type MergeKey, type SharedRows } from '../../services/refer
 import type { DataLakeActionsApi } from '../../hooks/useDataLakeActions';
 
 /** Same files as the mapping's own file input. */
-const ACCEPT = '.json,application/json,.txt,.csv,text/csv,.tsv,.xlsx,.xlsm,.ods,.parquet';
+const ACCEPT = '.json,.ndjson,.jsonl,application/json,.txt,.csv,text/csv,.tsv,.xlsx,.xlsm,.ods,.parquet';
 /** A referential's archive, plain or encrypted. */
 const ARCHIVE_ACCEPT = '.zip,.znzip,application/zip';
 
