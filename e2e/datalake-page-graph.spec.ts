@@ -177,3 +177,36 @@ test('the graph is not offered for an empty DataLake', async ({ page }) => {
   await openDataLake(page, 'Vide');
   await expect(page.getByTestId('datalake-view-graph')).toBeDisabled();
 });
+
+test('without links, place or tag, the graph shows no empty toolbar; a table row clicked opens its row in the Detail tab', async ({ page }) => {
+  test.setTimeout(90_000);
+  await setupCleanEnvironment(page);
+  // More rows than the table shows: it scrolls
+  const count = 60;
+  await seed(page, 'Plat', Array.from({ length: count }, (_, i) => ({ id: String(i + 1), label: `Ligne ${i + 1}`, kind: '', properties: { rang: String(i + 1) } })), []);
+  await goToHomePage(page);
+  await openDataLakes(page);
+  await openDataLake(page, 'Plat');
+
+  // A row clicked: its card in the Detail tab, the row pinned; another row in its place
+  const row = (label: string) => page.getByTestId('datalake-row').filter({ has: page.getByTitle(label, { exact: true }) });
+  await expect(row('Ligne 12')).toBeVisible();
+  const at = async (label: string) => (await row(label).boundingBox())!.y;
+  const before = await at('Ligne 12');
+  await row('Ligne 12').click();
+  await expect(page.getByTestId('datalake-row-card-label')).toHaveText('Ligne 12');
+  await expect(page.getByTestId('datalake-row-pinned')).toContainText('Ligne 12');
+  // The row clicked stays under the pointer, the pin above it; another row clicked, nothing moves
+  expect(Math.abs((await at('Ligne 12')) - before)).toBeLessThanOrEqual(1);
+  const next = await at('Ligne 15');
+  await row('Ligne 15').click();
+  await expect(page.getByTestId('datalake-row-card-label')).toHaveText('Ligne 15');
+  await expect(page.getByTestId('datalake-row-pinned')).toContainText('Ligne 15');
+  expect(Math.abs((await at('Ligne 15')) - next)).toBeLessThanOrEqual(1);
+
+  // A single layout and no tag: nothing in the toolbar, which is not drawn
+  await page.getByTestId('datalake-view-graph').click();
+  await expect(page.getByTestId('canvas-mass-layer')).toHaveAttribute('data-mass-total', String(count), { timeout: 60_000 });
+  await expect(page.getByTestId('mass-toolbar')).toBeAttached();
+  await expect(page.getByTestId('datalake-graph-toolbar')).toBeHidden();
+});

@@ -117,7 +117,7 @@ export function DataLakePage() {
   const placed = exactPlaced ?? (mappable ? 1 : 0);
   // The counts not read yet (the base opening): the view chosen stays, the table is not shown in between
   const view = chosenView === 'map' && (placed > 0 || counts === undefined) ? 'map' : chosenView === 'graph' && rowCount > 0 ? 'graph' : 'table';
-  // A row opened in the Detail tab (a point clicked): its card in place of the DataLake's figures, kept from one view to another
+  // A row opened in the Detail tab (a point or a table row clicked): its card in place of the DataLake's figures, kept from one view to another
   const [cardState, setCardState] = useState<{ id: string; hit: ImportedHit } | null>(null);
   const card = cardState?.id === id ? cardState.hit : null;
   const cardRef = useRef(card);
@@ -330,7 +330,13 @@ export function DataLakePage() {
           ) : view === 'graph' ? (
             <DataLakeGraph key={id} lake={lakeId} tag={asked ? null : tag} onTag={setTag} />
           ) : (
-            <DataLakeTable id={id} version={version} tag={tag} onTag={setTag} total={lake.elements} tagTotal={tag === null ? undefined : statistics.stats?.tags?.find((x) => x.tag === tag)?.count} onCorrupt={onCorrupt} query={query} onLeaveQuery={leaveQuery} pinned={card?.id ?? null} />
+            <DataLakeTable id={id} version={version} tag={tag} onTag={setTag} total={lake.elements} tagTotal={tag === null ? undefined : statistics.stats?.tags?.find((x) => x.tag === tag)?.count} onCorrupt={onCorrupt} query={query} onLeaveQuery={leaveQuery}
+              pinned={card?.id ?? null}
+              onOpen={(row) => {
+                showCard({ id: row.id, label: row.label, kind: row.kind ?? null });
+                setSideTab('detail');
+              }}
+            />
           )}
         </div>
         <DataLakeSidePanel

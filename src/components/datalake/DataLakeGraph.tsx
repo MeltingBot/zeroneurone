@@ -151,7 +151,8 @@ function Inner({ lake, tag, onTag }: { lake: string; tag: string | null; onTag: 
         <ViewportController />
         <ZoomControls lake={lake} />
       </ReactFlow>
-      <div ref={setToolbar} className="absolute top-2 left-2 z-10 flex items-center gap-2 px-1.5 py-1 rounded border border-border-default bg-bg-primary text-xs" data-testid="datalake-graph-toolbar" />
+      {/* Hidden while the layer puts nothing in it (a single layout, no tag): no empty frame */}
+      <div ref={setToolbar} className="absolute top-2 left-2 z-10 empty:hidden has-[>:empty]:hidden flex items-center gap-2 px-1.5 py-1 rounded border border-border-default bg-bg-primary text-xs" data-testid="datalake-graph-toolbar" />
     </div>
   );
 }
