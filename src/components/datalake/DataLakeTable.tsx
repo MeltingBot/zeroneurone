@@ -34,6 +34,8 @@ interface DataLakeTableProps {
   onLeaveQuery?: () => void;
   /** The row open in the panel: shown first, under the header, and marked where it stands */
   pinned?: string | null;
+  /** A row clicked: opened in the panel */
+  onOpen?: (row: BrowseRow) => void;
 }
 
 const DEBOUNCE_MS = 300;
@@ -46,7 +48,7 @@ const DEBOUNCE_MS = 300;
  * through the pool and releases the base. Columns shown, their order and widths, and the page size are kept in
  * the DataLake's own base.
  */
-export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorrupt, query, onLeaveQuery, pinned = null }: DataLakeTableProps) {
+export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorrupt, query, onLeaveQuery, pinned = null, onOpen }: DataLakeTableProps) {
   const { t, i18n } = useTranslation('modals');
   const num = (n: number) => n.toLocaleString(i18n.language);
   const [typed, setTyped] = useState('');
@@ -116,6 +118,21 @@ export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorr
     };
   }, [id, version, pinned]);
   const pinRow = pinned && pinRead?.id === pinned && pinRead.version === version ? pinRead.row : null;
+  // A row clicked is pinned at once (its row already read): the rows do not jump while it is read again; the first
+  // pin pushes the rows down by one, scrolled back so that the row clicked stays under the pointer
+  const pinGrows = useRef(false);
+  const open = (row: BrowseRow) => {
+    // Text selected in a cell (to copy it) does not open the row
+    if (!onOpen || window.getSelection()?.toString()) return;
+    if (!pinRow) pinGrows.current = true;
+    setPinRead({ id: row.id, version, row });
+    onOpen(row);
+  };
+  useLayoutEffect(() => {
+    if (!pinRow || !pinGrows.current) return;
+    pinGrows.current = false;
+    if (scroller.current) scroller.current.scrollTop += ROW_HEIGHT;
+  }, [pinRow]);
 
   const known = rows.known;
   const view = visibleRows(scroll.top, scroll.height, known, ROW_HEIGHT, HEADER_HEIGHT + (pinRow ? ROW_HEIGHT : 0));
@@ -283,7 +300,11 @@ export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorr
               const row = rows.rowAt(i);
               if (!row) return <tr key={`g${i}`} aria-hidden="true" style={{ height: ROW_HEIGHT }}><td colSpan={colSpan} /></tr>;
               return (
-                <tr key={row.id} aria-rowindex={i + 2} className={`text-text-primary ${row.id === pinned ? 'bg-accent-light' : 'hover:bg-bg-secondary'}`} style={{ height: ROW_HEIGHT }} data-testid="datalake-row" data-rank={i} data-pinned={row.id === pinned ? '' : undefined}>
+                <tr
+                  key={row.id}
+                  aria-rowindex={i + 2}
+                  onClick={onOpen ? () => open(row) : undefined}
+                  className={`text-text-primary ${onOpen ? 'cursor-pointer' : ''} ${row.id === pinned ? 'bg-accent-light' : 'hover:bg-bg-secondary'}`} style={{ height: ROW_HEIGHT }} data-testid="datalake-row" data-rank={i} data-pinned={row.id === pinned ? '' : undefined}>
                   <Td title={row.label} strong>{row.label}</Td>
                   {visible.map((k) => {
                     if (k === KIND_COLUMN) return <Td key={k} title={row.kind ?? undefined} muted>{row.kind ?? ''}</Td>;
