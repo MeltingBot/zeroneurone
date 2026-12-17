@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useCallback, useRef, useId } from 'react'
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from '../../utils/formatBytes';
 import { storageErrorText } from '../../utils/storageErrorText';
-import { X, FileJson, AlertCircle, Save, FolderOpen, Check, HardDrive, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
+import { X, FileJson, AlertCircle, Save, FolderOpen, Check, HardDrive, ChevronLeft, ChevronRight, Clock, Loader2 } from 'lucide-react';
 import { useMoveOpenDossier } from '../../hooks/useMoveOpenDossier';
 import { dossierBaseState } from '../../db/storageSelect';
 import { useStorageMove } from '../../stores/storageMoveStore';
@@ -17,6 +17,7 @@ import { featureCollectionRecords, isFeatureCollection } from '../../services/ge
 import { guessEndHolders } from '../../utils/endHolders';
 import { isParquetName, openParquet, type StreamedRows } from '../../services/parquetTable';
 import { openBigCsv } from '../../services/csvFile';
+import { BIG_JSON, JsonFileError, jsonLinesAsTable, openBigJson } from '../../services/jsonFile';
 import { CANVAS_LIMIT, MASS_SUGGEST, MASS_UNSUPPORTED_TARGETS, searchableFields, timeFieldOf, viewportFor, writeMass, MassCancelled, MassNoRoom, type MassFinishDetail, type MassPhase, type MassTable } from '../../services/massImport';
 import type { Element, ElementVisual, Property, GeoData, Link } from '../../types';
 import {
@@ -167,6 +168,9 @@ const TARGETS: MappingTarget[] = ['property', 'number', 'date', 'country', 'link
 const SAMPLE = 2000;           // records used for field detection / preview
 const LAYOUT_CAP = 3000;       // skip auto-layout above this element count (force layout too slow)
 const LARGE_TEXT = 1_000_000;  // chars: above this, don't render the JSON in the textarea
+/** Tables too big to hold, by source key: their sample in the data, the file read again at the import */
+type StreamedTables = ReadonlyMap<string, StreamedRows>;
+const NO_STREAMS: StreamedTables = new Map();
 
 
 /** Everything the analyst sets for one table (record source) of the payload */
@@ -326,7 +330,9 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   // A big CSV is not kept as text: its file, read again from its bytes for a new delimiter
   const bigFileRef = useRef<File | null>(null);
   /** A table too big to hold (its key): only a sample in `parsed`, its file read again at the import */
-  const [streamed, setStreamed] = useState<(StreamedRows & { key: string }) | null>(null);
+  const [streamed, setStreamed] = useState<StreamedTables>(NO_STREAMS);
+  /** A big JSON being read for its structure (a few seconds to a minute) */
+  const [reading, setReading] = useState(false);
   // Source of what the import creates: the file name, or free text
   const [importSource, setImportSource] = useState('');
   // Elements of the dossier named like a value take its events and links
@@ -401,7 +407,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
 
   const reset = useCallback(() => {
     setText(''); setParsed(null); setError(null); setLoadedInfo(null); setRawHidden(false); setContentFile(undefined); setFromCsv(false); setImportSource('');
-    rawRef.current = ''; bigFileRef.current = null; setStreamed(null); setDelimChoice('auto'); setCustomDelim(''); setAttachExisting(false); setImportTimeZone(undefined); setSrcKey(''); setConfigs({}); setIncluded(new Set());
+    rawRef.current = ''; bigFileRef.current = null; setStreamed(NO_STREAMS); setDelimChoice('auto'); setCustomDelim(''); setAttachExisting(false); setImportTimeZone(undefined); setSrcKey(''); setConfigs({}); setIncluded(new Set());
     setMapping({}); setChildMappings({}); setLabelTemplate(''); setTagName(''); setMergeField(undefined); setEventMapping(undefined); setLinkMapping(undefined); setIgnoreEmpty(true); setLayout('force'); setCreating(false);
     setSavingName(null); setSuggestionDismissed(false); setSelectedTemplateId('');
     setFilters([]); setFilterMode('all'); setMaxImport(2000);
@@ -440,21 +446,33 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   // Raw records (all, cheap) + a flattened SAMPLE for the UI (detection/preview).
   // The import flattens and processes ALL raw records.
   const rawRecords = useMemo(() => rawRecordsForSource(parsed, selectedSource), [parsed, selectedSource]);
-  const streamedHere = streamed !== null && selectedSource !== undefined && streamed.key === sourceKey(selectedSource);
-  const recordCount = streamedHere ? streamed.count : rawRecords.length;
-  // A big CSV counted after its mapping is shown: its count in place once read
-  const counting = streamed?.counted;
+  const selectedStream = selectedSource ? streamed.get(sourceKey(selectedSource)) : undefined;
+  const streamedHere = selectedStream !== undefined;
+  const recordCount = selectedStream ? selectedStream.count : rawRecords.length;
+  // A big file counted after its mapping is shown: its count in place once read
   useEffect(() => {
-    if (!counting) return;
     let live = true;
-    counting.then(
-      (n) => { if (live) setStreamed((cur) => (cur?.counted === counting ? { ...cur, count: n, counted: undefined } : cur)); },
-      (err: unknown) => console.warn('[ZN] File not counted', err),
-    );
+    for (const [key, s] of streamed) {
+      const counting = s.counted;
+      if (!counting) continue;
+      counting.then(
+        (n) => {
+          if (!live) return;
+          setStreamed((cur) => {
+            const c = cur.get(key);
+            if (c?.counted !== counting) return cur;
+            const next = new Map(cur);
+            next.set(key, { ...c, count: n, counted: undefined });
+            return next;
+          });
+        },
+        (err: unknown) => console.warn('[ZN] File not counted', err),
+      );
+    }
     return () => { live = false; };
-  }, [counting]);
+  }, [streamed]);
   // While the file is read, the number held is only what was seen: "counting…" shown instead
-  const countingHere = streamedHere && !!counting;
+  const countingHere = !!selectedStream?.counted;
   const records = useMemo(() => rawRecords.slice(0, SAMPLE).map((r) => flattenRecord(r)), [rawRecords]);
 
   // Import filter (multi-condition, ET/OU) + cap. Field discovery stays on the
@@ -468,7 +486,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   }, [rawRecords, filters, filterMode]);
   // The Sample column: the values of one record, the filter applied, browsed one by one. A table read again
   // at the import, filtered: the records that pass, searched through the whole file (the sample is only its start)
-  const filterSig = streamedHere ? JSON.stringify([streamed.key, filterMode, filters.filter(condActive)]) : '';
+  const filterSig = selectedSource && streamedHere ? JSON.stringify([sourceKey(selectedSource), filterMode, filters.filter(condActive)]) : '';
   // `matched`: how many records of the whole file pass (all of them read)
   // `matched`: how many records of the whole file pass, null while it is read (the first ones found already shown)
   const [found, setFound] = useState<{ sig: string; records: Record<string, unknown>[]; matched: number | null } | null>(null);
@@ -478,11 +496,12 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
    */
   const foundFor = useCallback(
     (key: string, cfg: Pick<SourceConfig, 'filters' | 'filterMode'>) =>
-      streamed?.key === key && found?.sig === JSON.stringify([key, cfg.filterMode, cfg.filters.filter(condActive)]) ? found : null,
+      streamed.has(key) && found?.sig === JSON.stringify([key, cfg.filterMode, cfg.filters.filter(condActive)]) ? found : null,
     [streamed, found],
   );
   useEffect(() => {
-    if (!streamedHere || !filters.some(condActive)) return;
+    const stream = selectedStream;
+    if (!stream || !filters.some(condActive)) return;
     const active = filters.filter(condActive);
     const keep = (r: Record<string, unknown>) => (filterMode === 'all' ? active.every((c) => evalCond(r, c)) : active.some((c) => evalCond(r, c)));
     const stop = new AbortController();
@@ -492,7 +511,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         // Read to the end: the sample kept, every record passing counted
         let matched = 0;
         try {
-          for await (const batch of streamed.rows(stop.signal)) {
+          for await (const batch of stream.rows(stop.signal)) {
             if (stop.signal.aborted) return;
             const before = records.length;
             for (const r of batch) {
@@ -514,9 +533,9 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       clearTimeout(timer);
       stop.abort();
     };
-  }, [filterSig, streamedHere, streamed, filters, filterMode]);
+  }, [filterSig, selectedStream, filters, filterMode]);
   // A table read again at the import: its filters apply then, its size is the file's, or the count of its records passing them once read (no cap: in mass)
-  const matchedCount = streamedHere ? (filters.some(condActive) && found?.sig === filterSig ? found.matched ?? streamed.count : streamed.count) : filteredRaw.length;
+  const matchedCount = selectedStream ? (filters.some(condActive) && found?.sig === filterSig ? found.matched ?? selectedStream.count : selectedStream.count) : filteredRaw.length;
   // The count of a filtered big table not known yet (its file being read)
   const filterCounting = streamedHere && filters.some(condActive) && (found?.sig !== filterSig || found.matched === null);
   // The cap keeps the canvas usable: events add no element, so it does not apply to them
@@ -819,6 +838,12 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     attachExisting, importTimeZone,
     templates, selectedTemplateId, sources, updateTemplate]);
 
+  /** What a file that could not be read gets as message: the line of JSON Lines that broke, else the cause */
+  const fileErrorText = useCallback((e: unknown) => {
+    if (e instanceof JsonFileError) return e.line !== undefined ? t('importJsonMapping.badLine', { line: e.line }) : t('importJsonMapping.fileError', { message: e.message });
+    return t('importJsonMapping.invalidJson');
+  }, [t]);
+
   /** delimiter: the CSV delimiter to use, detected when empty */
   const parse = useCallback((raw: string, name?: string, delimiter = '') => {
     rawRef.current = raw;
@@ -830,6 +855,8 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
       if (!csvFirst) {
         try { data = JSON.parse(raw); } catch { data = undefined; }
       }
+      // One JSON object per line (JSON Lines): one table named after the file
+      if (data === undefined && !csvFirst) data = jsonLinesAsTable(raw, name) ?? undefined;
       const fromCsvText = data === undefined;
       // A GeoJSON: one table of its features, coordinates read from the geometry
       if (isFeatureCollection(data)) data = geoJSONAsTable(data, name);
@@ -839,21 +866,34 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         if (data === null) throw new Error('not JSON nor CSV');
       }
       applyData(data, fromCsvText);
-    } catch {
+    } catch (e) {
       setParsed(null);
-      setStreamed(null);
-      setError(t('importJsonMapping.invalidJson'));
+      setStreamed(NO_STREAMS);
+      setError(fileErrorText(e));
     }
     // applyData is stable (setters only)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t]);
+  }, [t, fileErrorText]);
 
   /** Parsed data in place: its tables, the one opened and the tables of links that come with it. */
-  const applyData = useCallback((data: unknown, csv: boolean, stream: StreamedRows | null = null) => {
+  /** `stream`: the first table's rows read again (a big CSV, a Parquet), or the arrays read again by their path (a big JSON) */
+  const applyData = useCallback((data: unknown, csv: boolean, stream: StreamedRows | ReadonlyMap<string, StreamedRows> | null = null) => {
     {
       setFromCsv(csv);
-      const first = findRecordSources(data)[0];
-      setStreamed(stream && first ? { ...stream, key: sourceKey(first) } : null);
+      const all = findRecordSources(data);
+      const first = all[0];
+      let byKey: StreamedTables = NO_STREAMS;
+      if (stream instanceof Map) {
+        const m = new Map<string, StreamedRows>();
+        for (const src of all) {
+          const rows = src.kind === 'array' && !src.keyed ? stream.get(src.path) : undefined;
+          if (rows) m.set(sourceKey(src), rows);
+        }
+        byKey = m;
+      } else if (stream && first) {
+        byKey = new Map([[sourceKey(first), stream as StreamedRows]]);
+      }
+      setStreamed(byKey);
       setError(null);
       setParsed(data);
       const srcs = findRecordSources(data);
@@ -941,14 +981,46 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
         applyData(table, false, rows);
       } catch (e) {
         setParsed(null);
-        setStreamed(null);
+        setStreamed(NO_STREAMS);
         setError(t('importJsonMapping.parquetError', { message: e instanceof Error ? e.message : String(e) }));
+      }
+      return;
+    }
+    // A JSON too big to be one text (a browser string holds 512 MB to 1 GB): its structure, big arrays cut, read again at the import
+    if (!/\.(csv|tsv)$/i.test(file.name) && file.size > BIG_JSON) {
+      setText('');
+      setLoadedInfo(label);
+      setRawHidden(true);
+      setContentFile(file.name);
+      setImportSource(file.name);
+      rawRef.current = '';
+      bigFileRef.current = null;
+      setReading(true);
+      try {
+        const big = await openBigJson(file, file.name, SAMPLE);
+        if (!big) throw new Error('not JSON');
+        applyData(big.data, false, big.streams);
+      } catch (e) {
+        setParsed(null);
+        setStreamed(NO_STREAMS);
+        setError(fileErrorText(e));
+      } finally {
+        setReading(false);
       }
       return;
     }
     // A small file, or not a CSV: its text (a small one stays editable in the text box)
     if (!/\.(csv|tsv)$/i.test(file.name) || file.size <= LARGE_TEXT) {
-      loadContent(await file.text(), label, file.name);
+      let content: string;
+      try {
+        content = await file.text();
+      } catch (e) {
+        setParsed(null);
+        setStreamed(NO_STREAMS);
+        setError(t('importJsonMapping.fileError', { message: e instanceof Error ? e.message : String(e) }));
+        return;
+      }
+      loadContent(content, label, file.name);
       return;
     }
     setText('');
@@ -961,7 +1033,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     setDelimChoice('auto');
     setCustomDelim('');
     await readBigCsv(file, '');
-  }, [loadContent, readBigCsv, applyData, t, i18n.language]);
+  }, [loadContent, readBigCsv, applyData, fileErrorText, t, i18n.language]);
 
   const delimiterOf = (choice: typeof delimChoice, custom: string) => (choice === 'auto' ? '' : choice === 'custom' ? custom : choice);
   const changeDelimiter = (choice: typeof delimChoice, custom: string) => {
@@ -1157,13 +1229,14 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
     // The "Max" cap keeps the canvas usable: a mass import takes every record
     const keep = (r: Record<string, unknown>) => cfg.filterMode === 'all' ? active.every((c) => evalCond(r, c)) : active.some((c) => evalCond(r, c));
     // Too big to hold: the sample for the fields, the file read again (filtered) at the import
-    if (streamed?.key === key) {
-      const read = streamed.rows;
+    const stream = streamed.get(key);
+    if (stream) {
+      const read = stream.rows;
       const rows = active.length === 0 ? read : async function* (signal?: AbortSignal) {
         for await (const batch of read(signal)) yield batch.filter(keep);
       };
       const hit = active.length > 0 ? foundFor(key, cfg) : null;
-      return { key, src, cfg, raw: filtered.length > 0 || !hit ? filtered : hit.records, count: hit?.matched ?? streamed.count, rows, cappedOut: 0 };
+      return { key, src, cfg, raw: filtered.length > 0 || !hit ? filtered : hit.records, count: hit?.matched ?? stream.count, rows, cappedOut: 0 };
     }
     const capped = !uncapped && cfg.maxImport > 0 && !cfg.events ? filtered.slice(0, cfg.maxImport) : filtered;
     return { key, src, cfg, raw: capped, count: undefined as number | undefined, rows: undefined as StreamedRows['rows'] | undefined, cappedOut: filtered.length - capped.length };
@@ -1269,7 +1342,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
   const totalMatchedCount = [...includedMatched.entries()].reduce((sum, [key, n]) => sum + (mergedTables.has(key) ? 0 : n), 0);
   // A referential holds a DataLake only: always in mass
   // A table read again at the import goes in mass only (only a sample of it is held), however few of its records pass the filter
-  const streamedIncluded = streamed !== null && included.has(streamed.key);
+  const streamedIncluded = [...streamed.keys()].some((k) => included.has(k));
   const massOffered = referential || streamedIncluded ? totalMatchedCount > 0 : totalMatchedCount > MASS_SUGGEST;
   const canvasRefused = totalImportCount > CANVAS_LIMIT || streamedIncluded;
   // Past what the canvas holds, the mass is chosen unless the canvas is (the cap then applies)
@@ -1430,14 +1503,17 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
    * graph; the new block framed on the canvas once written.
    */
   const importInMass = useCallback(async (dossierId: string | null, plans: NonNullable<ReturnType<typeof planFor>>[]) => {
-    // A big CSV still being counted: not waited for, its count estimated from the file's size (the new
-    // block is laid out by it); counted already: `streamed.count` is exact
-    const estimated = streamed?.counted ? (streamed.estimated ?? null) : null;
+    // A big file still being counted: not waited for, its count estimated from the file's size (the new
+    // block is laid out by it); counted already: its count is exact
+    const countOf = (key: string, count: number | undefined) => {
+      const s = streamed.get(key);
+      return s?.counted && s.estimated !== undefined && count === s.count ? s.estimated : count;
+    };
     const tables: MassTable[] = plans.map((p) => ({
       key: p.key,
       records: p.raw,
       // Not filtered (its count the lower bound seen): the file's
-      ...(p.rows ? { count: estimated !== null && p.key === streamed?.key && p.count === streamed.count ? estimated : p.count, rows: p.rows } : {}),
+      ...(p.rows ? { count: countOf(p.key, p.count), rows: p.rows } : {}),
       mapping: p.cfg.mapping,
       labelTemplate: p.cfg.labelTemplate,
       kind: p.cfg.tagName,
@@ -2292,7 +2368,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".json,.geojson,application/json,.txt,.csv,text/csv,.tsv,.xlsx,.xlsm,.ods,.parquet"
+                accept=".json,.geojson,.ndjson,.jsonl,application/json,.txt,.csv,text/csv,.tsv,.xlsx,.xlsm,.ods,.parquet"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }}
                 className="hidden"
               />
@@ -2303,10 +2379,16 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                   <FileJson size={12} className="inline mr-1 text-text-tertiary" />
                   {loadedInfo ?? `${contentFile ?? t('importJsonMapping.pastedText')} — ${formatBytes(text.length, i18n.language)}`}
                 </span>
+                {reading && (
+                  <span className="flex items-center gap-1 text-text-tertiary shrink-0" role="status" data-testid="json-mapping-reading">
+                    <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+                    {t('importJsonMapping.reading')}
+                  </span>
+                )}
                 {!loadedInfo && (
                   <button onClick={() => setRawHidden(false)} data-testid="json-mapping-raw-show" className="text-text-tertiary hover:text-text-secondary shrink-0">{t('importJsonMapping.showRaw')}</button>
                 )}
-                <button onClick={() => { setText(''); setParsed(null); setLoadedInfo(null); setRawHidden(false); setContentFile(undefined); setFromCsv(false); rawRef.current = ''; bigFileRef.current = null; setStreamed(null); }} className="text-text-tertiary hover:text-text-secondary shrink-0">{t('importJsonMapping.clear')}</button>
+                <button onClick={() => { setText(''); setParsed(null); setLoadedInfo(null); setRawHidden(false); setContentFile(undefined); setFromCsv(false); rawRef.current = ''; bigFileRef.current = null; setStreamed(NO_STREAMS); }} className="text-text-tertiary hover:text-text-secondary shrink-0">{t('importJsonMapping.clear')}</button>
               </div>
             )}
             {fromCsv && (text.trim() !== '' || loadedInfo) && (
@@ -2444,7 +2526,7 @@ export function JsonMappingImportModal({ isOpen, onClose, initialJson, initialNa
                             className={`px-1 ${active ? 'text-text-primary font-medium' : 'text-text-secondary hover:text-text-primary'}`}
                           >
                             {sourceName(src, wholeObject)}
-                            <span className="text-text-tertiary"> — {countingHere && streamed?.key === key && !filters.some(condActive) ? t('importJsonMapping.counting') : on ? (includedCounts.get(key) ?? 0) : src.length}</span>
+                            <span className="text-text-tertiary"> — {streamed.get(key)?.counted && !filters.some(condActive) ? t('importJsonMapping.counting') : on ? (includedCounts.get(key) ?? 0) : (streamed.get(key)?.count ?? src.length)}</span>
                           </button>
                         </div>
                       );
