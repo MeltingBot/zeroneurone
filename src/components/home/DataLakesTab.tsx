@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Library, Search, X } from 'lucide-react';
+import { Library, Plus, Search, X } from 'lucide-react';
+import { Button, EmptyState } from '../common';
 import { DataLakeCard } from './DataLakeCard';
 import { RenameModal } from '../modals/RenameModal';
 import { useReferentials } from '../../hooks/useReferentials';
@@ -16,8 +17,9 @@ import { toast } from '../../stores';
 /**
  * The DataLakes tab of the home list: search, sort by name or creation, a card per DataLake. The flows
  * (create, import, export, merge, delete) are those of `actions`, shown by `<DataLakeActions>` of the page.
+ * With none, the empty state of the dossiers' list, its button opening the creation (`onCreate`).
  */
-export function DataLakesTab({ actions }: { actions: DataLakeActionsApi }) {
+export function DataLakesTab({ actions, onCreate }: { actions: DataLakeActionsApi; onCreate: () => void }) {
   const { t } = useTranslation(['modals', 'pages']);
   const { rows } = useReferentials();
   const [query, setQuery] = useState('');
@@ -79,9 +81,29 @@ export function DataLakesTab({ actions }: { actions: DataLakeActionsApi }) {
         {actions.busy ? <span className="text-xs text-text-secondary" role="status" aria-live="polite">{actions.busy}</span> : null}
       </div>
 
-      {rows !== null && shown.length === 0 ? (
-        <div className="flex justify-center py-12 text-text-tertiary" title={t('modals:referentials.empty')} data-testid="datalakes-empty">
-          <Library size={32} aria-label={t('modals:referentials.empty')} role="img" />
+      {rows !== null && rows.length === 0 ? (
+        <div data-testid="datalakes-empty">
+          <EmptyState
+            icon={Library}
+            title={t('modals:referentials.empty')}
+            description={t('pages:home.createFirstDataLake')}
+            action={
+              <Button variant="primary" onClick={onCreate} data-testid="datalakes-empty-new">
+                <Plus size={16} />
+                {t('modals:referentials.newTitle')}
+              </Button>
+            }
+          />
+        </div>
+      ) : rows !== null && shown.length === 0 ? (
+        // None found (the search, or the discreet mode hiding them): as the dossiers' list
+        <div className="text-center py-12" data-testid="datalakes-no-results">
+          <p className="text-sm text-text-secondary">{t('pages:home.noDataLakeResults')}</p>
+          {query ? (
+            <button type="button" onClick={() => setQuery('')} className="mt-2 text-sm text-accent hover:underline">
+              {t('pages:home.clearFilters')}
+            </button>
+          ) : null}
         </div>
       ) : (
         <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">

@@ -18,6 +18,7 @@
     "systemMode": "Tema di sistema",
     "noDossiers": "Nessun fascicolo",
     "createFirst": "Crea la tua prima fascicolo per iniziare",
+    "createFirstDataLake": "Crea il tuo primo DataLake per i grandi volumi",
     "loading": "Caricamento...",
     "searchPlaceholder": "Cerca per nome o descrizione...",
     "searchDataLakes": "Cerca per nome...",
@@ -29,6 +30,7 @@
     "activeFilters": "Filtri attivi",
     "clearFilters": "Cancella",
     "noResults": "Nessun fascicolo trovata",
+    "noDataLakeResults": "Nessun DataLake trovato",
     "resultsCount": "{{count}} / {{total}} fascicolo/i",
     "card": {
       "modified": "Modificato {{time}}",

@@ -18,6 +18,7 @@
     "systemMode": "Sistemaren gaia",
     "noDossiers": "Espedienterik ez",
     "createFirst": "Sortu zure lehen espediente hasteko",
+    "createFirstDataLake": "Sortu zure lehen DataLake-a bolumen handietarako",
     "loading": "Kargatzen...",
     "searchPlaceholder": "Izenaren edo deskribapenen arabera bilatu...",
     "searchDataLakes": "Izenaren arabera bilatu...",
@@ -29,6 +30,7 @@
     "activeFilters": "Iragazki aktiboak",
     "clearFilters": "Garbitu",
     "noResults": "Ez da espedienterik aurkitu",
+    "noDataLakeResults": "Ez da DataLake-rik aurkitu",
     "resultsCount": "{{count}} / {{total}} espediente",
     "card": {
       "modified": "Aldatua {{time}}",

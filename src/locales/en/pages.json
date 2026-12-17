@@ -18,6 +18,7 @@
     "systemMode": "System theme",
     "noDossiers": "No dossiers",
     "createFirst": "Create your first dossier to get started",
+    "createFirstDataLake": "Create your first DataLake for large volumes",
     "loading": "Loading...",
     "searchPlaceholder": "Search by name or description...",
     "searchDataLakes": "Search by name...",
@@ -29,6 +30,7 @@
     "activeFilters": "Active filters",
     "clearFilters": "Clear",
     "noResults": "No dossiers found",
+    "noDataLakeResults": "No DataLakes found",
     "resultsCount": "{{count}} / {{total}} dossier(s)",
     "card": {
       "modified": "Modified {{time}}",

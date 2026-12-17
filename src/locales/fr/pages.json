@@ -18,6 +18,7 @@
     "systemMode": "Thème système",
     "noDossiers": "Aucun dossier",
     "createFirst": "Créez votre premier dossier pour commencer",
+    "createFirstDataLake": "Créez votre premier DataLake pour les gros volumes",
     "loading": "Chargement...",
     "searchPlaceholder": "Rechercher par nom ou description...",
     "searchDataLakes": "Rechercher par nom...",
@@ -29,6 +30,7 @@
     "activeFilters": "Filtres actifs",
     "clearFilters": "Effacer",
     "noResults": "Aucun dossier trouvé",
+    "noDataLakeResults": "Aucun DataLake trouvé",
     "resultsCount": "{{count}} / {{total}} dossier(s)",
     "card": {
       "modified": "Modifié {{time}}",

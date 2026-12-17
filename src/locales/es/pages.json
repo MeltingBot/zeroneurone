@@ -18,6 +18,7 @@
     "systemMode": "Tema del sistema",
     "noDossiers": "Sin expedientes",
     "createFirst": "Cree su primera expediente para comenzar",
+    "createFirstDataLake": "Cree su primer DataLake para grandes volúmenes",
     "loading": "Cargando...",
     "searchPlaceholder": "Buscar por nombre o descripción...",
     "searchDataLakes": "Buscar por nombre...",
@@ -29,6 +30,7 @@
     "activeFilters": "Filtros activos",
     "clearFilters": "Borrar",
     "noResults": "No se encontraron expedientes",
+    "noDataLakeResults": "No se encontraron DataLakes",
     "resultsCount": "{{count}} / {{total}} expediente(s)",
     "card": {
       "modified": "Modificado {{time}}",

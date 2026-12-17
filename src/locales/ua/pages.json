@@ -18,6 +18,7 @@
     "systemMode": "Системна тема",
     "noDossiers": "Немає справ",
     "createFirst": "Створіть своє перше справа, щоб почати",
+    "createFirstDataLake": "Створіть свій перший DataLake для великих обсягів",
     "loading": "Завантаження...",
     "searchPlaceholder": "Шукати за назвою або описом...",
     "searchDataLakes": "Шукати за назвою...",
@@ -29,6 +30,7 @@
     "activeFilters": "Активні фільтри",
     "clearFilters": "Очистити",
     "noResults": "Розслідувань не знайдено",
+    "noDataLakeResults": "DataLake не знайдено",
     "resultsCount": "{{count}} / {{total}} справ",
     "card": {
       "modified": "Змінено {{time}}",

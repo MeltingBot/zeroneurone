@@ -18,6 +18,7 @@
     "systemMode": "Systeemthema",
     "noDossiers": "Geen dossiers",
     "createFirst": "Maak uw eerste dossier aan om te beginnen",
+    "createFirstDataLake": "Maak uw eerste DataLake aan voor grote volumes",
     "loading": "Laden...",
     "searchPlaceholder": "Zoeken op naam of beschrijving...",
     "searchDataLakes": "Zoeken op naam...",
@@ -29,6 +30,7 @@
     "activeFilters": "Actieve filters",
     "clearFilters": "Wissen",
     "noResults": "Geen dossiers gevonden",
+    "noDataLakeResults": "Geen DataLakes gevonden",
     "resultsCount": "{{count}} / {{total}} dossier(en)",
     "card": {
       "modified": "Gewijzigd {{time}}",

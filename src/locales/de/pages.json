@@ -18,6 +18,7 @@
     "systemMode": "System-Theme",
     "noDossiers": "Keine Akten",
     "createFirst": "Erstellen Sie Ihre erste Akte, um zu beginnen",
+    "createFirstDataLake": "Erstellen Sie Ihren ersten DataLake für große Datenmengen",
     "loading": "Wird geladen...",
     "searchPlaceholder": "Nach Name oder Beschreibung suchen...",
     "searchDataLakes": "Nach Name suchen...",
@@ -29,6 +30,7 @@
     "activeFilters": "Aktive Filter",
     "clearFilters": "Löschen",
     "noResults": "Keine Akten gefunden",
+    "noDataLakeResults": "Keine DataLakes gefunden",
     "resultsCount": "{{count}} / {{total}} Akte(n)",
     "card": {
       "modified": "Geändert {{time}}",
