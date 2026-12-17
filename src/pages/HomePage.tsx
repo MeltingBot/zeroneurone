@@ -541,7 +541,7 @@ export function HomePage() {
           <div className="p-6 max-w-[1600px] mx-auto">
           <HomeTabs tab={tab} onChange={setTab} counts={{ dossiers: dossiers.length, datalakes: lakeRows?.length ?? null }} {...(lakesOff ? { tabs: ['dossiers' as const] } : {})} />
           {tab === 'datalakes' ? (
-            <DataLakesTab actions={lakeActions} />
+            <DataLakesTab actions={lakeActions} onCreate={() => setIsNewDataLakeOpen(true)} />
           ) : dossiers.length === 0 ? (
             <EmptyState
               icon={FolderOpen}

@@ -10,7 +10,7 @@ import { formatCellValue } from './cellFormat';
 import { withReferentialBase } from '../../db/storageSelect';
 import { browseRowsOf, type BrowseRow } from '../../services/referentialBrowse';
 import {
-  DEFAULT_KIND_WIDTH, DEFAULT_LABEL_WIDTH, HEADER_HEIGHT, ROW_HEIGHT, availableColumns, moveColumn, orderColumns, pageCount, pageOf, rowWindow, visibleRows,
+  DEFAULT_KIND_WIDTH, DEFAULT_LABEL_WIDTH, HEADER_HEIGHT, ROW_HEIGHT, availableColumns, moveColumn, orderColumns, pageCount, pageOf, rowWindow, scrollToShow, visibleRows,
 } from './tableWindow';
 
 interface DataLakeTableProps {
@@ -122,8 +122,7 @@ export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorr
   // pin pushes the rows down by one, scrolled back so that the row clicked stays under the pointer
   const pinGrows = useRef(false);
   const open = (row: BrowseRow) => {
-    // Text selected in a cell (to copy it) does not open the row
-    if (!onOpen || window.getSelection()?.toString()) return;
+    if (!onOpen) return;
     if (!pinRow) pinGrows.current = true;
     setPinRead({ id: row.id, version, row });
     onOpen(row);
@@ -144,6 +143,55 @@ export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorr
     setView(first, last);
   }, [first, last, setView, key]);
   const win = rowWindow(scroll.top, scroll.height, known);
+
+  // The row the keyboard is on: the arrows move the focus from row to row (scrolled into view), Enter opens it.
+  // Bound to the rows shown (a search, a tag or a query starts again)
+  const [activeState, setActiveState] = useState<{ key: string; rank: number } | null>(null);
+  const active = activeState?.key === key ? activeState.rank : null;
+  // The focus to give to the active row once it is drawn (it may be read or drawn after the arrow)
+  const focusPending = useRef(false);
+  // The active row had the focus at the last render: scrolled out of the drawn rows, the focus goes back to the table
+  const rowFocused = useRef(false);
+  const moveTo = (rank: number) => {
+    setActiveState({ key, rank });
+    focusPending.current = true;
+    const el = scroller.current;
+    if (!el) return;
+    const to = scrollToShow(el.scrollTop, el.clientHeight, rank, HEADER_HEIGHT + (pinRow ? ROW_HEIGHT : 0));
+    if (to !== null) el.scrollTop = to;
+  };
+  const onRowsKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!onOpen || known === 0) return;
+    const target = e.target as HTMLElement;
+    const rank = target.dataset.rank === undefined ? null : Number(target.dataset.rank);
+    // The headers' own keys (columns moved and resized) stay theirs
+    if (target !== e.currentTarget && rank === null) return;
+    if (e.key === 'Enter' && rank !== null) {
+      const row = rows.rowAt(rank);
+      if (!row) return;
+      e.preventDefault();
+      open(row);
+      return;
+    }
+    if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    // From the active row while it is in view, else from the first row shown; read from the scroller itself (the
+    // scroll state follows a frame later, behind keys pressed in a row)
+    const el = e.currentTarget;
+    const shown = visibleRows(el.scrollTop, el.clientHeight, known, ROW_HEIGHT, HEADER_HEIGHT + (pinRow ? ROW_HEIGHT : 0));
+    const from = active !== null && shown && active >= shown.first && active <= shown.last ? active : null;
+    moveTo(from === null ? shown?.first ?? 0 : Math.min(known - 1, Math.max(0, from + (e.key === 'ArrowDown' ? 1 : -1))));
+  };
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || active === null) return;
+    const tr = el.querySelector<HTMLElement>(`tr[data-rank="${active}"]`);
+    if (tr && focusPending.current) {
+      focusPending.current = false;
+      tr.focus({ preventScroll: true });
+    } else if (!tr && rowFocused.current && document.activeElement === document.body) el.focus({ preventScroll: true });
+    rowFocused.current = tr !== null && document.activeElement === tr;
+  });
 
   // Columns: kind and the properties met, in the order kept; the hidden ones are not drawn
   const config: LakeTableSettings | null = settings;
@@ -267,6 +315,7 @@ export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorr
       <div
         ref={scroller}
         onScroll={onScroll}
+        onKeyDown={onRowsKey}
         tabIndex={0}
         role="region"
         aria-label={t('dataLakePage.tableLabel')}
@@ -303,8 +352,14 @@ export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorr
                 <tr
                   key={row.id}
                   aria-rowindex={i + 2}
-                  onClick={onOpen ? () => open(row) : undefined}
-                  className={`text-text-primary ${onOpen ? 'cursor-pointer' : ''} ${row.id === pinned ? 'bg-accent-light' : 'hover:bg-bg-secondary'}`} style={{ height: ROW_HEIGHT }} data-testid="datalake-row" data-rank={i} data-pinned={row.id === pinned ? '' : undefined}>
+                  // Text selected in a cell (to copy it) does not open the row
+                  onClick={onOpen ? () => {
+                    if (window.getSelection()?.toString()) return;
+                    setActiveState({ key, rank: i });
+                    open(row);
+                  } : undefined}
+                  tabIndex={onOpen ? -1 : undefined}
+                  className={`text-text-primary ${onOpen ? 'cursor-pointer focus-visible:-outline-offset-2' : ''} ${row.id === pinned ? 'bg-accent-light' : 'hover:bg-bg-secondary'}`} style={{ height: ROW_HEIGHT }} data-testid="datalake-row" data-rank={i} data-pinned={row.id === pinned ? '' : undefined}>
                   <Td title={row.label} strong>{row.label}</Td>
                   {visible.map((k) => {
                     if (k === KIND_COLUMN) return <Td key={k} title={row.kind ?? undefined} muted>{row.kind ?? ''}</Td>;

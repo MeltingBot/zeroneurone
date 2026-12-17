@@ -18,6 +18,7 @@
     "systemMode": "Tema del sistema",
     "noDossiers": "Sense expedients",
     "createFirst": "Creeu la vostra primera expedient per començar",
+    "createFirstDataLake": "Creeu el vostre primer DataLake per als grans volums",
     "loading": "Carregant...",
     "searchPlaceholder": "Cercar per nom o descripció...",
     "searchDataLakes": "Cercar per nom...",
@@ -29,6 +30,7 @@
     "activeFilters": "Filtres actius",
     "clearFilters": "Esborrar",
     "noResults": "No s'han trobat expedients",
+    "noDataLakeResults": "No s'han trobat DataLakes",
     "resultsCount": "{{count}} / {{total}} expedient(s)",
     "card": {
       "modified": "Modificat {{time}}",

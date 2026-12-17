@@ -18,6 +18,7 @@
     "systemMode": "Motyw systemowy",
     "noDossiers": "Brak teczek",
     "createFirst": "Utwórz swoje pierwsze teczka, aby rozpocząć",
+    "createFirstDataLake": "Utwórz swój pierwszy DataLake dla dużych wolumenów",
     "loading": "Ładowanie...",
     "searchPlaceholder": "Szukaj po nazwie lub opisie...",
     "searchDataLakes": "Szukaj po nazwie...",
@@ -29,6 +30,7 @@
     "activeFilters": "Aktywne filtry",
     "clearFilters": "Wyczyść",
     "noResults": "Nie znaleziono śledztw",
+    "noDataLakeResults": "Nie znaleziono DataLake'ów",
     "resultsCount": "{{count}} / {{total}} teczka/i",
     "card": {
       "modified": "Zmodyfikowano {{time}}",

@@ -204,6 +204,29 @@ test('without links, place or tag, the graph shows no empty toolbar; a table row
   await expect(page.getByTestId('datalake-row-pinned')).toContainText('Ligne 15');
   expect(Math.abs((await at('Ligne 15')) - next)).toBeLessThanOrEqual(1);
 
+  // From the keyboard: the arrows go from the row clicked to the next, Enter opens it
+  const focused = () => page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    return el?.dataset.testid === 'datalake-row' ? { rank: Number(el.dataset.rank), label: el.querySelector('td')?.title ?? '' } : null;
+  });
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(focused).toEqual({ rank: 7, label: 'Ligne 16' });
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('datalake-row-card-label')).toHaveText('Ligne 16');
+  // Further down than the view: the table scrolls with the focus, the row shown whole
+  for (let n = 0; n < 30; n++) await page.keyboard.press('ArrowDown');
+  await expect.poll(focused).toEqual({ rank: 37, label: expect.stringMatching(/^Ligne /) as unknown as string });
+  const { label } = (await focused())!;
+  expect(await page.getByTestId('datalake-scroller').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const scrollerBox = (await page.getByTestId('datalake-scroller').boundingBox())!;
+  const rowBox = (await row(label).boundingBox())!;
+  expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(scrollerBox.y + scrollerBox.height + 1);
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(async () => (await focused())?.rank).toBe(36);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('datalake-row-card-label')).not.toHaveText('Ligne 16');
+  await expect(page.getByTestId('datalake-row-pinned')).toContainText((await focused())!.label);
+
   // A single layout and no tag: nothing in the toolbar, which is not drawn
   await page.getByTestId('datalake-view-graph').click();
   await expect(page.getByTestId('canvas-mass-layer')).toHaveAttribute('data-mass-total', String(count), { timeout: 60_000 });

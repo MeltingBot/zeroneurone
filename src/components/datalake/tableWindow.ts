@@ -28,6 +28,18 @@ export function rowWindow(scrollTop: number, viewport: number, count: number, ov
   return { start, end, before: start * rowHeight, after: (count - end) * rowHeight };
 }
 
+/**
+ * The scroll position that shows a row whole under the sticky part (`head`: the header, and the pinned row if any),
+ * moving as little as possible; null when it is shown already.
+ */
+export function scrollToShow(scrollTop: number, viewport: number, row: number, head: number, rowHeight = ROW_HEIGHT): number | null {
+  const top = row * rowHeight;
+  if (top < scrollTop) return top;
+  const bottom = head + top + rowHeight;
+  if (bottom > scrollTop + viewport) return Math.max(0, bottom - viewport);
+  return null;
+}
+
 /** The rows the viewport shows (0-based, last included), under the sticky header; null when none. */
 export function visibleRows(scrollTop: number, viewport: number, count: number, rowHeight = ROW_HEIGHT, header = HEADER_HEIGHT): { first: number; last: number } | null {
   if (count <= 0) return null;

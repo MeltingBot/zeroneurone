@@ -15,8 +15,13 @@ test('with no dossier, the presentation reaches the DataLakes tab, kept in the U
   await expect(page).toHaveURL(/\/\?tab=datalakes$/);
   await expect(page.getByTestId('home-tab-datalakes')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('home-tab-dossiers')).toHaveAttribute('aria-selected', 'false');
-  // Nothing in the list yet: the icon alone says so
+  // Nothing in the list yet: the empty state of the dossiers' list, its button opening the creation
   await expect(page.getByTestId('datalakes-empty')).toBeVisible();
+  await expect(page.getByTestId('datalakes-empty')).toContainText('No shared DataLake');
+  await page.getByTestId('datalakes-empty-new').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await createDataLake(page, 'Sociétés', csv('Alpha,Paris\n'));
   // A reload returns to the tab, with the list, though there is still no dossier
@@ -54,7 +59,10 @@ test('the tabs switch, the URL follows, and the search and sort of the DataLakes
   await expect(names).toHaveText(['Bêta']);
   await expect(dataLakeCard(page, 'Bêta').getByTestId('referential-elements-count')).toHaveText('1');
   await page.getByTestId('datalakes-search').fill('zzz');
-  await expect(page.getByTestId('datalakes-empty')).toBeVisible();
+  await expect(page.getByTestId('datalakes-no-results')).toBeVisible();
+  await expect(page.getByTestId('datalakes-empty')).toHaveCount(0);
+  await page.getByTestId('datalakes-no-results').getByRole('button').click();
+  await expect(names).toHaveText(['Alpha', 'Bêta']);
 
   // Back to the dossiers; a reload keeps the tab shown
   await page.getByTestId('home-tab-dossiers').click();
