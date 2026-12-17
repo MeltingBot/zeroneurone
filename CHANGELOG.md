@@ -47,10 +47,10 @@ dossier reçoit un DataLake pour les gros volumes.
   dossiers, créés depuis un fichier et réimportables. Chacun a sa page :
   vues **Graphe** (lecture seule), **Carte** et **Table**, requêteur,
   indicateur d'activité de la base ; un clic sur un point ou sur une ligne
-  du tableau ouvre sa fiche dans l'onglet **Détail**. Une ligne copiée dans
-  un dossier garde son origine ; les copies qui diffèrent sont signalées, à
-  réaligner ou à ignorer. Export, import, renommage et suppression depuis sa
-  fenêtre.
+  du tableau (au clavier : flèches et Entrée) ouvre sa fiche dans l'onglet
+  **Détail**. Une ligne copiée dans un dossier garde son origine ; les
+  copies qui diffèrent sont signalées, à réaligner ou à ignorer. Export,
+  import, renommage et suppression depuis sa fenêtre.
 - **Archive du dossier** — le ZIP contient le DataLake (sauf en export
   caviardé) ; le format **DataLake** l'exporte seul.
 - **Carte** — cadrée sur tous les points, le monde entier s'il le faut.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ROW_HEIGHT, HEADER_HEIGHT, autoWidth, moveColumn, nearEnd, orderColumns, pageCount, pageOf, rowWindow, visibleRows } from './tableWindow';
+import { ROW_HEIGHT, HEADER_HEIGHT, autoWidth, moveColumn, nearEnd, orderColumns, pageCount, pageOf, rowWindow, scrollToShow, visibleRows } from './tableWindow';
 import { chunkAt, evict, knownOf, type Chunk } from './lakeChunks';
 
 describe('rowWindow', () => {
@@ -92,5 +92,22 @@ describe('chunks held in memory', () => {
     const chunks = Array.from({ length: 30 }, (_, i) => chunk(i * 500, 500));
     evict({ chunks, view: { first: 0, last: 30 } }, 500);
     expect(chunks.filter((c) => c.rows !== null).length).toBe(6);
+  });
+});
+
+describe('scrollToShow', () => {
+  const view = HEADER_HEIGHT + 10 * ROW_HEIGHT;
+  it('leaves a row already shown whole where it is', () => {
+    expect(scrollToShow(0, view, 0, HEADER_HEIGHT)).toBeNull();
+    expect(scrollToShow(0, view, 9, HEADER_HEIGHT)).toBeNull();
+    expect(scrollToShow(ROW_HEIGHT * 50, view, 55, HEADER_HEIGHT)).toBeNull();
+  });
+  it('brings a row below up to the bottom, a row above down under the header', () => {
+    expect(scrollToShow(0, view, 10, HEADER_HEIGHT)).toBe(ROW_HEIGHT);
+    expect(scrollToShow(ROW_HEIGHT * 50, view, 49, HEADER_HEIGHT)).toBe(ROW_HEIGHT * 49);
+    expect(scrollToShow(0, view, 500, HEADER_HEIGHT)).toBe(ROW_HEIGHT * 491);
+  });
+  it('counts a pinned row in the sticky part', () => {
+    expect(scrollToShow(0, view, 9, HEADER_HEIGHT + ROW_HEIGHT)).toBe(ROW_HEIGHT);
   });
 });
