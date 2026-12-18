@@ -272,20 +272,21 @@ export function useCanvasEdges({
               }
             }
             if (!handlesStale) {
-              if (simplified) {
-                newCache.set(link.id, cached);
-                return cached;
-              }
-              // CustomEdge: also check editing, remote users, parallel layout
-              const sameEditing = cd?.isEditing === (editingLinkId === link.id);
-              const sameRemote = remoteUsersByLink.get(link.id) === cd?.remoteLinkSelectors;
+              // Both edges follow the parallel layout and the lanes
               const parallel = parallelLookup.get(link.id);
               const sameParallel = cd?._parallelIndex === parallel?.index && cd?._parallelCount === parallel?.count;
               const slots = handleSlots.get(link.id);
               const sameSlots = cd?.sourceSlot === (slots?.source ?? 0) && cd?.targetSlot === (slots?.target ?? 0)
                 && cd?.sourceLane === slots?.sourceLane && cd?.targetLane === slots?.targetLane
                 && cd?.laneSpacing === slots?.laneSpacing;
-              if (sameEditing && sameRemote && sameParallel && sameSlots) {
+              if (simplified && sameParallel && sameSlots) {
+                newCache.set(link.id, cached);
+                return cached;
+              }
+              // CustomEdge: also check editing, remote users
+              const sameEditing = cd?.isEditing === (editingLinkId === link.id);
+              const sameRemote = remoteUsersByLink.get(link.id) === cd?.remoteLinkSelectors;
+              if (!simplified && sameEditing && sameRemote && sameParallel && sameSlots) {
                 newCache.set(link.id, cached);
                 return cached;
               }
@@ -296,12 +297,14 @@ export function useCanvasEdges({
 
       let edge: Edge;
       if (simplified) {
+        const parallel = parallelLookup.get(link.id);
         edge = linkToEdge(
           link, isSelected, isLinkDimmed, nodePositions,
           linkAnchorMode, linkCurveMode,
           undefined, undefined, undefined,
-          undefined, undefined, undefined, undefined, undefined, undefined,
-          true
+          parallel?.index, parallel?.count, undefined, undefined, undefined, undefined,
+          true,
+          handleSlots.get(link.id)
         );
       } else {
         const edgeCbs = getEdgeCallbacks(link.id);
@@ -352,11 +355,9 @@ export function useCanvasEdges({
       edgeData.bundle = bundle
         ? { ids: bundle.links.map((l) => l.id), items: bundle.links.map((l) => ({ id: l.id, label: l.label, color: l.visual.color })) }
         : undefined;
-      if (!simplified) {
-        const parallel = parallelLookup.get(link.id);
-        edgeData._parallelIndex = parallel?.index;
-        edgeData._parallelCount = parallel?.count;
-      }
+      const parallel = parallelLookup.get(link.id);
+      edgeData._parallelIndex = parallel?.index;
+      edgeData._parallelCount = parallel?.count;
       newCache.set(link.id, edge);
       return edge;
     });
