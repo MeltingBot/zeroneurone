@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeEdgeRoute, computeHandleSlots, HANDLE_SLOT_SPAN, MIN_LANE_SPACING, lineJumpPath, verticalSegments, withLineJumps, type EdgeCurveMode, type EdgeRouteInput } from './edgeRouting';
+import { computeEdgeRoute, computeHandleSlots, HANDLE_SLOT_SPAN, MIN_LANE_SPACING, labelColumnOffset, lineJumpPath, verticalSegments, withLineJumps, type EdgeCurveMode, type EdgeRouteInput } from './edgeRouting';
 
 const ZERO = { x: 0, y: 0 };
 
@@ -132,5 +132,21 @@ describe('line jumps', () => {
     const [ja, jb] = withLineJumps([{ route: a }, { route: b }]);
     expect(ja.route.path).toBe(a.path);
     expect(jb.route.path).toContain('A 5 5 0 0 1 105 50');
+  });
+});
+
+describe('labelColumnOffset', () => {
+  it('keeps labels in the middle when lanes are far enough apart', () => {
+    expect(labelColumnOffset(3, 10, 30, 600)).toBe(0);
+  });
+  it('puts neighbouring labels of tight lanes in different columns', () => {
+    // 8 px lanes, 18 px labels: 3 columns, 170 px apart
+    const offsets = [0, 1, 2, 3].map(i => labelColumnOffset(i, 60, MIN_LANE_SPACING, 800));
+    expect(offsets).toEqual([-170, 0, 170, -170]);
+  });
+  it('squeezes the columns into a short run, and never makes more columns than links', () => {
+    expect(labelColumnOffset(0, 60, MIN_LANE_SPACING, 300)).toBeCloseTo(-100);
+    expect(labelColumnOffset(0, 2, 0.5, 800)).toBe(-85);
+    expect(labelColumnOffset(0, 1, 0.5, 800)).toBe(0);
   });
 });

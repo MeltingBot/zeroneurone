@@ -283,7 +283,8 @@ export function useCanvasEdges({
               const sameParallel = cd?._parallelIndex === parallel?.index && cd?._parallelCount === parallel?.count;
               const slots = handleSlots.get(link.id);
               const sameSlots = cd?.sourceSlot === (slots?.source ?? 0) && cd?.targetSlot === (slots?.target ?? 0)
-                && cd?.sourceLane === slots?.sourceLane && cd?.targetLane === slots?.targetLane;
+                && cd?.sourceLane === slots?.sourceLane && cd?.targetLane === slots?.targetLane
+                && cd?.laneSpacing === slots?.laneSpacing;
               if (sameEditing && sameRemote && sameParallel && sameSlots) {
                 newCache.set(link.id, cached);
                 return cached;

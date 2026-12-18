@@ -66,6 +66,7 @@ interface CustomEdgeData {
   sourceSlot?: number;
   sourceLane?: number;
   targetLane?: number;
+  laneSpacing?: number;
   targetSlot?: number;
   // For manual curve offset (draggable) - 2D offset from midpoint
   curveOffset?: { x: number; y: number };
@@ -163,6 +164,7 @@ function CustomEdgeComponent(props: EdgeProps) {
   const targetSlot = edgeData?.targetSlot ?? 0;
   const sourceLane = edgeData?.sourceLane;
   const targetLane = edgeData?.targetLane;
+  const laneSpacing = edgeData?.laneSpacing;
 
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>(curveOffset);
@@ -313,6 +315,7 @@ function CustomEdgeComponent(props: EdgeProps) {
     targetSlot,
     sourceLane,
     targetLane,
+    laneSpacing,
     offset: currentOffset,
     bends: curveMode === 'orthogonal' ? (draggedRoute?.orthogonalRoute ?? shownRoute) : null,
     bendPoints: curveMode === 'straight' ? (draggedRoute?.bendPoints ?? shownBends) : null,
@@ -971,6 +974,7 @@ function areEdgePropsEqual(prevProps: EdgeProps, nextProps: EdgeProps): boolean 
   if (prevData.parallelCount !== nextData.parallelCount) return false;
   if (prevData.sourceSlot !== nextData.sourceSlot) return false;
   if (prevData.sourceLane !== nextData.sourceLane || prevData.targetLane !== nextData.targetLane) return false;
+  if (prevData.laneSpacing !== nextData.laneSpacing) return false;
   if (prevData.targetSlot !== nextData.targetSlot) return false;
   if (prevData.curveOffset?.x !== nextData.curveOffset?.x) return false;
   if (prevData.curveOffset?.y !== nextData.curveOffset?.y) return false;

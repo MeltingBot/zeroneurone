@@ -26,9 +26,10 @@ const MAX_HANDLE_SLOT = HANDLE_SLOT_SPAN / 2;
 const LANE_FACTOR = 2.5;
 /** Lanes of a crowded side never come closer than this: many parallel links stay readable */
 export const MIN_LANE_SPACING = 8;
-/** Below this lane spacing, labels of parallel edges are staggered along the run */
+/** Below this lane spacing, labels of parallel edges are staggered along the run, in columns */
 const LABEL_MIN_SPACING = 18;
-const LABEL_STAGGER_STEP = 45;
+/** Distance between two label columns along the run: about the width of a date label */
+const LABEL_COLUMN_STEP = 170;
 /** Minimum segment length for clean orthogonal routing */
 const MIN_SEGMENT = 20;
 
@@ -58,6 +59,8 @@ export interface HandleSlots {
    *  on a crowded side so lanes keep MIN_LANE_SPACING apart) */
   sourceLane?: number;
   targetLane?: number;
+  /** Distance between neighbouring lanes of this link (the tighter of its two sides) */
+  laneSpacing?: number;
 }
 
 export interface SlotLink {
@@ -106,6 +109,7 @@ export function computeHandleSlots(links: SlotLink[], nodePositions: Map<string,
       const rank = i - (entries.length - 1) / 2;
       slot[entry.end] = rank * spacing;
       slot[entry.end === 'source' ? 'sourceLane' : 'targetLane'] = rank * laneSpacing;
+      slot.laneSpacing = Math.min(slot.laneSpacing ?? Infinity, laneSpacing);
       slots.set(entry.linkId, slot);
     });
   }
@@ -132,6 +136,8 @@ export interface EdgeRouteInput {
   /** Lane of each end from the handle centre (HandleSlots); LANE_FACTOR times the slot when absent */
   sourceLane?: number;
   targetLane?: number;
+  /** Distance between neighbouring lanes (HandleSlots): labels go in columns when it is too small */
+  laneSpacing?: number;
   /** Manual offset of the current route style (curve control point, or orthogonal segments) */
   offset: Point;
   /** Right-angle route drawn by hand: replaces the automatic route and `offset` (orthogonal mode) */
@@ -190,6 +196,20 @@ export interface EdgeRoute {
   free?: FreeGeometry;
   /** Orthogonal mode: the line as drawn (ends shortened for the arrows), for line jumps */
   polyline?: Point[];
+}
+
+/**
+ * Offset along the run of a parallel link's label. Lanes closer than a label is tall put their
+ * labels in columns, by rank, so neighbouring labels never share a column: k columns keep labels
+ * of one column k lanes apart. Centred on the middle of the run, squeezed to fit `runLength`.
+ */
+export function labelColumnOffset(
+  parallelIndex: number, parallelCount: number, laneSpacing: number | undefined, runLength: number,
+): number {
+  if (!laneSpacing || laneSpacing >= LABEL_MIN_SPACING || runLength <= 0 || parallelCount < 2) return 0;
+  const columns = Math.min(parallelCount, Math.ceil(LABEL_MIN_SPACING / laneSpacing));
+  const step = Math.min(LABEL_COLUMN_STEP, runLength / columns);
+  return ((parallelIndex % columns) - (columns - 1) / 2) * step;
 }
 
 export function computeEdgeRoute(input: EdgeRouteInput): EdgeRoute {
@@ -264,8 +284,11 @@ export function computeEdgeRoute(input: EdgeRouteInput): EdgeRoute {
     const p1 = { x: sourceX + ux * fan + sourceLane.x, y: sourceY + uy * fan + sourceLane.y };
     const p2 = { x: targetX - ux * fan + targetLane.x, y: targetY - uy * fan + targetLane.y };
 
-    labelX = (p1.x + p2.x) / 2;
-    labelY = (p1.y + p2.y) / 2;
+    // Middle of the run, or its column when the lanes are too close for the labels
+    const run = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    const shift = labelColumnOffset(parallelIndex, parallelCount, input.laneSpacing, run);
+    labelX = (p1.x + p2.x) / 2 + (run > 0 ? (p2.x - p1.x) / run * shift : 0);
+    labelY = (p1.y + p2.y) / 2 + (run > 0 ? (p2.y - p1.y) / run * shift : 0);
     startAngle = Math.atan2(p1.y - sourceY, p1.x - sourceX);
     endAngle = Math.atan2(targetY - p2.y, targetX - p2.x);
 
@@ -331,9 +354,9 @@ export function computeEdgeRoute(input: EdgeRouteInput): EdgeRoute {
 
     // Parallel edges whose lanes are too close for their labels get them staggered along the run,
     // by rank, within the gap between the nodes
-    const laneSpacing = HANDLE_SLOT_SPACING * (1 + (LANE_FACTOR - 1) * laneScale);
-    const labelStagger = isParallel && facingGap > 0 && laneSpacing < LABEL_MIN_SPACING
-      ? (parallelIndex - (parallelCount - 1) / 2) * Math.min(LABEL_STAGGER_STEP, facingGap / Math.max(1, parallelCount))
+    const laneSpacing = (input.laneSpacing ?? HANDLE_SLOT_SPACING * LANE_FACTOR) * laneScale;
+    const labelStagger = isParallel && facingGap > 0
+      ? labelColumnOffset(parallelIndex, parallelCount, laneSpacing, facingGap)
       : 0;
     let labelOverride: Point | null = null;
     let manual: RoutePositions | null = null;
