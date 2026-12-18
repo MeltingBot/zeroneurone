@@ -51,7 +51,6 @@ describe('tag colour from its chip', () => {
   });
 
   it('recolours in one undoable action', async () => {
-    const before = useHistoryStore.getState().undoStack?.length ?? 0;
     const push = vi.spyOn(useHistoryStore.getState(), 'pushAction');
     await recolorElements(['a', 'gone'], '#ef4444');
     expect(updateElements).toHaveBeenCalledWith(['a'], { visual: { color: '#ef4444' } });
@@ -59,7 +58,6 @@ describe('tag colour from its chip', () => {
       type: 'update-bulk',
       undo: { bulkElements: [{ id: 'a', changes: { visual: { color: '#888888' } } }] },
     }));
-    expect(before).toBeGreaterThanOrEqual(0);
     push.mockRestore();
   });
 });
