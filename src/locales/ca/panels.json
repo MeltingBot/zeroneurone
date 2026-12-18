@@ -150,10 +150,11 @@
       "add": "Afegir",
       "changeColor": "Color de l'etiqueta",
       "colorOf": "Color de «{{tag}}»",
-      "noColor": "Sense color",
+      "noColor": "Color per defecte",
       "recolor": "Recolorir ({{count}})",
       "recolorHint": "Elements amb aquesta etiqueta principal",
-      "keepColors": "Deixar"
+      "keepColors": "Deixar",
+      "colorDossierOnly": "Només per a aquest dossier"
     },
     "warnings": {
       "noName": "L'element no té nom",

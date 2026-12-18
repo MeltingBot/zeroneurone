@@ -10,12 +10,13 @@ import type { Element, EvaluationModel } from '../../types';
 import { formatEvaluation, getEvaluationBadge } from '../../utils/evaluation';
 import { FONT_SIZE_PX } from '../../types';
 import { getThemeAwareColor, isLightColor } from '../../utils/themeColors';
-import { useUIStore, useTagSetStore, useSyncStore, useCustomIconStore } from '../../stores';
+import { useUIStore, useTagSetStore, useSyncStore, useCustomIconStore, useDossierStore } from '../../stores';
 import { useHdImage } from '../../hooks/useHdImage';
 import { computeElementDimensions, getBaseSize } from '../../utils/elementDimensions';
 import { displayedIcon, elementIconColor } from '../../utils/elementIcon';
 import { TemporalEventsBadge } from './TemporalEventsBadge';
 import type { TemporalEventSummary } from '../../utils/temporalUtils';
+import { dossierTagColor } from '../../utils/tagColor';
 
 // Redacted text component for anonymous mode
 function RedactedText({ text, className, style }: { text: string; className?: string; style?: React.CSSProperties }) {
@@ -214,13 +215,14 @@ function FullElementNode({ data }: NodeProps) {
   // An image hides the element's colour: its outline takes the main tag's
   // colour instead (its family's, else the element's own). Read for images only.
   const mainTag = hasImage ? element.tags[0] : undefined;
+  const mainTagDossierColor = useDossierStore((st) => (mainTag ? dossierTagColor(st.currentDossier?.settings, mainTag) : null));
   const mainTagColor = useTagSetStore((st) => {
     if (!mainTag) return null;
     const key = mainTag.trim().toLowerCase();
     for (const ts of st.tagSets.values()) if (ts.name.trim().toLowerCase() === key) return ts.defaultVisual.color;
     return null;
   });
-  const imageOutline = hasImage ? (mainTagColor ?? element.visual.color) : null;
+  const imageOutline = hasImage ? (mainTagDossierColor ?? mainTagColor ?? element.visual.color) : null;
 
   // Shared with the auto-layout engine (graphWorker / layoutService) so that
   // anti-collision spacing matches the actual rendered footprint.

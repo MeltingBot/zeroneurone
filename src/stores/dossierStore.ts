@@ -80,6 +80,7 @@ import { useSelectionStore } from './selectionStore';
 import { toast } from './toastStore';
 import { formatBytes } from '../utils/formatBytes';
 import { useTagSetStore } from './tagSetStore';
+import { dossierTagColor, renamedDossierTagColors, withDossierTagColor } from '../utils/tagColor';
 import { tabRepository } from '../db/repositories/tabRepository';
 import { storage, type OpeningStep } from '../db/storage';
 import { applyPendingRows } from '../services/rowsToYDoc';
@@ -260,6 +261,8 @@ interface DossierState {
   setShowTagIcons: (enabled: boolean) => Promise<void>;
   setLinkMultiplicity: (mode: 'multiple' | 'single' | 'directed') => Promise<void>;
   setLinkJumps: (enabled: boolean) => Promise<void>;
+  /** Colour of a tag in this dossier only; null gives it back its family's */
+  setDossierTagColor: (tag: string, color: string | null) => Promise<void>;
   setShowLinkDates: (enabled: boolean) => Promise<void>;
   setShowLinkFiles: (enabled: boolean) => Promise<void>;
 
@@ -848,7 +851,7 @@ async function reconcileSharedTabs(ydoc: Y.Doc): Promise<void> {
  *    caller is editing color in the same transaction, the user's intent wins.
  *  - Returns `changes` unchanged when no TagSet matches or nothing to overlay.
  */
-function applyFirstTagVisual(
+export function applyFirstTagVisual(
   changes: ElementChanges,
   prevTags: string[],
 ): ElementChanges {
@@ -860,7 +863,10 @@ function applyFirstTagVisual(
   if (!firstTagName) return changes;
 
   const tagDef = useTagSetStore.getState().getByName(firstTagName);
-  const dv = tagDef?.defaultVisual;
+  const dossierColor = dossierTagColor(useDossierStore.getState().currentDossier?.settings, firstTagName);
+  const dv = dossierColor
+    ? { shape: null, icon: null, ...tagDef?.defaultVisual, color: dossierColor }
+    : tagDef?.defaultVisual;
   if (!dv) return changes;
 
   const explicitVisual = changes.visual ?? {};
@@ -1917,7 +1923,11 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     // defaultVisual. Same semantics as updateElement's first-tag handling.
     if (element.tags.length > 0) {
       const tagDef = useTagSetStore.getState().getByName(element.tags[0]);
-      const dv = tagDef?.defaultVisual;
+      // The dossier's colour for the tag wins over its family's
+      const dossierColor = dossierTagColor(currentDossier.settings, element.tags[0]);
+      const dv = dossierColor
+        ? { shape: null, icon: null, ...tagDef?.defaultVisual, color: dossierColor }
+        : tagDef?.defaultVisual;
       const explicitVisual: Partial<ElementVisual> = options?.visual ?? {};
       if (dv) {
         if (dv.color !== null && explicitVisual.color === undefined) {
@@ -3060,6 +3070,11 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     } catch (e) {
       console.warn('renameTag: TagSet copy failed', e);
     }
+    // The dossier's colour for the tag follows it
+    const renamedColors = renamedDossierTagColors(currentDossier.settings.tagColors, oldName, trimmed);
+    if (renamedColors !== currentDossier.settings.tagColors) {
+      await saveDossierSetting(get, set, 'tagColors', renamedColors);
+    }
 
     // Rewrite the tag on every element/link of the current dossier (dedup in
     // case the new name was already present alongside the old one)
@@ -3246,6 +3261,8 @@ export const useDossierStore = create<DossierState>((set, get) => ({
   setLinkMultiplicity: (mode: 'multiple' | 'single' | 'directed') => saveDossierSetting(get, set, 'linkMultiplicity', mode),
 
   setLinkJumps: (enabled: boolean) => saveDossierSetting(get, set, 'linkJumps', enabled),
+  setDossierTagColor: (tag: string, color: string | null) =>
+    saveDossierSetting(get, set, 'tagColors', withDossierTagColor(get().currentDossier?.settings.tagColors, tag, color)),
 
   setShowLinkDates: (enabled: boolean) => saveDossierSetting(get, set, 'showLinkDates', enabled),
 

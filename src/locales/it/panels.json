@@ -151,10 +151,11 @@
       "add": "Aggiungi",
       "changeColor": "Colore del tag",
       "colorOf": "Colore di «{{tag}}»",
-      "noColor": "Nessun colore",
+      "noColor": "Colore predefinito",
       "recolor": "Ricolora ({{count}})",
       "recolorHint": "Elementi con questo tag principale",
-      "keepColors": "Lascia"
+      "keepColors": "Lascia",
+      "colorDossierOnly": "Solo per questo fascicolo"
     },
     "warnings": {
       "noName": "L'elemento non ha nome",

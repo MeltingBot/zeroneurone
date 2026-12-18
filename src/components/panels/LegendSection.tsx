@@ -8,6 +8,7 @@ import { LegendSwatch } from '../canvas/LegendSwatch';
 import {
   collectLegendCandidates, legendKey, withoutPart, LEGEND_MAX_ENTRIES, LEGEND_MAX_LABEL, type LegendCandidate,
 } from '../../utils/legend';
+import { tagSetsWithDossierColors } from '../../utils/tagColor';
 
 /** A proposed visual as a legend line (only the parts it has) */
 function toEntry(c: LegendCandidate, label: string): LegendEntry {
@@ -31,6 +32,7 @@ export function LegendSection({ dossier }: { dossier: Dossier }) {
   const links = useDossierStore((s) => s.links);
   const writable = useDossierStore((s) => !s.isReadOnly && !s.isShareReadOnly && !s.currentDossier?.closedAt);
   const tagSets = useTagSetStore((s) => s.tagSets);
+  const dossierTagColors = useDossierStore((s) => s.currentDossier?.settings.tagColors);
   const entries = useMemo(() => dossier.legend ?? [], [dossier.legend]);
 
   // Opened by a shortcut: unfolded and brought into view
@@ -52,8 +54,9 @@ export function LegendSection({ dossier }: { dossier: Dossier }) {
   const candidates = useMemo(() => {
     if (!writable) return [];
     const known = new Set(entries.map(legendKey));
-    return collectLegendCandidates(elements, links, tagSets.values()).filter((c) => !known.has(legendKey(c)));
-  }, [writable, entries, elements, links, tagSets]);
+    // The families with the colours the dossier gives its tags
+    return collectLegendCandidates(elements, links, tagSetsWithDossierColors(tagSets.values(), dossierTagColors)).filter((c) => !known.has(legendKey(c)));
+  }, [writable, entries, elements, links, tagSets, dossierTagColors]);
   const fromTags = candidates.filter((c) => c.tagLabel);
   const full = entries.length >= LEGEND_MAX_ENTRIES;
 

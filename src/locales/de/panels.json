@@ -150,10 +150,11 @@
       "add": "Hinzufügen",
       "changeColor": "Tag-Farbe",
       "colorOf": "Farbe von „{{tag}}“",
-      "noColor": "Keine Farbe",
+      "noColor": "Standardfarbe",
       "recolor": "Umfärben ({{count}})",
       "recolorHint": "Elemente mit diesem Haupt-Tag",
-      "keepColors": "Belassen"
+      "keepColors": "Belassen",
+      "colorDossierOnly": "Nur für diese Akte"
     },
     "warnings": {
       "noName": "Das Element hat keinen Namen",

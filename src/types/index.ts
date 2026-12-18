@@ -435,6 +435,8 @@ export interface DossierSettings {
    * or one line per direction (directed), as i2's connection multiplicity. Display only.
    */
   linkMultiplicity?: 'multiple' | 'single' | 'directed';
+  /** Colours given to tags in this dossier only (from the tag's dot): they win over the tag family's */
+  tagColors?: Record<string, string>;
 }
 
 // ============================================================================

@@ -5,6 +5,7 @@ import { TagSetEditorModal } from '../modals/TagSetEditorModal';
 import { useTranslation } from 'react-i18next';
 import type { LakeStats } from '../../db/lakeStatsDoc';
 import { SideSection } from './SideSection';
+import { useTagColor } from '../../hooks/useTagColor';
 
 /** Tags listed at most (the rest is counted). */
 const TAGS_MAX = 30;
@@ -20,7 +21,7 @@ interface DataLakeTagBarsProps {
 /** A tag's colour (its TagSet's, shared by every dossier), as a dot that opens its TagSet to change it (made when missing). */
 function TagLook({ tag, onEdit }: { tag: string; onEdit: () => void }) {
   const { t } = useTranslation('modals');
-  const color = useTagSetStore((s) => s.getByName(tag)?.defaultVisual.color ?? null);
+  const color = useTagColor(tag);
   return (
     <button
       type="button"
