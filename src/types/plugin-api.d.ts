@@ -456,6 +456,13 @@ export interface ServicesAPI {
        * (`features.importReplacesDataLake`).
        */
       replace?: boolean;
+      /**
+       * The archive has a DataLake and the dossier is in the former storage (an installation from v2,
+       * before the user agreed to NeuroneDB): asked whether to move the dossier first. Absent: ZN asks
+       * with the question of its own import window (3.0+). False: the DataLake is left out, with the
+       * warning archive.massNotMoved.
+       */
+      askMove?: () => Promise<boolean>;
     },
   ) => Promise<{
     success: boolean;

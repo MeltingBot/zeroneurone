@@ -85,6 +85,10 @@ dossier reçoit un DataLake pour les gros volumes.
   écrites, supprimées ou vidées, `corrected` pour une correction sur place).
   Pas pour un référentiel. La date est aussi notée sur le dossier
   (`lakeChangedAt`, locale, jamais exportée), sans changer `updatedAt`.
+- **`importDossier`, option `askMove`** — une archive avec DataLake importée
+  par un plugin dans un dossier encore sur l'ancien stockage n'abandonne plus
+  son DataLake : ZN pose la question de sa fenêtre d'import, ou le plugin
+  répond lui-même avec `askMove`.
 
 ## 2.99.3
 

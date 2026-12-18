@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
+  askImportMove,
   closeLocation,
   getGeoPickRequest,
   getPluginUiRequest,
   openGeoPicker,
   settleGeoPick,
+  settleMoveAsk,
   showLocation,
 } from './pluginUi';
 
@@ -99,5 +101,34 @@ describe('showLocation', () => {
     expect(getPluginUiRequest()?.kind).toBe('location');
     closeLocation();
     await shown;
+  });
+});
+
+describe('askImportMove', () => {
+  it('resolves with the answer given', async () => {
+    const yes = askImportMove();
+    expect(getPluginUiRequest()?.kind).toBe('moveAsk');
+    settleMoveAsk(true);
+    expect(await yes).toBe(true);
+    expect(getPluginUiRequest()).toBeNull();
+    const no = askImportMove();
+    settleMoveAsk(false);
+    expect(await no).toBe(false);
+  });
+
+  it('is declined when another request replaces it', async () => {
+    const pending = askImportMove();
+    const picker = openGeoPicker();
+    expect(await pending).toBe(false);
+    settleGeoPick(null);
+    await picker;
+  });
+
+  it('ignores an answer meant for no question', async () => {
+    const picker = openGeoPicker();
+    settleMoveAsk(true);
+    expect(getPluginUiRequest()?.kind).toBe('pick');
+    settleGeoPick(null);
+    expect(await picker).toBeNull();
   });
 });
