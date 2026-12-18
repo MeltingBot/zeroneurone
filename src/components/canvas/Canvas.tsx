@@ -566,7 +566,7 @@ export function Canvas() {
 
   // Temporal navigator (same controls as the map): classify elements and links
   // at the selected instant or over the selected period. Display-only state
-  // (viewStore.canvasTemporal), never persisted nor synced.
+  // (viewStore.canvasTemporal), never synced; a saved view keeps it.
   const canvasTemporal = useViewStore((s) => s.canvasTemporal);
   const setCanvasTemporal = useViewStore((s) => s.setCanvasTemporal);
   // Date properties kept in the filters panel date the elements, as on the
