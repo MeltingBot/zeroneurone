@@ -10,6 +10,7 @@ import { dateLocale, formatPropertyValue } from '../utils/dates';
 import { isWebScheme, joinSourceLines, parseSourceLinks, sourceToMarkdown } from '../utils/sourceLinks';
 import { getSourceSchemeNames } from '../plugins/sourceSchemes';
 import { downloadBlob } from '../utils/download';
+import { isPluginPartKey, pluginPartHTML, pluginPartMarkdown, type PluginPart, type PluginPartKey } from './synthesisParts';
 
 export type ReportFormat = 'html' | 'markdown' | 'extended-json';
 
@@ -19,14 +20,23 @@ export const REPORT_SECTIONS = [
   'timeline', 'elements', 'links', 'files', 'fiches',
 ] as const;
 export type ReportSection = typeof REPORT_SECTIONS[number];
+/** A part in the order: one of ZN's, or one a plugin adds */
+export type SynthesisPartKey = ReportSection | PluginPartKey;
 
-/** A stored order made valid: unknown or repeated parts dropped, missing ones added at the end */
-export function normalizeSectionOrder(order: unknown): ReportSection[] {
-  const known = new Set<string>(REPORT_SECTIONS);
-  const out: ReportSection[] = [];
+export function isReportSection(key: unknown): key is ReportSection {
+  return typeof key === 'string' && (REPORT_SECTIONS as readonly string[]).includes(key);
+}
+
+/**
+ * A stored order made valid: unknown or repeated parts dropped, missing ones
+ * added at the end. Plugin parts keep their place even while their plugin is
+ * not loaded.
+ */
+export function normalizeSectionOrder(order: unknown): SynthesisPartKey[] {
+  const out: SynthesisPartKey[] = [];
   if (Array.isArray(order)) {
     for (const s of order) {
-      if (typeof s === 'string' && known.has(s) && !out.includes(s as ReportSection)) out.push(s as ReportSection);
+      if ((isReportSection(s) || isPluginPartKey(s)) && !out.includes(s)) out.push(s);
     }
   }
   for (const s of REPORT_SECTIONS) if (!out.includes(s)) out.push(s);
@@ -52,7 +62,11 @@ export interface ReportOptions {
   sortElementsBy: 'label' | 'date' | 'confidence';
   tableFormat: boolean;  // Use tables instead of cards/lists
   /** Order of the parts (a part left out of the options is skipped) */
-  sectionOrder: ReportSection[];
+  sectionOrder: SynthesisPartKey[];
+  /** Plugin parts the user left out */
+  excludedPluginParts: string[];
+  /** Plugin parts written for this synthesis, gathered before writing */
+  pluginParts?: PluginPart[];
   /** Each part on a new page (DOCX and printing) */
   pageBreaks: boolean;
   /** Element names lead to their detailed sheet (HTML and DOCX) */
@@ -87,6 +101,7 @@ export const DEFAULT_REPORT_OPTIONS: ReportOptions = {
   sortElementsBy: 'label',
   tableFormat: true,
   sectionOrder: [...REPORT_SECTIONS],
+  excludedPluginParts: [],
   pageBreaks: true,
   ficheLinks: true,
   fichePerPage: false,
@@ -148,6 +163,12 @@ class ReportService {
     return i18next.t(`modals:synthesis.content.${key}`, options) as string;
   }
 
+  /** A plugin part written by `render`, '' when the plugin wrote none */
+  private pluginPartOf(options: ReportOptions, key: PluginPartKey, render: (part: PluginPart) => string): string {
+    const part = options.pluginParts?.find((p) => p.key === key);
+    return part ? render(part) : '';
+  }
+
   /**
    * Generate report in specified format
    */
@@ -182,7 +203,7 @@ class ReportService {
         result = this.generateMarkdown(dossier, elements, links, assets, options, language);
         break;
       case 'extended-json':
-        result = this.generateExtendedJSON(dossier, elements, links, assets, language);
+        result = this.generateExtendedJSON(dossier, elements, links, assets, language, options);
         break;
       default:
         result = this.generateMarkdown(dossier, elements, links, assets, options, language);
@@ -709,7 +730,7 @@ class ReportService {
     // On paper, each part after the first may start a new page
     let written = 0;
     for (const section of normalizeSectionOrder(options.sectionOrder)) {
-      const part = parts[section]();
+      const part = isReportSection(section) ? parts[section]() : this.pluginPartOf(options, section, pluginPartHTML);
       if (!part) continue;
       if (written > 0 && options.pageBreaks) html += `  <div class="page-break"></div>\n`;
       html += part;
@@ -1057,7 +1078,9 @@ class ReportService {
         return out;
       },
     };
-    for (const section of normalizeSectionOrder(options.sectionOrder)) md += parts[section]();
+    for (const section of normalizeSectionOrder(options.sectionOrder)) {
+      md += isReportSection(section) ? parts[section]() : this.pluginPartOf(options, section, pluginPartMarkdown);
+    }
 
     md += `---\n\n*${this.t('generatedBy')} - [${ZERONEURONE_URL.replace('https://', '')}](${ZERONEURONE_URL})*\n`;
 
@@ -1113,7 +1136,8 @@ class ReportService {
     elements: Element[],
     links: Link[],
     _assets: Asset[],
-    _language?: string
+    _language?: string,
+    options?: ReportOptions
   ): string {
     const insights = insightsService.computeInsights();
 
@@ -1228,6 +1252,8 @@ class ReportService {
         bridgeElements: insights.bridges.slice(0, 10).map(id => elementMap.get(id)?.label || this.t('unknown')),
         isolatedElements: insights.isolated.map(id => elementMap.get(id)?.label || this.t('unknown')),
       } : null,
+      // Parts plugins wrote, as they wrote them
+      pluginParts: (options?.pluginParts ?? []).map((p) => ({ key: p.key, title: p.title, blocks: p.blocks })),
     };
 
     return JSON.stringify(data, null, 2);

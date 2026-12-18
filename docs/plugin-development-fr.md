@@ -1643,6 +1643,24 @@ if (isPluginDisabled('my-plugin')) return;
 | `import:hooks` | `ImportHook` | `(zip, dossierId)` | Import ZIP |
 | `source:scheme` | `SourceSchemeExtension` | `(value, { dossierId })` | Champs Source (liens `schema:`) |
 | `datalake:rowActions` | `DataLakeRowAction` | `(row, { dossierId, rowType, referentialId? })` | Lignes du DataLake : panneau, chronologie, menu d'un point (`datalake:read`) |
+| `synthesis:parts` | `SynthesisPartExtension` | `build({ dossierId, elementIds, wholeDossier, language })` | Rubriques de la synthèse (`slots:exportImport`, `features.synthesisParts`) |
+
+### Rubriques de la synthèse (`synthesis:parts`)
+
+Un plugin ajoute ses rubriques à « Générer une synthèse » : elles s'affichent avec celles de ZN, l'utilisateur les coche et
+les ordonne. `build` reçoit le périmètre (éléments couverts, dossier entier ou non) et renvoie des blocs de texte brut
+(`heading`, `paragraph`, `list`, `table` avec `columns` et `rows`), que ZN échappe et met en forme en HTML, Markdown,
+Word et JSON. `null` ou aucun bloc : rubrique omise. Une erreur dans `build` omet la rubrique sans bloquer la synthèse.
+
+```js
+if (api.features?.synthesisParts) api.registerPlugin('synthesis:parts', {
+  id: 'sources',
+  label: 'Sources',
+  build: async ({ dossierId, elementIds }) => [
+    { type: 'table', columns: ['Fichier', 'SHA-256'], rows: [['extraction.zip', 'ab12…']] },
+  ],
+}, PLUGIN_ID);
+```
 
 ## Plugins externes (chargement local)
 

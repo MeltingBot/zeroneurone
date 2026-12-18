@@ -55,6 +55,9 @@ import type {
   HomeCardRegistration,
   DataLakeRowAction,
   DataLakeRowActionContext,
+  SynthesisBlock,
+  SynthesisPartContext,
+  SynthesisPartExtension,
 } from './plugins';
 
 // ─── Re-export domain types for plugin consumers ──────────────
@@ -100,6 +103,9 @@ export type {
   HomeCardRegistration,
   DataLakeRowAction,
   DataLakeRowActionContext,
+  SynthesisBlock,
+  SynthesisPartContext,
+  SynthesisPartExtension,
 };
 
 // ─── Store types ──────────────────────────────────────────────
@@ -506,6 +512,8 @@ export interface PluginFeatures {
   queryRegexGuard?: boolean;
   /** collab.getLocalUser / getRemoteUsers / isShared / getPresence / onPresenceChange (2.90+) */
   presence?: boolean;
+  /** Slot `synthesis:parts`: parts a plugin adds to the synthesis */
+  synthesisParts?: boolean;
   /**
    * `api.datalake`: the version of its contract (4: `locate`; 3: an element's `of`, a
    * link's `geo`; 2: the links' `label`, `promote` grouping links, the rows

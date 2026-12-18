@@ -9,7 +9,7 @@ import type { CaptureView } from './synthesisCapture';
 const TEMPLATE_KEY = 'zn:synthesis:template';
 
 /** Options a template holds */
-export type TemplateOptions = Omit<ReportOptions, 'title' | 'sectionOrder' | 'primaryElementIds' | 'canvasScreenshot' | 'mapSvg' | 'timelineSvg' | 'canvasLegendSvg'>;
+export type TemplateOptions = Omit<ReportOptions, 'title' | 'sectionOrder' | 'primaryElementIds' | 'canvasScreenshot' | 'mapSvg' | 'timelineSvg' | 'canvasLegendSvg' | 'pluginParts'>;
 
 export interface SynthesisTemplate {
   options: TemplateOptions;
@@ -22,7 +22,7 @@ const CAPTURE_VIEWS: readonly CaptureView[] = ['canvas', 'map', 'timeline'];
 /** Default options of a template */
 export function defaultTemplate(): SynthesisTemplate {
   const { title: _t, sectionOrder: _o, ...options } = DEFAULT_REPORT_OPTIONS;
-  return { options, captures: { canvas: false, map: false, timeline: false } };
+  return { options: { ...options, excludedPluginParts: [] }, captures: { canvas: false, map: false, timeline: false } };
 }
 
 /**
@@ -38,6 +38,8 @@ export function parseTemplate(raw: unknown): SynthesisTemplate | null {
     const value = stored.options?.[key];
     if (key === 'sortElementsBy') {
       if (SORTS.includes(value as ReportOptions['sortElementsBy'])) options[key] = value;
+    } else if (key === 'excludedPluginParts') {
+      if (Array.isArray(value)) options[key] = value.filter((v): v is string => typeof v === 'string');
     } else if (typeof value === typeof options[key]) {
       options[key] = value;
     }

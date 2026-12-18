@@ -189,6 +189,42 @@ export interface DataLakeRowAction {
   pluginId?: string;
 }
 
+// ─── Synthesis parts ────────────────────────────────────────
+
+/**
+ * What a plugin writes in a synthesis part: plain text only, which ZN escapes
+ * and lays out in each format (HTML, Markdown, Word, JSON).
+ */
+export type SynthesisBlock =
+  | { type: 'heading'; text: string }
+  | { type: 'paragraph'; text: string }
+  | { type: 'list'; items: string[] }
+  | { type: 'table'; columns: string[]; rows: string[][] };
+
+/** What the synthesis covers when a plugin writes its part */
+export interface SynthesisPartContext {
+  dossierId: string;
+  /** Elements the synthesis covers (the scope, with the linked ones if asked) */
+  elementIds: readonly string[];
+  /** The whole dossier is covered, not a selection or a tab */
+  wholeDossier: boolean;
+  /** Language the synthesis is written in */
+  language: string;
+}
+
+/**
+ * A part a plugin adds to the synthesis: listed with ZN's own parts, which the
+ * user includes and orders. `build` returns null or no block to write nothing.
+ */
+export interface SynthesisPartExtension {
+  /** Unique within the plugin */
+  id: string;
+  /** Name in the list of parts and title of the part */
+  label: string;
+  build: (context: SynthesisPartContext) => Promise<SynthesisBlock[] | null>;
+  pluginId?: string;
+}
+
 export interface PluginSlots {
   'header:right': ComponentType[];
   'home:actions': ComponentType<HomeActionsProps>[];
@@ -206,4 +242,5 @@ export interface PluginSlots {
   'import:hooks': ImportHook[];
   'source:scheme': SourceSchemeExtension[];
   'datalake:rowActions': DataLakeRowAction[];
+  'synthesis:parts': SynthesisPartExtension[];
 }

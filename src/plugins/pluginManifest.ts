@@ -125,6 +125,8 @@ export const SLOT_PERMISSION_MAP: Record<string, Permission> = {
   'keyboard:shortcuts': 'slots:keyboard',
   'export:hooks': 'slots:exportImport',
   'import:hooks': 'slots:exportImport',
+  // Writes out of the plugin's own data, as an export does
+  'synthesis:parts': 'slots:exportImport',
   // Receives the row only: reading the DataLake is enough (datalake:write implies it)
   'datalake:rowActions': 'datalake:read',
 };

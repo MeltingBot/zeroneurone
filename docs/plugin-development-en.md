@@ -1640,6 +1640,24 @@ if (isPluginDisabled('my-plugin')) return;
 | `import:hooks` | `ImportHook` | `(zip, dossierId)` | ZIP import |
 | `source:scheme` | `SourceSchemeExtension` | `(value, { dossierId })` | Source fields (`scheme:` links) |
 | `datalake:rowActions` | `DataLakeRowAction` | `(row, { dossierId, rowType, referentialId? })` | DataLake rows: panel, timeline, point menu (`datalake:read`) |
+| `synthesis:parts` | `SynthesisPartExtension` | `build({ dossierId, elementIds, wholeDossier, language })` | Synthesis parts (`slots:exportImport`, `features.synthesisParts`) |
+
+### Synthesis parts (`synthesis:parts`)
+
+A plugin adds its own parts to "Generate a synthesis": they are listed with ZN's, and the user includes and orders them.
+`build` receives the scope (elements covered, whole dossier or not) and returns plain text blocks (`heading`,
+`paragraph`, `list`, `table` with `columns` and `rows`), which ZN escapes and lays out in HTML, Markdown, Word and JSON.
+`null` or no block: the part is left out. An error in `build` leaves the part out without stopping the synthesis.
+
+```js
+if (api.features?.synthesisParts) api.registerPlugin('synthesis:parts', {
+  id: 'sources',
+  label: 'Sources',
+  build: async ({ dossierId, elementIds }) => [
+    { type: 'table', columns: ['File', 'SHA-256'], rows: [['extraction.zip', 'ab12…']] },
+  ],
+}, PLUGIN_ID);
+```
 
 ## External Plugins (Local Loading)
 
