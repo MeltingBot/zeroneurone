@@ -72,6 +72,14 @@ dossier reçoit un DataLake pour les gros volumes.
   doc des plugins.
 - **`api.db`** — un plugin qui lit une table de dossier est averti : les
   données d'un dossier passé sont dans NeuroneDB.
+- **`importDossier({ replace: true })`** — l'archive remplace aussi le
+  DataLake du dossier et la liste des fichiers importés. Rien n'est supprimé
+  avant le contrôle de l'archive (`dossier.json`, tailles, nombres,
+  manifeste du DataLake) : une archive refusée à ce stade laisse le dossier
+  intact. Une archive de DataLake seul est refusée. Les plugins le testent
+  avec `features.importReplacesDataLake`.
+- **Import d'une archive avec DataLake** — les vues du DataLake et
+  `api.datalake.onChange` sont prévenues des lignes chargées.
 
 ## 2.99.3
 

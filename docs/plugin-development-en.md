@@ -739,7 +739,12 @@ const result = await api.services.importDossier(blob, {
 console.log(result.dossierId, result.elementsImported, result.success);
 ```
 
-When `replace: true`, all existing content (elements, links, assets, tabs, reports, views, pluginData) is deleted before importing. The dossier shell (ID, name, metadata) is kept.
+With `replace: true` and `targetDossierId`, the archive replaces all the dossier's content: elements, links, assets, tabs, reports, views, pluginData, DataLake and files noted as imported. The dossier shell (ID, name, metadata) is kept.
+
+- The content is deleted only once the archive is checked: `dossier.json`, sizes, numbers of elements, links and media, DataLake manifest. An archive refused at this stage leaves the dossier untouched.
+- Two refusals come later, the dossier already emptied: media too large (total size, compression ratio), and a DataLake that fails to load (warning `massFailed`).
+- A DataLake archive alone is refused.
+- From ZN 3.0, the dossier's DataLake is replaced with the archive's, or deleted when the archive has none. Test `api.features?.importReplacesDataLake`. Before, it was kept, with a warning.
 
 ### `navigateTo(path)`
 

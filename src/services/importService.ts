@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { ZIP_LIMITS, ZipEntryTooLargeError, maxArchiveBytes, readZipEntryBuffer, readZipEntryBytes, readZipEntryText } from './zipLimits';
-import { MASS_MANIFEST } from './massArchive';
+import { MASS_MANIFEST, readMassManifest } from './massArchive';
 import { ArchiveIntegrityCheck } from './archiveIntegrity';
 
 /** Import warning for a file that does not match the SHA256SUMS of its archive. */
@@ -80,6 +80,13 @@ export class ImportValidationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'ImportValidationError';
+  }
+}
+
+/** What importFromZip's emptyFirst threw: thrown again to the caller, not turned into an import error. */
+class EmptyFirstError extends Error {
+  constructor(cause: unknown) {
+    super('emptyFirst', { cause });
   }
 }
 
@@ -227,6 +234,14 @@ export class ImportService {
      * dossier (closed: a new one) to the new storage first. Without it, or false, the DataLake is left out.
      */
     askMove?: () => Promise<boolean>,
+    /**
+     * The archive replaces the dossier's content: called once the archive is checked (dossier.json,
+     * sizes, counts, manifest of its DataLake), before anything is written, to empty the dossier. An
+     * archive refused by these checks leaves the dossier as it was; a refusal while reading its media
+     * (total size, ratio) or a DataLake that fails to load (a warning) comes after it is emptied.
+     * What it throws, the import throws, the dossier untouched when the first deletion fails.
+     */
+    emptyFirst?: () => Promise<void>,
   ): Promise<ImportResult> {
     const result: ImportResult = emptyImportResult();
 
@@ -252,7 +267,14 @@ export class ImportService {
 
       // A DataLake on its own (dataLakeArchive.ts): into the dossier's base, no graph
       const { isDataLakeZip } = await import('./dataLakeArchive');
-      if (isDataLakeZip(zip)) return this.importDataLakeZip(zip, file.size, targetDossierId, result, signal, askMove);
+      if (isDataLakeZip(zip)) {
+        // A DataLake alone does not replace a dossier: refused before anything is emptied
+        if (emptyFirst) {
+          result.errors.push(importMessage('archive.missingDossierJson'));
+          return result;
+        }
+        return this.importDataLakeZip(zip, file.size, targetDossierId, result, signal, askMove);
+      }
 
       // Read the JSON metadata (or legacy investigation.json)
       const jsonFile = zip.file('dossier.json') || zip.file('investigation.json');
@@ -335,6 +357,24 @@ export class ImportService {
         if (missing.length > 0) result.warnings.push(importMessage('archive.referentialsMissing', { count: missing.length, names: names.join(', ') }));
       } catch (error) {
         console.warn('[ZN] Referentials of the archive not checked', error);
+      }
+
+      if (emptyFirst) {
+        // The manifest of the archive's DataLake read before the dossier's own is dropped:
+        // unreadable, the import stops with the dossier as it was
+        if (carriesMass) {
+          try {
+            await readMassManifest(zip);
+          } catch (error) {
+            result.errors.push(importMessage('archive.massFailed', { message: errorText(error) }));
+            return result;
+          }
+        }
+        try {
+          await emptyFirst();
+        } catch (error) {
+          throw new EmptyFirstError(error);
+        }
       }
 
       // Create ID mappings (old ID -> new ID)
@@ -471,13 +511,16 @@ export class ImportService {
         }
       }
 
-      await this.importMass(zip, targetDossierId, result, ZIP_LIMITS.MAX_DECOMPRESSED_SIZE_WITH_MASS - totalDecompressedSize, file.size, selection !== undefined || positionOffset !== undefined, signal, askMove);
+      // Replacing, the archive's DataLake goes in whatever the placement: the dossier's was dropped
+      const merging = !emptyFirst && (selection !== undefined || positionOffset !== undefined);
+      await this.importMass(zip, targetDossierId, result, ZIP_LIMITS.MAX_DECOMPRESSED_SIZE_WITH_MASS - totalDecompressedSize, file.size, merging, signal, askMove);
 
       result.success = true;
       if (result.linksImported > 0) {
         await this.applyImportDisplaySettings(targetDossierId);
       }
     } catch (error) {
+      if (error instanceof EmptyFirstError) throw error.cause;
       if (error instanceof ImportValidationError) {
         result.errors.push(error.message);
       } else {
@@ -549,6 +592,11 @@ export class ImportService {
       const restored = await withDossierBase(dossierId, (base) =>
         restoreMassFromZip(zip, manifest, base, { left: bytesLeft, ratioOf: zipBytes }, (docs) => reportDataLakeProgress(docs, total), signal));
       result.massImported = restored.docs;
+      if (restored.docs > 0) {
+        // Its size and query caches, and api.datalake.onChange, learn the rows loaded
+        const { dossierMassChanged } = await import('../hooks/useDossierMass');
+        dossierMassChanged(dossierId);
+      }
       if (restored.skipped.length > 0) result.warnings.push(importMessage('archive.massSkipped', { names: restored.skipped.join(', ') }));
     } catch (error) {
       result.warnings.push(importMessage('archive.massFailed', { message: errorText(error) }));

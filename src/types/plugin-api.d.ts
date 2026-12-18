@@ -441,7 +441,14 @@ export interface ServicesAPI {
       targetDossierId?: string;
       positionOffset?: { x: number; y: number };
       suffix?: string;
-      /** Clear all existing content before importing. Keeps the dossier shell (same ID). */
+      /**
+       * With targetDossierId: the archive replaces the dossier's content (graph, DataLake, media,
+       * pluginData, files noted as imported), the dossier shell kept (same ID). Emptied once
+       * dossier.json, sizes, counts and the DataLake manifest are checked: an archive refused there
+       * leaves the dossier as it was. Media too large or a DataLake that fails to load are found
+       * after. A DataLake archive alone is refused. The DataLake is replaced from ZN 3.0
+       * (`features.importReplacesDataLake`).
+       */
       replace?: boolean;
     },
   ) => Promise<{
@@ -521,6 +528,8 @@ export interface PluginFeatures {
    * live in NeuroneDB. Absent: no DataLake, keep the former behaviour.
    */
   datalake?: number;
+  /** services.importDossier({ replace: true }) replaces the dossier's DataLake too, with the archive's (3.0+) */
+  importReplacesDataLake?: boolean;
 }
 
 // ─── Dossier data (NeuroneDB): read only ──────────────────────
