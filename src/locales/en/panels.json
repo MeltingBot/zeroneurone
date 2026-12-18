@@ -147,7 +147,13 @@
       "newTagPlaceholder": "New tag...",
       "pressEnterToCreate": "Press Enter to create \"{{value}}\"",
       "typeToFilter": "Type to filter...",
-      "add": "Add"
+      "add": "Add",
+      "changeColor": "Tag colour",
+      "colorOf": "Colour of “{{tag}}”",
+      "noColor": "No colour",
+      "recolor": "Recolour ({{count}})",
+      "recolorHint": "Elements whose main tag it is",
+      "keepColors": "Keep"
     },
     "warnings": {
       "noName": "Element has no name",

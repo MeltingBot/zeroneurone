@@ -147,7 +147,13 @@
       "newTagPlaceholder": "Neuer Tag...",
       "pressEnterToCreate": "Eingabe zum Erstellen von \"{{value}}\"",
       "typeToFilter": "Zum Filtern tippen...",
-      "add": "Hinzufügen"
+      "add": "Hinzufügen",
+      "changeColor": "Tag-Farbe",
+      "colorOf": "Farbe von „{{tag}}“",
+      "noColor": "Keine Farbe",
+      "recolor": "Umfärben ({{count}})",
+      "recolorHint": "Elemente mit diesem Haupt-Tag",
+      "keepColors": "Belassen"
     },
     "warnings": {
       "noName": "Das Element hat keinen Namen",

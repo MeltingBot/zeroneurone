@@ -147,7 +147,13 @@
       "newTagPlaceholder": "Etiketa berria...",
       "pressEnterToCreate": "Enter \"{{value}}\" sortzeko",
       "typeToFilter": "Idatzi iragazteko...",
-      "add": "Gehitu"
+      "add": "Gehitu",
+      "changeColor": "Etiketaren kolorea",
+      "colorOf": "«{{tag}}»-ren kolorea",
+      "noColor": "Kolorerik gabe",
+      "recolor": "Birkoloreztatu ({{count}})",
+      "recolorHint": "Etiketa nagusi hau duten elementuak",
+      "keepColors": "Utzi"
     },
     "warnings": {
       "noName": "Elementuak ez du izenik",

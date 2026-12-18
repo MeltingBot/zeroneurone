@@ -148,7 +148,13 @@
       "newTagPlaceholder": "Nuovo tag...",
       "pressEnterToCreate": "Invio per creare \"{{value}}\"",
       "typeToFilter": "Digita per filtrare...",
-      "add": "Aggiungi"
+      "add": "Aggiungi",
+      "changeColor": "Colore del tag",
+      "colorOf": "Colore di «{{tag}}»",
+      "noColor": "Nessun colore",
+      "recolor": "Ricolora ({{count}})",
+      "recolorHint": "Elementi con questo tag principale",
+      "keepColors": "Lascia"
     },
     "warnings": {
       "noName": "L'elemento non ha nome",

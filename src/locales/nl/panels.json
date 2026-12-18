@@ -147,7 +147,13 @@
       "newTagPlaceholder": "Nieuwe tag...",
       "pressEnterToCreate": "Enter om \"{{value}}\" aan te maken",
       "typeToFilter": "Typ om te filteren...",
-      "add": "Toevoegen"
+      "add": "Toevoegen",
+      "changeColor": "Tagkleur",
+      "colorOf": "Kleur van ‘{{tag}}’",
+      "noColor": "Geen kleur",
+      "recolor": "Herkleuren ({{count}})",
+      "recolorHint": "Elementen met deze hoofdtag",
+      "keepColors": "Laten"
     },
     "warnings": {
       "noName": "Het element heeft geen naam",

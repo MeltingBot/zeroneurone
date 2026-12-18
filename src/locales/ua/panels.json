@@ -147,7 +147,13 @@
       "newTagPlaceholder": "Новий тег...",
       "pressEnterToCreate": "Enter для створення \"{{value}}\"",
       "typeToFilter": "Введіть для фільтрації...",
-      "add": "Додати"
+      "add": "Додати",
+      "changeColor": "Колір тегу",
+      "colorOf": "Колір «{{tag}}»",
+      "noColor": "Без кольору",
+      "recolor": "Перефарбувати ({{count}})",
+      "recolorHint": "Елементи з цим основним тегом",
+      "keepColors": "Залишити"
     },
     "warnings": {
       "noName": "Елемент не має назви",
