@@ -623,10 +623,14 @@ export function Canvas() {
     return prevTemporalHiddenElementsRef.current;
   }, [temporalClassification, canvasTemporal.showUndated]);
   const prevTemporalHiddenLinksRef = useRef(EMPTY_ID_SET);
+  // Dated links outside the instant/period are hidden (they appear and
+  // disappear with the cursor); undated ones too unless shown greyed.
   const temporalHiddenLinkIds = useMemo(() => {
-    const next = temporalClassification && !canvasTemporal.showUndated
-      ? temporalClassification.undatedLinkIds
-      : EMPTY_ID_SET;
+    const next = !temporalClassification
+      ? EMPTY_ID_SET
+      : canvasTemporal.showUndated
+        ? temporalClassification.inactiveLinkIds
+        : new Set([...temporalClassification.inactiveLinkIds, ...temporalClassification.undatedLinkIds]);
     prevTemporalHiddenLinksRef.current = reuseIfSameSet(prevTemporalHiddenLinksRef.current, next);
     return prevTemporalHiddenLinksRef.current;
   }, [temporalClassification, canvasTemporal.showUndated]);
@@ -2901,7 +2905,8 @@ export function Canvas() {
     (event: React.MouseEvent, edge: Edge) => {
       event.stopPropagation();
       selectLink(edge.id);
-      startEditingLink(edge.id);
+      // A merged line stands for several links: no label of its own to edit
+      if (!(edge.data as { bundle?: unknown } | undefined)?.bundle) startEditingLink(edge.id);
     },
     [selectLink, startEditingLink]
   );

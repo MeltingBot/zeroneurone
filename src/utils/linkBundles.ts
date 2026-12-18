@@ -4,7 +4,7 @@
  * whatever its direction, "directed" merges the links going the same way.
  *
  * Display only: the links stay apart in the data. A merged line is drawn by its first link (the
- * lead), with the arrows of the whole bundle and no label; its labels show on hover.
+ * lead), with the arrows of the whole bundle and the link count as label; its labels show on hover.
  */
 
 import type { Link, LinkDirection } from '../types';
@@ -85,7 +85,8 @@ export function bundleLinks(links: Link[], mode: LinkMultiplicity | undefined): 
 export function bundleLine(bundle: LinkBundle): Link {
   return {
     ...bundle.lead,
-    label: '',
+    // How many links the line stands for; their own labels show on hover
+    label: `×${bundle.links.length}`,
     properties: [],
     confidence: null,
     evaluation: null,

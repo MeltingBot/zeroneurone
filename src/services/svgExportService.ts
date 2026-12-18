@@ -3,7 +3,7 @@ import { FONT_SIZE_PX, GROUP_TINT } from '../types';
 import { computeElementDimensions } from '../utils/elementDimensions';
 import { bundleLine, bundleLinks, type LinkBundle, type LinkMultiplicity } from '../utils/linkBundles';
 import { safeColor, escapeXml } from '../utils/escapeHtml';
-import { arrowPolygon, computeEdgeRoute, computeHandleSlots, withLineJumps, type EdgeRoute } from '../utils/edgeRouting';
+import { arrowPolygon, computeEdgeRoute, computeHandleSlots, withLineJumps, type EdgeRoute, type HandleSlots } from '../utils/edgeRouting';
 import { svgLabelTspans, wrapLabelLines } from '../utils/wrapLabel';
 import { isLightColor } from '../utils/themeColors';
 import { linkDatesLabel } from '../utils/linkDates';
@@ -605,7 +605,7 @@ export function computeLinkRoutes(
   }
   // Links merged as in i2 leave a node side from one point (one line out, then branching off)
   const merged = settings.linkMultiplicity === 'single' || settings.linkMultiplicity === 'directed';
-  const handleSlots = merged ? new Map<string, { source: number; target: number }>() : computeHandleSlots(
+  const handleSlots = merged ? new Map<string, HandleSlots>() : computeHandleSlots(
     placed.map(r => ({
       id: r.link.id, fromId: r.link.fromId, toId: r.link.toId,
       sourceHandle: r.sourceHandle, targetHandle: r.targetHandle, tie: r.parallelIndex,
@@ -632,6 +632,8 @@ export function computeLinkRoutes(
       parallelCount,
       sourceSlot: slots?.source ?? 0,
       targetSlot: slots?.target ?? 0,
+      sourceLane: slots?.sourceLane,
+      targetLane: slots?.targetLane,
       // Each route style keeps its own manual offset
       offset: (settings.linkCurveMode === 'orthogonal' ? link.orthogonalOffset : link.curveOffset) ?? { x: 0, y: 0 },
       bends: settings.linkCurveMode === 'orthogonal' ? link.orthogonalRoute : null,

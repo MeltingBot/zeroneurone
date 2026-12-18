@@ -24,6 +24,8 @@ export const HANDLE_SLOT_SPAN = 48;
 const MAX_HANDLE_SLOT = HANDLE_SLOT_SPAN / 2;
 /** Lanes sit this many times their handle slot away from the node side */
 const LANE_FACTOR = 2.5;
+/** Lanes of a crowded side never come closer than this: many parallel links stay readable */
+export const MIN_LANE_SPACING = 8;
 /** Below this lane spacing, labels of parallel edges are staggered along the run */
 const LABEL_MIN_SPACING = 18;
 const LABEL_STAGGER_STEP = 45;
@@ -52,6 +54,10 @@ export function getHandleDirection(handleId: string | null | undefined, type: 's
 export interface HandleSlots {
   source: number;
   target: number;
+  /** Lane of each end, from the handle centre along the side (LANE_FACTOR times the slot, or wider
+   *  on a crowded side so lanes keep MIN_LANE_SPACING apart) */
+  sourceLane?: number;
+  targetLane?: number;
 }
 
 export interface SlotLink {
@@ -92,10 +98,14 @@ export function computeHandleSlots(links: SlotLink[], nodePositions: Map<string,
   for (const entries of sides.values()) {
     if (entries.length < 2) continue;
     entries.sort((a, b) => a.order - b.order || a.tie - b.tie);
+    // Slots stay on the node side (bounded span); lanes widen instead when the side is crowded
     const spacing = Math.min(HANDLE_SLOT_SPACING, HANDLE_SLOT_SPAN / (entries.length - 1));
+    const laneSpacing = Math.max(spacing * LANE_FACTOR, MIN_LANE_SPACING);
     entries.forEach((entry, i) => {
       const slot = slots.get(entry.linkId) ?? { source: 0, target: 0 };
-      slot[entry.end] = (i - (entries.length - 1) / 2) * spacing;
+      const rank = i - (entries.length - 1) / 2;
+      slot[entry.end] = rank * spacing;
+      slot[entry.end === 'source' ? 'sourceLane' : 'targetLane'] = rank * laneSpacing;
       slots.set(entry.linkId, slot);
     });
   }
@@ -119,6 +129,9 @@ export interface EdgeRouteInput {
   parallelCount: number;
   sourceSlot: number;
   targetSlot: number;
+  /** Lane of each end from the handle centre (HandleSlots); LANE_FACTOR times the slot when absent */
+  sourceLane?: number;
+  targetLane?: number;
   /** Manual offset of the current route style (curve control point, or orthogonal segments) */
   offset: Point;
   /** Right-angle route drawn by hand: replaces the automatic route and `offset` (orthogonal mode) */
@@ -198,11 +211,14 @@ export function computeEdgeRoute(input: EdgeRouteInput): EdgeRoute {
   // Straight and curved edges only need lanes between the same two nodes (parallel edges); other
   // links go straight from their slot. Shifts are relative to the slot-shifted ends.
   const isParallel = parallelCount > 1;
+  // How far each lane sits beyond its slot, along the node side
+  const sourceLaneExtra = (input.sourceLane ?? sourceSlot * LANE_FACTOR) - sourceSlot;
+  const targetLaneExtra = (input.targetLane ?? targetSlot * LANE_FACTOR) - targetSlot;
   const sourceLane = isParallel
-    ? { x: sourceSpread.x * (LANE_FACTOR - 1), y: sourceSpread.y * (LANE_FACTOR - 1) }
+    ? (slotSourceDir.dx !== 0 ? { x: 0, y: sourceLaneExtra } : { x: sourceLaneExtra, y: 0 })
     : { x: 0, y: 0 };
   const targetLane = isParallel
-    ? { x: targetSpread.x * (LANE_FACTOR - 1), y: targetSpread.y * (LANE_FACTOR - 1) }
+    ? (slotTargetDir.dx !== 0 ? { x: 0, y: targetLaneExtra } : { x: targetLaneExtra, y: 0 })
     : { x: 0, y: 0 };
 
   const edgeDx = targetX - sourceX;
@@ -310,8 +326,8 @@ export function computeEdgeRoute(input: EdgeRouteInput): EdgeRoute {
 
     // Each end runs in its own lane, LANE_FACTOR times its slot away from the handle (values
     // relative to the slot-shifted ends, along the node side)
-    const sourceRun = sourceSlot * (LANE_FACTOR - 1) * laneScale;
-    const targetRun = targetSlot * (LANE_FACTOR - 1) * laneScale;
+    const sourceRun = sourceLaneExtra * laneScale;
+    const targetRun = targetLaneExtra * laneScale;
 
     // Parallel edges whose lanes are too close for their labels get them staggered along the run,
     // by rank, within the gap between the nodes

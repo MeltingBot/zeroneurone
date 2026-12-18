@@ -231,7 +231,7 @@ export function useCanvasEdges({
 
     const newCache = new Map<string, Edge>();
     const result = cappedLinks.map(lead => {
-      // A merged line: its lead without label, with the arrows of the bundle
+      // A merged line: its lead labelled with the link count, with the arrows of the bundle
       const bundle = bundles.get(lead.id);
       const link = bundle ? bundleLine(bundle) : lead;
       const visual = linkVisualState(link, linkVisualContext);
@@ -282,7 +282,8 @@ export function useCanvasEdges({
               const parallel = parallelLookup.get(link.id);
               const sameParallel = cd?._parallelIndex === parallel?.index && cd?._parallelCount === parallel?.count;
               const slots = handleSlots.get(link.id);
-              const sameSlots = cd?.sourceSlot === (slots?.source ?? 0) && cd?.targetSlot === (slots?.target ?? 0);
+              const sameSlots = cd?.sourceSlot === (slots?.source ?? 0) && cd?.targetSlot === (slots?.target ?? 0)
+                && cd?.sourceLane === slots?.sourceLane && cd?.targetLane === slots?.targetLane;
               if (sameEditing && sameRemote && sameParallel && sameSlots) {
                 newCache.set(link.id, cached);
                 return cached;
@@ -317,7 +318,7 @@ export function useCanvasEdges({
         edge = linkToEdge(
           link, isSelected, isLinkDimmed, nodePositions,
           linkAnchorMode, linkCurveMode,
-          editingLinkId === link.id,
+          !bundle && editingLinkId === link.id,
           edgeCbs.onLabelChange, stopEditing,
           parallel.index, parallel.count,
           edgeCbs.onCurveOffsetChange,

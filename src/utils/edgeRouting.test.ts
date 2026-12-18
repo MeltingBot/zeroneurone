@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeEdgeRoute, computeHandleSlots, lineJumpPath, verticalSegments, withLineJumps, type EdgeCurveMode, type EdgeRouteInput } from './edgeRouting';
+import { computeEdgeRoute, computeHandleSlots, HANDLE_SLOT_SPAN, MIN_LANE_SPACING, lineJumpPath, verticalSegments, withLineJumps, type EdgeCurveMode, type EdgeRouteInput } from './edgeRouting';
 
 const ZERO = { x: 0, y: 0 };
 
@@ -38,6 +38,20 @@ describe('computeHandleSlots', () => {
     const slots = computeHandleSlots([link('p1', 'level', 1), link('p0', 'level', 0)], positions);
     expect(slots.get('p0')!.source).toBeLessThan(slots.get('p1')!.source);
     expect(slots.get('p0')!.target).toBeLessThan(slots.get('p1')!.target);
+  });
+
+  it('keeps the slots of a crowded side on the node, and its lanes apart', () => {
+    const many = Array.from({ length: 30 }, (_, i) => link(`p${i}`, 'level', i));
+    const slots = computeHandleSlots(many, positions);
+    const sources = many.map(l => slots.get(l.id)!.source);
+    const lanes = many.map(l => slots.get(l.id)!.sourceLane!);
+    expect(Math.max(...sources.map(Math.abs))).toBeLessThanOrEqual(HANDLE_SLOT_SPAN / 2);
+    for (let i = 1; i < lanes.length; i++) expect(lanes[i]! - lanes[i - 1]!).toBeCloseTo(MIN_LANE_SPACING);
+  });
+
+  it('puts the lanes of an uncrowded side LANE_FACTOR times their slot away', () => {
+    const slots = computeHandleSlots([link('b', 'below'), link('a', 'above')], positions);
+    expect(slots.get('a')!.sourceLane).toBeCloseTo(slots.get('a')!.source * 2.5);
   });
 
   it('leaves a link alone on its side at the handle centre', () => {
