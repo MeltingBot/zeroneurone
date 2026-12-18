@@ -492,3 +492,13 @@ export function sameEventSummary(a: TemporalEventSummary, b: TemporalEventSummar
   }
   return true;
 }
+
+/**
+ * Stacking order of a node carrying a temporal events badge: above plain
+ * nodes (z 0), and the higher node on the canvas above the lower one, since
+ * each badge hangs below its node. 50 px steps, clamped below the band
+ * React Flow uses for selected nodes (+1000).
+ */
+export function temporalBadgeZ(y: number): number {
+  return 1 + Math.max(0, Math.min(998, Math.round(499 - y / 50)));
+}

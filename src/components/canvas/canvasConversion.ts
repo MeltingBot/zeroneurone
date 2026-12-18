@@ -14,7 +14,7 @@ import type { Element, Link, Position, EvaluationModel } from '../../types';
 import { getEvaluationBadge } from '../../utils/evaluation';
 import { FONT_SIZE_PX } from '../../types';
 import type { RemoteUserPresence } from './ElementNode';
-import { type TemporalEventSummary } from '../../utils/temporalUtils';
+import { type TemporalEventSummary, temporalBadgeZ } from '../../utils/temporalUtils';
 
 // Calculate best handles based on element positions
 export function calculateBestHandles(
@@ -179,6 +179,9 @@ export function elementToNode(
       showTagIcon,
     } satisfies ElementNodeData,
     selected: isGhost ? false : isSelected,
+    // The temporal badge hangs below its node: draw that node over its
+    // neighbours so the badge isn't hidden by the node underneath.
+    ...(activeEvents && !isGhost ? { zIndex: temporalBadgeZ(position.y) } : {}),
   };
 
   // Only set parentId for non-ghost nodes — ghost elements may have a parent group
