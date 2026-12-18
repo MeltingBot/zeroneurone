@@ -616,6 +616,15 @@ export interface MapCamera {
   bearing: number;
 }
 
+/** Graph temporal navigator as a view keeps it: dates in ms, so it survives any storage */
+export interface ViewCanvasTemporal {
+  active: boolean;
+  dateMs: number | null;
+  /** End of the period; null = instant */
+  periodEndMs: number | null;
+  showUndated: boolean;
+}
+
 export interface View {
   id: ViewId;
   dossierId: DossierId;
@@ -638,6 +647,8 @@ export interface View {
   query?: { text: string; outputMode: 'canvas' | 'table' | 'both' | 'none' } | null;
   /** Map framing, for a view saved on the map */
   mapCamera?: MapCamera;
+  /** Graph temporal navigator (instant or period), in ms; absent in views saved before */
+  canvasTemporal?: ViewCanvasTemporal;
   createdAt: Date;
   updatedAt: Date;
 }

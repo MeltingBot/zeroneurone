@@ -8,6 +8,7 @@ import type {
   Position,
   Element,
   MapCamera,
+  ViewCanvasTemporal,
 } from '../types';
 import { DEFAULT_FILTERS } from '../types';
 import { storage } from '../db/storage';
@@ -75,6 +76,30 @@ const DEFAULT_CANVAS_TEMPORAL: CanvasTemporalState = {
   periodEnd: null,
   showUndated: true,
 };
+
+/** Navigator state as a view stores it (ms, not Date) */
+export function toViewCanvasTemporal(t: CanvasTemporalState): ViewCanvasTemporal {
+  const active = t.active && t.date !== null;
+  return {
+    active,
+    dateMs: active ? t.date!.getTime() : null,
+    periodEndMs: active && t.periodEnd ? t.periodEnd.getTime() : null,
+    showUndated: t.showUndated,
+  };
+}
+
+/** Navigator state from a saved view; an unreadable date leaves it off */
+export function fromViewCanvasTemporal(v: ViewCanvasTemporal): CanvasTemporalState {
+  const date = typeof v.dateMs === 'number' && Number.isFinite(v.dateMs) ? new Date(v.dateMs) : null;
+  const end = date && typeof v.periodEndMs === 'number' && Number.isFinite(v.periodEndMs) && v.periodEndMs > v.dateMs!
+    ? new Date(v.periodEndMs) : null;
+  return {
+    active: Boolean(v.active) && date !== null,
+    date: v.active ? date : null,
+    periodEnd: v.active ? end : null,
+    showUndated: v.showUndated !== false,
+  };
+}
 
 interface ViewState {
   // Viewport
@@ -378,6 +403,8 @@ export const useViewStore = create<ViewState>((set, get) => ({
       query,
       // On the map, the view keeps its framing
       ...(state.displayMode === 'map' && state.mapCamera ? { mapCamera: { ...state.mapCamera } } : {}),
+      // The graph's instant or period, so the view shows the same moment
+      canvasTemporal: toViewCanvasTemporal(state.canvasTemporal),
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -402,6 +429,8 @@ export const useViewStore = create<ViewState>((set, get) => ({
       hiddenElementIds: new Set(view.hiddenElementIds),
       displayMode: view.displayMode,
       pendingMapCamera: view.mapCamera ? { ...view.mapCamera } : null,
+      // Views saved before keep the navigator as it is
+      ...(view.canvasTemporal ? { canvasTemporal: fromViewCanvasTemporal(view.canvasTemporal) } : {}),
     });
 
     // Restore how the rest shows and the query (views saved before these
