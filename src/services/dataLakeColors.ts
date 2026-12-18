@@ -1,4 +1,4 @@
-import { useTagSetStore } from '../stores/tagSetStore';
+import { tagColorNow } from '../hooks/useTagColor';
 
 /**
  * The colour of a DataLake element's tag (its imported `kind`): the one its
@@ -6,6 +6,6 @@ import { useTagSetStore } from '../stores/tagSetStore';
  * Read at drawing time; the views draw again when the TagSets change.
  */
 export function tagColorOf(tag: string | null | undefined): string | null {
-  if (!tag) return null;
-  return useTagSetStore.getState().getByName(tag)?.defaultVisual.color ?? null;
+  // The dossier's colour for the tag wins over its family's
+  return tagColorNow(tag);
 }

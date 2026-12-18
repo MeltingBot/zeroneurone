@@ -150,10 +150,11 @@
       "add": "Додати",
       "changeColor": "Колір тегу",
       "colorOf": "Колір «{{tag}}»",
-      "noColor": "Без кольору",
+      "noColor": "Типовий колір",
       "recolor": "Перефарбувати ({{count}})",
       "recolorHint": "Елементи з цим основним тегом",
-      "keepColors": "Залишити"
+      "keepColors": "Залишити",
+      "colorDossierOnly": "Лише для цієї справи"
     },
     "warnings": {
       "noName": "Елемент не має назви",

@@ -150,10 +150,11 @@
       "add": "Añadir",
       "changeColor": "Color de la etiqueta",
       "colorOf": "Color de «{{tag}}»",
-      "noColor": "Sin color",
+      "noColor": "Color predeterminado",
       "recolor": "Recolorear ({{count}})",
       "recolorHint": "Elementos cuya etiqueta principal es esta",
-      "keepColors": "Dejar"
+      "keepColors": "Dejar",
+      "colorDossierOnly": "Solo para este expediente"
     },
     "warnings": {
       "noName": "El elemento no tiene nombre",

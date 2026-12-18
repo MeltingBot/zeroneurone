@@ -150,10 +150,11 @@
       "add": "Gehitu",
       "changeColor": "Etiketaren kolorea",
       "colorOf": "«{{tag}}»-ren kolorea",
-      "noColor": "Kolorerik gabe",
+      "noColor": "Kolore lehenetsia",
       "recolor": "Birkoloreztatu ({{count}})",
       "recolorHint": "Etiketa nagusi hau duten elementuak",
-      "keepColors": "Utzi"
+      "keepColors": "Utzi",
+      "colorDossierOnly": "Dosier honetarako soilik"
     },
     "warnings": {
       "noName": "Elementuak ez du izenik",

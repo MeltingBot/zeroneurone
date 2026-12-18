@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { lakeTags } from '../../services/dataLakeFields';
 import { onDossierMassEdited } from '../../hooks/useDossierMass';
 import { useDataLakeTagFilter } from '../../services/dataLakeTagFilter';
-import { useTagSetStore } from '../../stores/tagSetStore';
+import { useTagColor } from '../../hooks/useTagColor';
 
 /** The tags of a dossier's DataLake (lakeTags: read once, again when its mass changes or is corrected). */
 function useDataLakeTagList(dossierId: string | undefined, size: number): string[] {
@@ -31,7 +31,7 @@ export function DataLakeTagSelect({ dossierId, size, className = '' }: { dossier
   const tags = useDataLakeTagList(dossierId, size);
   const tag = useDataLakeTagFilter((s) => s.tag);
   const setTag = useDataLakeTagFilter((s) => s.setTag);
-  const color = useTagSetStore((s) => (tag ? s.getByName(tag)?.defaultVisual.color ?? null : null));
+  const color = useTagColor(tag);
   if (tags.length === 0) return null;
   return (
     <label className={`inline-flex items-center gap-1.5 text-xs text-text-secondary ${className}`}>

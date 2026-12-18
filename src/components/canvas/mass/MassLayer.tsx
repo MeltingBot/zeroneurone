@@ -53,6 +53,7 @@ import { formatTime } from '../../../utils/dayStamp';
 import { withIdSet } from '../../../services/dataLakeIdSet';
 import { X } from 'lucide-react';
 import { ProgressRing } from '../../common/ProgressRing';
+import { useTagColorsKey } from '../../../hooks/useTagColor';
 
 /** A selection rectangle narrower or lower than this, in screen pixels, selects nothing (a Shift + click that moved). */
 const MIN_BOX_PX = 3;
@@ -239,7 +240,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
 
   // The coloured tags of the DataLake, each with an index of its own positions in the layout shown, for
   // the colour of the density cells (built the first time, once per tag: a read of the whole DataLake)
-  const tagColorsKey = useTagSetStore((s) => [...s.tagSets.values()].map((x) => `${x.name}\u0000${x.defaultVisual.color ?? ''}`).sort().join('\u0001'));
+  const tagColorsKey = useTagColorsKey();
   const [tagIndexes, setTagIndexes] = useState<TagIndex[]>([]);
   const filterTag = useDataLakeTagFilter((s) => s.tag);
   useEffect(() => {

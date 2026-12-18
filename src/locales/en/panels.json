@@ -150,10 +150,11 @@
       "add": "Add",
       "changeColor": "Tag colour",
       "colorOf": "Colour of “{{tag}}”",
-      "noColor": "No colour",
+      "noColor": "Default colour",
       "recolor": "Recolour ({{count}})",
       "recolorHint": "Elements whose main tag it is",
-      "keepColors": "Keep"
+      "keepColors": "Keep",
+      "colorDossierOnly": "This dossier only"
     },
     "warnings": {
       "noName": "Element has no name",

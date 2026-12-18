@@ -23,6 +23,7 @@ import { gapText } from '../../utils/dates';
 import { LINK_OUTLINE_LAYER } from './mapLayers';
 import type { MapRef } from './mapHookTypes';
 import { formatTime } from '../../utils/dayStamp';
+import { useTagColorsKey } from '../../hooks/useTagColor';
 
 /**
  * The dossier's imported mass on the map (importedData.ts), read only: the
@@ -287,7 +288,7 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
   const [heatPoints, setHeatPoints] = useState<GeoJSON.Feature<GeoJSON.Point>[]>([]);
   // The coloured tags of the DataLake, each with an index of its own coordinates, for the colour of the
   // density cells (built the first time, once per tag: a read of the whole DataLake)
-  const tagColorsKey = useTagSetStore((s) => [...s.tagSets.values()].map((x) => `${x.name}\u0000${x.defaultVisual.color ?? ''}`).sort().join('\u0001'));
+  const tagColorsKey = useTagColorsKey();
   const [tagIndexes, setTagIndexes] = useState<TagIndex[]>([]);
   const filterTag = useDataLakeTagFilter((s) => s.tag);
   useEffect(() => {
