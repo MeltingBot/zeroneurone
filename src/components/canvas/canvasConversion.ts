@@ -294,6 +294,18 @@ export function linkToEdge(
         hasEndArrow,
         isDimmed,
         isSelected,
+        // Same route as the full edge, so selecting a link never moves its line
+        curveMode: linkCurveMode,
+        parallelIndex: parallelIndex ?? 0,
+        parallelCount: parallelCount ?? 1,
+        sourceSlot: handleSlots?.source ?? 0,
+        targetSlot: handleSlots?.target ?? 0,
+        sourceLane: handleSlots?.sourceLane,
+        targetLane: handleSlots?.targetLane,
+        laneSpacing: handleSlots?.laneSpacing,
+        curveOffset: (linkCurveMode === 'orthogonal' ? link.orthogonalOffset : link.curveOffset) ?? { x: 0, y: 0 },
+        orthogonalRoute: linkCurveMode === 'orthogonal' ? link.orthogonalRoute ?? null : null,
+        bendPoints: linkCurveMode === 'straight' ? link.bendPoints ?? null : null,
       },
       selected: isSelected,
     };

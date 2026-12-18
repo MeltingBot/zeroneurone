@@ -1,11 +1,13 @@
 import { memo } from 'react';
 import { type EdgeProps } from '@xyflow/react';
 import { scaledLinkWidth } from '../../utils/linkWidthScale';
-import { arrowPolygon, EDGE_ARROW_LENGTH } from '../../utils/edgeRouting';
+import { arrowPolygon, computeEdgeRoute, type Point } from '../../utils/edgeRouting';
+import type { OrthogonalRoute } from '../../types';
 
 /**
  * Ultra-lightweight edge for large graphs (200+ links).
- * Renders a straight <path> plus its arrow heads — no labels, halos, or controls.
+ * Renders the link's route (the one CustomEdge draws: curve, lanes, bends) plus its arrow
+ * heads — no labels, halos, or controls, so a selected link keeps its place.
  * ~10x fewer SVG DOM nodes than CustomEdge, critical for Firefox SVG performance.
  */
 interface SimpleEdgeData {
@@ -18,10 +20,20 @@ interface SimpleEdgeData {
   isSelected?: boolean;
   isHighlighted?: boolean;
   flow?: 'forward' | 'backward' | 'both' | null;
+  curveMode?: 'straight' | 'curved' | 'orthogonal';
+  parallelIndex?: number;
+  parallelCount?: number;
+  sourceSlot?: number;
+  targetSlot?: number;
+  sourceLane?: number;
+  targetLane?: number;
+  laneSpacing?: number;
+  curveOffset?: Point;
+  orthogonalRoute?: OrthogonalRoute | null;
+  bendPoints?: Point[] | null;
 }
 
 function SimpleEdgeComponent(props: EdgeProps) {
-  const { sourceX, sourceY, targetX, targetY } = props;
   const data = props.data as SimpleEdgeData | undefined;
 
   const color = data?.color ?? '#9a948d';
@@ -35,16 +47,31 @@ function SimpleEdgeComponent(props: EdgeProps) {
   const hasStartArrow = data?.hasStartArrow ?? false;
   const hasEndArrow = data?.hasEndArrow ?? false;
 
-  // The line stops inside the arrow head, so its round cap does not pass the tip
-  const angle = Math.atan2(targetY - sourceY, targetX - sourceX);
-  const length = Math.hypot(targetX - sourceX, targetY - sourceY);
-  const inset = Math.min(EDGE_ARROW_LENGTH / 2, length / 4);
-  const ux = Math.cos(angle), uy = Math.sin(angle);
-  const sx = hasStartArrow ? sourceX + ux * inset : sourceX;
-  const sy = hasStartArrow ? sourceY + uy * inset : sourceY;
-  const tx = hasEndArrow ? targetX - ux * inset : targetX;
-  const ty = hasEndArrow ? targetY - uy * inset : targetY;
-  const path = `M ${sx} ${sy} L ${tx} ${ty}`;
+  const curveMode = data?.curveMode ?? 'curved';
+  const route = computeEdgeRoute({
+    sourceX: props.sourceX,
+    sourceY: props.sourceY,
+    targetX: props.targetX,
+    targetY: props.targetY,
+    sourceHandleId: props.sourceHandleId,
+    targetHandleId: props.targetHandleId,
+    curveMode,
+    parallelIndex: data?.parallelIndex ?? 0,
+    parallelCount: data?.parallelCount ?? 1,
+    sourceSlot: data?.sourceSlot ?? 0,
+    targetSlot: data?.targetSlot ?? 0,
+    sourceLane: data?.sourceLane,
+    targetLane: data?.targetLane,
+    laneSpacing: data?.laneSpacing,
+    offset: data?.curveOffset ?? { x: 0, y: 0 },
+    bends: curveMode === 'orthogonal' ? data?.orthogonalRoute ?? null : null,
+    bendPoints: curveMode === 'straight' ? data?.bendPoints ?? null : null,
+    hasStartArrow,
+    hasEndArrow,
+  });
+  const path = route.path;
+  const { x: sourceX, y: sourceY } = route.sourcePoint;
+  const { x: targetX, y: targetY } = route.targetPoint;
 
   return (
     <g style={{
@@ -74,8 +101,8 @@ function SimpleEdgeComponent(props: EdgeProps) {
         strokeDasharray={dashArray}
         strokeLinecap="round"
       />
-      {hasEndArrow && <polygon points={arrowPolygon(targetX, targetY, angle)} fill={color} />}
-      {hasStartArrow && <polygon points={arrowPolygon(sourceX, sourceY, angle + Math.PI)} fill={color} />}
+      {hasEndArrow && <polygon points={arrowPolygon(targetX, targetY, route.endAngle)} fill={color} />}
+      {hasStartArrow && <polygon points={arrowPolygon(sourceX, sourceY, route.startAngle + Math.PI)} fill={color} />}
       {/* Cycle: accent dashes moving the way the cycle runs */}
       {flow && (
         <path
@@ -93,6 +120,8 @@ function areSimpleEdgePropsEqual(prev: EdgeProps, next: EdgeProps): boolean {
   if (prev.sourceY !== next.sourceY) return false;
   if (prev.targetX !== next.targetX) return false;
   if (prev.targetY !== next.targetY) return false;
+  if (prev.sourceHandleId !== next.sourceHandleId) return false;
+  if (prev.targetHandleId !== next.targetHandleId) return false;
   const pd = prev.data as SimpleEdgeData | undefined;
   const nd = next.data as SimpleEdgeData | undefined;
   if (pd?.color !== nd?.color) return false;
@@ -104,6 +133,14 @@ function areSimpleEdgePropsEqual(prev: EdgeProps, next: EdgeProps): boolean {
   if (pd?.isHighlighted !== nd?.isHighlighted) return false;
   if (pd?.flow !== nd?.flow) return false;
   if (pd?.isSelected !== nd?.isSelected) return false;
+  // Route: references are kept by the edge cache while the link is unchanged
+  if (pd?.curveMode !== nd?.curveMode) return false;
+  if (pd?.parallelIndex !== nd?.parallelIndex || pd?.parallelCount !== nd?.parallelCount) return false;
+  if (pd?.sourceSlot !== nd?.sourceSlot || pd?.targetSlot !== nd?.targetSlot) return false;
+  if (pd?.sourceLane !== nd?.sourceLane || pd?.targetLane !== nd?.targetLane) return false;
+  if (pd?.laneSpacing !== nd?.laneSpacing) return false;
+  if (pd?.curveOffset !== nd?.curveOffset) return false;
+  if (pd?.orthogonalRoute !== nd?.orthogonalRoute || pd?.bendPoints !== nd?.bendPoints) return false;
   return true;
 }
 
