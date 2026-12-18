@@ -699,6 +699,7 @@ const result = await api.services.importDossier(blob, {
   positionOffset: { x: 100, y: 0 }, // optionnel — offset pour le merge
   suffix: ' (restauration)',         // optionnel — suffixe au nom du nouveau dossier
   replace: true,                     // optionnel — vide le contenu existant avant d'importer
+  askMove: async () => true,         // optionnel — passer le dossier sur NeuroneDB pour son DataLake ?
 });
 
 console.log(result.dossierId, result.elementsImported, result.success);
@@ -710,6 +711,10 @@ Avec `replace: true` et `targetDossierId`, l'archive remplace tout le contenu du
 - Deux refus viennent plus tard, le dossier deja vide : des medias trop volumineux (taille totale, taux de compression), et un DataLake qui ne se charge pas (avertissement `massFailed`).
 - Une archive de DataLake seul est refusee.
 - Depuis ZN 3.0, le DataLake du dossier est remplace par celui de l'archive, ou supprime si elle n'en a pas. Testez `api.features?.importReplacesDataLake`. Avant, il etait conserve, avec un avertissement.
+
+`askMove` sert quand l'archive a un DataLake et que le dossier est encore sur l'ancien stockage : une installation venue de la v2, avant que l'utilisateur accepte NeuroneDB. La fonction repond s'il faut d'abord passer le dossier sur NeuroneDB.
+- Absente, ZN pose lui-meme la question de sa fenetre d'import (3.0+).
+- `false` : le DataLake est laisse de cote, avec l'avertissement `massNotMoved`.
 
 ### `navigateTo(path)`
 

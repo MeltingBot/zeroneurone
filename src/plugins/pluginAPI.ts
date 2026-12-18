@@ -87,7 +87,7 @@ import { encryptOpfsBuffer, decryptOpfsBuffer } from '../services/encryption/opf
 // ─── Event bus ─────────────────────────────────────────────────
 import { onPluginEvent, onAnyPluginEvent, emitFromPlugin, emitImported } from './pluginEventBus';
 import { assertNoPluginLock, refuseWrite, setPluginWriteLock, getPluginWriteLock } from '../utils/dossierLock';
-import { openGeoPicker, showLocation } from './pluginUi';
+import { askImportMove, openGeoPicker, showLocation } from './pluginUi';
 
 // ─── Shared plugin data (Y.js) ─────────────────────────────────
 import {
@@ -368,6 +368,12 @@ export const pluginAPI = {
         positionOffset?: { x: number; y: number };
         suffix?: string;
         replace?: boolean;
+        /**
+         * The archive has a DataLake and the dossier is in the former storage: asked whether to move it
+         * first. Absent: ZN asks with the question of its import window. False: the DataLake is left out
+         * (warning archive.massNotMoved).
+         */
+        askMove?: () => Promise<boolean>;
       },
     ): Promise<{
       success: boolean;
@@ -392,7 +398,9 @@ export const pluginAPI = {
       // Replacing: the content goes, the dossier shell (same ID) stays, once the archive is checked
       const emptyFirst = options?.targetDossierId && options.replace ? () => emptyDossierContent(target) : undefined;
       const file = new File([blob], 'import.zip', { type: 'application/zip' });
-      const result = await importService.importFromZip(file, dossierId, options?.positionOffset, undefined, undefined, undefined, emptyFirst);
+      // As an import from ZN's window: the move asked, unless the plugin asks itself
+      const askMove = options?.askMove ?? askImportMove;
+      const result = await importService.importFromZip(file, dossierId, options?.positionOffset, undefined, undefined, askMove, emptyFirst);
       if (result.success) {
         emitImported(dossierId, 'zip', !!options?.targetDossierId,
           { elements: result.elementsImported, links: result.linksImported, assets: result.assetsImported }, 'plugin');

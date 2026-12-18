@@ -48,7 +48,14 @@ interface LocationRequest {
   resolve: () => void;
 }
 
-export type PluginUiRequest = GeoPickRequest | LocationRequest;
+/** importDossier's default askMove: the question of ImportModal, asked over the plugin's window. */
+interface MoveAskRequest {
+  kind: 'moveAsk';
+  id: number;
+  resolve: (yes: boolean) => void;
+}
+
+export type PluginUiRequest = GeoPickRequest | LocationRequest | MoveAskRequest;
 
 let current: PluginUiRequest | null = null;
 let nextId = 1;
@@ -63,6 +70,7 @@ function cancelCurrent(): void {
   const request = current;
   current = null;
   if (request?.kind === 'pick') request.resolve(null);
+  else if (request?.kind === 'moveAsk') request.resolve(false);
   else request?.resolve();
 }
 
@@ -99,6 +107,28 @@ export function showLocation(point: PickedLocation, options?: LocationOptions): 
     };
     notify();
   });
+}
+
+/**
+ * Asks whether to move a dossier of the former storage to NeuroneDB, so that
+ * the DataLake of the archive a plugin imports can go in (importDossier,
+ * without its own askMove). Resolves false when declined or closed.
+ */
+export function askImportMove(): Promise<boolean> {
+  cancelCurrent();
+  return new Promise((resolve) => {
+    current = { kind: 'moveAsk', id: nextId++, resolve };
+    notify();
+  });
+}
+
+/** Called by the host with the answer to askImportMove. */
+export function settleMoveAsk(yes: boolean): void {
+  if (current?.kind !== 'moveAsk') return;
+  const request = current;
+  current = null;
+  notify();
+  request.resolve(yes);
 }
 
 /** Called by the host when the picker closes. */
