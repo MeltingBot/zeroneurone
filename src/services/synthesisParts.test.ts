@@ -7,6 +7,7 @@ import {
 } from './synthesisParts';
 import { reportService, DEFAULT_REPORT_OPTIONS, normalizeSectionOrder, REPORT_SECTIONS } from './reportService';
 import type { SynthesisPartExtension } from '../types/plugins';
+import { registerPlugin, unregisterPlugin } from '../plugins/pluginRegistry';
 
 vi.mock('i18next', () => ({
   default: { t: (key: string) => key, language: 'fr', changeLanguage: () => {} },
@@ -22,6 +23,13 @@ describe('synthesis parts from plugins', () => {
     expect(isPluginPartKey('plugin:demo:x')).toBe(true);
     expect(isPluginPartKey('plugin:')).toBe(false);
     expect(isPluginPartKey('elements')).toBe(false);
+  });
+
+  it('keys a part by the plugin it was registered for', () => {
+    const bare = { id: 'sources', label: 'Sources', build: async () => null };
+    registerPlugin('synthesis:parts', bare, 'fn-demo');
+    expect(pluginPartKey(bare)).toBe('plugin:fn-demo:sources');
+    unregisterPlugin('synthesis:parts', (e) => e === bare);
   });
 
   it('keeps only plain text blocks', () => {

@@ -5,6 +5,7 @@
  */
 import type { SynthesisBlock, SynthesisPartContext, SynthesisPartExtension } from '../types/plugins';
 import { escapeHtml } from '../utils/escapeHtml';
+import { pluginIdOf } from '../plugins/pluginRegistry';
 
 /** Key of a plugin part in the order of the parts */
 export const PLUGIN_PART_PREFIX = 'plugin:';
@@ -23,7 +24,7 @@ export function isPluginPartKey(key: unknown): key is PluginPartKey {
 
 /** Key of an extension: its plugin and its id, so two plugins never clash */
 export function pluginPartKey(ext: SynthesisPartExtension): PluginPartKey {
-  return `${PLUGIN_PART_PREFIX}${ext.pluginId ?? ''}:${ext.id}`;
+  return `${PLUGIN_PART_PREFIX}${ext.pluginId ?? pluginIdOf(ext) ?? ''}:${ext.id}`;
 }
 
 /** Limits that keep one part from swamping the synthesis */

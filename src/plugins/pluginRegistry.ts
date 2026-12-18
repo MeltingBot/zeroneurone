@@ -53,6 +53,11 @@ function resolvePluginId(ext: unknown): string | undefined {
   return undefined;
 }
 
+/** The plugin an extension belongs to: given at registration or carried by the extension */
+export function pluginIdOf(ext: unknown): string | undefined {
+  return resolvePluginId(ext);
+}
+
 // ─── Enabled plugins (opt-in: disabled by default) ─────────
 
 const ENABLED_KEY = 'zeroneurone:enabled-plugins';
