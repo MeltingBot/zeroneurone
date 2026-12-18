@@ -80,6 +80,11 @@ dossier reçoit un DataLake pour les gros volumes.
   avec `features.importReplacesDataLake`.
 - **Import d'une archive avec DataLake** — les vues du DataLake et
   `api.datalake.onChange` sont prévenues des lignes chargées.
+- **`dossier:dataLakeChanged`** — nouvel événement : le DataLake du dossier
+  a changé dans cet onglet (`meta.change` : `rows` pour des lignes chargées,
+  écrites, supprimées ou vidées, `corrected` pour une correction sur place).
+  Pas pour un référentiel. La date est aussi notée sur le dossier
+  (`lakeChangedAt`, locale, jamais exportée), sans changer `updatedAt`.
 
 ## 2.99.3
 

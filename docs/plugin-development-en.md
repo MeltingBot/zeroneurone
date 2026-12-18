@@ -670,6 +670,7 @@ Each device emits the actions done on it: a change received from a collaborator 
 | `dossier:caseClosed` / `dossier:caseReopened` | — | Dossier closed (read-only) / reopened | |
 | `dossier:opened` / `dossier:closed` | — | Dossier loaded / unloaded in the window | |
 | `dossier:imported` | — | Import finished | `format`, `into` (existing dossier), `elements`, `links`, `assets`, `via` |
+| `dossier:dataLakeChanged` | — | The dossier's DataLake changed in this tab (3.0+): rows loaded, written, deleted, emptied or recovered, or corrected in place (undo/redo included). Not for a referential. The date is also noted on the dossier (`lakeChangedAt`, local, never exported), for a plugin that was not listening: another tab, a closed dossier. It leaves `updatedAt` alone | `change`: `rows` or `corrected`; `at` (ms) |
 | `dossier:exported` | — | Something left the app | `format`: zip, json, csv, png, svg, znzip, report-md, report-html, synthesis-*, print, query-csv, matrix-csv, matrix-xlsx, matrix-ods (2.91+), pdf (2.92+), timeline-csv, map-csv, asset, backup, clipboard-mermaid, clipboard-dot… |
 | `dossier:shared` / `dossier:joined` | — | Dossier shared from this device / joined from a link | |
 | `element:created` | elementId | Element created | `via: 'paste'` for a paste |

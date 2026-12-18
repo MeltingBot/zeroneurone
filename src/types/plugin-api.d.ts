@@ -312,6 +312,12 @@ export type PluginEventType =
   | 'dossier:closed'
   /** Import finished: `meta` = { format, into, elements, links, assets } */
   | 'dossier:imported'
+  /**
+   * The dossier's DataLake changed in this tab (not a referential's): `meta.change` = 'rows' (loaded,
+   * written, deleted, emptied, recovered) or 'corrected' (rows corrected in place, undo/redo included);
+   * `meta.at` (ms) = the dossier's `lakeChangedAt`, kept for a plugin that was not listening
+   */
+  | 'dossier:dataLakeChanged'
   /** Something left the app: `meta.format` (zip, json, csv, png, report-md, print, clipboard-mermaid, asset, backup…) */
   | 'dossier:exported'
   /** Collaboration: shared from this device, or joined from a link */
