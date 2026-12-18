@@ -703,7 +703,12 @@ const result = await api.services.importDossier(blob, {
 console.log(result.dossierId, result.elementsImported, result.success);
 ```
 
-Avec `replace: true`, tout le contenu existant (elements, liens, assets, onglets, rapports, vues, pluginData) est supprime avant l'import. La coquille du dossier (ID, nom, metadonnees) est conservee.
+Avec `replace: true` et `targetDossierId`, l'archive remplace tout le contenu du dossier : elements, liens, assets, onglets, rapports, vues, pluginData, DataLake et fichiers notes comme importes. La coquille du dossier (ID, nom, metadonnees) est conservee.
+
+- Le contenu n'est supprime qu'apres le controle de l'archive : `dossier.json`, tailles, nombres d'elements, de liens et de medias, manifeste du DataLake. Une archive refusee a ce stade laisse le dossier intact.
+- Deux refus viennent plus tard, le dossier deja vide : des medias trop volumineux (taille totale, taux de compression), et un DataLake qui ne se charge pas (avertissement `massFailed`).
+- Une archive de DataLake seul est refusee.
+- Depuis ZN 3.0, le DataLake du dossier est remplace par celui de l'archive, ou supprime si elle n'en a pas. Testez `api.features?.importReplacesDataLake`. Avant, il etait conserve, avec un avertissement.
 
 ### `navigateTo(path)`
 

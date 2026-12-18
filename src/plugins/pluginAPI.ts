@@ -128,6 +128,25 @@ export async function runBeforeDisableHooks(dek: Uint8Array | null): Promise<voi
 // ─── Global pluginData sentinel ────────────────────────────────
 const GLOBAL_DOSSIER_ID = '__global__';
 
+// ─── Replacing a dossier's content (importDossier, replace) ───
+/**
+ * Empties a dossier but keeps its shell (same ID): graph, DataLake, media,
+ * plugin data and the files noted as imported. Its base first: held by
+ * another tab, this throws before anything is deleted.
+ */
+async function emptyDossierContent(dossierId: string): Promise<void> {
+  await storage().dossier(dossierId).clear();
+  // Its DataLake too: a replacing import restores the archive's, not a mix
+  // (restoreMassFromZip skips the collections already present)
+  const [{ dropDossierMass }, { forgetDossierLake }, { clearImportedFiles }] = await Promise.all([
+    import('../services/massArchive'), import('../services/dataLakeForget'), import('../services/importedFiles'),
+  ]);
+  if ((await dropDossierMass(dossierId)) > 0) forgetDossierLake(dossierId);
+  await fileService.deleteDossierAssets(dossierId);
+  await db.pluginData.where({ dossierId }).delete();
+  await clearImportedFiles(dossierId);
+}
+
 // ─── Dexie for plugins ─────────────────────────────────────────
 const dossierTables = new Set<string>(TABLE_NAMES);
 const warnedTables = new Set<string>();
@@ -190,6 +209,8 @@ export const pluginAPI = {
     presence: true,
     /** api.datalake: rows written into and read from a dossier's DataLake; the number is the contract version */
     datalake: DATALAKE_CONTRACT,
+    /** services.importDossier({ replace: true }) replaces the dossier's DataLake too, with the archive's (ZN 3.0+) */
+    importReplacesDataLake: true,
   },
 
   // ─── What the views show (filters + query) ──────────────────
@@ -364,14 +385,12 @@ export const pluginAPI = {
           `Import${options?.suffix ?? ''}`,
         );
         dossierId = newDossier.id;
-      } else if (options?.replace) {
-        // Clear existing content but keep the dossier shell (same ID)
-        await storage().dossier(dossierId).clear();
-        await fileService.deleteDossierAssets(dossierId);
-        await db.pluginData.where({ dossierId }).delete();
       }
+      const target = dossierId;
+      // Replacing: the content goes, the dossier shell (same ID) stays, once the archive is checked
+      const emptyFirst = options?.targetDossierId && options.replace ? () => emptyDossierContent(target) : undefined;
       const file = new File([blob], 'import.zip', { type: 'application/zip' });
-      const result = await importService.importFromZip(file, dossierId, options?.positionOffset);
+      const result = await importService.importFromZip(file, dossierId, options?.positionOffset, undefined, undefined, undefined, emptyFirst);
       if (result.success) {
         emitImported(dossierId, 'zip', !!options?.targetDossierId,
           { elements: result.elementsImported, links: result.linksImported, assets: result.assetsImported }, 'plugin');

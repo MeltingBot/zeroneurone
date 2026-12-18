@@ -4,6 +4,7 @@ import { INTERNAL_COLLECTION_NAMES } from '../db/baseCollections';
 import { requestPersistence } from '../utils/persistentStorage';
 import { declareCollection, type CollectionInfo, type NeuroneDBHandle } from '../db/neuronedbStorage';
 import { readZipEntryBytes, readZipEntryText, ZipEntryTooLargeError, ZIP_LIMITS } from './zipLimits';
+import type { DossierId } from '../types';
 
 /**
  * The imported mass of a dossier (importedData.ts: collections of its base
@@ -127,6 +128,24 @@ export async function* gunzipDocs(bytes: Uint8Array, maxBytes: number, batch = L
 export async function massCollections(base: Pick<NeuroneDBHandle, 'collections'>): Promise<CollectionInfo[]> {
   // Not the working graph's tables, nor the base's own collections
   return (await base.collections()).filter((c) => !(TABLE_NAMES as readonly string[]).includes(c.name) && !INTERNAL_COLLECTION_NAMES.includes(c.name));
+}
+
+/**
+ * Drops every collection of the imported mass: exactly those an export puts
+ * in imported/ (massCollections), so that restoring an archive finds none of
+ * them present (not emptyDataLake, which leaves importedIslands). Returns the
+ * number of collections dropped.
+ */
+export async function dropMass(base: Pick<NeuroneDBHandle, 'collections' | 'dropCollection'>): Promise<number> {
+  const names = (await massCollections(base)).map((c) => c.name);
+  for (const name of names) await base.dropCollection(name);
+  return names.length;
+}
+
+/** dropMass on the dossier's base; 0 when the dossier has no base (still in the former storage). */
+export async function dropDossierMass(dossierId: DossierId): Promise<number> {
+  const { withExistingDossierBase } = await import('../db/storageSelect');
+  return (await withExistingDossierBase(dossierId, (base) => dropMass(base))) ?? 0;
 }
 
 /** Documents of the imported mass, every collection together: the total of an export's progress. */
