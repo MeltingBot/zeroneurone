@@ -167,7 +167,7 @@ function GroupNodeComponent({ data }: NodeProps) {
               defaultValue={element.label}
               onBlur={handleLabelSubmit}
               onKeyDown={handleKeyDown}
-              className="font-medium bg-transparent border-b border-accent outline-none w-full text-text-primary"
+              className="font-medium bg-transparent border-b border-accent outline-none w-full text-text-primary nodrag nopan select-text"
               style={{ fontSize: labelFontSize }}
             />
           ) : anonymousMode ? (

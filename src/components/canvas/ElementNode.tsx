@@ -328,7 +328,7 @@ function FullElementNode({ data }: NodeProps) {
           onChange={(e) => setEditValue(e.target.value)}
           onKeyDown={handleInputKeyDown}
           onBlur={handleInputBlur}
-          className="w-full text-[10px] text-text-primary text-center bg-transparent border-none outline-none focus:ring-1 focus:ring-accent rounded"
+          className="w-full text-[10px] text-text-primary text-center bg-transparent border-none outline-none focus:ring-1 focus:ring-accent rounded nodrag nopan select-text"
         />
       ) : anonymousMode ? (
         <RedactedText
@@ -748,7 +748,7 @@ function FullElementNode({ data }: NodeProps) {
                 onChange={(e) => setEditValue(e.target.value)}
                 onKeyDown={handleInputKeyDown}
                 onBlur={handleInputBlur}
-                className="w-full font-medium text-center bg-transparent border-none outline-none focus:ring-1 focus:ring-accent rounded"
+                className="w-full font-medium text-center bg-transparent border-none outline-none focus:ring-1 focus:ring-accent rounded nodrag nopan select-text"
                 style={{
                   fontSize: labelFontSize,
                   color: isLightColor(getThemeAwareColor(element.visual.color, themeMode === 'dark'))
@@ -805,7 +805,7 @@ function FullElementNode({ data }: NodeProps) {
               onChange={(e) => setEditValue(e.target.value)}
               onKeyDown={handleInputKeyDown}
               onBlur={handleInputBlur}
-              className="w-full text-[10px] text-text-primary text-center bg-transparent border-none outline-none focus:ring-1 focus:ring-accent rounded"
+              className="w-full text-[10px] text-text-primary text-center bg-transparent border-none outline-none focus:ring-1 focus:ring-accent rounded nodrag nopan select-text"
             />
           ) : anonymousMode ? (
             <RedactedText
