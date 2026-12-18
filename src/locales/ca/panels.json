@@ -147,7 +147,13 @@
       "newTagPlaceholder": "Nova etiqueta...",
       "pressEnterToCreate": "Retorn per crear \"{{value}}\"",
       "typeToFilter": "Escriviu per filtrar...",
-      "add": "Afegir"
+      "add": "Afegir",
+      "changeColor": "Color de l'etiqueta",
+      "colorOf": "Color de «{{tag}}»",
+      "noColor": "Sense color",
+      "recolor": "Recolorir ({{count}})",
+      "recolorHint": "Elements amb aquesta etiqueta principal",
+      "keepColors": "Deixar"
     },
     "warnings": {
       "noName": "L'element no té nom",

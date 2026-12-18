@@ -5,6 +5,7 @@ import { DropdownPortal, IconPickerCompact, ResolvedIcon, iconNameResolves } fro
 import { useTagSetStore } from '../../stores';
 import { TagDot } from '../common/TagDot';
 import { useTagColors } from '../../hooks/useTagColors';
+import { TagColorPicker } from './TagColorPicker';
 
 const TAG_DRAG_MIME = 'application/x-zeroneurone-tag';
 
@@ -31,6 +32,9 @@ export function TagsEditor({ tags, onChange, suggestions = [], onNewTag, onTagSe
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [editingTagIcon, setEditingTagIcon] = useState<string | null>(null);
+  // Tag whose colour is being chosen, and the dot the picker opens under
+  const [editingTagColor, setEditingTagColor] = useState<string | null>(null);
+  const colorAnchorRef = useRef<HTMLElement | null>(null);
 
   const [renamingTag, setRenamingTag] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -277,7 +281,21 @@ export function TagsEditor({ tags, onChange, suggestions = [], onNewTag, onTagSe
                     : 'border-transparent'
               }`}
             >
-              <TagDot color={tagColors.get(tag)} />
+              <button
+                type="button"
+                onClick={(e) => { colorAnchorRef.current = e.currentTarget; setEditingTagColor(tag); }}
+                className={`inline-flex items-center focus:outline-none ${tagColors.get(tag) ? '' : 'opacity-0 group-hover:opacity-100 transition-opacity'}`}
+                title={t('detail.tags.changeColor')}
+                aria-label={t('detail.tags.changeColor')}
+                data-testid="tag-color-dot"
+              >
+                {tagColors.get(tag)
+                  ? <TagDot color={tagColors.get(tag)} />
+                  : <span aria-hidden="true" className="inline-block w-2 h-2 rounded-full border border-dashed border-text-tertiary" />}
+              </button>
+              {editingTagColor === tag && (
+                <TagColorPicker tag={tag} anchorRef={colorAnchorRef} onClose={() => setEditingTagColor(null)} />
+              )}
               {/* Icon edit area */}
               {isEditingIcon ? (
                 <IconPickerCompact
