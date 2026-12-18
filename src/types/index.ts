@@ -316,6 +316,11 @@ export interface Dossier {
    * export. Local only: it describes this device's imports.
    */
   importedFiles?: ImportedFile[];
+  /**
+   * When its DataLake last changed on this device (rows written, deleted, corrected...), as the event
+   * dossier:dataLakeChanged says it. Not updatedAt: the graph did not change. Local only.
+   */
+  lakeChangedAt?: Date;
   /** Every past closure and its reopening, oldest first (the current closure stays in closedAt) */
   closureHistory?: { closedAt: Date; reopenedAt: Date }[];
   /**

@@ -206,3 +206,38 @@ describe('importDossier({ replace: true }) and the DataLake', { timeout: 60_000 
     expect((await db.dossiers.get(id))?.importedFiles).toBeUndefined();
   });
 });
+
+describe('dossier:dataLakeChanged through the API', { timeout: 60_000 }, () => {
+  it('a write and a replacing restore emit it for the dossier', async () => {
+    const { onPluginEvent } = await import('./pluginEventBus');
+    const id = await dossierWithLake(['a', 'b']);
+    const zip = await api.services.exportDossier(id);
+    const seen: string[] = [];
+    const off = onPluginEvent('dossier:dataLakeChanged', (e) => { if (e.dossierId === id) seen.push(String(e.meta?.change)); });
+    try {
+      await api.datalake.write(id, { elements: [[row('c')]] });
+      expect(seen).toEqual(['rows']);
+      await api.services.importDossier(zip, { targetDossierId: id, replace: true });
+      // The DataLake dropped, then the archive's loaded
+      expect(seen.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      off();
+    }
+  });
+});
+
+describe('lakeChangedAt', { timeout: 60_000 }, () => {
+  it('noted at a write, updatedAt left alone, never exported', async () => {
+    const { db } = await import('../db/database');
+    const id = await dossierWithLake([]);
+    const before = await db.dossiers.get(id);
+    await api.datalake.write(id, { elements: [[row('a')]] });
+    await vi.waitFor(async () => expect((await db.dossiers.get(id))?.lakeChangedAt).toBeInstanceOf(Date));
+    const after = (await db.dossiers.get(id))!;
+    expect(after.updatedAt).toEqual(before!.updatedAt);
+
+    const zip = await JSZip.loadAsync(await api.services.exportDossier(id));
+    const json = JSON.parse(await zip.file('dossier.json')!.async('string'));
+    expect(json.dossier).not.toHaveProperty('lakeChangedAt');
+  });
+});

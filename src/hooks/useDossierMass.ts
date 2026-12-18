@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { onReferentialLeader, withLakeBase, withReferentialBase } from '../db/storageSelect';
 import { forgetIdSets } from '../services/dataLakeIdSet';
 import { GEO_INDEX, IMPORTED_ELEMENTS } from '../db/importedData';
-import { lakeKey } from '../utils/dataLakeTarget';
+import { lakeKey, referentialOfLake } from '../utils/dataLakeTarget';
+import { emit } from '../plugins/pluginEventBus';
 import { massCounts, massSize } from '../services/massView';
 import { massQueryChanged } from '../services/massQuery';
 
@@ -27,6 +28,22 @@ export function dossierMassChanged(dossierId: string): void {
   forgetDossierMass(dossierId);
   massQueryChanged(dossierId);
   for (const listener of listeners.get(dossierId) ?? []) listener();
+  emitLakeChanged(dossierId, 'rows');
+}
+
+/**
+ * dossier:dataLakeChanged for the plugins: a dossier's DataLake changed in this tab (`rows`: rows
+ * loaded, written, deleted, emptied, recovered; `corrected`: rows corrected in place). Not for a
+ * referential (its key `ref:<id>`): it belongs to no dossier. `meta.at` (ms) is the dossier's lakeChangedAt.
+ */
+function emitLakeChanged(key: string, change: 'rows' | 'corrected'): void {
+  if (referentialOfLake(key) !== null) return;
+  const at = new Date();
+  // Noted on the dossier too (lakeChangedAt), for a plugin that is not listening now
+  void import('../services/lakeChangedAt')
+    .then(({ noteLakeChanged }) => noteLakeChanged(key, at))
+    .catch((err) => console.warn('[ZN] lakeChangedAt not noted for', key, err));
+  emit('dossier:dataLakeChanged', key, undefined, { change, at: at.getTime() });
 }
 
 // A referential whose leading tab changed (docs/datalake-commun-v1.md §5.1): its id sets are gone with the
@@ -49,6 +66,7 @@ const editListeners = new Map<string, Set<() => void>>();
 export function dossierMassEdited(dossierId: string): void {
   massQueryChanged(dossierId);
   for (const listener of editListeners.get(dossierId) ?? []) listener();
+  emitLakeChanged(dossierId, 'corrected');
 }
 
 /** Calls `listener` after each correction of the dossier's rows (dossierMassEdited); the returned function stops. */
