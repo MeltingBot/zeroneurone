@@ -30,7 +30,8 @@ import { MARKDOWN_OPTIONS } from '../utils/markdown';
 import type { Asset, Dossier, Element, Evaluation, Link } from '../types';
 import type { InsightsResult } from './insightsService';
 import type { ReportOptions, ReportSection } from './reportService';
-import { ficheAnchor, hasFiche, normalizeSectionOrder, ZERONEURONE_URL } from './reportService';
+import { ficheAnchor, hasFiche, isReportSection, normalizeSectionOrder, ZERONEURONE_URL } from './reportService';
+import type { PluginPart } from './synthesisParts';
 import { formatEventWhen } from '../utils/temporalUtils';
 import { dateLocale, formatPropertyValue } from '../utils/dates';
 import { getGeoCenter, isGeoPolygon } from '../utils/geo';
@@ -127,6 +128,18 @@ function table(headers: string[], rows: CellContent[][], weights: number[]): Tab
 
 /** Space after a table, which Word otherwise glues to the next paragraph */
 const gap = () => new Paragraph({ children: [], spacing: { after: 120 } });
+
+/** A part a plugin wrote, as plain Word text */
+export function pluginPartDocx(part: PluginPart): (Paragraph | Table)[] {
+  const out: (Paragraph | Table)[] = [heading(part.title, 1)];
+  for (const b of part.blocks) {
+    if (b.type === 'heading') out.push(heading(b.text, 2));
+    else if (b.type === 'paragraph') out.push(para(b.text));
+    else if (b.type === 'list') out.push(...b.items.map((i) => new Paragraph({ children: [run(i)], bullet: { level: 0 } })));
+    else out.push(table(b.columns, b.rows, b.columns.map(() => 1)), gap());
+  }
+  return out;
+}
 
 /** Inline Markdown tokens as runs: bold, italics, code and links kept */
 function inlineRuns(tokens: Token[] | undefined, size?: number, style: { bold?: boolean; italics?: boolean } = {}): ParagraphChild[] {
@@ -586,7 +599,13 @@ export async function renderReportDocx(input: DocxReportInput): Promise<Blob> {
   const pages: (Paragraph | Table)[][] = [body];
   let written = 0;
   for (const section of normalizeSectionOrder(options.sectionOrder)) {
-    const items = await parts[section]();
+    let items: (Paragraph | Table)[];
+    if (isReportSection(section)) {
+      items = await parts[section]();
+    } else {
+      const part = options.pluginParts?.find((p) => p.key === section);
+      items = part ? pluginPartDocx(part) : [];
+    }
     if (items.length === 0) continue;
     if (options.pageBreaks && written > 0) pages.push(items);
     else pages[pages.length - 1].push(...items);

@@ -34,6 +34,16 @@ describe('synthesisTemplate', () => {
     expect(parseTemplate('nope')).toBeNull();
   });
 
+  it('keeps the plugin parts left out, not the parts written', () => {
+    const options = { ...DEFAULT_REPORT_OPTIONS, excludedPluginParts: ['plugin:demo:a'], pluginParts: [{ key: 'plugin:demo:a' as const, title: 'A', blocks: [] }] };
+    saveTemplate(options, defaultTemplate().captures);
+    const template = loadTemplate()!;
+    expect(template.options.excludedPluginParts).toEqual(['plugin:demo:a']);
+    expect(template.options).not.toHaveProperty('pluginParts');
+    expect(parseTemplate({ options: { excludedPluginParts: ['ok', 3] } })!.options.excludedPluginParts).toEqual(['ok']);
+    expect(parseTemplate({ options: { excludedPluginParts: 'x' } })!.options.excludedPluginParts).toEqual([]);
+  });
+
   it('forgets the template', () => {
     saveTemplate(DEFAULT_REPORT_OPTIONS, defaultTemplate().captures);
     clearTemplate();

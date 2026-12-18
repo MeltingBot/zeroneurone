@@ -188,6 +188,8 @@ export const pluginAPI = {
     queryRegexGuard: true,
     /** collab.*: who is in the shared dossier, read-only */
     presence: true,
+    /** Slot `synthesis:parts`: a plugin adds its own parts to the synthesis */
+    synthesisParts: true,
     /** api.datalake: rows written into and read from a dossier's DataLake; the number is the contract version */
     datalake: DATALAKE_CONTRACT,
   },
