@@ -33,8 +33,9 @@ describe('bundleLinks', () => {
     expect(bundles.size).toBe(1);
   });
 
-  it('draws a merged line without label, properties or grading', () => {
-    const line = bundleLine(bundleLinks(links, 'single').bundles.get('ab1')!);
-    expect(line).toMatchObject({ id: 'ab1', label: '', properties: [], confidence: null, direction: 'both' });
+  it('draws a merged line labelled with its link count, without properties or grading', () => {
+    const bundle = bundleLinks(links, 'single').bundles.get('ab1')!;
+    const line = bundleLine(bundle);
+    expect(line).toMatchObject({ id: 'ab1', label: `×${bundle.links.length}`, properties: [], confidence: null, direction: 'both' });
   });
 });

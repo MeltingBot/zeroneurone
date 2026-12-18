@@ -338,6 +338,9 @@ export function linkToEdge(
       // Offsets along the node side, shared by every link attached to the same handle
       sourceSlot: handleSlots?.source ?? 0,
       targetSlot: handleSlots?.target ?? 0,
+      sourceLane: handleSlots?.sourceLane,
+      targetLane: handleSlots?.targetLane,
+      laneSpacing: handleSlots?.laneSpacing,
       // Each route style keeps its own manual offset
       curveOffset: (linkCurveMode === 'orthogonal' ? link.orthogonalOffset : link.curveOffset) ?? { x: 0, y: 0 },
       onCurveOffsetChange,
