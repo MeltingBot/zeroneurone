@@ -605,7 +605,7 @@ function CustomEdgeComponent(props: EdgeProps) {
                   onChange={(e) => setEditValue(e.target.value)}
                   onKeyDown={handleInputKeyDown}
                   onBlur={handleInputBlur}
-                  className="w-full h-full text-center bg-transparent border-none outline-none"
+                  className="w-full h-full text-center bg-transparent border-none outline-none nodrag nopan select-text"
                   style={{
                     color: '#3d3833',
                     fontSize: labelFontSize,
