@@ -25,7 +25,7 @@ export function TemporalEventsBadge({ elementId, summary, style }: TemporalEvent
     <>
       <div
         ref={anchorRef}
-        className="nodrag nopan absolute left-1/2 -translate-x-1/2 max-w-[240px] flex items-center gap-1 px-1.5 py-0.5 bg-bg-primary border border-accent rounded shadow-sm z-10 text-[11px] text-text-primary whitespace-nowrap cursor-pointer"
+        className="nodrag nopan absolute left-1/2 -translate-x-1/2 w-max max-w-[240px] flex items-center gap-1 px-1.5 py-0.5 bg-bg-primary border border-accent rounded shadow-sm z-10 text-[11px] text-text-primary whitespace-nowrap cursor-pointer"
         style={style}
         onMouseEnter={hasList ? popover.open : undefined}
         onMouseLeave={hasList ? popover.scheduleClose : undefined}
