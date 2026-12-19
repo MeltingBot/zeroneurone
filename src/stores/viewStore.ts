@@ -40,6 +40,8 @@ interface TimelineState {
   showCausality: boolean;
   causalityMaxDays: number;
   showCreatedAt: boolean;
+  /** Position fixes (events with kind = gps) on the timeline */
+  showPositions: boolean;
 }
 
 const DEFAULT_TIMELINE: TimelineState = {
@@ -58,6 +60,7 @@ const DEFAULT_TIMELINE: TimelineState = {
   showCausality: false,
   causalityMaxDays: 365,
   showCreatedAt: false,
+  showPositions: true,
 };
 
 export interface CanvasTemporalState {

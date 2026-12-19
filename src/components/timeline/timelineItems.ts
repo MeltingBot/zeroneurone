@@ -51,6 +51,8 @@ export interface TimelineItemsInput {
   queryFilterActive: boolean;
   queryMatchLinkIds: Set<string>;
   showCreatedAt: boolean;
+  /** Leave out the position fixes (events with kind = gps): still on the map */
+  hidePositions?: boolean;
   includedDateProperties: ViewFilters['includedDateProperties'];
   excludedDateProperties: ViewFilters['excludedDateProperties'];
   dateRangeProperties: ViewFilters['dateRangeProperties'];
@@ -66,8 +68,14 @@ export interface TimelineItemsInput {
  * properties, creation dates) and the time span they cover. Pure: built from
  * the dossier and the view filters, no store.
  */
-export function buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, queryFilterActive, queryMatchLinkIds, showCreatedAt, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t, language }: TimelineItemsInput) {
+/** A position fix, as plugins write a device's track (property kind = gps). */
+export function isPositionEvent(event: { properties?: Array<{ key: string; value: unknown }> }): boolean {
+  return event.properties?.some((p) => p.key === 'kind' && p.value === 'gps') ?? false;
+}
+
+export function buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, queryFilterActive, queryMatchLinkIds, showCreatedAt, hidePositions = false, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t, language }: TimelineItemsInput) {
   const itemsList: TimelineItem[] = [];
+  let positionCount = 0;
   const now = new Date();
   let minTime = Infinity;
   let maxTime = -Infinity;
@@ -175,6 +183,7 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
     const padding = range * 0.1;
     return {
       items: itemsList,
+      positionCount: 0,
       timeBounds: { min: new Date(minTime - padding), max: new Date(maxTime + padding) },
     };
   }
@@ -280,6 +289,10 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
 
       const eventDate = new Date(event.date);
       if (isNaN(eventDate.getTime())) return;
+      if (isPositionEvent(event)) {
+        positionCount++;
+        if (hidePositions) return;
+      }
 
       const eventTime = eventDate.getTime();
       if (eventTime < minTime) minTime = eventTime;
@@ -402,6 +415,8 @@ export function buildTimelineItems({ elements, links, comments, viewHiddenIds, d
 
   return {
     items: itemsList,
+    /** Dated position fixes in view, shown or not */
+    positionCount,
     timeBounds: {
       min: new Date(minTime - padding),
       max: new Date(maxTime + padding),

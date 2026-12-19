@@ -593,6 +593,8 @@
     "exportSvgAll": "SVG — hele periode",
     "createdAt": "Toegevoegd",
     "createdAtHint": "Toon wanneer elementen en koppelingen zijn toegevoegd",
+    "positions": "Posities",
+    "positionsHint": "GPS-punten van apparaten: hier verborgen, nog op de kaart",
     "modeScatter": "Spreiding",
     "modeSwimlanes": "Banen",
     "groupBy": "Groeperen op",

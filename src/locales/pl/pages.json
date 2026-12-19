@@ -597,6 +597,8 @@
     "exportSvgAll": "SVG — cały okres",
     "createdAt": "Dodane",
     "createdAtHint": "Pokaż kiedy elementy i powiązania zostały dodane",
+    "positions": "Pozycje",
+    "positionsHint": "Punkty GPS urządzeń: ukryte tutaj, nadal na mapie",
     "modeScatter": "Rozproszenie",
     "modeSwimlanes": "Tory",
     "groupBy": "Grupuj wg",

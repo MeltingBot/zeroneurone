@@ -4,7 +4,7 @@ import { useDossierStore, useSelectionStore, useUIStore, useViewStore, useInsigh
 import { useEvaluationModel } from '../../hooks/useEvaluationModel';
 import { getDimmedElementIds } from '../../utils/filterUtils';
 import { useHiddenElementIds } from '../../hooks/useHiddenElementIds';
-import { Calendar, ArrowUpDown, ZoomIn, ZoomOut, GitBranch, Filter, BarChart3, ChartColumnBig, Upload, Clock } from 'lucide-react';
+import { Calendar, ArrowUpDown, ZoomIn, ZoomOut, GitBranch, Filter, BarChart3, ChartColumnBig, Upload, Clock, MapPin } from 'lucide-react';
 import { fileService } from '../../services/fileService';
 import { ViewToolbar } from '../common/ViewToolbar';
 
@@ -185,6 +185,11 @@ function WorkTimeline() {
   const setShowCreatedAt = useCallback((v: boolean) => {
     setTimeline({ showCreatedAt: v });
   }, [setTimeline]);
+  // Settings saved before this one lack it: shown
+  const showPositions = tl.showPositions !== false;
+  const setShowPositions = useCallback((v: boolean) => {
+    setTimeline({ showPositions: v });
+  }, [setTimeline]);
 
   // Collapsed lanes (local, resets on remount)
   const [collapsedLanes, setCollapsedLanes] = useState<Set<string>>(new Set());
@@ -202,9 +207,9 @@ function WorkTimeline() {
   const [filterStartDate, setFilterStartDate] = useState<Date | null>(null);
   const [filterEndDate, setFilterEndDate] = useState<Date | null>(null);
 
-  const { items, timeBounds } = useMemo(
-    () => buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, queryFilterActive, queryMatchLinkIds, showCreatedAt, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t, language: i18n.language }),
-    [elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, queryFilterActive, queryMatchLinkIds, showCreatedAt, i18n.language, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t],
+  const { items, timeBounds, positionCount } = useMemo(
+    () => buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, queryFilterActive, queryMatchLinkIds, showCreatedAt, hidePositions: !showPositions, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t, language: i18n.language }),
+    [elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, queryFilterActive, queryMatchLinkIds, showCreatedAt, showPositions, i18n.language, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t],
   );
 
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
@@ -732,6 +737,22 @@ function WorkTimeline() {
               </>
             )}
               </>
+            )}
+            {positionCount > 0 && (
+              <button
+                onClick={() => setShowPositions(!showPositions)}
+                aria-pressed={showPositions}
+                className={`px-2 h-6 text-[10px] rounded border flex items-center gap-1 ${
+                  showPositions
+                    ? 'bg-accent text-white border-accent'
+                    : 'text-text-secondary hover:bg-bg-tertiary border-border-default'
+                }`}
+                title={t('timeline.positionsHint')}
+              >
+                <MapPin size={10} />
+                {t('timeline.positions')}
+                <span className="tabular-nums">{positionCount}</span>
+              </button>
             )}
             <button
               onClick={() => setShowCreatedAt(!showCreatedAt)}
