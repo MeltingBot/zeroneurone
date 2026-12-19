@@ -134,8 +134,10 @@ interface ViewState {
   // Map temporal navigator — mirror of MapView's scrubber, published
   // here so other views and plugins can follow the scrubbed instant
   // (e.g. sync a communications panel with the device's position).
-  // `dateMs` is the selected instant (epoch ms), null when inactive.
-  mapTemporal: { active: boolean; dateMs: number | null };
+  // `dateMs` is the selected instant (epoch ms), null when inactive: in
+  // period mode, the end of the period. `startMs` is the start of that
+  // period (null in instant mode), so a follower can take the same window.
+  mapTemporal: { active: boolean; dateMs: number | null; startMs?: number | null };
   /** Where the map last looked (kept by the map as it moves), saved with a view made on the map */
   mapCamera: MapCamera | null;
   /** Framing for the map to go to, from a view being opened; cleared once applied */
@@ -151,7 +153,7 @@ interface ViewState {
   setTimeline: (updates: Partial<TimelineState>) => void;
 
   // Actions - Map temporal navigator (written by MapView only)
-  setMapTemporal: (state: { active: boolean; dateMs: number | null }) => void;
+  setMapTemporal: (state: { active: boolean; dateMs: number | null; startMs?: number | null }) => void;
   setMapCamera: (camera: MapCamera) => void;
   clearPendingMapCamera: () => void;
 
@@ -208,7 +210,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
   filters: { ...DEFAULT_FILTERS },
   hiddenElementIds: new Set(),
   timeline: { ...DEFAULT_TIMELINE },
-  mapTemporal: { active: false, dateMs: null },
+  mapTemporal: { active: false, dateMs: null, startMs: null },
   mapCamera: null,
   pendingMapCamera: null,
   canvasTemporal: { ...DEFAULT_CANVAS_TEMPORAL },
@@ -227,7 +229,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
 
   setMapTemporal: (next) => {
     const prev = get().mapTemporal;
-    if (prev.active === next.active && prev.dateMs === next.dateMs) return;
+    if (prev.active === next.active && prev.dateMs === next.dateMs && (prev.startMs ?? null) === (next.startMs ?? null)) return;
     set({ mapTemporal: next });
   },
 
@@ -517,7 +519,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
       savedViews: [],
       displayMode: 'canvas',
       timeline: { ...DEFAULT_TIMELINE },
-      mapTemporal: { active: false, dateMs: null },
+      mapTemporal: { active: false, dateMs: null, startMs: null },
       mapCamera: null,
       pendingMapCamera: null,
       canvasTemporal: { ...DEFAULT_CANVAS_TEMPORAL },

@@ -171,17 +171,19 @@ export function MapView() {
   // Publish the temporal scrubber into the view store so other views
   // and plugins can follow the scrubbed instant (deduped in the store).
   // In period mode the published instant is the end of the period (the
-  // leading edge while playing).
+  // leading edge while playing), and `startMs` the start of the window the
+  // map shows.
   useEffect(() => {
     const instant = periodEnd ?? selectedDate;
     useViewStore.getState().setMapTemporal({
       active: temporalMode,
       dateMs: temporalMode && instant ? instant.getTime() : null,
+      startMs: periodWindow ? periodWindow.from : null,
     });
-  }, [temporalMode, selectedDate, periodEnd]);
+  }, [temporalMode, selectedDate, periodEnd, periodWindow]);
   useEffect(() => () => {
     // Leaving the map view ends the scrub for followers.
-    useViewStore.getState().setMapTemporal({ active: false, dateMs: null });
+    useViewStore.getState().setMapTemporal({ active: false, dateMs: null, startMs: null });
   }, []);
 
   const { elements: storeElements, links, assets, comments, updateElement, createElement, deleteElements, currentDossier } = useDossierStore(useShallow((s) => ({ elements: s.elements, links: s.links, assets: s.assets, comments: s.comments, updateElement: s.updateElement, createElement: s.createElement, deleteElements: s.deleteElements, currentDossier: s.currentDossier })));
