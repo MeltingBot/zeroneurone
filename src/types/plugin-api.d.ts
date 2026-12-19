@@ -430,6 +430,15 @@ export interface UiAPI {
     point: { lat: number; lng: number },
     options?: { title?: string; subtitle?: string },
   ) => Promise<void>;
+  /**
+   * Shows a PDF in ZN's viewer (pdf.js on canvases: pages, zoom, text
+   * search), as ZN previews its own attachments. The file's bytes are read;
+   * no URL, frame or browser plugin is involved, so the page's CSP needs
+   * nothing more. `options.title` heads the dialog. Resolves when the dialog
+   * closes; rejects what is not a Blob. Opening it closes a picker or
+   * preview still open. ZN 3.0+: absent before.
+   */
+  showPdf?: (file: Blob, options?: { title?: string; subtitle?: string }) => Promise<void>;
 }
 
 // ─── Services API ─────────────────────────────────────────────

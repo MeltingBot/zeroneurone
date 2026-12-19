@@ -2,12 +2,14 @@ import { describe, it, expect } from 'vitest';
 import {
   askImportMove,
   closeLocation,
+  closePdf,
   getGeoPickRequest,
   getPluginUiRequest,
   openGeoPicker,
   settleGeoPick,
   settleMoveAsk,
   showLocation,
+  showPdf,
 } from './pluginUi';
 
 describe('openGeoPicker', () => {
@@ -130,5 +132,30 @@ describe('askImportMove', () => {
     expect(getPluginUiRequest()?.kind).toBe('pick');
     settleGeoPick(null);
     expect(await picker).toBeNull();
+  });
+});
+
+describe('showPdf', () => {
+  it('shows the file and its labels, and resolves when closed', async () => {
+    const file = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+    const pending = showPdf(file, { title: 'facture.pdf', subtitle: 'WhatsApp' });
+    expect(getPluginUiRequest()).toMatchObject({ kind: 'pdf', file, title: 'facture.pdf', subtitle: 'WhatsApp' });
+    closePdf();
+    await pending;
+    expect(getPluginUiRequest()).toBeNull();
+  });
+
+  it('rejects what is not a Blob', async () => {
+    await expect(showPdf('blob:x' as unknown as Blob)).rejects.toThrow(TypeError);
+    expect(getPluginUiRequest()).toBeNull();
+  });
+
+  it('a map picker opened meanwhile closes it', async () => {
+    const pending = showPdf(new Blob(['x']));
+    const pick = openGeoPicker();
+    await pending;
+    expect(getPluginUiRequest()).toMatchObject({ kind: 'pick' });
+    settleGeoPick(null);
+    await pick;
   });
 });
