@@ -11,9 +11,10 @@
 import type { Element, Link, Asset, Dossier, Report, Evaluation, EvaluationModel } from '../types';
 import { getEvaluationModel, gradingCode } from '../utils/evaluation';
 import { fileService } from './fileService';
+import { isDrawableImage } from '../utils/attachmentTypes';
 import { computeLinkRoutes, computeNodeLayout, resolveExportColor } from './svgExportService';
 import { arrowPolygon } from '../utils/edgeRouting';
-import { escapeJsonForScript, escapeXml } from '../utils/escapeHtml';
+import { escapeJsonForScript, escapeXml, safeDataImageUrl } from '../utils/escapeHtml';
 import { markdownToSafeHtml } from '../utils/markdown';
 import i18next from 'i18next';
 import { dateLocale, formatPropertyValue } from '../utils/dates';
@@ -284,6 +285,12 @@ async function generateThumbnails(assets: Asset[]): Promise<Record<string, strin
 
   for (const asset of assets) {
     if (!asset.mimeType.startsWith('image/')) continue;
+    // HEIC/HEIF: the browser cannot draw it; keep the stored thumbnail
+    if (!isDrawableImage(asset.mimeType, asset.filename)) {
+      const stored = safeDataImageUrl(asset.thumbnailDataUrl);
+      if (stored) thumbnails[asset.id] = stored;
+      continue;
+    }
 
     try {
       const file = await fileService.getAssetFile(asset);

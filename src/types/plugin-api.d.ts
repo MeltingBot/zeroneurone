@@ -130,7 +130,9 @@ export interface DossierStoreAPI {
   createLink: (fromId: ElementId, toId: ElementId, options?: Partial<Link>) => Promise<Link>;
   updateLink: (id: LinkId, changes: Partial<Link>) => Promise<void>;
   deleteLink: (id: LinkId) => Promise<void>;
-  addAsset: (elementId: ElementId, file: File) => Promise<void>;
+  /** options.thumbnailDataUrl (data:image URL): thumbnail for a format the
+   *  browser cannot draw (HEIC); used only when ZN cannot make one. */
+  addAsset: (elementId: ElementId, file: File, options?: { thumbnailDataUrl?: string | null }) => Promise<void>;
 }
 
 /** Subset of useSelectionStore relevant to plugins */

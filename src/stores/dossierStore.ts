@@ -217,7 +217,9 @@ interface DossierState {
   mergeElements: (targetId: ElementId, sourceId: ElementId, keep?: MergeKeep) => Promise<MergeSnapshot>;
 
   // Actions - Assets
-  addAsset: (elementId: ElementId, file: File) => Promise<Asset>;
+  /** options.thumbnailDataUrl: a thumbnail the caller made, for a format ZN
+   *  cannot draw (HEIC); ignored when ZN makes its own. */
+  addAsset: (elementId: ElementId, file: File, options?: AddAssetOptions) => Promise<Asset>;
   /** Detaches the file; it leaves the dossier only when nothing else uses it. */
   removeAsset: (elementId: ElementId, assetId: string) => Promise<void>;
   /** Sends the open dossier's files to the Y.Doc; called when it starts being shared. */
@@ -945,6 +947,7 @@ function dossierYDoc(dossierId: string | null | undefined): Y.Doc | null {
 // ============================================================================
 
 type AssetOwner = { kind: 'element'; id: ElementId } | { kind: 'link'; id: LinkId };
+export type AddAssetOptions = { thumbnailDataUrl?: string | null };
 type StoreGet = () => DossierState;
 type StoreSet = (fn: (state: DossierState) => Partial<DossierState>) => void;
 
@@ -966,7 +969,7 @@ function setOwnerAssetIdsInState(set: StoreSet, owner: AssetOwner, assetIds: str
     : { links: state.links.map((lk) => (lk.id === owner.id ? { ...lk, assetIds } : lk)) });
 }
 
-async function attachAsset(get: StoreGet, set: StoreSet, owner: AssetOwner, file: File): Promise<Asset> {
+async function attachAsset(get: StoreGet, set: StoreSet, owner: AssetOwner, file: File, options?: AddAssetOptions): Promise<Asset> {
   const { currentDossier } = get();
   assertWritable(get);
   if (!currentDossier) {
@@ -994,7 +997,7 @@ async function attachAsset(get: StoreGet, set: StoreSet, owner: AssetOwner, file
     );
   }
 
-  const asset = await fileService.saveAsset(currentDossier.id, file);
+  const asset = await fileService.saveAsset(currentDossier.id, file, options);
 
   // Owner's assetIds in the Y.Doc
   const ydoc = dossierYDoc(get().currentDossier?.id);
@@ -2901,7 +2904,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
   // ASSETS - Via OPFS (unchanged)
   // ============================================================================
 
-  addAsset: (elementId: ElementId, file: File) => attachAsset(get, set, { kind: 'element', id: elementId }, file),
+  addAsset: (elementId: ElementId, file: File, options?: AddAssetOptions) => attachAsset(get, set, { kind: 'element', id: elementId }, file, options),
 
   addLinkAsset: (linkId: LinkId, file: File) => attachAsset(get, set, { kind: 'link', id: linkId }, file),
 

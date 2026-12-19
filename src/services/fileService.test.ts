@@ -54,6 +54,12 @@ describe('fileService.validateFile', () => {
     }
   });
 
+  it('accepts iPhone HEIC/HEIF photos', () => {
+    expect(() => fileService.validateFile(makeFile('IMG_0001.HEIC', 'image/heic'))).not.toThrow();
+    expect(() => fileService.validateFile(makeFile('IMG_0002.heif', 'image/heif'))).not.toThrow();
+    expect(() => fileService.validateFile(makeFile('IMG_0003.heic', ''))).not.toThrow();
+  });
+
   it('rejects a file over the size limit', () => {
     expect(() =>
       fileService.validateFile(makeFile('big.pdf', 'application/pdf', 200 * 1024 * 1024))

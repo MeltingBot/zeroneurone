@@ -8,6 +8,7 @@ import { PdfPreview } from '../common/PdfPreview';
 import { ImagePreview } from '../common/ImagePreview';
 import { DialogFrame } from '../common/DialogFrame';
 import { isEmlFile } from '../../utils/fileTypes';
+import { isDrawableImage } from '../../utils/attachmentTypes';
 
 interface AssetPreviewModalProps {
   asset: Asset;
@@ -61,7 +62,8 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
     return () => window.removeEventListener('keydown', onKey);
   }, [browsable, list.length]);
 
-  const isImage = asset.mimeType.startsWith('image/');
+  // HEIC/HEIF: not drawable here, shown through the stored thumbnail
+  const isImage = isDrawableImage(asset.mimeType, asset.filename);
   const isPdf = asset.mimeType === 'application/pdf';
   const isVideo = asset.mimeType.startsWith('video/');
   const isAudio = asset.mimeType.startsWith('audio/');
