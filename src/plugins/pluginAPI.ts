@@ -87,7 +87,7 @@ import { encryptOpfsBuffer, decryptOpfsBuffer } from '../services/encryption/opf
 // ─── Event bus ─────────────────────────────────────────────────
 import { onPluginEvent, onAnyPluginEvent, emitFromPlugin, emitImported } from './pluginEventBus';
 import { assertNoPluginLock, refuseWrite, setPluginWriteLock, getPluginWriteLock } from '../utils/dossierLock';
-import { askImportMove, openGeoPicker, showLocation } from './pluginUi';
+import { askImportMove, openGeoPicker, showLocation, showPdf } from './pluginUi';
 
 // ─── Shared plugin data (Y.js) ─────────────────────────────────
 import {
@@ -508,6 +508,8 @@ export const pluginAPI = {
     openGeoPicker,
     /** Shows one point on ZN's map, read only. Resolves when the dialog closes. */
     showLocation,
+    /** Shows a PDF in ZN's pdf.js viewer. Resolves when the dialog closes. */
+    showPdf,
   },
 
   // ─── Chiffrement at-rest (partage de la DEK avec les plugins) ──

@@ -1,12 +1,14 @@
 import { Suspense } from 'react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { useTranslation } from 'react-i18next';
-import { closeLocation, settleGeoPick, settleMoveAsk, usePluginUiRequest } from '../../plugins/pluginUi';
+import { closeLocation, closePdf, settleGeoPick, settleMoveAsk, usePluginUiRequest } from '../../plugins/pluginUi';
 import { Button, Modal } from '../common';
 
 // Same lazy loading as the element panel: maplibre-gl is heavy.
 const GeoPicker = lazyWithRetry(() => import('../panels/GeoPicker').then((m) => ({ default: m.GeoPicker })));
 const LocationPreview = lazyWithRetry(() => import('../panels/LocationPreview').then((m) => ({ default: m.LocationPreview })));
+// pdf.js is heavy too
+const PdfFilePreview = lazyWithRetry(() => import('./PdfFilePreview').then((m) => ({ default: m.PdfFilePreview })));
 
 /** The question of ImportModal (an archive with a DataLake, the dossier in the former storage), for importDossier. */
 function ImportMoveAsk() {
@@ -40,7 +42,9 @@ export function PluginUiHost() {
   if (request.kind === 'moveAsk') return <ImportMoveAsk key={request.id} />;
   return (
     <Suspense fallback={null}>
-      {request.kind === 'pick' ? (
+      {request.kind === 'pdf' ? (
+        <PdfFilePreview key={request.id} file={request.file} title={request.title} subtitle={request.subtitle} onClose={closePdf} />
+      ) : request.kind === 'pick' ? (
         <GeoPicker
           key={request.id}
           initialLat={request.initial?.lat}

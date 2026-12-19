@@ -5,7 +5,8 @@
  *
  * Network access stays ZN's: the geo picker loads its map tiles and runs its
  * address search itself, as it does from the element panel; the location
- * preview loads the same tiles.
+ * preview loads the same tiles. The PDF viewer is ZN's pdf.js one (canvases,
+ * no browser plugin, no frame): it reads the file's bytes, never a URL.
  *
  * One component at a time: opening one closes the one still shown, which
  * resolves as if cancelled.
@@ -48,6 +49,22 @@ interface LocationRequest {
   resolve: () => void;
 }
 
+export interface PdfOptions {
+  /** Dialog heading; « PDF » when absent. */
+  title?: string;
+  /** Second line (a source, a date…). */
+  subtitle?: string;
+}
+
+interface PdfRequest {
+  kind: 'pdf';
+  id: number;
+  file: Blob;
+  title?: string;
+  subtitle?: string;
+  resolve: () => void;
+}
+
 /** importDossier's default askMove: the question of ImportModal, asked over the plugin's window. */
 interface MoveAskRequest {
   kind: 'moveAsk';
@@ -55,7 +72,7 @@ interface MoveAskRequest {
   resolve: (yes: boolean) => void;
 }
 
-export type PluginUiRequest = GeoPickRequest | LocationRequest | MoveAskRequest;
+export type PluginUiRequest = GeoPickRequest | LocationRequest | MoveAskRequest | PdfRequest;
 
 let current: PluginUiRequest | null = null;
 let nextId = 1;
@@ -107,6 +124,28 @@ export function showLocation(point: PickedLocation, options?: LocationOptions): 
     };
     notify();
   });
+}
+
+/**
+ * Shows a PDF in ZN's viewer (pages, zoom, text search). Resolves when the
+ * dialog closes. Rejects what is not a Blob.
+ */
+export function showPdf(file: Blob, options?: PdfOptions): Promise<void> {
+  if (!(file instanceof Blob)) return Promise.reject(new TypeError('showPdf: a Blob or File is expected'));
+  cancelCurrent();
+  return new Promise((resolve) => {
+    current = { kind: 'pdf', id: nextId++, file, title: options?.title, subtitle: options?.subtitle, resolve };
+    notify();
+  });
+}
+
+/** Called by the host when the PDF viewer closes. */
+export function closePdf(): void {
+  if (current?.kind !== 'pdf') return;
+  const request = current;
+  current = null;
+  notify();
+  request.resolve();
 }
 
 /**
