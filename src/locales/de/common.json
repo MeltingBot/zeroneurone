@@ -343,7 +343,9 @@
     "details": "Technische Details",
     "retry": "Erneut versuchen",
     "reload": "Seite neu laden",
-    "home": "Startseite"
+    "home": "Startseite",
+    "copy": "Kopieren",
+    "copied": "Kopiert"
   },
   "presence": {
     "moving": "{{name}} verschiebt"

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams, useNavigate } from 'react-router-dom';
 import { HomePage, DossierPage, DataLakePage, JoinPage } from './pages';
-import { ToastContainer, MinResolutionGuard, ErrorBoundary } from './components/common';
+import { ToastContainer, MinResolutionGuard, ErrorBoundary, ErrorDetails, type ErrorReport } from './components/common';
 import { TutorialOverlay } from './components/tutorial/TutorialOverlay';
 import { useTagSetStore, useCustomIconStore } from './stores';
 import { useVersionCheck } from './hooks/useVersionCheck';
@@ -62,7 +62,7 @@ async function readEncryptionMetaRaw(): Promise<EncryptionMeta | null> {
 /**
  * Global error fallback for unrecoverable errors
  */
-function GlobalErrorFallback() {
+function GlobalErrorFallback(report: ErrorReport) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-bg-secondary p-8">
       <div className="max-w-md text-center">
@@ -87,6 +87,7 @@ function GlobalErrorFallback() {
         <p className="text-sm text-text-secondary mb-6">
           L'application a rencontré une erreur inattendue et ne peut pas continuer.
         </p>
+        <ErrorDetails {...report} />
         <div className="flex flex-col gap-2">
           <button
             onClick={() => window.location.reload()}
@@ -325,7 +326,7 @@ function App() {
   const globalPlugins = usePlugins('app:global');
 
   return (
-    <ErrorBoundary fallback={<GlobalErrorFallback />}>
+    <ErrorBoundary fallback={(report) => <GlobalErrorFallback {...report} />}>
       <MinResolutionGuard>
         <EncryptionGate>
           <BrowserRouter basename={import.meta.env.BASE_URL}>

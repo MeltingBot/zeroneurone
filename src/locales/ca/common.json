@@ -343,7 +343,9 @@
     "details": "Detalls tècnics",
     "retry": "Torna-ho a provar",
     "reload": "Torna a carregar la pàgina",
-    "home": "Inici"
+    "home": "Inici",
+    "copy": "Copia",
+    "copied": "Copiat"
   },
   "presence": {
     "moving": "{{name}} està movent"

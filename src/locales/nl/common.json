@@ -343,7 +343,9 @@
     "details": "Technische details",
     "retry": "Opnieuw proberen",
     "reload": "Pagina opnieuw laden",
-    "home": "Start"
+    "home": "Start",
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd"
   },
   "presence": {
     "moving": "{{name}} verplaatst"

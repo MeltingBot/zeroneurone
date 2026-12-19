@@ -1,5 +1,5 @@
-import { Component, type ReactNode, type ErrorInfo } from 'react';
-import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
+import { Component, useState, type ReactNode, type ErrorInfo } from 'react';
+import { AlertTriangle, RefreshCw, Home, Copy, Check } from 'lucide-react';
 import { Button } from './Button';
 import { appPath } from '../../utils/basePath';
 import i18n from '../../i18n';
@@ -7,10 +7,63 @@ import i18n from '../../i18n';
 // A class component: no hook, the i18n instance is read directly
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(`common:errorBoundary.${key}`, options);
 
+/** What a fallback gets to tell where the error came from. */
+export interface ErrorReport {
+  error: Error | null;
+  componentStack: string | null;
+  scope?: string;
+}
+
+/** Plain-text report: version, scope, message, stack and component stack. */
+function formatErrorReport({ error, componentStack, scope }: ErrorReport): string {
+  const lines = [
+    `ZeroNeurone ${__APP_VERSION__}`,
+    `${new Date().toISOString()} ${window.location.pathname}`,
+  ];
+  if (scope) lines.push(`Scope: ${scope}`);
+  lines.push(`${error?.name ?? 'Error'}: ${error?.message || 'Unknown error'}`);
+  if (error?.stack) lines.push('', error.stack.trim());
+  if (componentStack) lines.push('', 'Component stack:', componentStack.trim());
+  return lines.join('\n');
+}
+
+/** Collapsible "Détails techniques" with a copy button, shown in every build. */
+export function ErrorDetails(report: ErrorReport) {
+  const [copied, setCopied] = useState(false);
+  const text = formatErrorReport(report);
+  const copy = () => {
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }, () => {});
+  };
+  return (
+    <details className="w-full mb-4 text-left">
+      <summary className="text-xs text-text-tertiary cursor-pointer hover:text-text-secondary">
+        {t('details')}
+      </summary>
+      <p className="mt-2 text-xs text-text-primary break-words">
+        {report.error?.message || 'Unknown error'}
+      </p>
+      <pre className="mt-2 p-2 bg-bg-tertiary rounded text-[10px] leading-snug text-text-secondary overflow-auto max-h-48 whitespace-pre select-text">
+        {text}
+      </pre>
+      <button
+        type="button"
+        onClick={copy}
+        className="mt-1 inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary"
+      >
+        {copied ? <Check size={12} /> : <Copy size={12} />}
+        {copied ? t('copied') : t('copy')}
+      </button>
+    </details>
+  );
+}
+
 interface ErrorBoundaryProps {
   children: ReactNode;
-  /** Fallback UI to show on error. If not provided, uses default error UI */
-  fallback?: ReactNode;
+  /** Fallback UI to show on error: a node, or a function given the error report. If not provided, uses default error UI */
+  fallback?: ReactNode | ((report: ErrorReport) => ReactNode);
   /** Called when an error is caught */
   onError?: (error: Error, errorInfo: ErrorInfo) => void;
   /** Scope name for error reporting (e.g., "Canvas", "Timeline") */
@@ -24,15 +77,16 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean;
   error: Error | null;
+  componentStack: string | null;
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, componentStack: null };
   }
 
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+  static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
     return { hasError: true, error };
   }
 
@@ -44,12 +98,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       errorInfo.componentStack
     );
 
+    this.setState({ componentStack: errorInfo.componentStack ?? null });
     this.props.onError?.(error, errorInfo);
   }
 
   handleReload = () => {
     // Reset error state and try to re-render children
-    this.setState({ hasError: false, error: null });
+    this.setState({ hasError: false, error: null, componentStack: null });
   };
 
   handleFullReload = () => {
@@ -62,13 +117,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   render() {
     if (this.state.hasError) {
-      if (this.props.fallback) {
-        return this.props.fallback;
-      }
+      const { scope, showHomeButton, compact, fallback } = this.props;
+      const report: ErrorReport = { error: this.state.error, componentStack: this.state.componentStack, scope };
+      if (typeof fallback === 'function') return fallback(report);
+      if (fallback) return fallback;
 
       // Default error UI
-      const { scope, showHomeButton, compact } = this.props;
-      const errorMessage = this.state.error?.message || 'Unknown error';
 
       if (compact) {
         return (
@@ -107,17 +161,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               {t('message')}
             </p>
 
-            {/* Error details in development */}
-            {import.meta.env.DEV && (
-              <details className="w-full mb-4 text-left">
-                <summary className="text-xs text-text-tertiary cursor-pointer hover:text-text-secondary">
-                  {t('details')}
-                </summary>
-                <pre className="mt-2 p-2 bg-bg-tertiary rounded text-xs text-text-secondary overflow-auto max-h-32">
-                  {errorMessage}
-                </pre>
-              </details>
-            )}
+            <ErrorDetails {...report} />
 
             <div className="flex items-center gap-2">
               <Button
