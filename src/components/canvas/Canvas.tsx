@@ -390,12 +390,24 @@ export function Canvas() {
   // Clicked merged line: its links, where it was clicked, to pick one alone
   const [bundleTip, setBundleTip] = useState<{ ids: string[]; items: BundleItem[]; x: number; y: number; toLeft: boolean } | null>(null);
 
+  // Viewport when the current gesture began: a press on the pane starts a
+  // gesture whose end React Flow reports later (150 ms with panOnScroll), so
+  // a double-click arrives "while moving" though nothing moved.
+  const moveStartViewportRef = useRef<{ x: number; y: number; zoom: number } | null>(null);
   const handleMoveStart = useCallback(() => {
     setLinkTip(null);
     setBundleTip(null);
+    moveStartViewportRef.current = { ...liveViewportRef.current };
     isViewportMovingRef.current = true;
     setIsViewportMoving(true);
   }, []);
+  /** A gesture in progress that has moved the view (pan or zoom). */
+  const viewportReallyMoving = (): boolean => {
+    if (!isViewportMovingRef.current) return false;
+    const a = moveStartViewportRef.current;
+    const b = liveViewportRef.current;
+    return !a || a.x !== b.x || a.y !== b.y || a.zoom !== b.zoom;
+  };
 
   const handleMoveEnd = useCallback(() => {
     isViewportMovingRef.current = false;
@@ -2856,8 +2868,8 @@ export function Canvas() {
         return;
       }
 
-      // Guard: skip if dragging or viewport is moving
-      if (isDraggingRef.current || isViewportMovingRef.current) return;
+      // Guard: skip if dragging or the view is being moved
+      if (isDraggingRef.current || viewportReallyMoving()) return;
 
       // Guard: cooldown to prevent rapid successive element creation (500ms)
       const now = Date.now();
