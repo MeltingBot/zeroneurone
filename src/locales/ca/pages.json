@@ -593,6 +593,8 @@
     "exportSvgAll": "SVG — tot el període",
     "createdAt": "Afegits",
     "createdAtHint": "Mostrar quan es van afegir els elements i els enllaços",
+    "positions": "Posicions",
+    "positionsHint": "Punts GPS dels dispositius: amagats aquí, encara al mapa",
     "modeScatter": "Dispersió",
     "modeSwimlanes": "Carrils",
     "groupBy": "Agrupar per",

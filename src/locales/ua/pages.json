@@ -597,6 +597,8 @@
     "exportSvgAll": "SVG — увесь період",
     "createdAt": "Додані",
     "createdAtHint": "Показати коли були додані елементи та зв'язки",
+    "positions": "Позиції",
+    "positionsHint": "GPS-точки пристроїв: приховані тут, залишаються на мапі",
     "modeScatter": "Розсіювання",
     "modeSwimlanes": "Доріжки",
     "groupBy": "Групувати за",

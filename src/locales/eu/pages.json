@@ -593,6 +593,8 @@
     "exportSvgAll": "SVG — aldi osoa",
     "createdAt": "Gehituta",
     "createdAtHint": "Erakutsi elementuak eta loturak noiz gehitu ziren",
+    "positions": "Kokapenak",
+    "positionsHint": "Gailuen GPS puntuak: hemen ezkutatuta, mapan jarraitzen dute",
     "modeScatter": "Sakabanaketa",
     "modeSwimlanes": "Errailak",
     "groupBy": "Taldekatu",

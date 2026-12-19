@@ -48,6 +48,20 @@ describe('buildTimelineItems', () => {
     expect(byId.has('l4:link')).toBe(false);
   });
 
+  it('counts the position fixes and leaves them out on request', () => {
+    const gps = { kind: 'gps' };
+    const dev = element('dev', [
+      { id: 'g1', date: new Date(2024, 1, 1), label: 'GPS', properties: [{ key: 'kind', value: gps.kind, type: 'text' }] },
+      { id: 'e1', date: new Date(2024, 1, 2), label: 'Appel' },
+    ] as never);
+    const shown = buildTimelineItems(input({ elements: [dev] }));
+    expect(shown.positionCount).toBe(1);
+    expect(shown.items).toHaveLength(2);
+    const hidden = buildTimelineItems(input({ elements: [dev], hidePositions: true }));
+    expect(hidden.positionCount).toBe(1);
+    expect(hidden.items.map((i) => i.eventId)).toEqual(['e1']);
+  });
+
   it('in a tab, links between members only', () => {
     const c = element('c');
     const out = { ...link, id: 'l5', toId: 'c' } as unknown as Link;
