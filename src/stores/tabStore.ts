@@ -10,6 +10,7 @@ import type {
 } from '../types';
 import { tabRepository } from '../db/repositories/tabRepository';
 import { assertDossierWritable } from '../utils/dossierLock';
+import { onPersistFailure } from '../utils/persistError';
 
 interface TabState {
   // Data
@@ -441,11 +442,8 @@ export const useTabStore = create<TabState>((set, get) => {
     const updatedExcluded = tab.excludedElementIds.filter((id) => !addedSet.has(id));
     const excludedChanged = updatedExcluded.length !== tab.excludedElementIds.length;
 
-    await onTab(get, tabId, (d) => tabRepository.update(d, tabId, {
-      memberElementIds: updatedMembers,
-      ...(excludedChanged ? { excludedElementIds: updatedExcluded } : {}),
-    }));
-
+    // Shown at once, then stored: an element created in a tab appears without
+    // waiting for the write (the Y.Doc is the source of truth, a failed write is told)
     set((s) => {
       const newTabs = s.tabs.map((t) =>
         t.id === tabId
@@ -462,6 +460,11 @@ export const useTabStore = create<TabState>((set, get) => {
       memberElementIds: updatedMembers,
       ...(excludedChanged ? { excludedElementIds: updatedExcluded } : {}),
     });
+
+    await onTab(get, tabId, (d) => tabRepository.update(d, tabId, {
+      memberElementIds: updatedMembers,
+      ...(excludedChanged ? { excludedElementIds: updatedExcluded } : {}),
+    })).catch((err) => onPersistFailure(err, 'tab.addMembers'));
   },
 
   removeMembers: async (tabId, elementIds) => {

@@ -1949,6 +1949,13 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       elementsMap.set(element.id, ymap);
     });
 
+    // Auto-assign to active tab (if any), before the write: in a tab, the
+    // element shows only once a member
+    const { activeTabId, addMembers } = useTabStore.getState();
+    if (activeTabId) {
+      void addMembers(activeTabId, [element.id]);
+    }
+
     // The dossier's storage (same id): Y.Doc stays the source of truth, a failed write is told
     await elementRepository.create(
       currentDossier.id,
@@ -1956,12 +1963,6 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       position,
       { ...options, id: element.id }
     ).catch((err) => onPersistFailure(err, 'element.create'));
-
-    // Auto-assign to active tab (if any)
-    const { activeTabId, addMembers } = useTabStore.getState();
-    if (activeTabId) {
-      addMembers(activeTabId, [element.id]);
-    }
 
     emitPluginEvent('element:created', currentDossier.id, element.id);
     return element;
