@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState, lazy, Suspense } from 'react';
+import { useCallback, useMemo, useState, Suspense } from 'react';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { useTranslation } from 'react-i18next';
 import { useQueryStore } from '../../stores/queryStore';
 import { editQuery } from '../../stores/filterQuerySync';
@@ -13,7 +14,7 @@ import { Plus, X, ToggleLeft, ToggleRight, MapPin, Waypoints, AlertCircle } from
 import { toLocalDateKey } from '../../utils/dates';
 import { datePropertyKeys, formatLocalDate, parseLocalDate } from '../../utils/localDate';
 // Also pulls in maplibre-gl; only needed once the user opens the picker.
-const GeoRadiusPicker = lazy(() => import('./GeoRadiusPicker').then(m => ({ default: m.GeoRadiusPicker })));
+const GeoRadiusPicker = lazyWithRetry(() => import('./GeoRadiusPicker').then(m => ({ default: m.GeoRadiusPicker })));
 
 // ── Condition Row ──
 
