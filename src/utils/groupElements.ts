@@ -17,6 +17,9 @@ export function groupableElements(ids: Iterable<string>): Element[] {
 
 const GATHER_GAP = 50;
 const GROUP_PADDING = 40;
+/** Annotation footprint when it has no size of its own (canvasConversion) */
+const ANNOTATION_WIDTH = 200;
+const ANNOTATION_HEIGHT = 80;
 /** Room for the label drawn under an element that shows an image */
 const IMAGE_LABEL_HEIGHT = 24;
 
@@ -38,6 +41,13 @@ function memberBoxes(members: Element[], unnamedLabel: string): MemberBox[] {
   const thumbnails = new Map(assets.map((a) => [a.id, a.thumbnailDataUrl] as const));
   const degreeMap = currentDossier?.settings?.sizeByDegree ? buildDegreeMap(links) : null;
   return members.map((el) => {
+    // An annotation is drawn at its own width (200 by default), its height
+    // following its text when not set
+    if (el.isAnnotation) {
+      const w = el.visual.customWidth || ANNOTATION_WIDTH;
+      const h = el.visual.customHeight || ANNOTATION_HEIGHT;
+      return { id: el.id, x: el.position.x, y: el.position.y, w, h, dx: 0, dy: 0 };
+    }
     const firstAssetId = el.assetIds?.[0];
     // Drawn as its icon: the footprint of an image
     const hasImage = (Boolean(firstAssetId && thumbnails.get(firstAssetId)) && el.visual.hideMedia !== true)
