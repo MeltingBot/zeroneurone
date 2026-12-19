@@ -3,7 +3,8 @@
  * settings. Reads and writes the shared Y.Doc through useCompanionSession.
  */
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { useTranslation } from 'react-i18next';
 import * as Y from 'yjs';
 import {
@@ -51,7 +52,7 @@ import { useCompanionSearch, useSearchIndex, type Excerpt } from './search';
 import { CompanionTimeline } from './CompanionTimeline';
 import { formatPreciseDate } from '../utils/dates';
 
-const CompanionMap = lazy(() => import('./CompanionMap'));
+const CompanionMap = lazyWithRetry(() => import('./CompanionMap'));
 import { choiceButton, inputClass, primaryButton, dangerButton, secondaryButton, sectionTitle } from './ui';
 
 type Tab = 'elements' | 'map' | 'timeline' | 'comments' | 'capture' | 'settings';

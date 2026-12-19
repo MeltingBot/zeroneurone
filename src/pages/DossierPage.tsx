@@ -1,4 +1,5 @@
-import { useEffect, useState, lazy, Suspense, useCallback, useRef } from 'react';
+import { useEffect, useState, Suspense, useCallback, useRef } from 'react';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Search, Filter, LayoutGrid, Calendar, Map, Table, Download, Upload, FileText, Tags, Lock } from 'lucide-react';
@@ -10,25 +11,6 @@ import { SidePanel } from '../components/panels';
 import { FingerprintDialog } from '../components/modals/FingerprintDialog';
 import { SearchModal, ExportModal, SynthesisModal, ShortcutsModal, MetadataImportModal, ImportIntoCurrentModal, JsonMappingImportModal, TagSetManagerModal } from '../components/modals';
 import { CollaborationInfo } from '../components/collaboration';
-
-// Lazy load with auto-reload on chunk load failure (stale cache after deploy)
-function lazyWithRetry<T extends React.ComponentType<object>>(
-  factory: () => Promise<{ default: T }>,
-): React.LazyExoticComponent<T> {
-  return lazy(() =>
-    factory().catch(() => {
-      const key = 'zn_chunk_retry';
-      const last = sessionStorage.getItem(key);
-      // Reload once per session to fetch fresh assets
-      if (!last || Date.now() - Number(last) > 10_000) {
-        sessionStorage.setItem(key, String(Date.now()));
-        window.location.reload();
-      }
-      // If we already retried, let the ErrorBoundary handle it
-      return factory();
-    }),
-  );
-}
 
 // Lazy load heavy components for better initial load
 const Canvas = lazyWithRetry(() => import('../components/canvas').then(m => ({ default: m.Canvas })));

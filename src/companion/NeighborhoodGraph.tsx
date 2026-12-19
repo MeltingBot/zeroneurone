@@ -6,12 +6,13 @@
  * zoom and pan. Tapping a neighbour opens it, which recentres the graph.
  */
 
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { useTranslation } from 'react-i18next';
 import type { Element, Link } from '../types';
 import { layoutNeighborhood } from './neighborhoodLayout';
 
-const NeighborhoodFlow = lazy(() => import('./NeighborhoodFlow'));
+const NeighborhoodFlow = lazyWithRetry(() => import('./NeighborhoodFlow'));
 
 export function NeighborhoodGraph({ center, elements, links, onOpen }: {
   center: Element;
