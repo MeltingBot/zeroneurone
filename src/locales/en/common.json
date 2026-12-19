@@ -343,7 +343,9 @@
     "details": "Technical details",
     "retry": "Retry",
     "reload": "Reload page",
-    "home": "Home"
+    "home": "Home",
+    "copy": "Copy",
+    "copied": "Copied"
   },
   "presence": {
     "moving": "{{name}} is moving"

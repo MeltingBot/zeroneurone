@@ -343,7 +343,9 @@
     "details": "Xehetasun teknikoak",
     "retry": "Saiatu berriro",
     "reload": "Kargatu berriro orria",
-    "home": "Hasiera"
+    "home": "Hasiera",
+    "copy": "Kopiatu",
+    "copied": "Kopiatuta"
   },
   "presence": {
     "moving": "{{name}} mugitzen ari da"
