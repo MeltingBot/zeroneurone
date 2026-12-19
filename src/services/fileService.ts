@@ -6,6 +6,7 @@ import { useEncryptionStore } from '../stores/encryptionStore';
 import { encryptOpfsBuffer, decryptOpfsBuffer, isOpfsEncrypted } from './encryption/opfsEncryption';
 import { generateImageThumbnail } from '../utils/imageThumbnail';
 import { ATTACHMENT_LIMITS } from '../utils/attachmentTypes';
+import { safeDataImageUrl } from '../utils/escapeHtml';
 
 import { loadPdfjs } from './pdfjsLoader';
 import { isEmlFile } from '../utils/fileTypes';
@@ -132,10 +133,16 @@ class FileService {
     }
   }
 
-  async saveAsset(dossierId: DossierId, file: File): Promise<Asset> {
+  /**
+   * @param options.thumbnailDataUrl thumbnail the caller made itself (a plugin
+   *   that can decode a format the browser cannot, e.g. HEIC), used only when
+   *   ZN cannot make one. Must be a data:image URL.
+   */
+  async saveAsset(dossierId: DossierId, file: File, options?: { thumbnailDataUrl?: string | null }): Promise<Asset> {
     await this.ensureInitialized();
 
     this.validateFile(file);
+    const suppliedThumbnail = safeDataImageUrl(options?.thumbnailDataUrl) || null;
 
     // 1. Calculate hash
     const arrayBuffer = await file.arrayBuffer();
@@ -150,7 +157,7 @@ class FileService {
     if (existing) {
       // If existing asset has no thumbnail, try to generate one now
       if (!existing.thumbnailDataUrl) {
-        const thumbnailDataUrl = await this.generateThumbnail(file, arrayBuffer);
+        const thumbnailDataUrl = (await this.generateThumbnail(file, arrayBuffer)) ?? suppliedThumbnail;
         if (thumbnailDataUrl) {
           await db.assets.update(existing.id, { thumbnailDataUrl });
           existing.thumbnailDataUrl = thumbnailDataUrl;
@@ -174,8 +181,8 @@ class FileService {
     await writable.write(bufferToWrite);
     await writable.close();
 
-    // 5. Generate thumbnail if image or PDF
-    const thumbnailDataUrl = await this.generateThumbnail(file, arrayBuffer);
+    // 5. Generate thumbnail if image or PDF, else the caller's
+    const thumbnailDataUrl = (await this.generateThumbnail(file, arrayBuffer)) ?? suppliedThumbnail;
 
     // 6. Extract text if possible
     const extractedText = await this.extractText(file, arrayBuffer);

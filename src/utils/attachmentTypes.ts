@@ -20,6 +20,10 @@ export const ATTACHMENT_LIMITS = {
     'image/bmp',
     'image/tiff',
     'image/x-icon',
+    // iPhone photos. Browsers other than Safari cannot draw them: ZN keeps the
+    // original and shows the thumbnail the caller supplies (see isDrawableImage).
+    'image/heic',
+    'image/heif',
 
     // Documents
     'application/pdf',
@@ -78,6 +82,7 @@ export const ATTACHMENT_LIMITS = {
     // Images
     '.jpg', '.jpeg', '.jpe', '.jfif', '.pjpeg',
     '.png', '.gif', '.webp', '.svg', '.bmp', '.tiff', '.tif', '.ico',
+    '.heic', '.heif',
     // Audio
     '.mp3', '.wav', '.ogg', '.oga', '.aac', '.flac', '.m4a',
     // Video
@@ -97,6 +102,16 @@ export function isAllowedAttachment(name: string, mimeType: string): boolean {
   if (!ATTACHMENT_LIMITS.ALLOWED_EXTENSIONS.has(extensionOf(name))) return false;
   const declared = mimeType && mimeType !== 'application/octet-stream';
   return !declared || ATTACHMENT_LIMITS.ALLOWED_MIME_TYPES.has(mimeType);
+}
+
+/** Image formats ZN accepts but the browser cannot draw (HEIC/HEIF outside
+ *  Safari): they are shown through their stored thumbnail only. */
+const UNDRAWABLE_IMAGE = /^image\/hei[cf]$/i;
+
+/** An image the browser can draw at full size (not HEIC/HEIF). */
+export function isDrawableImage(mimeType: string, filename = ''): boolean {
+  if (!mimeType.startsWith('image/')) return false;
+  return !UNDRAWABLE_IMAGE.test(mimeType) && !/\.hei[cf]$/i.test(filename);
 }
 
 /** `accept` value of a file input offering the allowed types */

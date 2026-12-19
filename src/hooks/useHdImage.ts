@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useStore } from '@xyflow/react';
 import { db } from '../db/database';
 import { fileService } from '../services/fileService';
+import { isDrawableImage } from '../utils/attachmentTypes';
 
 /**
  * HD image LOD (Level of Detail) hook.
@@ -54,7 +55,8 @@ function loadHdImage(assetId: string): Promise<string | null> {
   const promise = (async () => {
     try {
       const asset = await db.assets.get(assetId);
-      if (!asset || !asset.mimeType.startsWith('image/')) return null;
+      // HEIC/HEIF: the browser cannot draw it, the thumbnail stays
+      if (!asset || !isDrawableImage(asset.mimeType, asset.filename)) return null;
 
       const file = await fileService.getAssetFile(asset);
       const blobUrl = URL.createObjectURL(file);
