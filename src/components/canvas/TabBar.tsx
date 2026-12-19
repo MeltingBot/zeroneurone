@@ -300,12 +300,18 @@ export function TabBar({ dossierId }: TabBarProps) {
     setContextMenu(null);
   };
 
+  // The DataLake (the dossier's mass or a referential) apart, at the bar's far end: not a view of the graph
+  const lakeEnd = dataLakeButton ? (
+    <div className="ml-auto flex items-center gap-0.5 pl-1 shrink-0 border-l border-border-default">
+      {dataLakeButton}
+    </div>
+  ) : null;
+
   // No tabs: show minimal bar with just the "+" button
   if (tabs.length === 0) {
     return (
       <div className="flex items-center h-8 bg-bg-primary border-b border-border-default px-1 gap-0.5 shrink-0">
-        {dataLakeButton}
-        {/* « All » beside the DataLake button (the dossier's mass or a referential), to come back to the graph */}
+        {/* « All » when the DataLake is offered (the dossier's mass or a referential), to come back to the graph */}
         {dataLakeButton ? allButton : null}
         <button
           onClick={handleCreate}
@@ -315,6 +321,7 @@ export function TabBar({ dossierId }: TabBarProps) {
           <Plus size={14} />
           <span>{t('dossier.tabs.new')}</span>
         </button>
+        {lakeEnd}
       </div>
     );
   }
@@ -322,9 +329,8 @@ export function TabBar({ dossierId }: TabBarProps) {
   return (
     <>
       <div className="flex items-center h-8 bg-bg-primary border-b border-border-default px-1 gap-0.5 shrink-0 overflow-hidden">
-        {/* The DataLake when the dossier has a mass or there are referentials, then the "All" view
-            next to the named tabs: views of the same graph */}
-        {dataLakeButton}
+        {/* The "All" view next to the named tabs: views of the same graph; the DataLake, another
+            source of data, apart at the far end */}
         {allButton}
 
         {/* Direct access to every tab, however many there are */}
@@ -450,6 +456,7 @@ export function TabBar({ dossierId }: TabBarProps) {
         >
           <Plus size={14} />
         </button>
+        {lakeEnd}
       </div>
 
       {/* Context menu */}
