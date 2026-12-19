@@ -92,6 +92,8 @@ export function elementToNode(
     return {
       id: element.id,
       type: 'annotation',
+      // In a group, its position is relative to the frame (as for elements)
+      ...(element.parentGroupId && !isGhost ? { parentId: element.parentGroupId } : {}),
       position,
       draggable: !element.isPositionLocked && !isGhost,
       data: {
