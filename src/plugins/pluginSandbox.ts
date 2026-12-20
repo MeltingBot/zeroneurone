@@ -301,7 +301,13 @@ export function buildSandboxedAPI(
 
   // --- ZN components (map picker...) ---
   if (has(permissions, 'ui')) {
-    api.ui = scopedAPI.ui;
+    // A decoder is handed the dossier's files: reading the dossier is needed
+    if (has(permissions, 'stores:dossier:read') || has(permissions, 'stores:dossier:write')) {
+      api.ui = scopedAPI.ui;
+    } else {
+      const { registerImageDecoder: _decoder, ...ui } = scopedAPI.ui;
+      api.ui = ui as ScopedPluginAPI['ui'];
+    }
   }
 
   // --- Services (granular) ---
