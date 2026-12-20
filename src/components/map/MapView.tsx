@@ -302,7 +302,8 @@ export function MapView() {
   const offMapNeighbors = useMemo(() => {
     const result = new Map<string, Element[]>();
     if (showDensity) return result;
-    const byId = new Map(elements.map((el) => [el.id, el]));
+    // In a DataLake, its copies alone: another element of the graph is not unfolded on its map
+    const byId = new Map(mapElements.map((el) => [el.id, el]));
     const isUnlocated = (el: Element) => !el.geo && !(el.events || []).some((e) => e.geo);
     const seen = new Map<string, Set<string>>();
     for (const link of links) {
@@ -322,7 +323,7 @@ export function MapView() {
     }
     for (const list of result.values()) list.sort((a, b) => (a.label || '').localeCompare(b.label || ''));
     return result;
-  }, [showDensity, elements, links, temporalMode, selectedDate, isLinkActiveAtTime, geoElementIds, effectiveDimmedIds, isOnMap]);
+  }, [showDensity, mapElements, links, temporalMode, selectedDate, isLinkActiveAtTime, geoElementIds, effectiveDimmedIds, isOnMap]);
 
   // Located elements whose unlocated neighbours are unfolded
   const [offMapExpanded, setOffMapExpanded] = useState<Set<string>>(new Set());
@@ -677,7 +678,8 @@ export function MapView() {
     // Every located event; with the navigator, those of the period, or those
     // up to the instant (the density builds up while playing)
     const instant = temporalMode && selectedDate && !periodWindow ? toMinuteStart(selectedDate).getTime() : null;
-    for (const el of elements) {
+    // In a DataLake, the events of its copies alone (not those of the rest of the graph)
+    for (const el of mapElements) {
       if (!isOnMap(el.id) || effectiveDimmedIds.has(el.id)) continue;
       const kept: GeoData[] = [];
       for (const ev of el.events || []) {
@@ -695,7 +697,7 @@ export function MapView() {
       for (const geo of kept) add(geo, w);
     }
     return points;
-  }, [showDensity, densitySource, densityPerElement, effectiveGeoElements, effectiveDimmedIds, elements, isOnMap, temporalMode, selectedDate, periodWindow]);
+  }, [showDensity, densitySource, densityPerElement, effectiveGeoElements, effectiveDimmedIds, mapElements, isOnMap, temporalMode, selectedDate, periodWindow]);
 
   // Synthesis capture under way: markers are not gathered in clusters
   const [captureUnclustered, setCaptureUnclustered] = useState(false);
