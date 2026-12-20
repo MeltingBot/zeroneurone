@@ -20,13 +20,22 @@ describe('planReplace', () => {
       el('b', 'Beta'),
     ];
     const plan = planReplace(elements, [], 'alpha', 'Omega')!;
-    expect(plan.total).toBe(5);
+    expect(plan.total).toBe(4);
     expect(plan.elements).toHaveLength(1);
     const [change] = plan.elements;
     expect(change.after.label).toBe('Société Omega');
     expect(change.after.notes).toBe('Omega puis Omega');
-    expect(change.after.properties!.map((p) => p.value)).toEqual(['Omega sarl', 'https://Omega.example', 'FR', 3]);
+    expect(change.after.properties!.map((p) => p.value)).toEqual(['Omega sarl', 'https://alpha.example', 'FR', 3]);
     expect(change.before).toEqual({ label: 'Société Alpha', notes: 'Alpha puis ALPHA', properties: elements[0].properties });
+  });
+
+  it('leaves reference properties alone', () => {
+    const plan = planReplace([el('a', 'x', { properties: [
+      { key: 'DataLake', value: 'alpha-1' },
+      { key: 'DataLakeRef', value: 'alpha' },
+      { key: 'device_key', value: 'alpha-phone' },
+    ] })], [], 'alpha', 'beta');
+    expect(plan!.total).toBe(0);
   });
 
   it('leaves untouched fields out of the change', () => {

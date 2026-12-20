@@ -269,7 +269,28 @@
     "close": "itxi",
     "showTags": "Etiketak erakutsi",
     "queryHint": "kontsulta",
-    "regexTimeout": "Adierazpen motelegia, geldituta"
+    "regexTimeout": "Adierazpen motelegia, geldituta",
+    "replace": {
+      "toggle": "Ordeztu",
+      "placeholder": "Ordeztu honekin…",
+      "fields": "Etiketak, oharrak eta testu-propietateen balioak",
+      "scopeSelection": "Hautapena",
+      "scopeAll": "Espediente osoa",
+      "all": "Ordeztu guztiak",
+      "confirm_one": "Ordeztu {{count}}",
+      "confirm_other": "Ordeztu {{count}}",
+      "summary_one": "{{count}} agerraldi",
+      "summary_other": "{{count}} agerraldi · {{items}} objektu",
+      "none": "Agerraldirik ez",
+      "done_one": "{{count}} ordezkapen (Ctrl+Z desegiteko)",
+      "done_other": "{{count}} ordezkapen (Ctrl+Z desegiteko)",
+      "failed": "Ordezkapena etenda: {{message}}",
+      "wholeWord": "Hitz osoa",
+      "wholeWordDesc": "Ez hitz luzeago baten barruan («Marc»-ek «Marcel» uzten du)",
+      "matchCase": "Maiuskulak",
+      "matchCaseDesc": "Errespetatu maiuskulak",
+      "regexOwnOptions": "Regex moduan, adierazpenak berak adierazten du (\\b, /…/i)"
+    }
   },
   "shortcuts": {
     "title": "Teklatuko lasterbideak",

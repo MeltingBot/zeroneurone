@@ -1,5 +1,7 @@
 import type { Element, Link, Property } from '../types';
 import { parseRegexQuery } from '../utils/textMatcher';
+import { IMPORTED_ID_PROPERTY, REFERENTIAL_ID_PROPERTY } from '../db/importedData';
+import { LINK_COUNT_PROPERTY } from './importedPromotion';
 
 /**
  * Replace text across the graph: element and link labels, notes, and text
@@ -7,8 +9,15 @@ import { parseRegexQuery } from '../utils/textMatcher';
  * typed; a regex (regex mode, or /pattern/ and /pattern/i) may use $1, $2…
  */
 
-/** Property types whose value is free text a replacement may rewrite */
-const TEXT_PROPERTY_TYPES = new Set<Property['type']>([undefined, 'text', 'link', 'choice']);
+/** Property types whose value is free text a replacement may rewrite (a 'link' is an address, left as is) */
+const TEXT_PROPERTY_TYPES = new Set<Property['type']>([undefined, 'text', 'choice']);
+
+/**
+ * Keys whose value is a reference, not text: the DataLake row a copy comes
+ * from, and the key plugins find a device's node by. Rewriting them would
+ * cut the element from what it stands for.
+ */
+const REFERENCE_PROPERTY_KEYS = new Set([IMPORTED_ID_PROPERTY, REFERENTIAL_ID_PROPERTY, LINK_COUNT_PROPERTY, 'device_key']);
 
 export interface ReplaceChange<T> {
   id: string;
@@ -108,7 +117,7 @@ function planItem<T extends { id: string; label: string; notes?: string; propert
   if (item.properties?.length) {
     let changed = false;
     const properties = item.properties.map((p) => {
-      if (typeof p.value !== 'string' || !TEXT_PROPERTY_TYPES.has(p.type)) return p;
+      if (typeof p.value !== 'string' || !TEXT_PROPERTY_TYPES.has(p.type) || REFERENCE_PROPERTY_KEYS.has(p.key)) return p;
       const value = replaceIn(p.value, re, replacement, literal);
       if (!value.count) return p;
       changed = true;

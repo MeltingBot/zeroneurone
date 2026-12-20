@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+const present = new Set(['a', 'b', 'l1']);
 const store = {
-  elements: [{ id: 'a' }, { id: 'b' }],
-  links: [{ id: 'l1' }],
-  updateElement: vi.fn().mockResolvedValue(undefined),
-  updateLink: vi.fn().mockResolvedValue(undefined),
+  updateEach: vi.fn(async (els: { id: string }[], lks: { id: string }[]) => ({
+    elementIds: els.map((u) => u.id).filter((id) => present.has(id)),
+    linkIds: lks.map((u) => u.id).filter((id) => present.has(id)),
+  })),
 };
 const pushAction = vi.fn();
 vi.mock('../stores', () => ({
@@ -17,7 +18,7 @@ import { applyReplacePlan } from './graphReplaceActions';
 describe('applyReplacePlan', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('writes each change, skips items gone, and is undone as one action', async () => {
+  it('writes all changes in one call, skips items gone, and is undone as one action', async () => {
     const count = await applyReplacePlan({
       elements: [
         { id: 'a', before: { label: 'Marc' }, after: { label: 'Paul' }, count: 1 },
@@ -27,27 +28,22 @@ describe('applyReplacePlan', () => {
       total: 4,
     });
     expect(count).toBe(3);
-    expect(store.updateElement).toHaveBeenCalledTimes(1);
-    expect(store.updateElement).toHaveBeenCalledWith('a', { label: 'Paul' });
-    expect(store.updateLink).toHaveBeenCalledWith('l1', { notes: 'Paul Paul' });
+    expect(store.updateEach).toHaveBeenCalledTimes(1);
+    expect(store.updateEach).toHaveBeenCalledWith(
+      [{ id: 'a', changes: { label: 'Paul' } }, { id: 'gone', changes: { label: 'Paul' } }],
+      [{ id: 'l1', changes: { notes: 'Paul Paul' } }],
+    );
     expect(pushAction).toHaveBeenCalledTimes(1);
-    const action = pushAction.mock.calls[0][0];
-    expect(action.type).toBe('update-bulk');
-    expect(action.undo).toEqual({ bulkElements: [{ id: 'a', changes: { label: 'Marc' } }], bulkLinks: [{ id: 'l1', changes: { notes: 'Marc Marc' } }] });
-    expect(action.redo.bulkCalls).toEqual([
-      { kind: 'elements', ids: ['a'], changes: { label: 'Paul' } },
-      { kind: 'links', ids: ['l1'], changes: { notes: 'Paul Paul' } },
-    ]);
+    expect(pushAction.mock.calls[0][0]).toEqual({
+      type: 'update-each',
+      undo: { bulkElements: [{ id: 'a', changes: { label: 'Marc' } }], bulkLinks: [{ id: 'l1', changes: { notes: 'Marc Marc' } }] },
+      redo: { bulkElements: [{ id: 'a', changes: { label: 'Paul' } }], bulkLinks: [{ id: 'l1', changes: { notes: 'Paul Paul' } }] },
+    });
   });
 
-  it('keeps what was written undoable when a write fails', async () => {
-    store.updateLink.mockRejectedValueOnce(new Error('refusé'));
-    await expect(applyReplacePlan({
-      elements: [{ id: 'a', before: { label: 'x' }, after: { label: 'y' }, count: 1 }],
-      links: [{ id: 'l1', before: { label: 'x' }, after: { label: 'y' }, count: 1 }],
-      total: 2,
-    })).rejects.toThrow('refusé');
-    expect(pushAction.mock.calls[0][0].undo.bulkElements).toEqual([{ id: 'a', changes: { label: 'x' } }]);
-    expect(pushAction.mock.calls[0][0].undo.bulkLinks).toEqual([]);
+  it('records nothing when every item is gone', async () => {
+    const count = await applyReplacePlan({ elements: [{ id: 'gone', before: { label: 'x' }, after: { label: 'y' }, count: 1 }], links: [], total: 1 });
+    expect(count).toBe(0);
+    expect(pushAction).not.toHaveBeenCalled();
   });
 });

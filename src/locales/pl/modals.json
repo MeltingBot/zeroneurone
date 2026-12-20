@@ -273,7 +273,28 @@
     "close": "zamknij",
     "showTags": "Pokaż tagi",
     "queryHint": "zapytanie",
-    "regexTimeout": "Wyrażenie zbyt wolne, zatrzymane"
+    "regexTimeout": "Wyrażenie zbyt wolne, zatrzymane",
+    "replace": {
+      "toggle": "Zamień",
+      "placeholder": "Zamień na…",
+      "fields": "Etykiety, notatki i wartości tekstowe właściwości",
+      "scopeSelection": "Zaznaczenie",
+      "scopeAll": "Cała sprawa",
+      "all": "Zamień wszystko",
+      "confirm_one": "Zamień {{count}}",
+      "confirm_other": "Zamień {{count}}",
+      "summary_one": "{{count}} wystąpienie",
+      "summary_other": "Wystąpienia: {{count}} · obiekty: {{items}}",
+      "none": "Brak wystąpień",
+      "done_one": "Zamiany: {{count}} (Ctrl+Z, aby cofnąć)",
+      "done_other": "Zamiany: {{count}} (Ctrl+Z, aby cofnąć)",
+      "failed": "Zamiana przerwana: {{message}}",
+      "wholeWord": "Całe słowo",
+      "wholeWordDesc": "Nie wewnątrz dłuższego słowa („Marc” pomija „Marcel”)",
+      "matchCase": "Wielkość liter",
+      "matchCaseDesc": "Uwzględniaj wielkość liter",
+      "regexOwnOptions": "W trybie regex określa to samo wyrażenie (\\b, /…/i)"
+    }
   },
   "shortcuts": {
     "title": "Skróty klawiszowe",

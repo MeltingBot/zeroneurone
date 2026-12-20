@@ -53,11 +53,14 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
   const [results, setResults] = useState<SearchResult[]>([]);
   // The last regex search was stopped, too slow
   const [regexTimedOut, setRegexTimedOut] = useState(false);
+  // The search whose answer is shown: a regex is replaced only once its search, off the page, went through
+  const [settledQuery, setSettledQuery] = useState<string | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [showTags, setShowTags] = useState(true);
   // A large dossier is indexed in slices after it opens: search again once done
   const indexing = useProgressStore((s) => SEARCH_INDEX_TASK in s.tasks);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { elements, links, assets, comments } = useDossierStore(useShallow((s) => ({ elements: s.elements, links: s.links, assets: s.assets, comments: s.comments })));
   // Replace: the text to put instead, and what it would change once asked (shown before it is written)
   const [replaceOpen, setReplaceOpen] = useState(false);
   const [replacement, setReplacement] = useState('');
@@ -70,16 +73,18 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
   const selectedElementIds = useSelectionStore((s) => s.selectedElementIds);
   const selectedLinkIds = useSelectionStore((s) => s.selectedLinkIds);
   const inSelection = selectedElementIds.size + selectedLinkIds.size > 0;
+  // Any of them changed, the graph included, and the plan shown no longer holds
   const planInputs = useMemo(
-    () => [isOpen, query, replacement, regexMode, wholeWord, matchCase, selectedElementIds, selectedLinkIds],
-    [isOpen, query, replacement, regexMode, wholeWord, matchCase, selectedElementIds, selectedLinkIds],
+    () => [isOpen, query, replacement, regexMode, wholeWord, matchCase, selectedElementIds, selectedLinkIds, elements, links],
+    [isOpen, query, replacement, regexMode, wholeWord, matchCase, selectedElementIds, selectedLinkIds, elements, links],
   );
   const replacePlan = shownPlan && shownPlan.made.every((v, i) => v === planInputs[i]) ? shownPlan.plan : null;
   // A regex says itself whether it keeps to words and capitals
   const regexReplace = regexQuery !== null;
+  // Run on the page, a regex waits for its search to have gone through in time: a runaway one would freeze it
+  const replaceReady = !!match && (!regexReplace || (settledQuery === query && !regexTimedOut));
   const resultsRef = useRef<HTMLDivElement>(null);
 
-  const { elements, links, assets, comments } = useDossierStore(useShallow((s) => ({ elements: s.elements, links: s.links, assets: s.assets, comments: s.comments })));
   const { selectElement, selectLink, clearSelection, setFocusedEventId } = useSelectionStore(useShallow((s) => ({ selectElement: s.selectElement, selectLink: s.selectLink, clearSelection: s.clearSelection, setFocusedEventId: s.setFocusedEventId })));
   const { requestViewportChange } = useViewStore(useShallow((s) => ({ requestViewportChange: s.requestViewportChange })));
   const canvasTabs = useTabStore((s) => s.tabs);
@@ -116,7 +121,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
 
   // First press: what would change; second: write it, made again on the graph as it is now
   const handleReplace = useCallback(async () => {
-    if (locked || replacing) return;
+    if (locked || replacing || !replaceReady) return;
     if (!replacePlan) {
       setShownPlan({ plan: makeReplacePlan() ?? { elements: [], links: [], total: 0 }, made: planInputs });
       return;
@@ -134,7 +139,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
       setReplacing(false);
       setShownPlan(null);
     }
-  }, [locked, replacing, replacePlan, makeReplacePlan, planInputs, t]);
+  }, [locked, replacing, replaceReady, replacePlan, makeReplacePlan, planInputs, t]);
 
   // Debounced search (with ? prefix to open query panel)
   useEffect(() => {
@@ -161,6 +166,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
       if (replaced) return;
       setResults(found);
       setRegexTimedOut(timedOut);
+      setSettledQuery(query);
       setSelectedIndex(0);
     };
     const timer = setTimeout(() => {
@@ -597,7 +603,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
           </span>
           <button
             onClick={() => void handleReplace()}
-            disabled={!match || regexTimedOut || replacing || replacePlan?.total === 0}
+            disabled={!replaceReady || replacing || replacePlan?.total === 0}
             className="shrink-0 px-2 py-0.5 text-xs rounded border border-border-default text-text-primary hover:bg-bg-tertiary disabled:opacity-40 disabled:hover:bg-transparent"
             data-testid="search-replace-apply"
           >

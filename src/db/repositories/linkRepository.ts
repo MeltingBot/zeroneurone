@@ -153,6 +153,28 @@ export const linkRepository = {
     await db.dossiers.update(dossierId, { updatedAt });
   },
 
+  /**
+   * Different changes per link, in one write; ids no longer stored are skipped.
+   * A visual change is merged into each one's, as update() does.
+   */
+  async updateEach(
+    dossierId: DossierId,
+    updates: { id: LinkId; changes: Omit<Partial<Link>, 'id' | 'dossierId' | 'createdAt' | 'visual'> & { visual?: Partial<LinkVisual> } }[]
+  ): Promise<void> {
+    if (updates.length === 0) return;
+    const updatedAt = new Date();
+    const withVisual = updates.filter((u) => u.changes.visual);
+    const current = withVisual.length > 0 ? await store(dossierId).getMany(withVisual.map((u) => u.id)) : [];
+    const visualOf = new Map(current.flatMap((x) => (x ? [[x.id, x.visual] as const] : [])));
+    await store(dossierId).patch(updates.flatMap(({ id, changes }) => {
+      const { visual, ...rest } = changes;
+      if (!visual) return [{ id, changes: { ...rest, updatedAt } }];
+      const before = visualOf.get(id);
+      return before ? [{ id, changes: { ...rest, visual: { ...before, ...visual }, updatedAt } }] : [];
+    }));
+    await db.dossiers.update(dossierId, { updatedAt });
+  },
+
   /** A file attached to the link (ZN 2.96: files on links), as on an element */
   async addAsset(dossierId: DossierId, id: LinkId, assetId: string): Promise<void> {
     // One at a time per link: files attached at the same time to one link all stay

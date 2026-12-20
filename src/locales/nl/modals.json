@@ -269,7 +269,28 @@
     "close": "sluiten",
     "showTags": "Tags tonen",
     "queryHint": "query",
-    "regexTimeout": "Expressie te traag, gestopt"
+    "regexTimeout": "Expressie te traag, gestopt",
+    "replace": {
+      "toggle": "Vervangen",
+      "placeholder": "Vervangen door…",
+      "fields": "Labels, notities en tekstwaarden van eigenschappen",
+      "scopeSelection": "Selectie",
+      "scopeAll": "Heel het dossier",
+      "all": "Alles vervangen",
+      "confirm_one": "{{count}} vervangen",
+      "confirm_other": "{{count}} vervangen",
+      "summary_one": "{{count}} treffer",
+      "summary_other": "{{count}} treffers · {{items}} objecten",
+      "none": "Geen treffers",
+      "done_one": "{{count}} vervanging (Ctrl+Z om ongedaan te maken)",
+      "done_other": "{{count}} vervangingen (Ctrl+Z om ongedaan te maken)",
+      "failed": "Vervangen onderbroken: {{message}}",
+      "wholeWord": "Heel woord",
+      "wholeWordDesc": "Niet binnen een langer woord (\"Marc\" laat \"Marcel\")",
+      "matchCase": "Hoofdletters",
+      "matchCaseDesc": "Hoofdletters respecteren",
+      "regexOwnOptions": "In regex-modus bepaalt de expressie dit zelf (\\b, /…/i)"
+    }
   },
   "shortcuts": {
     "title": "Sneltoetsen",

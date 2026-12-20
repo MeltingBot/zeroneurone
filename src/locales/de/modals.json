@@ -269,7 +269,28 @@
     "close": "schließen",
     "showTags": "Tags anzeigen",
     "queryHint": "Abfrage",
-    "regexTimeout": "Ausdruck zu langsam, abgebrochen"
+    "regexTimeout": "Ausdruck zu langsam, abgebrochen",
+    "replace": {
+      "toggle": "Ersetzen",
+      "placeholder": "Ersetzen durch…",
+      "fields": "Bezeichnungen, Notizen und Textwerte von Eigenschaften",
+      "scopeSelection": "Auswahl",
+      "scopeAll": "Gesamte Akte",
+      "all": "Alle ersetzen",
+      "confirm_one": "{{count}} ersetzen",
+      "confirm_other": "{{count}} ersetzen",
+      "summary_one": "{{count}} Treffer",
+      "summary_other": "{{count}} Treffer · {{items}} Objekte",
+      "none": "Keine Treffer",
+      "done_one": "{{count}} Ersetzung (Strg+Z zum Rückgängigmachen)",
+      "done_other": "{{count}} Ersetzungen (Strg+Z zum Rückgängigmachen)",
+      "failed": "Ersetzen abgebrochen: {{message}}",
+      "wholeWord": "Ganzes Wort",
+      "wholeWordDesc": "Nicht innerhalb eines längeren Wortes („Marc“ lässt „Marcel“)",
+      "matchCase": "Groß/klein",
+      "matchCaseDesc": "Groß- und Kleinschreibung beachten",
+      "regexOwnOptions": "Im Regex-Modus legt der Ausdruck das selbst fest (\\b, /…/i)"
+    }
   },
   "shortcuts": {
     "title": "Tastenkürzel",
