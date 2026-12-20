@@ -8,7 +8,9 @@
  *   - asset:<hash> → opens the dossier asset whose SHA-256 starts with <hash>
  *                    (full hash or a prefix of at least 8 hex digits)
  *   - a scheme a plugin registered (slot `source:scheme`), passed in as
- *     `pluginSchemes` → opened by that plugin
+ *     `pluginSchemes` → opened by that plugin; a source item that is just
+ *     such a key (`forensic:call:42`, no brackets) is a link too, labelled
+ *     with itself (the plugin may give a label when it is shown)
  * Anything else (javascript:, data:, file:, unknown schemes…) stays text.
  *
  * Joining the text segments and the `raw` form of the link segments gives the
@@ -74,8 +76,46 @@ function unescapeLabel(label: string): string {
   return label.replace(/\\(.)/g, '$1');
 }
 
+/** A whole source item `scheme:value` of a plugin scheme (no brackets) */
+const BARE_PLUGIN_KEY = /^([a-z][a-z0-9+.-]*):\S/i;
+
+/** Splits free text into its source items: an item that is a bare plugin
+ *  key becomes a link, the others go through the web URL autolink. */
+function autolink(text: string, pluginSchemes?: PluginSchemes): SourceSegment[] {
+  if (!pluginSchemes || pluginSchemes.size === 0) return autolinkUrls(text);
+  const out: SourceSegment[] = [];
+  // Items are separated by " ; " or line breaks (see splitSourceItems)
+  for (const part of text.split(/(\r?\n|;(?=\s))/)) {
+    if (!part) continue;
+    const key = part.trim();
+    const m = BARE_PLUGIN_KEY.exec(key);
+    const scheme = m ? m[1].toLowerCase() : '';
+    if (!m || !pluginSchemes.has(scheme) || !isValidPluginScheme(scheme)) {
+      out.push(...autolinkUrls(part));
+      continue;
+    }
+    const lead = part.slice(0, part.indexOf(key));
+    const trail = part.slice(lead.length + key.length);
+    if (lead) out.push({ kind: 'text', text: lead });
+    out.push({ kind: 'link', label: key, target: key, scheme, raw: key });
+    if (trail) out.push({ kind: 'text', text: trail });
+  }
+  return mergeText(out);
+}
+
+/** Adjacent text segments joined (the parser's output keeps them whole). */
+function mergeText(segments: SourceSegment[]): SourceSegment[] {
+  const out: SourceSegment[] = [];
+  for (const seg of segments) {
+    const prev = out[out.length - 1];
+    if (seg.kind === 'text' && prev?.kind === 'text') prev.text += seg.text;
+    else out.push(seg.kind === 'text' ? { ...seg } : seg);
+  }
+  return out;
+}
+
 /** Splits free text around its bare web URLs, which become links. */
-function autolink(text: string): SourceSegment[] {
+function autolinkUrls(text: string): SourceSegment[] {
   const out: SourceSegment[] = [];
   let last = 0;
   for (const match of text.matchAll(BARE_URL)) {
@@ -105,12 +145,12 @@ export function parseSourceLinks(source: string, pluginSchemes?: PluginSchemes):
       text += raw;
       continue;
     }
-    if (text) segments.push(...autolink(text));
+    if (text) segments.push(...autolink(text, pluginSchemes));
     text = '';
     segments.push({ kind: 'link', label: unescapeLabel(label), target, scheme, raw });
   }
   text += source.slice(last);
-  if (text) segments.push(...autolink(text));
+  if (text) segments.push(...autolink(text, pluginSchemes));
   return segments;
 }
 
