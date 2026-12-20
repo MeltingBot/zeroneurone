@@ -46,6 +46,30 @@ describe('the colour of the tags in the density cells', () => {
     }
   });
 
+  it('runs the syncs of a space one after the other: a superseded one never drops the index of the last', async () => {
+    const [{ Engine }, { MemoryDir }] = (await Promise.all([
+      import(/* @vite-ignore */ `${SOURCES}/engine.ts`),
+      import(/* @vite-ignore */ `${SOURCES}/storage/fs.ts`),
+    ])) as [{ Engine: { open(dir: unknown): Promise<Base> } }, { MemoryDir: new () => unknown }];
+    const b = await Engine.open(new MemoryDir());
+    try {
+      await b.ensureCollection(IMPORTED_ELEMENTS);
+      await b.putMany(IMPORTED_ELEMENTS, Array.from({ length: 40 }, (_, i) => ({ id: `e${i}`, kind: i % 2 ? 'Relais' : 'Site', position: { x: i, y: 0 } })) as never);
+      await syncTagIndexes(b, 'canvas', [{ tag: 'Relais', color: '#e11d48' }]);
+      // An effect run again before its first run ended: the first drops the relays, the last wants them
+      const first = syncTagIndexes(b, 'canvas', [{ tag: 'Site', color: '#2563eb' }]);
+      const last = await syncTagIndexes(b, 'canvas', [{ tag: 'Relais', color: '#e11d48' }]);
+      await first;
+      const rect = { minX: 0, minY: 0, maxX: 40, maxY: 1 };
+      const grid = { cols: 1, rows: 1 };
+      expect((await b.gridCount(IMPORTED_ELEMENTS, last[0]!.name, rect, grid)).counts[0]).toBe(20);
+      // An index dropped by another window since: its tag colours nothing, the cells are still read
+      expect(await dominantColors(b, [{ tag: 'Lieu', color: '#16a34a', name: 'tag-canvas:Lieu' }, ...last], rect, grid, new Uint32Array([40]))).toEqual(['#e11d48']);
+    } finally {
+      b.close();
+    }
+  });
+
   it('joins the recorded list and the statistics, the sample only when both are empty', async () => {
     const [{ Engine }, { MemoryDir }] = (await Promise.all([
       import(/* @vite-ignore */ `${SOURCES}/engine.ts`),
