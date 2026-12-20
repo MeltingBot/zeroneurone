@@ -1,4 +1,4 @@
-import { useEffect, useState, lazy, Suspense, useCallback, useRef } from 'react';
+import { useEffect, useState, lazy, Suspense, useCallback, useRef, type ComponentType, type LazyExoticComponent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Search, Filter, LayoutGrid, Calendar, Map, Table, Download, Upload, FileText, Keyboard, BookOpen, Github, Coffee, MoreVertical, Tags, Lock } from 'lucide-react';
@@ -11,9 +11,9 @@ import { SearchModal, ExportModal, SynthesisModal, ShortcutsModal, MetadataImpor
 import { CollaborationInfo } from '../components/collaboration';
 
 // Lazy load with auto-reload on chunk load failure (stale cache after deploy)
-function lazyWithRetry<T extends React.ComponentType<object>>(
+function lazyWithRetry<T extends ComponentType<object>>(
   factory: () => Promise<{ default: T }>,
-): React.LazyExoticComponent<T> {
+): LazyExoticComponent<T> {
   return lazy(() =>
     factory().catch(() => {
       const key = 'zn_chunk_retry';
