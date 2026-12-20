@@ -47,3 +47,33 @@ describe('api.history.recordCreation', () => {
     expect(useHistoryStore.getState().past.length).toBe(before);
   });
 });
+
+describe('api.history.recordUpdate', () => {
+  it('makes a change a plugin wrote one undoable step', async () => {
+    const { useDossierStore } = await import('../stores/dossierStore');
+    const { useHistoryStore } = await import('../stores/historyStore');
+    const { pluginAPI } = await import('./pluginAPI');
+    useDossierStore.setState({ currentDossier: DOSSIER as never, elements: [], links: [], comments: [], assets: [], isReadOnly: false });
+    const store = useDossierStore.getState();
+    const phone = await store.createElement('Téléphone', { x: 0, y: 0 });
+    useDossierStore.setState({ elements: [phone] });
+    const { getYMaps } = await import('../types/yjs');
+    const label = () => (getYMaps(ydoc).elements.get(phone.id) as Y.Map<unknown>).get('label');
+
+    await store.updateElement(phone.id, { label: 'Téléphone B' });
+    pluginAPI.history.recordUpdate(phone.id, { label: 'Téléphone' }, { label: 'Téléphone B' });
+
+    await useHistoryStore.getState().undo();
+    expect(label()).toBe('Téléphone');
+    await useHistoryStore.getState().redo();
+    expect(label()).toBe('Téléphone B');
+  });
+
+  it('records nothing for an unknown element', async () => {
+    const { useHistoryStore } = await import('../stores/historyStore');
+    const { pluginAPI } = await import('./pluginAPI');
+    const before = useHistoryStore.getState().past.length;
+    pluginAPI.history.recordUpdate('missing', { label: 'a' }, { label: 'b' });
+    expect(useHistoryStore.getState().past.length).toBe(before);
+  });
+});
