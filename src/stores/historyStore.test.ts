@@ -14,6 +14,7 @@ const dossierStore = {
   updateElements: vi.fn().mockResolvedValue(undefined),
   updateDossier: vi.fn().mockResolvedValue(undefined),
   updateLinks: vi.fn().mockResolvedValue(undefined),
+  updateEach: vi.fn().mockResolvedValue({ elementIds: [], linkIds: [] }),
   updateElementPositions: vi.fn().mockResolvedValue(undefined),
   removeAsset: vi.fn().mockResolvedValue(undefined),
   addAsset: vi.fn().mockResolvedValue(undefined),
@@ -434,6 +435,28 @@ describe('unhandled action types', () => {
 
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe('update-each', () => {
+  const action = {
+    type: 'update-each',
+    undo: { bulkElements: [{ id: 'e1', changes: { label: 'Marc' } }], bulkLinks: [{ id: 'l1', changes: { notes: 'Marc' } }] },
+    redo: { bulkElements: [{ id: 'e1', changes: { label: 'Paul' } }], bulkLinks: [{ id: 'l1', changes: { notes: 'Paul' } }] },
+  };
+
+  it('undo writes every previous value in one call', async () => {
+    push(action);
+    await history().undo();
+    expect(dossierStore.updateEach).toHaveBeenCalledTimes(1);
+    expect(dossierStore.updateEach).toHaveBeenCalledWith(action.undo.bulkElements, action.undo.bulkLinks);
+  });
+
+  it('redo writes the new values in one call', async () => {
+    push(action);
+    await history().undo();
+    await history().redo();
+    expect(dossierStore.updateEach).toHaveBeenLastCalledWith(action.redo.bulkElements, action.redo.bulkLinks);
   });
 });
 

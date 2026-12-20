@@ -200,6 +200,15 @@ interface DossierState {
   // Actions - Bulk updates
   updateElements: (ids: ElementId[], changes: ElementChanges) => Promise<void>;
   updateLinks: (ids: LinkId[], changes: LinkChanges) => Promise<void>;
+  /**
+   * Different changes for many elements and links, in one Y.Doc transaction and one state update.
+   * Items gone are skipped; returns the ids written. Fields are written as given: no first-tag visual,
+   * no tag events (for text fields: labels, notes, properties).
+   */
+  updateEach: (
+    elementUpdates: { id: ElementId; changes: ElementChanges }[],
+    linkUpdates: { id: LinkId; changes: LinkChanges }[],
+  ) => Promise<{ elementIds: ElementId[]; linkIds: LinkId[] }>;
   pasteElements: (elements: Element[], links: Link[]) => void;
 
   // Actions - Groups
@@ -2307,6 +2316,55 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       const fields = Object.keys(changes);
       for (const id of ids) emitPluginEvent('element:updated', invId, id, { fields, bulk: true });
     }
+  },
+
+  updateEach: async (elementUpdates, linkUpdates) => {
+    const ydoc = writableYDoc(get);
+    const { elements: elementsMap, links: linksMap } = getYMaps(ydoc);
+    const els = elementUpdates.filter((u) => elementsMap.has(u.id));
+    const lks = linkUpdates.filter((u) => linksMap.has(u.id));
+    const written = { elementIds: els.map((u) => u.id), linkIds: lks.map((u) => u.id) };
+    if (els.length === 0 && lks.length === 0) return written;
+
+    const elChanges = new Map(els.map((u) => [u.id, u.changes]));
+    const lkChanges = new Map(lks.map((u) => [u.id, u.changes]));
+    const now = new Date();
+    // Zustand first, as updateElement does; _syncFromYDoc skips the heavy parsing
+    localOpPending = true;
+    set((state) => ({
+      ...(elChanges.size > 0 ? {
+        elements: state.elements.map((el) => {
+          const c = elChanges.get(el.id);
+          if (!c) return el;
+          return { ...el, ...c, visual: c.visual !== undefined ? { ...el.visual, ...c.visual } : el.visual, updatedAt: now };
+        }),
+      } : {}),
+      ...(lkChanges.size > 0 ? {
+        links: state.links.map((lk) => {
+          const c = lkChanges.get(lk.id);
+          if (!c) return lk;
+          return { ...lk, ...c, visual: c.visual !== undefined ? { ...lk.visual, ...c.visual } : lk.visual, updatedAt: now };
+        }),
+      } : {}),
+    }));
+
+    ydoc.transact(() => {
+      for (const { id, changes } of els) updateElementYMap(elementsMap.get(id) as Y.Map<unknown>, changes, ydoc);
+      for (const { id, changes } of lks) updateLinkYMap(linksMap.get(id) as Y.Map<unknown>, changes, ydoc);
+    });
+
+    // The dossier's storage in one write per kind
+    await persist(get, async (d) => {
+      await elementRepository.updateEach(d, els);
+      await linkRepository.updateEach(d, lks);
+    }).catch((err) => onPersistFailure(err, 'element.updateEach'));
+
+    const invId = get().currentDossier?.id;
+    if (invId) {
+      for (const { id, changes } of els) emitPluginEvent('element:updated', invId, id, { fields: Object.keys(changes), bulk: true });
+      for (const { id, changes } of lks) emitPluginEvent('link:updated', invId, id, { fields: Object.keys(changes), bulk: true });
+    }
+    return written;
   },
 
   updateLinks: async (ids: LinkId[], changes: LinkChanges) => {

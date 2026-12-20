@@ -269,7 +269,28 @@
     "close": "chiudi",
     "showTags": "Mostra tag",
     "queryHint": "query",
-    "regexTimeout": "Espressione troppo lenta, interrotta"
+    "regexTimeout": "Espressione troppo lenta, interrotta",
+    "replace": {
+      "toggle": "Sostituisci",
+      "placeholder": "Sostituisci con…",
+      "fields": "Etichette, note e valori delle proprietà di testo",
+      "scopeSelection": "Selezione",
+      "scopeAll": "Tutto il fascicolo",
+      "all": "Sostituisci tutto",
+      "confirm_one": "Sostituisci {{count}}",
+      "confirm_other": "Sostituisci {{count}}",
+      "summary_one": "{{count}} occorrenza",
+      "summary_other": "{{count}} occorrenze · {{items}} oggetti",
+      "none": "Nessuna occorrenza",
+      "done_one": "{{count}} sostituzione (Ctrl+Z per annullare)",
+      "done_other": "{{count}} sostituzioni (Ctrl+Z per annullare)",
+      "failed": "Sostituzione interrotta: {{message}}",
+      "wholeWord": "Parola intera",
+      "wholeWordDesc": "Non dentro una parola più lunga («Marc» lascia «Marcel»)",
+      "matchCase": "Maiuscole",
+      "matchCaseDesc": "Rispetta le maiuscole",
+      "regexOwnOptions": "In modalità regex lo dice l'espressione stessa (\\b, /…/i)"
+    }
   },
   "shortcuts": {
     "title": "Scorciatoie da tastiera",

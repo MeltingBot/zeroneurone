@@ -269,7 +269,28 @@
     "close": "close",
     "showTags": "Show tags",
     "queryHint": "query",
-    "regexTimeout": "Expression too slow, stopped"
+    "regexTimeout": "Expression too slow, stopped",
+    "replace": {
+      "toggle": "Replace",
+      "placeholder": "Replace with…",
+      "fields": "Labels, notes and text property values",
+      "scopeSelection": "Selection",
+      "scopeAll": "Whole dossier",
+      "all": "Replace all",
+      "confirm_one": "Replace {{count}}",
+      "confirm_other": "Replace {{count}}",
+      "summary_one": "{{count}} occurrence",
+      "summary_other": "{{count}} occurrences · {{items}} items",
+      "none": "No occurrence",
+      "done_one": "{{count}} replacement (Ctrl+Z to undo)",
+      "done_other": "{{count}} replacements (Ctrl+Z to undo)",
+      "failed": "Replace stopped: {{message}}",
+      "wholeWord": "Whole word",
+      "wholeWordDesc": "Not inside a longer word (\"Marc\" leaves \"Marcel\")",
+      "matchCase": "Case",
+      "matchCaseDesc": "Match capitals",
+      "regexOwnOptions": "In regex mode the expression says it itself (\\b, /…/i)"
+    }
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

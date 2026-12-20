@@ -273,7 +273,28 @@
     "close": "закрити",
     "showTags": "Показати теги",
     "queryHint": "запит",
-    "regexTimeout": "Вираз надто повільний, зупинено"
+    "regexTimeout": "Вираз надто повільний, зупинено",
+    "replace": {
+      "toggle": "Замінити",
+      "placeholder": "Замінити на…",
+      "fields": "Назви, нотатки та текстові значення властивостей",
+      "scopeSelection": "Виділення",
+      "scopeAll": "Уся справа",
+      "all": "Замінити все",
+      "confirm_one": "Замінити {{count}}",
+      "confirm_other": "Замінити {{count}}",
+      "summary_one": "{{count}} збіг",
+      "summary_other": "Збігів: {{count}} · об'єктів: {{items}}",
+      "none": "Збігів немає",
+      "done_one": "Замін: {{count}} (Ctrl+Z, щоб скасувати)",
+      "done_other": "Замін: {{count}} (Ctrl+Z, щоб скасувати)",
+      "failed": "Заміну перервано: {{message}}",
+      "wholeWord": "Ціле слово",
+      "wholeWordDesc": "Не всередині довшого слова («Marc» не зачіпає «Marcel»)",
+      "matchCase": "Регістр",
+      "matchCaseDesc": "Враховувати регістр",
+      "regexOwnOptions": "У режимі regex це задає сам вираз (\\b, /…/i)"
+    }
   },
   "shortcuts": {
     "title": "Клавіатурні скорочення",

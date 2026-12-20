@@ -216,6 +216,28 @@ export const elementRepository = {
     await db.dossiers.update(dossierId, { updatedAt });
   },
 
+  /**
+   * Different changes per element, in one write; ids no longer stored are skipped.
+   * A visual change is merged into each one's, as update() does.
+   */
+  async updateEach(
+    dossierId: DossierId,
+    updates: { id: ElementId; changes: Omit<Partial<Element>, 'id' | 'dossierId' | 'createdAt' | 'visual'> & { visual?: Partial<ElementVisual> } }[]
+  ): Promise<void> {
+    if (updates.length === 0) return;
+    const updatedAt = new Date();
+    const withVisual = updates.filter((u) => u.changes.visual);
+    const current = withVisual.length > 0 ? await store(dossierId).getMany(withVisual.map((u) => u.id)) : [];
+    const visualOf = new Map(current.flatMap((x) => (x ? [[x.id, x.visual] as const] : [])));
+    await store(dossierId).patch(updates.flatMap(({ id, changes }) => {
+      const { visual, ...rest } = changes;
+      if (!visual) return [{ id, changes: { ...rest, updatedAt } }];
+      const before = visualOf.get(id);
+      return before ? [{ id, changes: { ...rest, visual: { ...before, ...visual }, updatedAt } }] : [];
+    }));
+    await db.dossiers.update(dossierId, { updatedAt });
+  },
+
   async updatePositions(dossierId: DossierId, updates: { id: ElementId; position: Position }[]): Promise<void> {
     // One write for the whole batch (a layout moves thousands); ids no longer
     // stored are skipped, as update() does.

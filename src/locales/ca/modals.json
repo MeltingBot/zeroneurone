@@ -269,7 +269,28 @@
     "close": "tancar",
     "showTags": "Mostrar etiquetes",
     "queryHint": "consulta",
-    "regexTimeout": "Expressió massa lenta, aturada"
+    "regexTimeout": "Expressió massa lenta, aturada",
+    "replace": {
+      "toggle": "Substituir",
+      "placeholder": "Substitueix per…",
+      "fields": "Etiquetes, notes i valors de propietats de text",
+      "scopeSelection": "Selecció",
+      "scopeAll": "Tot el dossier",
+      "all": "Substitueix-ho tot",
+      "confirm_one": "Substitueix {{count}}",
+      "confirm_other": "Substitueix {{count}}",
+      "summary_one": "{{count}} coincidència",
+      "summary_other": "{{count}} coincidències · {{items}} objectes",
+      "none": "Cap coincidència",
+      "done_one": "{{count}} substitució (Ctrl+Z per desfer)",
+      "done_other": "{{count}} substitucions (Ctrl+Z per desfer)",
+      "failed": "Substitució interrompuda: {{message}}",
+      "wholeWord": "Paraula sencera",
+      "wholeWordDesc": "No dins d'una paraula més llarga («Marc» deixa «Marcel»)",
+      "matchCase": "Majúscules",
+      "matchCaseDesc": "Respecta les majúscules",
+      "regexOwnOptions": "En regex, l'expressió ho indica ella mateixa (\\b, /…/i)"
+    }
   },
   "shortcuts": {
     "title": "Dreceres de teclat",

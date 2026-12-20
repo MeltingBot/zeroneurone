@@ -269,7 +269,28 @@
     "close": "cerrar",
     "showTags": "Mostrar tags",
     "queryHint": "consulta",
-    "regexTimeout": "Expresión demasiado lenta, detenida"
+    "regexTimeout": "Expresión demasiado lenta, detenida",
+    "replace": {
+      "toggle": "Reemplazar",
+      "placeholder": "Reemplazar por…",
+      "fields": "Etiquetas, notas y valores de propiedades de texto",
+      "scopeSelection": "Selección",
+      "scopeAll": "Todo el expediente",
+      "all": "Reemplazar todo",
+      "confirm_one": "Reemplazar {{count}}",
+      "confirm_other": "Reemplazar {{count}}",
+      "summary_one": "{{count}} coincidencia",
+      "summary_other": "{{count}} coincidencias · {{items}} objetos",
+      "none": "Ninguna coincidencia",
+      "done_one": "{{count}} reemplazo (Ctrl+Z para deshacer)",
+      "done_other": "{{count}} reemplazos (Ctrl+Z para deshacer)",
+      "failed": "Reemplazo interrumpido: {{message}}",
+      "wholeWord": "Palabra completa",
+      "wholeWordDesc": "No dentro de una palabra más larga («Marc» deja «Marcel»)",
+      "matchCase": "Mayúsculas",
+      "matchCaseDesc": "Respetar mayúsculas",
+      "regexOwnOptions": "En regex, la expresión lo indica ella misma (\\b, /…/i)"
+    }
   },
   "shortcuts": {
     "title": "Atajos de teclado",
