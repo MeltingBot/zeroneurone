@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { IMPORTED_ELEMENTS, IMPORTED_META, TAGS_DOC } from '../db/importedData';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import { writeStatsDoc } from '../db/lakeStatsDoc';
-import { dataLakeTags, dominantColors, syncTagIndexes } from './dataLakeTagDensity';
+import { dataLakeTags, dominantColors, isMissingTagIndex, syncTagIndexes, tagSpaceOf } from './dataLakeTagDensity';
 
 const SOURCES = new URL('../../packages/neuronedb/src', import.meta.url).href;
 type Base = NeuroneDBHandle & { close(): void };
@@ -64,7 +64,13 @@ describe('the colour of the tags in the density cells', () => {
       const grid = { cols: 1, rows: 1 };
       expect((await b.gridCount(IMPORTED_ELEMENTS, last[0]!.name, rect, grid)).counts[0]).toBe(20);
       // An index dropped by another window since: its tag colours nothing, the cells are still read
-      expect(await dominantColors(b, [{ tag: 'Lieu', color: '#16a34a', name: 'tag-canvas:Lieu' }, ...last], rect, grid, new Uint32Array([40]))).toEqual(['#e11d48']);
+      expect(await dominantColors(b, [{ tag: 'Lieu', color: '#16a34a', name: 'tag-canvas:Lieu', space: 'canvas' }, ...last], rect, grid, new Uint32Array([40]))).toEqual(['#e11d48']);
+      // The error of a read of it: told apart from the others (the indexes made again)
+      const missing = await b.gridCount(IMPORTED_ELEMENTS, 'tag-canvas:Lieu', rect, grid).catch((err: unknown) => err);
+      expect(isMissingTagIndex(missing)).toBe(true);
+      expect(isMissingTagIndex(await b.gridCount(IMPORTED_ELEMENTS, 'canvas-other', rect, grid).catch((err: unknown) => err))).toBe(false);
+      expect(tagSpaceOf('grid')).toBe('canvas');
+      expect(tagSpaceOf('islands')).toBe('islands');
     } finally {
       b.close();
     }

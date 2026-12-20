@@ -38,7 +38,8 @@ import { useImportedZone } from '../../../services/importedZone';
 import { useImportedFocus } from '../../../services/importedFocus';
 import { tagColorOf } from '../../../services/dataLakeColors';
 import { lakeTags } from '../../../services/dataLakeFields';
-import { syncTagIndexes, type TagIndex } from '../../../services/dataLakeTagDensity';
+import { isMissingTagIndex, syncTagIndexes, tagSpaceOf, type TagIndex } from '../../../services/dataLakeTagDensity';
+
 import { useDataLakeTagFilter, wantedTags } from '../../../services/dataLakeTagFilter';
 import { DataLakeTagSelect } from '../../panels/DataLakeTagSelect';
 import { useTagSetStore } from '../../../stores/tagSetStore';
@@ -54,6 +55,9 @@ import { withIdSet } from '../../../services/dataLakeIdSet';
 import { X } from 'lucide-react';
 import { ProgressRing } from '../../common/ProgressRing';
 import { useTagColorsKey } from '../../../hooks/useTagColor';
+
+/** Tag indexes made again after a read found one missing, at most per view of the DataLake. */
+const TAG_RESYNC_MAX = 3;
 
 /** A selection rectangle narrower or lower than this, in screen pixels, selects nothing (a Shift + click that moved). */
 const MIN_BOX_PX = 3;
@@ -241,25 +245,34 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
   // The coloured tags of the DataLake, each with an index of its own positions in the layout shown, for
   // the colour of the density cells (built the first time, once per tag: a read of the whole DataLake)
   const tagColorsKey = useTagColorsKey();
-  const [tagIndexes, setTagIndexes] = useState<TagIndex[]>([]);
+  const [syncedIndexes, setTagIndexes] = useState<TagIndex[]>([]);
   const filterTag = useDataLakeTagFilter((s) => s.tag);
+  // A tag index found missing on a read: the indexes made again (and the list given anew, read again)
+  const [tagResync, setTagResync] = useState(0);
+  const resyncedRef = useRef(0);
+  // The layout just changed: the list of the one before is not read in this one (until its own is made)
+  const tagIndexes = useMemo(() => syncedIndexes.filter((x) => x.space === tagSpaceOf(layout)), [syncedIndexes, layout]);
   useEffect(() => {
     if (!size || !dossierId) return;
     let cancelled = false;
-    const space = layout === 'geo' ? 'geo' : layout === 'grid' ? 'canvas' : layout;
+    const space = tagSpaceOf(layout);
     void lakeTags(dossierId).then((tags) => withLakeBase(dossierId, (base) => {
       // The tag chosen and the last ones first, then the coloured ones (TAG_INDEX_MAX in all)
       const wanted = wantedTags(tags, tagColorOf);
       return syncTagIndexes(base, space, wanted);
     }))
       .then((found) => {
-        if (!cancelled && found) setTagIndexes((prev) => (JSON.stringify(prev) === JSON.stringify(found) ? prev : found));
+        if (cancelled || !found) return;
+        // After a resync, a new list even when the same: the read that failed is asked again
+        const forced = resyncedRef.current !== tagResync;
+        resyncedRef.current = tagResync;
+        setTagIndexes((prev) => (!forced && JSON.stringify(prev) === JSON.stringify(found) ? prev : found));
       })
       .catch((err) => console.warn('[ZN] DataLake tag colours not indexed', err));
     return () => {
       cancelled = true;
     };
-  }, [size, dossierId, layout, tagColorsKey, filterTag, laidOut]);
+  }, [size, dossierId, layout, tagColorsKey, filterTag, laidOut, tagResync]);
 
   /** The view framed on a layout's elements (the first time it is shown) */
   const frameOn = (next: DataLakeLayout): Promise<void> => {
@@ -696,7 +709,10 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
         }
         scheduleDraw();
       } catch (err) {
-        console.warn('[ZN] Imported data not read', err);
+        // A tag index dropped since its list was made (another tab, a DataLake rewritten): made again, then read
+        // (a few times: two tabs wanting other tags would otherwise drop each other's in turn)
+        if (isMissingTagIndex(err) && tagResync < TAG_RESYNC_MAX) setTagResync((n) => n + 1);
+        else console.warn('[ZN] Imported data not read', err);
       }
     };
 
@@ -871,7 +887,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
       refetchOverlayRef.current = () => {};
       stopEdited();
     };
-  }, [store, size, dossierId, layout, tagIndexes, filterTag, laidOut, setLayout]);
+  }, [store, size, dossierId, layout, tagIndexes, filterTag, laidOut, setLayout, tagResync]);
 
   // Shift + drag: React Flow's selection rectangle, kept while drawn (it is cleared before its end):
   // once released, the elements of the mass inside it join the points picked (ringed, added at once

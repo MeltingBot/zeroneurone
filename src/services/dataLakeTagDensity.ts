@@ -20,7 +20,15 @@ export interface TagIndex {
   color: string | null;
   /** The point index of its elements in this space */
   name: string;
+  /** The space it indexes (a layout shown reads only those of its own space) */
+  space: TagSpace;
 }
+
+/** The tag space of a layout of the DataLake's canvas (the grid: positions; the geographic one: coordinates). */
+export const tagSpaceOf = (layout: string): TagSpace => (layout === 'geo' ? 'geo' : layout === 'links' || layout === 'islands' ? layout : 'canvas');
+
+/** A tag index not declared (dropped since it was listed): the list is to be made again, not the read failed for good. */
+export const isMissingTagIndex = (err: unknown): boolean => (err as { code?: unknown } | null)?.code === 'INVALID' && /tag-[a-z]+:.*index non déclaré/.test(String((err as { message?: unknown }).message));
 
 /** Coloured tags indexed at most per space (each index is read again on every view of the density). */
 export const TAG_INDEX_MAX = 8;
@@ -80,7 +88,7 @@ async function syncNow(
   space: TagSpace,
   wanted: readonly { tag: string; color: string | null }[],
 ): Promise<TagIndex[]> {
-  const keep = wanted.slice(0, TAG_INDEX_MAX).map((w) => ({ ...w, name: nameOf(space, w.tag) }));
+  const keep = wanted.slice(0, TAG_INDEX_MAX).map((w) => ({ ...w, name: nameOf(space, w.tag), space }));
   const collection = COLLECTION[space];
   const info = (await base.collections()).find((c) => c.name === collection);
   // The links layout not computed yet: no index to make
