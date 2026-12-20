@@ -818,6 +818,18 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
             />
             {t('imported.selectAll')}
           </label>
+          {/* The add, in words: the + of the header alone went unseen */}
+          <button
+            onClick={() => void add()}
+            disabled={busy || !shown || (originInGraph && checked.size === 0)}
+            className="ml-auto px-2 py-0.5 text-xs font-medium rounded bg-accent text-white hover:bg-accent-hover disabled:opacity-40"
+            title={t('imported.addHint')}
+            data-testid="imported-add-checked"
+          >
+            {originInGraph
+              ? checked.size === 0 ? t('imported.inGraph') : t('imported.zoneAdd', { count: checked.size })
+              : checked.size === 0 ? t('imported.addOne') : t('imported.add', { count: checked.size })}
+          </button>
         </div>
         ) : null}
         {note ? <p className="px-3 py-1.5 text-xs text-text-secondary border-b border-border-default" data-testid="imported-note">{note}</p> : null}
