@@ -73,7 +73,7 @@ The expression is looked for in the original text of every indexed field (label,
 
 ## Replace
 
-The **⇄** button right of the field opens a **Replace with…** row. Replacing applies to the **labels**, **notes** and **text property values** of elements and links; tags, events, comments and other property types (date, number, country…) are left alone.
+The **⇄** button right of the field opens a **Replace with…** row. Replacing applies to the **labels**, **notes** and **text property values** of elements and links; tags, events, comments and other property types (web link, date, number, country…) are left alone, as are DataLake references.
 
 - **Scope**: the selection if there is one, otherwise the whole dossier. The row says which.
 - **Whole word** (on by default): "Marc" leaves "Marcel" as it is.

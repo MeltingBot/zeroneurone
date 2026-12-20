@@ -73,7 +73,7 @@ L'expression est cherchée dans le texte d'origine de chaque champ indexé (libe
 
 ## Remplacer
 
-Le bouton **⇄** à droite du champ ouvre une ligne **Remplacer par…**. Le remplacement porte sur les **libellés**, les **notes** et les **valeurs de propriétés texte** des éléments et des liens ; tags, événements, commentaires et autres types de propriétés (date, nombre, pays…) ne changent pas.
+Le bouton **⇄** à droite du champ ouvre une ligne **Remplacer par…**. Le remplacement porte sur les **libellés**, les **notes** et les **valeurs de propriétés texte** des éléments et des liens ; tags, événements, commentaires et autres types de propriétés (lien web, date, nombre, pays…) ne changent pas, ni les références au DataLake.
 
 - **Portée** : la sélection s'il y en a une, sinon tout le dossier. La ligne l'indique.
 - **Mot entier** (coché par défaut) : « Marc » laisse « Marcel » intact.
