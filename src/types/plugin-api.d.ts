@@ -407,6 +407,18 @@ export interface ToastAPI {
   dismiss: (id: string) => void;
 }
 
+// ─── History API ──────────────────────────────────────────────
+
+export interface HistoryAPI {
+  /**
+   * Records as one undoable step what the plugin just created on the graph:
+   * the elements (with their files) and links, read from the dossier now.
+   * Ctrl+Z removes them, Ctrl+Y puts them back, as for an element made on
+   * the canvas. Call it once the creation is complete (files attached).
+   */
+  recordCreation: (elementIds: readonly string[], linkIds?: readonly string[]) => void;
+}
+
 // ─── UI API ───────────────────────────────────────────────────
 
 export interface UiAPI {
@@ -1189,6 +1201,9 @@ export interface PluginAPI {
 
   // Toast / Notifications
   toast: ToastAPI;
+
+  /** Undo history (requires 'stores:dossier:write'). ZN 3.0+: absent before. */
+  history?: HistoryAPI;
 
   // ZN components opened by plugins (requires the 'ui' permission)
   ui: UiAPI;

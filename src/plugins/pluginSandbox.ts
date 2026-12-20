@@ -294,6 +294,11 @@ export function buildSandboxedAPI(
     api.toast = scopedAPI.toast;
   }
 
+  // --- Undo history: what the plugin created, so it may write the dossier ---
+  if (has(permissions, 'stores:dossier:write')) {
+    api.history = scopedAPI.history;
+  }
+
   // --- ZN components (map picker...) ---
   if (has(permissions, 'ui')) {
     api.ui = scopedAPI.ui;
