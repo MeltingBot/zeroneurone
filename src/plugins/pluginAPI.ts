@@ -64,6 +64,7 @@ import { parseQueryText, evaluateQueryText, evaluateQueryTextAsync, queryVocabul
 import { getLocalUser, getRemoteUsers, isShared, getPresence, onPresenceChange } from './presence';
 import { useTagSetStore } from '../stores/tagSetStore';
 import { useTabStore } from '../stores/tabStore';
+import { useHistoryStore } from '../stores/historyStore';
 import { useUIStore } from '../stores/uiStore';
 
 // ─── Repositories ──────────────────────────────────────────────
@@ -496,6 +497,34 @@ export const pluginAPI = {
     },
     dismiss(id: string): void {
       useUIStore.getState().dismissToast(id);
+    },
+  },
+
+  // ─── Undo history ───────────────────────────────────────────
+  history: {
+    /**
+     * Records as one undoable step what a plugin just created on the graph
+     * (elements with their files, links): Ctrl+Z removes them, Ctrl+Y puts
+     * them back, as for an element made on the canvas. Ids not found are
+     * left out; nothing found, nothing recorded.
+     */
+    recordCreation(elementIds: readonly string[], linkIds: readonly string[] = []): void {
+      const s = _useDossierStore.getState();
+      const wanted = new Set(elementIds);
+      const wantedLinks = new Set(linkIds);
+      const elements = s.elements.filter((e) => wanted.has(e.id));
+      const links = s.links.filter((l) => wantedLinks.has(l.id));
+      if (elements.length === 0 && links.length === 0) return;
+      useHistoryStore.getState().pushAction({
+        type: 'create-elements',
+        undo: {},
+        redo: {
+          elements,
+          links,
+          ...(elements.length > 0 ? { elementIds: elements.map((e) => e.id) } : {}),
+          linkIds: links.map((l) => l.id),
+        },
+      });
     },
   },
 
