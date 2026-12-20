@@ -55,12 +55,27 @@ export async function dataLakeTags(base: Pick<NeuroneDBHandle, 'scan' | 'inBox' 
   return [...tags];
 }
 
+/** The last sync of each space: the next waits for it (one run's drops never follow a later run's declarations). */
+const syncing = new Map<TagSpace, Promise<unknown>>();
+
 /**
  * The tag indexes of a space made to match `wanted` (coloured tags present,
  * TAG_INDEX_MAX at most): the missing ones declared (each reads the whole
- * DataLake once), those of tags no longer wanted dropped.
+ * DataLake once), those of tags no longer wanted dropped. One run at a time
+ * per space, in the order asked: a run superseded (an effect run again) still
+ * drops and declares, and run after it the last one leaves its own list.
  */
-export async function syncTagIndexes(
+export function syncTagIndexes(
+  base: Pick<NeuroneDBHandle, 'collections' | 'ensurePointIndex' | 'dropIndex'>,
+  space: TagSpace,
+  wanted: readonly { tag: string; color: string | null }[],
+): Promise<TagIndex[]> {
+  const run = (syncing.get(space) ?? Promise.resolve()).catch(() => {}).then(() => syncNow(base, space, wanted));
+  syncing.set(space, run);
+  return run;
+}
+
+async function syncNow(
   base: Pick<NeuroneDBHandle, 'collections' | 'ensurePointIndex' | 'dropIndex'>,
   space: TagSpace,
   wanted: readonly { tag: string; color: string | null }[],
@@ -93,7 +108,13 @@ export async function dominantColors(
   const best = new Uint32Array(total.length);
   const color: (string | null)[] = new Array(total.length).fill(null);
   for (const t of tags) {
-    const { counts } = await base.gridCount(collection, t.name, rect, grid);
+    // An index dropped since the list was read (another window's sync): this tag colours nothing
+    const read = await base.gridCount(collection, t.name, rect, grid).catch((err: unknown) => {
+      if ((err as { code?: unknown } | null)?.code === 'INVALID') return null;
+      throw err;
+    });
+    if (!read) continue;
+    const { counts } = read;
     for (let i = 0; i < counts.length; i++) {
       const n = counts[i]!;
       if (n > best[i]!) {
