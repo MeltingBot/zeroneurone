@@ -12,7 +12,7 @@ import type { Element, Link, Asset, Dossier, Report, Evaluation, EvaluationModel
 import { getEvaluationModel, gradingCode } from '../utils/evaluation';
 import { fileService } from './fileService';
 import { isDrawableImage } from '../utils/attachmentTypes';
-import { computeLinkRoutes, computeNodeLayout, resolveExportColor } from './svgExportService';
+import { computeLinkRoutes, computeNodeLayout, firstFileDrawn, resolveExportColor } from './svgExportService';
 import { arrowPolygon } from '../utils/edgeRouting';
 import { escapeJsonForScript, escapeXml, safeDataImageUrl } from '../utils/escapeHtml';
 import { markdownToSafeHtml } from '../utils/markdown';
@@ -83,8 +83,11 @@ function generateGraphSVG(
     return `<svg viewBox="0 0 100 100"><text x="50" y="50" text-anchor="middle" class="svg-text">${escapeXml(noElementsLabel)}</text></svg>`;
   }
 
-  // Absolute top-left corners (groups resolved) and drawn sizes
-  const layout = computeNodeLayout(elements);
+  // Absolute top-left corners (groups resolved) and drawn sizes; an element
+  // drawn as its first file's image is square, as on the canvas
+  const images = { has: (assetId: string) => !!thumbnails[assetId] };
+  const drawnAsImage = (el: Element) => firstFileDrawn(el, images);
+  const layout = computeNodeLayout(elements, drawnAsImage);
 
   // Bounds of the laid-out elements
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -166,12 +169,8 @@ function generateGraphSVG(
     const borderColor = resolveExportColor(el.visual?.borderColor, color);
     const shape = el.visual?.shape || 'rectangle';
 
-    let thumbDataUrl = '';
-    if (el.assetIds && el.assetIds.length > 0) {
-      for (const aid of el.assetIds) {
-        if (thumbnails[aid]) { thumbDataUrl = thumbnails[aid]; break; }
-      }
-    }
+    // The first file's image, as the canvas shows it
+    const thumbDataUrl = drawnAsImage(el) ? thumbnails[el.assetIds![0]] : '';
 
     const left = x - dims.width / 2;
     const top = y - dims.height / 2;
@@ -284,9 +283,9 @@ async function generateThumbnails(assets: Asset[]): Promise<Record<string, strin
   const thumbnails: Record<string, string> = {};
 
   for (const asset of assets) {
-    if (!asset.mimeType.startsWith('image/')) continue;
-    // HEIC/HEIF: the browser cannot draw it; keep the stored thumbnail
-    if (!isDrawableImage(asset.mimeType, asset.filename)) {
+    // Other files (PDF, video…) and HEIC/HEIF, which the browser cannot draw:
+    // the stored thumbnail, as the canvas shows it
+    if (!asset.mimeType.startsWith('image/') || !isDrawableImage(asset.mimeType, asset.filename)) {
       const stored = safeDataImageUrl(asset.thumbnailDataUrl);
       if (stored) thumbnails[asset.id] = stored;
       continue;
@@ -359,8 +358,9 @@ function buildElementDetails(elements: Element[], thumbnails: Record<string, str
     if (link.notes) html += `<div class="notes">${markdownToSafeHtml(link.notes)}</div>`;
     const names: string[] = [];
     for (const assetId of link.assetIds) {
-      if (thumbnails[assetId]) html += `<img src="${thumbnails[assetId]}" class="thumbnail" alt="Asset" />`;
-      else if (assetById.has(assetId)) names.push(assetById.get(assetId)!.filename);
+      const asset = assetById.get(assetId);
+      if (thumbnails[assetId] && asset?.mimeType.startsWith('image/')) html += `<img src="${thumbnails[assetId]}" class="thumbnail" alt="Asset" />`;
+      else if (asset) names.push(asset.filename);
     }
     if (names.length > 0) html += `<ul class="files">${names.map((n) => `<li>${escapeXml(n)}</li>`).join('')}</ul>`;
     html += '</div>';

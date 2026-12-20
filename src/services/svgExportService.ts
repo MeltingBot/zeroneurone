@@ -36,6 +36,12 @@ interface SVGExportSettings {
    * in place of its label or media, its name under it.
    */
   iconMarkup?: (element: Element, size: number) => string | null;
+  /**
+   * Whether an element is drawn as its media or icon: then it takes the
+   * square footprint of an image, as on the canvas. Default: its first file
+   * has an image in `assetDataUrls` and its media is not hidden.
+   */
+  drawnAsImage?: (element: Element) => boolean;
 }
 
 interface NodeDimensions {
@@ -98,11 +104,17 @@ const resolveColor = (color: string) => resolveExportColor(color);
 // ============================================================================
 
 /** Same footprint as the canvas draws (elementDimensions.ts), media aside */
-function computeNodeDimensions(element: Element): NodeDimensions {
+function computeNodeDimensions(element: Element, hasImage: boolean): NodeDimensions {
   // A size missing or unknown (older or hand-made archives) is the medium one, as before
   const { size } = element.visual;
   const known = typeof size === 'number' || size === 'small' || size === 'medium' || size === 'large';
-  return computeElementDimensions({ ...element.visual, size: known ? size : 'medium' }, element.label || 'Sans nom', false);
+  return computeElementDimensions({ ...element.visual, size: known ? size : 'medium' }, element.label || 'Sans nom', hasImage);
+}
+
+/** An element drawn as the image of its first file, as on the canvas: one is there and the media is shown */
+export function firstFileDrawn(element: Element, images: { has(assetId: string): boolean }): boolean {
+  const first = element.assetIds?.[0];
+  return !!first && images.has(first) && element.visual.hideMedia !== true;
 }
 
 /**
@@ -536,8 +548,11 @@ export interface NodeLayout {
   dimensions: Map<string, NodeDimensions>;
 }
 
-/** Absolute positions (groups resolved) and drawn sizes of the elements. */
-export function computeNodeLayout(elements: Element[]): NodeLayout {
+/**
+ * Absolute positions (groups resolved) and drawn sizes of the elements.
+ * `drawnAsImage`: the elements drawn as an image or icon, square as on the canvas.
+ */
+export function computeNodeLayout(elements: Element[], drawnAsImage: (element: Element) => boolean = () => false): NodeLayout {
   const elementsMap = new Map<string, Element>();
   for (const el of elements) elementsMap.set(el.id, el);
   const positions = new Map<string, Position>();
@@ -551,7 +566,7 @@ export function computeNodeLayout(elements: Element[]): NodeLayout {
     } else if (el.isAnnotation) {
       dimensions.set(el.id, { width: el.visual.customWidth || 160, height: el.visual.customHeight || 60 });
     } else {
-      dimensions.set(el.id, computeNodeDimensions(el));
+      dimensions.set(el.id, computeNodeDimensions(el, drawnAsImage(el)));
     }
   }
   return { positions, dimensions };
@@ -667,7 +682,8 @@ export function buildSVGExport(
     else normalElements.push(el);
   }
 
-  const layout = computeNodeLayout(elements);
+  const drawnAsImage = settings.drawnAsImage ?? ((el: Element) => firstFileDrawn(el, settings.assetDataUrls ?? new Map()));
+  const layout = computeNodeLayout(elements, drawnAsImage);
   const positionsMap = layout.positions;
   const dimensionsMap = layout.dimensions;
 
@@ -682,7 +698,8 @@ export function buildSVGExport(
   const groupSvgs = groups.map(g => buildGroupSVG(g, positionsMap.get(g.id)!, dimensionsMap.get(g.id)!));
   const nodeSvgs = normalElements.map(el => {
     const firstAssetId = el.assetIds?.[0];
-    const imageDataUrl = firstAssetId && assetDataUrls ? assetDataUrls.get(firstAssetId) : undefined;
+    // A hidden media is not drawn, as on the canvas
+    const imageDataUrl = firstAssetId && assetDataUrls && el.visual.hideMedia !== true ? assetDataUrls.get(firstAssetId) : undefined;
     return buildNodeSVG(el, positionsMap.get(el.id)!, dimensionsMap.get(el.id)!, imageDataUrl, settings.iconMarkup);
   });
   const annotationSvgs = annotations.map(a => buildAnnotationSVG(a, positionsMap.get(a.id)!, dimensionsMap.get(a.id)!));

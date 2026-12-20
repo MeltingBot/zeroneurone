@@ -6,7 +6,7 @@ import { X, FileSpreadsheet, FileArchive, Image, Eye, EyeOff, Network, NotebookT
 import { exportService, type CSVExportOptions, type ExportFormat, type ExportedFile } from '../../services/exportService';
 import { sha256Hex } from '../../services/archiveIntegrity';
 import type { ANXExportOptions } from '../../services/exportANX';
-import { buildSVGExport, computeNodeLayout, mediaImageHeight } from '../../services/svgExportService';
+import { buildSVGExport, computeNodeLayout, firstFileDrawn, mediaImageHeight } from '../../services/svgExportService';
 import { buildPrintHtml, pageSize, printHtml, printImageDataUrl, printPixelsPerUnit, svgSize, PAPER_SIZES, type PaperOrientation, type PaperSize } from '../../services/printExportService';
 import { scaleElementsByDegree } from '../../utils/degreeSize';
 import { fileService } from '../../services/fileService';
@@ -22,6 +22,7 @@ import { useEncryptionStore } from '../../stores/encryptionStore';
 import { downloadBlob } from '../../utils/download';
 import { useShallow } from 'zustand/react/shallow';
 import { displayedIcon, elementIconColor, iconSvgMarkup } from '../../utils/elementIcon';
+import type { Element } from '../../types';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -387,15 +388,15 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
 
     const data = redact ? redactExport({ dossier: currentDossier, elements, links }) : { elements, links };
     const settings = currentDossier.settings;
+    // Drawn as its media or icon: the square footprint of an image, as on the canvas
+    const drawnAsImage = (el: Element) => firstFileDrawn(el, assetDataUrls) || displayedIcon(el, settings?.showTagIcons) !== null;
     // Drawn as on the canvas: larger with more links when the option is on
     const shownElements = currentDossier.settings?.sizeByDegree
-      ? scaleElementsByDegree(data.elements, data.links, (el) =>
-        (Boolean(el.assetIds?.[0] && assetDataUrls.has(el.assetIds[0])) && el.visual.hideMedia !== true)
-        || displayedIcon(el, settings?.showTagIcons) !== null)
+      ? scaleElementsByDegree(data.elements, data.links, drawnAsImage)
       : data.elements;
     if (pixelsPerUnit) {
       // Largest frame each image is drawn in on the sheet, in print pixels
-      const { dimensions } = computeNodeLayout(shownElements);
+      const { dimensions } = computeNodeLayout(shownElements, drawnAsImage);
       const frames = new Map<string, { width: number; height: number }>();
       for (const el of shownElements) {
         const assetId = el.assetIds?.[0];
@@ -426,6 +427,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       linkCurveMode: settings?.linkCurveMode ?? 'curved',
       linkJumps: settings?.linkJumps,
       assetDataUrls: assetDataUrls.size > 0 ? assetDataUrls : undefined,
+      drawnAsImage,
       linkLabelWrap: currentDossier.options?.linkLabelWrap,
       linkMultiplicity: settings?.linkMultiplicity,
       // A redacted drawing writes no dates on the links, as the anonymous mode of the canvas

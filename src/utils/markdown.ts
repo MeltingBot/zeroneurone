@@ -9,6 +9,7 @@
 import { Marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { escapeHtml, sanitizeUrl } from './escapeHtml';
+import { escapeRefPipes } from './reportRefs';
 
 /** How the reports read Markdown: GFM, a single line break is kept */
 export const MARKDOWN_OPTIONS = { gfm: true, breaks: true } as const;
@@ -52,7 +53,8 @@ const markdown = new Marked({
 export function markdownToSafeHtml(text: string, extraAttributes: readonly string[] = []): string {
   if (!text) return '';
   try {
-    const html = markdown.parse(text, { async: false });
+    // [[Label|id]] in a table: its pipe must not split the cell
+    const html = markdown.parse(escapeRefPipes(text), { async: false });
     return DOMPurify.sanitize(html, {
       ALLOWED_TAGS: REPORT_TAGS,
       ALLOWED_ATTR: [...REPORT_ATTRIBUTES, ...extraAttributes],

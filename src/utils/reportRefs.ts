@@ -20,6 +20,15 @@ export function replaceReportRefs(content: string, replace: (label: string, id: 
   return content.replace(reportRefRegex(), (_match, label: string, id: string) => replace(label, id));
 }
 
+/**
+ * References with their pipe escaped ([[Label\|id]]), for a Markdown reader:
+ * in a GFM table the pipe would split the cell. The reader gives the
+ * reference back whole, to be turned into a link afterwards.
+ */
+export function escapeRefPipes(markdown: string): string {
+  return replaceReportRefs(markdown, (label, id) => `[[${label}\\|${id}]]`);
+}
+
 /** The labels alone, references dropped */
 export function stripReportRefs(content: string): string {
   return replaceReportRefs(content, (label) => label);
