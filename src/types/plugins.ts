@@ -139,6 +139,11 @@ export interface SourceSchemeExtension {
    * null when unknown.
    */
   locate?: (value: string, ctx: SourceSchemeContext) => SourceSchemeLocation | null;
+  /**
+   * Optional: the label of a bare key (`scheme:value` written without
+   * `[label](…)`), shown instead of the key. Synchronous; null keeps the key.
+   */
+  label?: (value: string, ctx: SourceSchemeContext) => string | null;
   pluginId?: string;
 }
 
