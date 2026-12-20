@@ -269,7 +269,28 @@
     "close": "fermer",
     "showTags": "Afficher les tags",
     "queryHint": "requête",
-    "regexTimeout": "Expression trop lente, arrêtée"
+    "regexTimeout": "Expression trop lente, arrêtée",
+    "replace": {
+      "toggle": "Remplacer",
+      "placeholder": "Remplacer par…",
+      "fields": "Libellés, notes et valeurs de propriétés texte",
+      "scopeSelection": "Sélection",
+      "scopeAll": "Tout le dossier",
+      "all": "Tout remplacer",
+      "confirm_one": "Remplacer {{count}}",
+      "confirm_other": "Remplacer {{count}}",
+      "summary_one": "{{count}} occurrence",
+      "summary_other": "{{count}} occurrences · {{items}} objets",
+      "none": "Aucune occurrence",
+      "done_one": "{{count}} remplacement (Ctrl+Z pour annuler)",
+      "done_other": "{{count}} remplacements (Ctrl+Z pour annuler)",
+      "failed": "Remplacement interrompu : {{message}}",
+      "wholeWord": "Mot entier",
+      "wholeWordDesc": "Pas à l'intérieur d'un mot plus long (« Marc » laisse « Marcel »)",
+      "matchCase": "Casse",
+      "matchCaseDesc": "Respecter les majuscules",
+      "regexOwnOptions": "En regex, l'expression le dit elle-même (\\b, /…/i)"
+    }
   },
   "shortcuts": {
     "title": "Raccourcis clavier",

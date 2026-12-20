@@ -71,6 +71,20 @@ The expression is looked for in the original text of every indexed field (label,
 
 ---
 
+## Replace
+
+The **⇄** button right of the field opens a **Replace with…** row. Replacing applies to the **labels**, **notes** and **text property values** of elements and links; tags, events, comments and other property types (date, number, country…) are left alone.
+
+- **Scope**: the selection if there is one, otherwise the whole dossier. The row says which.
+- **Whole word** (on by default): "Marc" leaves "Marcel" as it is.
+- **Case**: match capitals; otherwise "marc" also replaces "MARC".
+- **Replace all** first shows how many occurrences and items would change; a second click (or Enter) writes.
+- **Ctrl+Z** undoes the whole replacement at once.
+
+In **Regex** mode the expression sets whole words (`\b`) and case (`/…/i`) itself, and the replacement accepts `$1`, `$&` and `$<name>`. Example: `/^0(\d)/` replaced by `+33 $1`.
+
+---
+
 ## Results
 
 ### Display
