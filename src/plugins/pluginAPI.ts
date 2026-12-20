@@ -89,6 +89,7 @@ import { encryptOpfsBuffer, decryptOpfsBuffer } from '../services/encryption/opf
 import { onPluginEvent, onAnyPluginEvent, emitFromPlugin, emitImported } from './pluginEventBus';
 import { assertNoPluginLock, refuseWrite, setPluginWriteLock, getPluginWriteLock } from '../utils/dossierLock';
 import { askImportMove, openGeoPicker, showLocation, showPdf } from './pluginUi';
+import { registerImageDecoder } from './imageDecoders';
 
 // ─── Shared plugin data (Y.js) ─────────────────────────────────
 import {
@@ -539,6 +540,8 @@ export const pluginAPI = {
     showLocation,
     /** Shows a PDF in ZN's pdf.js viewer. Resolves when the dialog closes. */
     showPdf,
+    /** Lends a decoder for images the browser cannot draw (HEIC…) to ZN's file preview. */
+    registerImageDecoder,
   },
 
   // ─── Chiffrement at-rest (partage de la DEK avec les plugins) ──

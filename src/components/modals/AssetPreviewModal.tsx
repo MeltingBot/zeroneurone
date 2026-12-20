@@ -9,6 +9,7 @@ import { ImagePreview } from '../common/ImagePreview';
 import { DialogFrame } from '../common/DialogFrame';
 import { isEmlFile } from '../../utils/fileTypes';
 import { isDrawableImage } from '../../utils/attachmentTypes';
+import { imageDecoderFor, decodeImage } from '../../plugins/imageDecoders';
 
 interface AssetPreviewModalProps {
   asset: Asset;
@@ -62,15 +63,18 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
     return () => window.removeEventListener('keydown', onKey);
   }, [browsable, list.length]);
 
-  // HEIC/HEIF: not drawable here, shown through the stored thumbnail
+  // HEIC/HEIF: not drawable here, decoded by a plugin's decoder when one is
+  // lent, else shown through the stored thumbnail
   const isImage = isDrawableImage(asset.mimeType, asset.filename);
+  const decoder = isImage ? null : imageDecoderFor(asset.mimeType, asset.filename);
+  const isDecoded = decoder !== null;
   const isPdf = asset.mimeType === 'application/pdf';
   const isVideo = asset.mimeType.startsWith('video/');
   const isAudio = asset.mimeType.startsWith('audio/');
   const isEml = isEmlFile(asset.filename, asset.mimeType);
   const isText = !isEml && (asset.mimeType.startsWith('text/') || /\.(md|mdx|json|xml|csv|yaml|yml|toml|ini|conf|log)$/i.test(asset.filename));
   const isDoc = /\.(docx|odt)$/i.test(asset.filename);
-  const hasPreview = isImage || isPdf || isText || isDoc || isEml || isVideo || isAudio;
+  const hasPreview = isImage || isDecoded || isPdf || isText || isDoc || isEml || isVideo || isAudio;
 
   // Load file from OPFS
   useEffect(() => {
@@ -112,6 +116,11 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
         } else if (isPdf) {
           const file = await fileService.getAssetFile(asset);
           if (mounted) setPdfFile(file);
+        } else if (decoder) {
+          // A failed decode leaves the stored thumbnail shown
+          const decoded = await decodeImage(decoder, await fileService.getAssetFile(asset));
+          url = URL.createObjectURL(decoded);
+          if (mounted) setFileUrl(url);
         } else {
           url = await fileService.getAssetUrl(asset);
           if (mounted) setFileUrl(url);
@@ -133,7 +142,7 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
       mounted = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [asset, isImage, isPdf, isText, isDoc, isEml, isVideo, isAudio, hasPreview]);
+  }, [asset, isImage, decoder, isPdf, isText, isDoc, isEml, isVideo, isAudio, hasPreview]);
 
   useEffect(() => {
     if (!showInfo || !isImage || tags !== undefined) return;
@@ -218,7 +227,7 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
       </div>
 
       <div className="flex-1 min-h-0 flex">
-      <div className={`flex-1 min-w-0 ${isPdf || isText || isDoc || isEml || isImage || isVideo || isAudio ? 'overflow-hidden' : 'overflow-auto'}`}>
+      <div className={`flex-1 min-w-0 ${isPdf || isText || isDoc || isEml || isImage || isDecoded || isVideo || isAudio ? 'overflow-hidden' : 'overflow-auto'}`}>
         {isLoading ? (
           <div className="flex items-center justify-center p-8">
             <div className="flex flex-col items-center gap-2">
@@ -245,7 +254,7 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
           <div className="w-full h-full flex items-center justify-center p-4">
             <audio key={fileUrl} src={fileUrl} controls className="w-full max-w-xl" />
           </div>
-        ) : isImage && fileUrl ? (
+        ) : (isImage || isDecoded) && fileUrl ? (
           <ImagePreview key={fileUrl} url={fileUrl} alt={asset.filename} />
         ) : asset.thumbnailDataUrl ? (
           <div className="p-4 text-center">
