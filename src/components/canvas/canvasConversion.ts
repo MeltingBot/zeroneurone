@@ -380,3 +380,31 @@ export function linkToEdge(
     selected: isSelected,
   };
 }
+
+/**
+ * Nodes whose group is not among the nodes drawn (group deleted, or hidden by
+ * the view or the time filter while its element shows): drawn on their own,
+ * at their absolute place. React Flow places a child from its parent, and
+ * without it warns at each render ("Parent node … not found") and leaves the
+ * child where it was. The same array when every parent is drawn.
+ */
+export function detachOrphanNodes(
+  nodes: Node[],
+  positionOf: (id: string) => { x: number; y: number } | undefined,
+): Node[] {
+  let ids: Set<string> | null = null;
+  let out: Node[] | null = null;
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (!n.parentId) continue;
+    ids ??= new Set(nodes.map((x) => x.id));
+    if (ids.has(n.parentId)) continue;
+    const parent = positionOf(n.parentId);
+    const { parentId: _parent, ...rest } = n;
+    out ??= nodes.slice();
+    out[i] = parent
+      ? { ...rest, position: { x: n.position.x + parent.x, y: n.position.y + parent.y } }
+      : rest;
+  }
+  return out ?? nodes;
+}

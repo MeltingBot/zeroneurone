@@ -83,7 +83,7 @@ import { captureTabMembership } from './canvasClipboard';
 import { LinkWidthScale } from './LinkWidthScale';
 import { LinkEndsTooltip } from './LinkEndsTooltip';
 import { CanvasCaptureHandler, CanvasZoomControls, RevealSelectionOnOpen, FitViewController } from './CanvasControllers';
-import { elementToNode } from './canvasConversion';
+import { elementToNode, detachOrphanNodes } from './canvasConversion';
 import { useCanvasKeyboard } from './useCanvasKeyboard';
 import { useCanvasPaste } from './useCanvasPaste';
 import { useCanvasSelectionActions } from './useCanvasSelectionActions';
@@ -1095,7 +1095,7 @@ export function Canvas() {
     return ids;
   }, [links]);
 
-  const nodes = useMemo(() => {
+  const builtNodes = useMemo(() => {
     // Switching tab is not a global change: only the nodes whose ghost status
     // changes are rebuilt (see the ghost status diff below)
     const globalSettingsChanged =
@@ -1335,6 +1335,11 @@ export function Canvas() {
     prevNodesRef.current = result;
     return result;
   }, [nodeStructures, selectedElementIds, dimmedElementIds, emphasizedElementIds, temporalEventSummaries, focusedElementId, editingElementId, stopEditing, confidenceDisplay, tagDisplayMode, tagDisplaySize, showTagIcons, themeMode, remoteUsersByElement, activeTabId, tabMemberSet, elementMap, linkedNodeIds]);
+  // A group not drawn (deleted, or hidden by a filter): its elements on their own
+  const nodes = useMemo(
+    () => detachOrphanNodes(builtNodes, (id) => elementMap.get(id)?.position),
+    [builtNodes, elementMap],
+  );
 
   // A dossier opens on the view left last time. When that view shows none of
   // its elements (added elsewhere since, or zoomed into an empty corner), it
