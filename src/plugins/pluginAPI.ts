@@ -527,6 +527,19 @@ export const pluginAPI = {
         },
       });
     },
+    /**
+     * Records as one undoable step a change a plugin just made to an element
+     * (events, properties…): Ctrl+Z writes `before` back, Ctrl+Y `after`.
+     * Unknown element, nothing recorded.
+     */
+    recordUpdate(elementId: string, before: Record<string, unknown>, after: Record<string, unknown>): void {
+      if (!_useDossierStore.getState().elements.some((e) => e.id === elementId)) return;
+      useHistoryStore.getState().pushAction({
+        type: 'update-element',
+        undo: { elementId, changes: before as never },
+        redo: { elementId, changes: after as never },
+      });
+    },
   },
 
   // ─── ZN components opened by plugins ────────────────────────

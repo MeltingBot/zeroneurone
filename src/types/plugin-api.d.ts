@@ -417,6 +417,12 @@ export interface HistoryAPI {
    * the canvas. Call it once the creation is complete (files attached).
    */
   recordCreation: (elementIds: readonly string[], linkIds?: readonly string[]) => void;
+  /**
+   * Records as one undoable step a change the plugin just made to an element
+   * (events, properties…): Ctrl+Z writes `before` back, Ctrl+Y `after`.
+   * ZN 3.0+ (after recordCreation): test for it.
+   */
+  recordUpdate?: (elementId: string, before: Record<string, unknown>, after: Record<string, unknown>) => void;
 }
 
 // ─── UI API ───────────────────────────────────────────────────
