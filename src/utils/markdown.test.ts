@@ -29,4 +29,18 @@ describe('markdownToSafeHtml', () => {
     expect(markdownToSafeHtml('x')).toBe('<p>x</p>\n');
     expect(markdownToSafeHtml('')).toBe('');
   });
+
+  it('keeps a reference whole in a table cell', () => {
+    const html = markdownToSafeHtml([
+      '| Personne | Véhicule | Confiance |',
+      '|---|---|---|',
+      '| **[[Jean Exemple|11111111-aaaa]]** | [[Clio|33-cc]] | Élevée |',
+    ].join('\n'));
+    const cells = [...html.matchAll(/<td>(.*?)<\/td>/g)].map((m) => m[1]);
+    expect(cells).toEqual(['<strong>[[Jean Exemple|11111111-aaaa]]</strong>', '[[Clio|33-cc]]', 'Élevée']);
+  });
+
+  it('gives a reference back as written outside a table', () => {
+    expect(markdownToSafeHtml('Voir [[Marie Test|22-bb]].')).toBe('<p>Voir [[Marie Test|22-bb]].</p>\n');
+  });
 });

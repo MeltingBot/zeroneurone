@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Element, Link } from '../types';
 import { DEFAULT_LINK_VISUAL } from '../types';
-import { buildSVGExport, fitLabelLines, resolveExportColor } from './svgExportService';
+import { buildSVGExport, computeNodeLayout, firstFileDrawn, fitLabelLines, resolveExportColor } from './svgExportService';
 
 function makeElement(id: string, color: string): Element {
   return {
@@ -200,5 +200,28 @@ describe('fitLabelLines', () => {
   });
   it('keeps to the lines the body holds', () => {
     expect(fitLabelLines('aa bb cc dd', 2, 2)).toEqual(['aa', 'b…']);
+  });
+});
+
+describe('elements drawn as their image', () => {
+  const photo = (hideMedia?: boolean) => ({
+    ...makeElement('p', '#ffffff'),
+    label: 'IMG_0292_avec_un_nom_de_fichier_long.PNG',
+    assetIds: ['img1'],
+    visual: { color: '#ffffff', shape: 'rectangle', size: 'medium', ...(hideMedia ? { hideMedia: true } : {}) },
+  }) as unknown as Element;
+  const images = new Map([['img1', 'data:image/png;base64,AAAA']]);
+
+  it('take the square footprint of an image, as on the canvas', () => {
+    const { dimensions } = computeNodeLayout([photo()], (el) => firstFileDrawn(el, images));
+    expect(dimensions.get('p')).toEqual({ width: 96, height: 96 });
+    const svg = buildSVGExport([photo()], [], { ...SETTINGS, assetDataUrls: images });
+    expect(svg).toMatch(/<image [^>]*width="96"/);
+  });
+
+  it('keep their usual frame, without the image, when the media is hidden', () => {
+    expect(firstFileDrawn(photo(true), images)).toBe(false);
+    const svg = buildSVGExport([photo(true)], [], { ...SETTINGS, assetDataUrls: images });
+    expect(svg).not.toContain('<image ');
   });
 });
