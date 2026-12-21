@@ -18,9 +18,13 @@ interface AssetPreviewModalProps {
   /** Files browsed from the preview (arrows, ← →), when there are several */
   assets?: readonly Asset[];
   onClose: () => void;
+  /** The content of a file the dossier does not store (a mail's attachment), read instead of the stored one */
+  file?: File;
+  /** Stacking layer, above the preview it is opened from */
+  layer?: string;
 }
 
-export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPreviewModalProps) {
+export function AssetPreviewModal({ asset: opened, assets, onClose, file: given, layer = 'z-50' }: AssetPreviewModalProps) {
   const { t: tCommon } = useTranslation('common');
   const { t: tPanels } = useTranslation('panels');
   const [fileUrl, setFileUrl] = useState<string | null>(null);
@@ -29,6 +33,8 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
   const [rawContent, setRawContent] = useState<string | null>(null);
   const [showRaw, setShowRaw] = useState(false);
   const [emlAttachments, setEmlAttachments] = useState<EmlAttachment[]>([]);
+  // An attachment shown above: the arrows are its, not this list's
+  const [attachmentOpen, setAttachmentOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   // Metadata pane: open across files; tags of the shown image (undefined while read)
   const [showInfo, setShowInfo] = useState(false);
@@ -55,7 +61,7 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
   // ← → browse the files, unless typing in a field (PDF search)
   const browsable = list.length > 1;
   useEffect(() => {
-    if (!browsable) return;
+    if (!browsable || attachmentOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       const target = e.target as HTMLElement | null;
@@ -65,7 +71,7 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [browsable, list.length]);
+  }, [browsable, attachmentOpen, list.length]);
 
   // HEIC/HEIF: not drawable here, decoded by a plugin's decoder when one is
   // lent, else shown through the stored thumbnail
@@ -89,11 +95,11 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
       try {
         setIsLoading(true);
         if (isText) {
-          const file = await fileService.getAssetFile(asset);
+          const file = await readFile(asset, given);
           const text = await file.text();
           if (mounted) setTextContent(text);
         } else if (isEml) {
-          const file = await fileService.getAssetFile(asset);
+          const file = await readFile(asset, given);
           const { parseEml, readFileAsLatin1 } = await import('../../services/emlParser');
           const rawLatin1 = await readFileAsLatin1(await file.arrayBuffer());
           if (mounted) setRawContent(rawLatin1);
@@ -117,15 +123,15 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
           // Use extractedText if available, otherwise show notice
           if (mounted) setTextContent(asset.extractedText || null);
         } else if (isPdf) {
-          const file = await fileService.getAssetFile(asset);
+          const file = await readFile(asset, given);
           if (mounted) setPdfFile(file);
         } else if (decoder) {
           // A failed decode leaves the stored thumbnail shown
-          const decoded = await decodeImage(decoder, await fileService.getAssetFile(asset));
+          const decoded = await decodeImage(decoder, await readFile(asset, given));
           url = URL.createObjectURL(decoded);
           if (mounted) setFileUrl(url);
         } else {
-          url = await fileService.getAssetUrl(asset);
+          url = given ? URL.createObjectURL(given) : await fileService.getAssetUrl(asset);
           if (mounted) setFileUrl(url);
         }
       } catch (error) {
@@ -145,24 +151,24 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
       mounted = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [asset, isImage, decoder, isPdf, isText, isDoc, isEml, isVideo, isAudio, hasPreview]);
+  }, [asset, given, isImage, decoder, isPdf, isText, isDoc, isEml, isVideo, isAudio, hasPreview]);
 
   useEffect(() => {
     if (!showInfo || !isImage || tags !== undefined) return;
     let live = true;
-    fileService.getAssetFile(asset)
+    readFile(asset, given)
       .then((file) => metadataService.readImageTags(file))
       .then((read) => { if (live) setTags(read); })
       .catch(() => { if (live) setTags(null); });
     return () => { live = false; };
-  }, [showInfo, isImage, asset, tags]);
+  }, [showInfo, isImage, asset, given, tags]);
 
   const titleId = useId();
 
   return (
     <DialogFrame
       onClose={onClose}
-      layer="z-50"
+      layer={layer}
       backdrop="bg-black/70"
       labelledBy={titleId}
       className={`bg-bg-primary rounded shadow-lg ${
@@ -242,7 +248,7 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
           <PdfPreview file={pdfFile} />
         ) : (isText || isDoc || isEml) && textContent !== null ? (
           <div className="w-full h-full flex flex-col">
-            {isEml && !showRaw && emlAttachments.length > 0 && <EmlAttachments mail={asset} attachments={emlAttachments} />}
+            {isEml && !showRaw && emlAttachments.length > 0 && <EmlAttachments mail={asset} attachments={emlAttachments} onPreviewOpen={setAttachmentOpen} />}
             <pre className="flex-1 min-h-0 w-full overflow-auto p-4 text-xs text-text-primary font-mono whitespace-pre-wrap leading-relaxed">
               {isEml && showRaw && rawContent !== null ? rawContent : textContent}
             </pre>
@@ -283,6 +289,11 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
   );
 }
 
+
+/** The file shown: the one given (not stored), else the stored one */
+function readFile(asset: Asset, given: File | undefined): Promise<File> {
+  return given ? Promise.resolve(given) : fileService.getAssetFile(asset);
+}
 
 /** The tags read from the shown image: summary, then every block as found */
 function ImageTagsPane({ tags }: { tags: ImageTags | null | undefined }) {

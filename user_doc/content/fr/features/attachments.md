@@ -103,7 +103,7 @@ Les PDF s'ouvrent dans une visionneuse intégrée. Les pages défilent en contin
 
 ### Emails
 
-L'aperçu d'un mail (.eml) montre ses en-têtes et son texte ; ses pièces jointes sont listées au-dessus. **Ajouter à l'élément** (icône fichier +) joint une pièce jointe à l'élément ou au lien qui porte le mail, comme un fichier déposé ; une coche marque celles qu'il a déjà.
+L'aperçu d'un mail (.eml) montre ses en-têtes et son texte ; ses pièces jointes sont listées au-dessus. L'œil ouvre l'aperçu d'une pièce jointe (image, PDF, texte, mail…) par-dessus le mail. **Ajouter à l'élément** (icône fichier +) joint une pièce jointe à l'élément ou au lien qui porte le mail, comme un fichier déposé ; une coche marque celles qu'il a déjà.
 
 ### Autres fichiers
 
