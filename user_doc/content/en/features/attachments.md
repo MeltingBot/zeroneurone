@@ -102,6 +102,10 @@ PDFs open in an integrated viewer. Pages scroll continuously; the counter follow
 - **Select** — text can be selected and copied as in a document; releasing the mouse over an empty area stops the selection there.
 
 
+### Emails
+
+The preview of a mail (.eml) shows its headers and text; its attachments are listed above. **Add to the element** (file + icon) joins an attachment to the element or link holding the mail, as a dropped file; a check mark shows the ones it already has.
+
 ### Other Files
 
 Other formats display an icon and allow download.
@@ -116,6 +120,7 @@ Other formats display an icon and allow download.
 |--------|-------------|
 | **Preview** | Open in viewer |
 | **Download** | Save to your machine |
+| **Extract to element** | Create an element beside this one, linked to it, which takes the file and keeps its source (Ctrl+Z undoes) |
 | **Extract text** | Run or re-run text content extraction |
 | **Clear text** | Remove extracted text from the index |
 | **Delete** | Remove file from element or link |

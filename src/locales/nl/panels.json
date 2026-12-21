@@ -303,6 +303,10 @@
       "emlDate": "Datum",
       "emlSubject": "Onderwerp",
       "emlAttachments": "Bijlagen",
+      "emlAddToElement": "Aan het element toevoegen",
+      "emlInElement": "Al in het element",
+      "emlNotAccepted": "Bestandstype niet toegestaan",
+      "extractToElement": "Extraheren als element",
       "extractForPreview": "Tekst extraheren om een voorbeeld te tonen",
       "previewUnavailable": "Geen voorbeeld beschikbaar"
     },

@@ -303,6 +303,10 @@
       "emlDate": "Data",
       "emlSubject": "Assumpte",
       "emlAttachments": "Adjunts",
+      "emlAddToElement": "Afegir a l'element",
+      "emlInElement": "Ja és a l'element",
+      "emlNotAccepted": "Tipus de fitxer no acceptat",
+      "extractToElement": "Extreure com a element",
       "extractForPreview": "Extreu el text per veure la previsualització",
       "previewUnavailable": "Previsualització no disponible"
     },

@@ -10,6 +10,8 @@ import { DialogFrame } from '../common/DialogFrame';
 import { isEmlFile } from '../../utils/fileTypes';
 import { isDrawableImage } from '../../utils/attachmentTypes';
 import { imageDecoderFor, decodeImage } from '../../plugins/imageDecoders';
+import type { EmlAttachment } from '../../services/emlParser';
+import { EmlAttachments } from './EmlAttachments';
 
 interface AssetPreviewModalProps {
   asset: Asset;
@@ -26,6 +28,7 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
   const [textContent, setTextContent] = useState<string | null>(null);
   const [rawContent, setRawContent] = useState<string | null>(null);
   const [showRaw, setShowRaw] = useState(false);
+  const [emlAttachments, setEmlAttachments] = useState<EmlAttachment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   // Metadata pane: open across files; tags of the shown image (undefined while read)
   const [showInfo, setShowInfo] = useState(false);
@@ -44,6 +47,7 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
     setTextContent(null);
     setRawContent(null);
     setShowRaw(false);
+    setEmlAttachments([]);
     setIsLoading(true);
     setTags(undefined);
   }
@@ -94,6 +98,7 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
           const rawLatin1 = await readFileAsLatin1(await file.arrayBuffer());
           if (mounted) setRawContent(rawLatin1);
           const eml = parseEml(rawLatin1);
+          if (mounted) setEmlAttachments(eml.attachments);
           let body = eml.textBody;
           if (!body && eml.htmlBody) {
             const doc = new DOMParser().parseFromString(eml.htmlBody, 'text/html');
@@ -105,8 +110,6 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
             eml.cc && `${tPanels('detail.files.emlCc')} : ${eml.cc}`,
             eml.date && `${tPanels('detail.files.emlDate')} : ${eml.date.toLocaleString()}`,
             eml.subject && `${tPanels('detail.files.emlSubject')} : ${eml.subject}`,
-            eml.attachments.length > 0 &&
-              `${tPanels('detail.files.emlAttachments')} : ${eml.attachments.map((a) => a.filename).join(', ')}`,
           ].filter(Boolean) as string[];
           const preview = [headerLines.join('\n'), body ?? ''].filter(Boolean).join('\n\n' + '─'.repeat(40) + '\n\n');
           if (mounted) setTextContent(preview || null);
@@ -238,9 +241,12 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
         ) : isPdf && pdfFile ? (
           <PdfPreview file={pdfFile} />
         ) : (isText || isDoc || isEml) && textContent !== null ? (
-          <pre className="w-full h-full overflow-auto p-4 text-xs text-text-primary font-mono whitespace-pre-wrap leading-relaxed">
-            {isEml && showRaw && rawContent !== null ? rawContent : textContent}
-          </pre>
+          <div className="w-full h-full flex flex-col">
+            {isEml && !showRaw && emlAttachments.length > 0 && <EmlAttachments mail={asset} attachments={emlAttachments} />}
+            <pre className="flex-1 min-h-0 w-full overflow-auto p-4 text-xs text-text-primary font-mono whitespace-pre-wrap leading-relaxed">
+              {isEml && showRaw && rawContent !== null ? rawContent : textContent}
+            </pre>
+          </div>
         ) : isDoc && textContent === null ? (
           <div className="flex flex-col items-center justify-center gap-4 py-8 text-text-tertiary">
             <FileText size={48} />

@@ -303,6 +303,10 @@
       "emlDate": "Data",
       "emlSubject": "Temat",
       "emlAttachments": "Załączniki",
+      "emlAddToElement": "Dodaj do elementu",
+      "emlInElement": "Już w elemencie",
+      "emlNotAccepted": "Niedozwolony typ pliku",
+      "extractToElement": "Wyodrębnij jako element",
       "extractForPreview": "Wyodrębnij tekst, aby zobaczyć podgląd",
       "previewUnavailable": "Podgląd niedostępny"
     },

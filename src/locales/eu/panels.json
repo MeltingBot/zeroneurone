@@ -303,6 +303,10 @@
       "emlDate": "Data",
       "emlSubject": "Gaia",
       "emlAttachments": "Eranskinak",
+      "emlAddToElement": "Elementuari gehitu",
+      "emlInElement": "Dagoeneko elementuan",
+      "emlNotAccepted": "Fitxategi mota ez onartua",
+      "extractToElement": "Elementu gisa erauzi",
       "extractForPreview": "Atera testua aurrebista ikusteko",
       "previewUnavailable": "Aurrebista ez dago erabilgarri"
     },
