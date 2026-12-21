@@ -806,7 +806,7 @@
     "deleteSection": "Supprimer la section",
     "deleteSectionConfirm": "Supprimer la section « {{title}} » ?",
     "deleteReport": "Supprimer le rapport",
-    "deleteReportConfirm": "Supprimer le rapport « {{title}} » et toutes ses sections ? Irréversible.",
+    "deleteReportConfirm": "Supprimer le rapport « {{title}} » et toutes ses sections ?",
     "noResults": "Aucun élément trouvé",
     "export": "Exporter",
     "exportMd": "Exporter en Markdown",

@@ -805,7 +805,7 @@
     "deleteSection": "Eliminar secção",
     "deleteSectionConfirm": "Eliminar a secção «{{title}}»?",
     "deleteReport": "Eliminar o relatório",
-    "deleteReportConfirm": "Eliminar o relatório «{{title}}» e todas as suas secções? Irreversível.",
+    "deleteReportConfirm": "Eliminar o relatório «{{title}}» e todas as suas secções?",
     "noResults": "Nenhum elemento encontrado",
     "export": "Exportar",
     "exportMd": "Exportar como Markdown",

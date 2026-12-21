@@ -807,7 +807,7 @@
     "deleteSection": "Usuń sekcję",
     "deleteSectionConfirm": "Usunąć sekcję „{{title}}”?",
     "deleteReport": "Usuń raport",
-    "deleteReportConfirm": "Usunąć raport „{{title}}” i wszystkie jego sekcje? Nieodwracalne.",
+    "deleteReportConfirm": "Usunąć raport „{{title}}” i wszystkie jego sekcje?",
     "noResults": "Nie znaleziono elementów",
     "export": "Eksportuj",
     "exportMd": "Eksportuj jako Markdown",

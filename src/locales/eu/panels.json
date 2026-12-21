@@ -805,7 +805,7 @@
     "deleteSection": "Atala ezabatu",
     "deleteSectionConfirm": "«{{title}}» atala ezabatu?",
     "deleteReport": "Ezabatu txostena",
-    "deleteReportConfirm": "«{{title}}» txostena eta bere atal guztiak ezabatu? Ezin da desegin.",
+    "deleteReportConfirm": "«{{title}}» txostena eta bere atal guztiak ezabatu?",
     "noResults": "Ez da elementurik aurkitu",
     "export": "Esportatu",
     "exportMd": "Esportatu Markdown gisa",

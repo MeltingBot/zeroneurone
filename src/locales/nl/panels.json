@@ -805,7 +805,7 @@
     "deleteSection": "Sectie verwijderen",
     "deleteSectionConfirm": "Sectie ‘{{title}}’ verwijderen?",
     "deleteReport": "Rapport verwijderen",
-    "deleteReportConfirm": "Rapport ‘{{title}}’ en al zijn secties verwijderen? Onomkeerbaar.",
+    "deleteReportConfirm": "Rapport ‘{{title}}’ en al zijn secties verwijderen?",
     "noResults": "Geen elementen gevonden",
     "export": "Exporteren",
     "exportMd": "Exporteren als Markdown",
