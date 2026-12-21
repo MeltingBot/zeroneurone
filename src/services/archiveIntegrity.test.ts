@@ -138,3 +138,22 @@ describe('Integrity check at the import of a ZN archive', () => {
     expect(result.warnings).toEqual([]);
   });
 });
+
+describe('Plugin import hooks', () => {
+  beforeEach(async () => {
+    await db.elements.clear();
+    await db.links.clear();
+    await db.dossiers.clear();
+  });
+  afterEach(() => clearAllPlugins());
+
+  it('get the old → new ids of what the import made, to rewire their data', async () => {
+    let given: { elements: ReadonlyMap<string, string> } | null = null;
+    registerPlugin('import:hooks', { name: 'p', onImport: async (_zip: JSZip, _d: string, ids) => { given = ids; } });
+    await importService.importFromZip(await toFile(await exportArchive()), 'd1');
+    const newId = given!.elements.get('a');
+    expect(newId).toBeTruthy();
+    expect(newId).not.toBe('a');
+    expect((await db.elements.get(newId!))?.label).toBe('A');
+  });
+});

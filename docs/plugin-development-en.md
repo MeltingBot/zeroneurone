@@ -440,7 +440,7 @@ registerPlugin('export:hooks', {
 
 registerPlugin('import:hooks', {
   name: 'my-plugin',
-  onImport: async (zip, dossierId) => {
+  onImport: async (zip, dossierId, ids) => {
     const file = zip.file('plugins/my-plugin.json');
     if (!file) return;
 
@@ -452,6 +452,8 @@ registerPlugin('import:hooks', {
   },
 });
 ```
+
+**Ids:** the import gives elements, links and files new ids. `onImport` gets their old → new correspondence as its third argument (`ids.elements`, `ids.links`, `ids.assets`, `Map`s): rewire with it the ids your data names. An id that is absent was not imported.
 
 **Error handling:** If your hook throws, ZN catches the error, logs a warning, and continues. Your plugin failing never blocks the export/import.
 

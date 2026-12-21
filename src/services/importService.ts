@@ -505,7 +505,7 @@ export class ImportService {
       const importHooks = getPlugins('import:hooks');
       for (const hook of importHooks) {
         try {
-          await hook.onImport(zip, targetDossierId);
+          await hook.onImport(zip, targetDossierId, { elements: elementIdMap, links: linkIdMap, assets: assetIdMap });
         } catch (e) {
           console.warn(`Plugin import hook "${hook.name}" failed:`, e);
         }

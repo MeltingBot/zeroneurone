@@ -50,9 +50,20 @@ export interface ExportHook {
   pluginId?: string;
 }
 
+/**
+ * The archive's ids and those the import gave (old → new): elements, links
+ * and files get new ids, so a plugin's data naming them is rewired with these.
+ * An id absent from a map was not imported.
+ */
+export interface ImportIdMaps {
+  elements: ReadonlyMap<string, string>;
+  links: ReadonlyMap<string, string>;
+  assets: ReadonlyMap<string, string>;
+}
+
 export interface ImportHook {
   name: string;
-  onImport: (zip: JSZip, dossierId: string) => Promise<void>;
+  onImport: (zip: JSZip, dossierId: string, ids: ImportIdMaps) => Promise<void>;
   pluginId?: string;
 }
 
