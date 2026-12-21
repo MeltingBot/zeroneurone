@@ -13,7 +13,7 @@ import { downloadBlob } from '../../utils/download';
 import { ConfirmDeleteModal } from '../modals/ConfirmDeleteModal';
 import { AssetPreviewModal } from '../modals/AssetPreviewModal';
 import { emitExport } from '../../plugins/pluginEventBus';
-import { isEmlFile } from '../../utils/fileTypes';
+import { isEmlFile, hasFilePreview } from '../../utils/fileTypes';
 import { useShallow } from 'zustand/react/shallow';
 import { extractFileToElement } from './assetActions';
 
@@ -494,10 +494,7 @@ function AssetItem({
   const [showText, setShowText] = useState(false);
   const isImage = asset.mimeType.startsWith('image/');
   const isPdf = asset.mimeType === 'application/pdf';
-  const isText = asset.mimeType.startsWith('text/') || /\.(md|mdx|json|xml|csv|yaml|yml|toml|ini|conf|log)$/i.test(asset.filename);
   const isDoc = /\.(docx|odt)$/i.test(asset.filename);
-  const isEml = isEmlFile(asset.filename, asset.mimeType);
-  // Video and audio play in the preview (<video>, <audio>)
   const isVideo = asset.mimeType.startsWith('video/');
   const isAudio = asset.mimeType.startsWith('audio/');
   const hasText = !!asset.extractedText;
@@ -583,7 +580,7 @@ function AssetItem({
 
         {/* Actions */}
         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-          {(isImage || isPdf || isText || isDoc || isEml || isVideo || isAudio) && (
+          {hasFilePreview(asset.filename, asset.mimeType) && (
             <button
               onClick={onPreview}
               data-testid="preview-asset"

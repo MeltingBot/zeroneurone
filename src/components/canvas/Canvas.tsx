@@ -64,6 +64,7 @@ import { CLEARED_ROUTE, routeFields } from '../../utils/routeFollow';
 import { computeElementDimensions } from '../../utils/elementDimensions';
 import { buildDegreeMap, scaleByDegree, storedPosition } from '../../utils/degreeSize';
 import { AssetPreviewModal } from '../modals/AssetPreviewModal';
+import { hasFilePreview } from '../../utils/fileTypes';
 import { sourceWebLinks } from '../../utils/sourceLinks';
 import { withDossierLinkDefaults } from '../../utils/dossierOptions';
 import { useEvaluationModel } from '../../hooks/useEvaluationModel';
@@ -2372,10 +2373,10 @@ export function Canvas() {
 
       const element = elementMap.get(node.id);
       if (element) {
-        // Previewable assets (image, PDF, video, audio), the first one opened
+        // Files the preview shows (image, PDF, mail, text…), the first one opened
         const previewAssets = element.assetIds
           .map(id => assets.find(a => a.id === id))
-          .filter((a): a is Asset => !!a && /^(image|video|audio)\/|^application\/pdf$/.test(a.mimeType));
+          .filter((a): a is Asset => !!a && hasFilePreview(a.filename, a.mimeType));
 
         // For annotations, show a notes excerpt instead of "unnamed"
         let elementLabel = element.label;

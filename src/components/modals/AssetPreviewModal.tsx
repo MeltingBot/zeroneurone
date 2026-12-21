@@ -7,7 +7,7 @@ import { metadataService, type ImageTags } from '../../services/metadataService'
 import { PdfPreview } from '../common/PdfPreview';
 import { ImagePreview } from '../common/ImagePreview';
 import { DialogFrame } from '../common/DialogFrame';
-import { isEmlFile } from '../../utils/fileTypes';
+import { isEmlFile, isTextFile } from '../../utils/fileTypes';
 import { isDrawableImage } from '../../utils/attachmentTypes';
 import { imageDecoderFor, decodeImage } from '../../plugins/imageDecoders';
 import type { EmlAttachment } from '../../services/emlParser';
@@ -76,7 +76,7 @@ export function AssetPreviewModal({ asset: opened, assets, onClose }: AssetPrevi
   const isVideo = asset.mimeType.startsWith('video/');
   const isAudio = asset.mimeType.startsWith('audio/');
   const isEml = isEmlFile(asset.filename, asset.mimeType);
-  const isText = !isEml && (asset.mimeType.startsWith('text/') || /\.(md|mdx|json|xml|csv|yaml|yml|toml|ini|conf|log)$/i.test(asset.filename));
+  const isText = isTextFile(asset.filename, asset.mimeType);
   const isDoc = /\.(docx|odt)$/i.test(asset.filename);
   const hasPreview = isImage || isDecoded || isPdf || isText || isDoc || isEml || isVideo || isAudio;
 
