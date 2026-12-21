@@ -14,7 +14,7 @@ import { downloadBlob } from '../../utils/download';
 import { useShallow } from 'zustand/react/shallow';
 
 export function ReportPanel() {
-  const { t } = useTranslation(['panels', 'modals']);
+  const { t } = useTranslation(['panels', 'modals', 'common']);
   const { currentDossier, elements, links, assets } = useDossierStore(useShallow((s) => ({ currentDossier: s.currentDossier, elements: s.elements, links: s.links, assets: s.assets })));
   const {
     currentReport,
@@ -328,7 +328,7 @@ export function ReportPanel() {
         onConfirm={deleteReport}
         title={t('report.deleteReport')}
         message={t('report.deleteReportConfirm', { title: currentReport.title || t('report.defaultTitle') })}
-        secondaryAction={{ label: t('report.exportMd'), onClick: () => handleExportMarkdown(exportWithLinks), testId: 'report-delete-export' }}
+        secondaryAction={{ label: t('common:actions.export'), title: t('report.exportMd'), onClick: () => handleExportMarkdown(exportWithLinks), testId: 'report-delete-export' }}
       />
     </div>
   );

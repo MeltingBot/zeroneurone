@@ -21,7 +21,7 @@ interface ConfirmDeleteModalProps {
    */
   exportFirst?: { onExport: (password?: string) => Promise<void>; encryptedFirst?: boolean };
   /** A plain button next to Cancel (e.g. an export of what is deleted); this window stays open */
-  secondaryAction?: { label: string; onClick: () => void | Promise<void>; testId?: string };
+  secondaryAction?: { label: string; title?: string; onClick: () => void | Promise<void>; testId?: string };
 }
 
 const NO_SECRET: DeleteExportState = { encrypted: true, password: '', confirm: '' };
@@ -128,6 +128,8 @@ export function ConfirmDeleteModal({
                 variant="secondary"
                 onClick={() => void runSecondary()}
                 disabled={isSecondary || isLoading}
+                title={secondaryAction.title}
+                className="whitespace-nowrap"
                 data-testid={secondaryAction.testId}
               >
                 {secondaryAction.label}
