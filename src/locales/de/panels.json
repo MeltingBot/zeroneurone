@@ -805,7 +805,7 @@
     "deleteSection": "Abschnitt löschen",
     "deleteSectionConfirm": "Abschnitt „{{title}}“ löschen?",
     "deleteReport": "Bericht löschen",
-    "deleteReportConfirm": "Bericht „{{title}}“ mit allen Abschnitten löschen? Nicht rückgängig zu machen.",
+    "deleteReportConfirm": "Bericht „{{title}}“ mit allen Abschnitten löschen?",
     "noResults": "Keine Elemente gefunden",
     "export": "Exportieren",
     "exportMd": "Als Markdown exportieren",

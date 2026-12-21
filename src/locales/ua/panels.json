@@ -807,7 +807,7 @@
     "deleteSection": "Видалити розділ",
     "deleteSectionConfirm": "Видалити розділ «{{title}}»?",
     "deleteReport": "Видалити звіт",
-    "deleteReportConfirm": "Видалити звіт «{{title}}» і всі його розділи? Незворотно.",
+    "deleteReportConfirm": "Видалити звіт «{{title}}» і всі його розділи?",
     "noResults": "Елементів не знайдено",
     "export": "Експорт",
     "exportMd": "Експорт як Markdown",

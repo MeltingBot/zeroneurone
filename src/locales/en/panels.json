@@ -805,7 +805,7 @@
     "deleteSection": "Delete section",
     "deleteSectionConfirm": "Delete the section “{{title}}”?",
     "deleteReport": "Delete the report",
-    "deleteReportConfirm": "Delete the report “{{title}}” and all its sections? This cannot be undone.",
+    "deleteReportConfirm": "Delete the report “{{title}}” and all its sections?",
     "noResults": "No elements found",
     "export": "Export",
     "exportMd": "Export as Markdown",

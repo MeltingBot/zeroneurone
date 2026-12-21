@@ -805,7 +805,7 @@
     "deleteSection": "Eliminar secció",
     "deleteSectionConfirm": "Voleu suprimir la secció «{{title}}»?",
     "deleteReport": "Suprimeix l'informe",
-    "deleteReportConfirm": "Voleu suprimir l'informe «{{title}}» i totes les seves seccions? Irreversible.",
+    "deleteReportConfirm": "Voleu suprimir l'informe «{{title}}» i totes les seves seccions?",
     "noResults": "Cap element trobat",
     "export": "Exportar",
     "exportMd": "Exportar com a Markdown",
