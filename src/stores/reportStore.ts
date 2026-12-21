@@ -34,6 +34,8 @@ interface ReportState {
   loadReport: (dossierId: DossierId) => Promise<void>;
   createReport: (dossierId: DossierId, title: string) => Promise<Report>;
   updateReportTitle: (title: string) => Promise<void>;
+  /** Delete the whole report, here and for everyone on the dossier */
+  deleteReport: () => Promise<void>;
 
   // Actions - Sections
   addSection: (title?: string) => Promise<ReportSection | null>;
@@ -224,6 +226,22 @@ export const useReportStore = create<ReportState>((set, get) => ({
     persistReport(currentReport, { title }, 'title');
   },
 
+  deleteReport: async () => {
+    assertDossierWritable();
+    const { currentReport } = get();
+    if (!currentReport) return;
+    // The database first: a failed deletion leaves the report as it was
+    await reportRepository.delete(currentReport.dossierId, currentReport.id);
+    traceReport(currentReport.dossierId, 'report-deleted');
+    // Cleared before the Y.Doc change, which the observer would read as remote
+    set({ currentReport: null, activeSectionId: null });
+    const ydoc = syncService.getYDocFor(currentReport.dossierId);
+    if (ydoc) {
+      const { reports: reportsMap } = getYMaps(ydoc);
+      if (reportsMap.has(currentReport.id)) ydoc.transact(() => reportsMap.delete(currentReport.id));
+    }
+  },
+
   addSection: async (title = '') => {
     assertDossierWritable();
     const { currentReport } = get();
@@ -379,7 +397,15 @@ export const useReportStore = create<ReportState>((set, get) => ({
       });
     };
 
-    const reportsObserver = () => {
+    const reportsObserver = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction) => {
+      // The report deleted by someone else: gone here too, its local copy
+      // included (loading it again would put it back in the dossier)
+      const shown = get().currentReport;
+      if (shown && !transaction.local && events.some((e) => e.target === reportsMap && e.keys.get(shown.id)?.action === 'delete')) {
+        set({ currentReport: null, activeSectionId: null });
+        reportRepository.delete(shown.dossierId, shown.id).catch((error) => onPersistFailure(error, 'report.remoteDelete'));
+        return;
+      }
       scheduleSync();
     };
 
