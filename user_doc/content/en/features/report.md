@@ -39,7 +39,11 @@ Drag and drop the handle on the left of each section.
 
 ### Delete a section
 
-Click the delete icon in the section header.
+Click the delete icon in the section header, then confirm. Ctrl+Z puts it back in its place.
+
+### Delete the report
+
+The delete icon to the right of the report title deletes the report and all its sections, after confirmation. This cannot be undone: export it first if needed. In collaboration, the report also disappears for the other participants.
 
 ### Expand/Collapse
 
@@ -62,6 +66,8 @@ Each section has a pencil/check button:
 - **Write mode**: Edit the content. Click ✓ to finish, or ✕ to cancel and go back to the text from before the section was opened.
 
 Leaving the section while writing (for instance to copy an element on the canvas) saves the text without closing the editor: come back to paste, then finish with ✓.
+
+In a long section, the ✓ and ✕ buttons follow the scroll: they stay visible at the top of the panel.
 
 ### Collaborative editing
 

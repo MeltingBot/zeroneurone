@@ -140,6 +140,65 @@ describe('reportStore sections', () => {
   });
 });
 
+describe('reportStore report deletion', () => {
+  function withYDoc() {
+    const ydoc = new Y.Doc();
+    const { reports } = getYMaps(ydoc);
+    ydoc.transact(() => reports.set('r1', reportToYMap(report())));
+    sync.ydoc = ydoc;
+    return { ydoc, reports };
+  }
+
+  it('deletes the report from the database and the Y.Doc, after the writes asked', async () => {
+    const { reports } = withYDoc();
+    useReportStore.setState({ activeSectionId: 'a' as ReportSectionId });
+    await useReportStore.getState().updateReportTitle('Titre');
+    const deleting = useReportStore.getState().deleteReport();
+    await releaseAll();
+    await deleting;
+    expect(db.rows.has('r1')).toBe(false);
+    expect(reports.has('r1')).toBe(false);
+    expect(useReportStore.getState().currentReport).toBeNull();
+    expect(useReportStore.getState().activeSectionId).toBeNull();
+  });
+
+  it('keeps the report when its deletion fails', async () => {
+    const { reports } = withYDoc();
+    const spy = vi.spyOn(reportRepository, 'delete').mockRejectedValueOnce(new Error('disk'));
+    await expect(useReportStore.getState().deleteReport()).rejects.toThrow('disk');
+    expect(useReportStore.getState().currentReport?.id).toBe('r1');
+    expect(reports.has('r1')).toBe(true);
+    spy.mockRestore();
+  });
+
+  it('clears a report deleted by someone else, with its local copy', async () => {
+    const { ydoc, reports } = withYDoc();
+    const stop = useReportStore.getState()._setupObserver()!;
+    // A change from another participant (not local)
+    const remote = new Y.Doc();
+    Y.applyUpdate(remote, Y.encodeStateAsUpdate(ydoc));
+    remote.on('update', (u: Uint8Array) => Y.applyUpdate(ydoc, u, 'remote'));
+    getYMaps(remote).reports.delete('r1');
+    expect(reports.has('r1')).toBe(false);
+    expect(useReportStore.getState().currentReport).toBeNull();
+    await releaseAll();
+    await vi.waitFor(() => expect(db.rows.has('r1')).toBe(false));
+    stop();
+  });
+
+  it('keeps the report when someone else only edits it', async () => {
+    const { ydoc } = withYDoc();
+    const stop = useReportStore.getState()._setupObserver()!;
+    const remote = new Y.Doc();
+    Y.applyUpdate(remote, Y.encodeStateAsUpdate(ydoc));
+    remote.on('update', (u: Uint8Array) => Y.applyUpdate(ydoc, u, 'remote'));
+    (getYMaps(remote).reports.get('r1') as Y.Map<unknown>).set('title', 'Autre');
+    await vi.waitFor(() => expect(useReportStore.getState().currentReport?.title).toBe('Autre'));
+    expect(db.rows.has('r1')).toBe(true);
+    stop();
+  });
+});
+
 describe('reportRepository write queue', () => {
   it('reads a report after the writes asked before', async () => {
     void reportRepository.update(DOSSIER, 'r1', { title: 'Écrit' });
