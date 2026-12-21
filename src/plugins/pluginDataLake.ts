@@ -1,4 +1,5 @@
 import { db } from '../db/database';
+import { placeInGraph } from '../utils/graphPlacement';
 import { IMPORTED_ELEMENTS, IMPORTED_ID_PROPERTY, IMPORTED_LINKS, TIME_INDEX } from '../db/importedData';
 import { LINK_DAY_FIELD } from '../utils/dayStamp';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
@@ -561,7 +562,7 @@ export const pluginDataLake = {
       const origin = hit(0);
       const side = { count: 0, first: null, last: null };
       const chosen: ImportedContact[] = ids.slice(1).map((_, i) => ({ ...hit(i + 1), ...side, out: side, in: side }));
-      return promoteImported(useDossierStore.getState(), DOSSIER_LAKE, base, origin, chosen, opts.at ?? viewCentre());
+      return promoteImported(useDossierStore.getState(), DOSSIER_LAKE, base, origin, chosen, opts.at ?? placeInGraph(useDossierStore.getState().elements, viewCentre()));
     });
     if (made === null) throw new Error('api.datalake: the dossier has no DataLake');
     if (made.elements.length > 0 || made.links.length > 0) {

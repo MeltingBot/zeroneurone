@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { placeInGraph } from '../../utils/graphPlacement';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ChevronDown, ChevronRight, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { emptyDataLake } from '../../services/dataLakeEmpty';
@@ -390,7 +391,8 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
     setBusy(true);
     try {
       const chosen = shown.list.filter((c) => checked.has(c.id));
-      const centre = viewCentre();
+      // In the graph, not where a view left on the DataLake is
+      const centre = placeInGraph(useDossierStore.getState().elements, viewCentre());
       const from = targetOfLake(dossierId);
       const made = await withLakeBase(dossierId, (base) =>
         // Every link, whatever the period shown

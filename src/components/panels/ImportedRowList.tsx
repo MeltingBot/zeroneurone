@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { placeInGraph } from '../../utils/graphPlacement';
 import { useTranslation } from 'react-i18next';
 import { useDossierStore, useTabStore, useViewStore } from '../../stores';
 import { useHistoryStore } from '../../stores/historyStore';
@@ -45,7 +46,7 @@ function viewCentre(): Position {
  */
 export async function addImportedRows(rows: readonly DataLakeRow[], lake: string): Promise<RowsAdded> {
   const from = targetOfLake(lake);
-  const made = addRowsToGraph(useDossierStore.getState(), from, rows, viewCentre(), (tag) => {
+  const made = addRowsToGraph(useDossierStore.getState(), from, rows, placeInGraph(useDossierStore.getState().elements, viewCentre()), (tag) => {
     const dv = useTagSetStore.getState().getByName(tag)?.defaultVisual;
     return { ...(dv?.color ? { color: dv.color } : {}), ...(dv?.shape ? { shape: dv.shape } : {}), ...(dv?.icon ? { icon: dv.icon } : {}) };
   });
