@@ -10,6 +10,7 @@ import { Marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { escapeHtml, sanitizeUrl } from './escapeHtml';
 import { escapeRefPipes } from './reportRefs';
+import { BR_TAG } from './remarkBrTags';
 
 /** How the reports read Markdown: GFM, a single line break is kept */
 export const MARKDOWN_OPTIONS = { gfm: true, breaks: true } as const;
@@ -25,7 +26,7 @@ const REPORT_TAGS = [
 const REPORT_ATTRIBUTES = ['href', 'title', 'target', 'rel', 'class', 'align'];
 
 /**
- * Raw HTML is shown as text, as the editor of the app shows it. A link keeps
+ * Raw HTML is shown as text, as the editor of the app shows it, except <br>. A link keeps
  * only a web, mail or in-page address, else it is its text alone; it opens in
  * a new tab, away from the report.
  */
@@ -33,6 +34,8 @@ const markdown = new Marked({
   ...MARKDOWN_OPTIONS,
   renderer: {
     html({ text }) {
+      // <br> breaks the line (the only way in a table cell); other HTML is text
+      if (BR_TAG.test(text.trim())) return '<br>';
       return escapeHtml(text);
     },
     link({ href, title, tokens }) {

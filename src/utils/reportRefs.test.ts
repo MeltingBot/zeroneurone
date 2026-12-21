@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { replaceReportRefs, stripReportRefs, reportRefRegex } from './reportRefs';
+import { replaceReportRefs, stripReportRefs, reportRefRegex, escapeRefPipes } from './reportRefs';
 
 const UUID = 'AAAAAAAA-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
@@ -16,5 +16,13 @@ describe('report references', () => {
   it('rewrites and strips references', () => {
     expect(replaceReportRefs('voir [[Jean|p1]]', (label, id) => `[[${label}|${id.toUpperCase()}]]`)).toBe('voir [[Jean|P1]]');
     expect(stripReportRefs('voir [[Jean|p1]] et [[Marie|p2]]')).toBe('voir Jean et Marie');
+  });
+
+  it('reads [[Label\\|id]] (pipe escaped for a table) as the same reference', () => {
+    const text = String.raw`[[Jean\|p1]] et [[Marie|p2]]`;
+    expect([...text.matchAll(reportRefRegex())].map((m) => [m[1], m[2]])).toEqual([['Jean', 'p1'], ['Marie', 'p2']]);
+    expect(stripReportRefs(text)).toBe('Jean et Marie');
+    // Escaping twice gives one escape, not a bare pipe
+    expect(escapeRefPipes(escapeRefPipes('[[Jean|p1]]'))).toBe(String.raw`[[Jean\|p1]]`);
   });
 });

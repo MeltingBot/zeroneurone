@@ -1,8 +1,11 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { remarkBrTags } from '../../utils/remarkBrTags';
 import { slugify } from '../../utils/slugify';
 import { getTextContent } from '../../utils/reactText';
+
+const REMARK_PLUGINS = [remarkGfm, remarkBrTags];
 
 interface MarkdownEditorProps {
   value: string;
@@ -105,7 +108,7 @@ export function MarkdownPreview({ content, className = '' }: { content: string; 
   return (
     <div className={`markdown-preview ${className}`}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={REMARK_PLUGINS}
         components={{
           p: ({ children }) => <p className="mb-2 last:mb-0 text-text-primary">{children}</p>,
           strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
