@@ -578,7 +578,7 @@ main{display:flex;flex:1;overflow:hidden}
 #report-panel code{font-family:"SF Mono",Consolas,monospace;font-size:13px;background:var(--bg-tertiary);padding:2px 4px;border-radius:2px}
 #report-panel pre code{background:none;padding:0}
 #report-panel table{border-collapse:collapse;margin:12px 0}
-#report-panel th,#report-panel td{border:1px solid var(--border-default);padding:4px 8px;text-align:left}
+#report-panel th,#report-panel td{border:1px solid var(--border-default);padding:4px 8px;text-align:left;overflow-wrap:anywhere}
 .element-ref{color:var(--accent);text-decoration:none;border-bottom:1px dashed var(--accent);cursor:pointer}
 .element-ref:hover{background:rgba(37,99,235,.1)}
 .element-ref.highlighted{background:rgba(37,99,235,.2);border-bottom-style:solid}
@@ -596,7 +596,7 @@ main{display:flex;flex:1;overflow:hidden}
 #graph-svg .group.highlighted rect{stroke:var(--accent);stroke-width:3}
 #graph-svg .link.highlighted path{stroke:var(--accent);stroke-width:4}#graph-svg .link.highlighted polygon{fill:var(--accent)}
 #graph-controls{position:absolute;bottom:16px;right:16px;display:flex;flex-direction:column;gap:4px}
-#element-tooltip{position:absolute;background:var(--bg-primary);border:1px solid var(--border-default);border-radius:4px;padding:12px;max-width:300px;box-shadow:0 4px 12px rgba(0,0,0,.1);display:none;z-index:100}
+#element-tooltip{position:absolute;background:var(--bg-primary);border:1px solid var(--border-default);border-radius:4px;padding:12px;max-width:300px;box-shadow:0 4px 12px rgba(0,0,0,.1);display:none;z-index:100;overflow-wrap:anywhere}
 #element-tooltip.visible{display:block}
 #element-tooltip h4{font-size:14px;font-weight:600;margin-bottom:8px}
 #element-tooltip .tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
