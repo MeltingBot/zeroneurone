@@ -43,7 +43,7 @@ Cliquez sur l'icône de suppression dans l'en-tête de la section, puis confirme
 
 ### Supprimer le rapport
 
-L'icône de suppression à droite du titre du rapport supprime le rapport et toutes ses sections, après confirmation. C'est irréversible : exportez-le d'abord si besoin. En collaboration, le rapport disparaît aussi chez les autres participants.
+L'icône de suppression à droite du titre du rapport supprime le rapport et toutes ses sections, après confirmation. C'est irréversible : la fenêtre de confirmation propose de l'exporter d'abord en Markdown. En collaboration, le rapport disparaît aussi chez les autres participants.
 
 ### Développer/Réduire
 
