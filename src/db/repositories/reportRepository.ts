@@ -16,7 +16,7 @@ function rehydrateReport(report: Report): Report {
   };
 }
 
-function createDefaultSection(title: string, order: number): ReportSection {
+export function createDefaultSection(title: string, order: number): ReportSection {
   return {
     id: generateUUID() as ReportSectionId,
     title,
@@ -29,17 +29,51 @@ function createDefaultSection(title: string, order: number): ReportSection {
 
 const store = (dossierId: DossierId) => storage().dossier(dossierId).reports;
 
-/** Writes the fields of a report, its update date with them. */
-const patch = (dossierId: DossierId, id: UUID, changes: Partial<Report>) =>
-  store(dossierId).patch([{ id, changes: { ...changes, updatedAt: new Date() } }]);
+type ReportChanges = Partial<Omit<Report, 'id' | 'dossierId' | 'createdAt'>>;
+
+/** Writes the fields of a report, its update date with them (unless given). */
+const patch = (dossierId: DossierId, id: UUID, changes: ReportChanges) =>
+  store(dossierId).patch([{ id, changes: { updatedAt: new Date(), ...changes } }]);
+
+/**
+ * Report writes waiting for their turn. The store's writes go one at a time,
+ * all dossiers together: a report write may wait behind seconds of other
+ * writes. The screen does not wait for it; the changes of one report asked
+ * meanwhile are merged into one write, the latest value of each field winning.
+ */
+interface PendingWrite {
+  dossierId: DossierId;
+  id: UUID;
+  changes: ReportChanges;
+  done: Array<(failure: { error: unknown } | null) => void>;
+}
+const pendingWrites = new Map<string, PendingWrite>();
+let draining: Promise<void> | null = null;
+
+async function drainWrites(): Promise<void> {
+  while (pendingWrites.size > 0) {
+    const [key, write] = pendingWrites.entries().next().value as [string, PendingWrite];
+    pendingWrites.delete(key);
+    let failure: { error: unknown } | null = null;
+    try {
+      await patch(write.dossierId, write.id, write.changes);
+    } catch (error) {
+      failure = { error };
+    }
+    for (const done of write.done) done(failure);
+  }
+  draining = null;
+}
 
 export const reportRepository = {
   async getByDossier(dossierId: DossierId): Promise<Report | null> {
+    await this.settled();
     const reports = await store(dossierId).all();
     return reports.length > 0 ? rehydrateReport(reports[0]) : null;
   },
 
   async getById(dossierId: DossierId, id: UUID): Promise<Report | null> {
+    await this.settled();
     const report = await store(dossierId).get(id);
     return report ? rehydrateReport(report) : null;
   },
@@ -57,66 +91,33 @@ export const reportRepository = {
     return report;
   },
 
-  async update(dossierId: DossierId, id: UUID, changes: Partial<Omit<Report, 'id' | 'dossierId' | 'createdAt'>>): Promise<void> {
-    await patch(dossierId, id, changes);
+  /**
+   * Write fields of a report after the report writes already asked. Settles
+   * once written; rejects if this write failed.
+   */
+  update(dossierId: DossierId, id: UUID, changes: ReportChanges): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const done = (failure: { error: unknown } | null) => (failure ? reject(failure.error) : resolve());
+      const key = `${dossierId}:${id}`;
+      const pending = pendingWrites.get(key);
+      if (pending) {
+        pending.changes = { ...pending.changes, ...changes };
+        pending.done.push(done);
+      } else {
+        pendingWrites.set(key, { dossierId, id, changes, done: [done] });
+      }
+      if (!draining) draining = drainWrites();
+    });
+  },
+
+  /** Settles once every report write asked so far is done (written or failed). */
+  settled(): Promise<void> {
+    return draining ?? Promise.resolve();
   },
 
   async delete(dossierId: DossierId, id: UUID): Promise<void> {
+    await this.settled();
     await store(dossierId).delete([id]);
-  },
-
-  async addSection(dossierId: DossierId, reportId: UUID, title: string): Promise<ReportSection> {
-    const report = await store(dossierId).get(reportId);
-    if (!report) throw new Error('Report not found');
-
-    const section = createDefaultSection(title, report.sections.length);
-    const updatedSections = [...report.sections, section];
-
-    await patch(dossierId, reportId, { sections: updatedSections });
-
-    return section;
-  },
-
-  async updateSection(
-    dossierId: DossierId,
-    reportId: UUID,
-    sectionId: ReportSectionId,
-    changes: Partial<Omit<ReportSection, 'id'>>
-  ): Promise<void> {
-    const report = await store(dossierId).get(reportId);
-    if (!report) return;
-
-    const updatedSections = report.sections.map((s) =>
-      s.id === sectionId ? { ...s, ...changes } : s
-    );
-
-    await patch(dossierId, reportId, { sections: updatedSections });
-  },
-
-  async removeSection(dossierId: DossierId, reportId: UUID, sectionId: ReportSectionId): Promise<void> {
-    const report = await store(dossierId).get(reportId);
-    if (!report) return;
-
-    const updatedSections = report.sections
-      .filter((s) => s.id !== sectionId)
-      .map((s, i) => ({ ...s, order: i }));
-
-    await patch(dossierId, reportId, { sections: updatedSections });
-  },
-
-  async reorderSections(dossierId: DossierId, reportId: UUID, sectionIds: ReportSectionId[]): Promise<void> {
-    const report = await store(dossierId).get(reportId);
-    if (!report) return;
-
-    const sectionMap = new Map(report.sections.map((s) => [s.id, s]));
-    const updatedSections = sectionIds
-      .map((id, i) => {
-        const section = sectionMap.get(id);
-        return section ? { ...section, order: i } : null;
-      })
-      .filter((s): s is ReportSection => s !== null);
-
-    await patch(dossierId, reportId, { sections: updatedSections });
   },
 
   /**

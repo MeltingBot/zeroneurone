@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import * as Y from 'yjs';
 import type { Report, ReportSection, DossierId, ReportSectionId } from '../types';
 import { storage } from '../db/storage';
-import { reportRepository } from '../db/repositories/reportRepository';
+import { reportRepository, createDefaultSection } from '../db/repositories/reportRepository';
 import { syncService } from '../services/syncService';
 import { getYMaps } from '../types/yjs';
 import {
@@ -16,6 +16,7 @@ import {
 } from '../services/yjs/reportMapper';
 import { assertDossierWritable } from '../utils/dossierLock';
 import { emit as emitPluginEvent } from '../plugins/pluginEventBus';
+import { onPersistFailure } from '../utils/persistError';
 
 interface ReportState {
   // Current report for the active dossier
@@ -85,6 +86,26 @@ export function flushReportTraces(): void {
     pendingReportTraces.delete(key);
     send();
   }
+}
+
+/**
+ * Report changes show at once: the state and the Y.Doc change in the same
+ * tick, then the database write is queued (it may wait behind other writes
+ * of the store). A failed write is reported, as for the graph.
+ */
+function persistReport(report: Report, changes: Partial<Pick<Report, 'title' | 'sections' | 'updatedAt'>>, context: string): void {
+  reportRepository
+    .update(report.dossierId, report.id, changes)
+    .catch((error) => onPersistFailure(error, `report.${context}`));
+}
+
+/** Apply a change to the report's Y.Doc map, when the dossier has one. */
+function inReportYMap(report: Report, change: (ymap: Y.Map<unknown>, ydoc: Y.Doc) => void): void {
+  const ydoc = syncService.getYDocFor(report.dossierId);
+  if (!ydoc) return;
+  const { reports: reportsMap } = getYMaps(ydoc);
+  const ymap = reportsMap.get(report.id) as Y.Map<unknown> | undefined;
+  if (ymap) change(ymap, ydoc);
 }
 
 export const useReportStore = create<ReportState>((set, get) => ({
@@ -198,20 +219,9 @@ export const useReportStore = create<ReportState>((set, get) => ({
     if (!currentReport) return;
     traceReport(currentReport.dossierId, 'title');
 
-    await reportRepository.update(currentReport.dossierId, currentReport.id, { title });
-
-    const ydoc = syncService.getYDocFor(currentReport.dossierId);
-    if (ydoc) {
-      const { reports: reportsMap } = getYMaps(ydoc);
-      const ymap = reportsMap.get(currentReport.id) as Y.Map<unknown> | undefined;
-      if (ymap) {
-        updateReportYMap(ymap, { title }, ydoc);
-      }
-    }
-
-    set({
-      currentReport: { ...currentReport, title, updatedAt: new Date() },
-    });
+    set({ currentReport: { ...currentReport, title, updatedAt: new Date() } });
+    inReportYMap(currentReport, (ymap, ydoc) => updateReportYMap(ymap, { title }, ydoc));
+    persistReport(currentReport, { title }, 'title');
   },
 
   addSection: async (title = '') => {
@@ -220,24 +230,11 @@ export const useReportStore = create<ReportState>((set, get) => ({
     if (!currentReport) return null;
     traceReport(currentReport.dossierId, 'section-added');
 
-    const section = await reportRepository.addSection(currentReport.dossierId, currentReport.id, title);
-
-    // Sync to Y.Doc if available
-    const ydoc = syncService.getYDocFor(currentReport.dossierId);
-    if (ydoc) {
-      const { reports: reportsMap } = getYMaps(ydoc);
-      const ymap = reportsMap.get(currentReport.id) as Y.Map<unknown> | undefined;
-      if (ymap) {
-        addSectionToYMap(ymap, section, ydoc);
-      }
-    }
-
-    const updatedReport = {
-      ...currentReport,
-      sections: [...currentReport.sections, section],
-      updatedAt: new Date(),
-    };
-    set({ currentReport: updatedReport, activeSectionId: section.id });
+    const section = createDefaultSection(title, currentReport.sections.length);
+    const sections = [...currentReport.sections, section];
+    set({ currentReport: { ...currentReport, sections, updatedAt: new Date() }, activeSectionId: section.id });
+    inReportYMap(currentReport, (ymap, ydoc) => addSectionToYMap(ymap, section, ydoc));
+    persistReport(currentReport, { sections }, 'addSection');
     return section;
   },
 
@@ -247,23 +244,10 @@ export const useReportStore = create<ReportState>((set, get) => ({
     if (!currentReport) return;
     traceReport(currentReport.dossierId, 'section-updated', sectionId);
 
-    await reportRepository.updateSection(currentReport.dossierId, currentReport.id, sectionId, changes);
-
-    const ydoc = syncService.getYDocFor(currentReport.dossierId);
-    if (ydoc) {
-      const { reports: reportsMap } = getYMaps(ydoc);
-      const ymap = reportsMap.get(currentReport.id) as Y.Map<unknown> | undefined;
-      if (ymap) {
-        updateSectionInYMap(ymap, sectionId, changes, ydoc);
-      }
-    }
-
-    const updatedSections = currentReport.sections.map((s) =>
-      s.id === sectionId ? { ...s, ...changes } : s
-    );
-    set({
-      currentReport: { ...currentReport, sections: updatedSections, updatedAt: new Date() },
-    });
+    const sections = currentReport.sections.map((s) => (s.id === sectionId ? { ...s, ...changes } : s));
+    set({ currentReport: { ...currentReport, sections, updatedAt: new Date() } });
+    inReportYMap(currentReport, (ymap, ydoc) => updateSectionInYMap(ymap, sectionId, changes, ydoc));
+    persistReport(currentReport, { sections }, 'updateSection');
   },
 
   removeSection: async (sectionId) => {
@@ -272,25 +256,15 @@ export const useReportStore = create<ReportState>((set, get) => ({
     if (!currentReport) return;
     traceReport(currentReport.dossierId, 'section-removed', sectionId);
 
-    await reportRepository.removeSection(currentReport.dossierId, currentReport.id, sectionId);
-
-    const ydoc = syncService.getYDocFor(currentReport.dossierId);
-    if (ydoc) {
-      const { reports: reportsMap } = getYMaps(ydoc);
-      const ymap = reportsMap.get(currentReport.id) as Y.Map<unknown> | undefined;
-      if (ymap) {
-        removeSectionFromYMap(ymap, sectionId, ydoc);
-      }
-    }
-
-    const updatedSections = currentReport.sections
+    const sections = currentReport.sections
       .filter((s) => s.id !== sectionId)
       .map((s, i) => ({ ...s, order: i }));
-
     set({
-      currentReport: { ...currentReport, sections: updatedSections, updatedAt: new Date() },
+      currentReport: { ...currentReport, sections, updatedAt: new Date() },
       activeSectionId: activeSectionId === sectionId ? null : activeSectionId,
     });
+    inReportYMap(currentReport, (ymap, ydoc) => removeSectionFromYMap(ymap, sectionId, ydoc));
+    persistReport(currentReport, { sections }, 'removeSection');
   },
 
   restoreSection: async (section: ReportSection) => {
@@ -299,28 +273,16 @@ export const useReportStore = create<ReportState>((set, get) => ({
     if (!currentReport) return;
     traceReport(currentReport.dossierId, 'section-restored', section.id);
 
-    // Re-insert at correct position and reorder
-    const updatedSections = [...currentReport.sections, section]
-      .sort((a, b) => a.order - b.order)
-      .map((s, i) => ({ ...s, order: i }));
-
-    // Persist to local database
-    await reportRepository.update(currentReport.dossierId, currentReport.id, { sections: updatedSections });
-
-    // Sync to Y.Doc if available
-    const ydoc = syncService.getYDocFor(currentReport.dossierId);
-    if (ydoc) {
-      const { reports: reportsMap } = getYMaps(ydoc);
-      const ymap = reportsMap.get(currentReport.id) as Y.Map<unknown> | undefined;
-      if (ymap) {
-        addSectionToYMap(ymap, section, ydoc);
-      }
-    }
-
-    set({
-      currentReport: { ...currentReport, sections: updatedSections, updatedAt: new Date() },
-      activeSectionId: section.id,
+    // Back at its place (the sections after it were renumbered when it was removed)
+    const others = currentReport.sections.filter((s) => s.id !== section.id);
+    const at = Math.max(0, Math.min(section.order, others.length));
+    const sections = [...others.slice(0, at), section, ...others.slice(at)].map((s, i) => ({ ...s, order: i }));
+    set({ currentReport: { ...currentReport, sections, updatedAt: new Date() }, activeSectionId: section.id });
+    inReportYMap(currentReport, (ymap, ydoc) => {
+      addSectionToYMap(ymap, sections[at], ydoc);
+      reorderSectionsInYMap(ymap, sections.map((s) => s.id), ydoc);
     });
+    persistReport(currentReport, { sections }, 'restoreSection');
   },
 
   reorderSections: async (sectionIds) => {
@@ -329,28 +291,16 @@ export const useReportStore = create<ReportState>((set, get) => ({
     if (!currentReport) return;
     traceReport(currentReport.dossierId, 'sections-reordered');
 
-    await reportRepository.reorderSections(currentReport.dossierId, currentReport.id, sectionIds);
-
-    const ydoc = syncService.getYDocFor(currentReport.dossierId);
-    if (ydoc) {
-      const { reports: reportsMap } = getYMaps(ydoc);
-      const ymap = reportsMap.get(currentReport.id) as Y.Map<unknown> | undefined;
-      if (ymap) {
-        reorderSectionsInYMap(ymap, sectionIds, ydoc);
-      }
-    }
-
-    const sectionMap = new Map(currentReport.sections.map((s) => [s.id, s]));
-    const updatedSections = sectionIds
+    const byId = new Map(currentReport.sections.map((s) => [s.id, s]));
+    const sections = sectionIds
       .map((id, i) => {
-        const section = sectionMap.get(id);
+        const section = byId.get(id);
         return section ? { ...section, order: i } : null;
       })
       .filter((s): s is ReportSection => s !== null);
-
-    set({
-      currentReport: { ...currentReport, sections: updatedSections, updatedAt: new Date() },
-    });
+    set({ currentReport: { ...currentReport, sections, updatedAt: new Date() } });
+    inReportYMap(currentReport, (ymap, ydoc) => reorderSectionsInYMap(ymap, sectionIds, ydoc));
+    persistReport(currentReport, { sections }, 'reorderSections');
   },
 
   setActiveSection: (sectionId) => {
@@ -397,14 +347,13 @@ export const useReportStore = create<ReportState>((set, get) => ({
         };
         set({ currentReport: updatedReport });
 
-        // Also persist to local database for export consistency
-        storage().dossier(currentReport.dossierId).reports.patch([{ id: currentReport.id, changes: {
+        // Also persist to local database for export consistency, after the
+        // report writes already asked
+        persistReport(currentReport, {
           title: updatedReport.title,
           sections: updatedReport.sections,
           updatedAt: updatedReport.updatedAt,
-        } }]).catch((err) => {
-          console.error('[reportStore] Error persisting Y.Doc sync to DB:', err);
-        });
+        }, 'syncFromYDoc');
       }
     } catch (error) {
       console.error('[reportStore] Error syncing from Y.Doc:', error);
