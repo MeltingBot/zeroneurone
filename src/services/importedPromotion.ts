@@ -1,4 +1,5 @@
 import { EDITED_FIELD, FACETS_DOC, IMPORTED_ELEMENTS, IMPORTED_ID_PROPERTY, IMPORTED_LINKS, IMPORTED_META, IMPORTED_TEXT, REFERENTIAL_ID_PROPERTY, type ImportedFacets } from '../db/importedData';
+import { besideElements } from '../utils/graphPlacement';
 import type { DataLakeTarget } from '../utils/dataLakeTarget';
 import { formatTime, dateOfTime, localMidnightOf, ELEMENT_DAY_FIELD, LINK_DAY_FIELD } from '../utils/dayStamp';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
@@ -834,7 +835,10 @@ export async function promoteImported(
     created.push(el);
     return el;
   };
-  const start = await ensure(origin.id, origin.label, center);
+  // Not in the graph yet: beside those of the chosen already there, else where asked
+  const start = await ensure(origin.id, origin.label, copied.has(origin.id)
+    ? center
+    : besideElements(chosen.flatMap((c) => copied.get(c.id) ?? []), store.elements) ?? center);
   const linkLabels = groups.filter((g) => g.fromId === origin.id || g.toId === origin.id).map(groupLabel);
   const ring = ringPositions(start.position, chosen.length, { nodeLabels: [origin.label, ...chosen.map((c) => c.label)], linkLabels });
   for (const [i, c] of chosen.entries()) await ensure(c.id, c.label, ring[i]!);
