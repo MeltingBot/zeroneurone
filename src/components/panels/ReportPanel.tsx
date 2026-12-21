@@ -328,6 +328,7 @@ export function ReportPanel() {
         onConfirm={deleteReport}
         title={t('report.deleteReport')}
         message={t('report.deleteReportConfirm', { title: currentReport.title || t('report.defaultTitle') })}
+        secondaryAction={{ label: t('report.exportMd'), onClick: () => handleExportMarkdown(exportWithLinks), testId: 'report-delete-export' }}
       />
     </div>
   );

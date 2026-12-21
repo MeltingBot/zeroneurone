@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import type { Dossier, Report, ReportSectionId } from '../../types';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'fr' } }) }));
-vi.mock('../../plugins/pluginEventBus', async () => (await import('../../test/storeMocks')).pluginEventBusMock());
+vi.mock('../../plugins/pluginEventBus', async () => ({ ...(await import('../../test/storeMocks')).pluginEventBusMock(), emitExport: () => {} }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -62,5 +62,18 @@ describe('ReportPanel deletions', () => {
     expect(document.body.textContent).toContain('report.deleteReportConfirm');
     await act(async () => confirm()!.click());
     expect(deleteReport).toHaveBeenCalledOnce();
+  });
+
+  it('offers a Markdown export of the report before deleting it', async () => {
+    const download = vi.spyOn(await import('../../utils/download'), 'downloadBlob').mockImplementation(() => {});
+    await renderPanel();
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="report-delete"]')!.click());
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="report-delete-export"]')!.click());
+    expect(download).toHaveBeenCalledWith(expect.any(Blob), 'Rapport.md');
+    expect(await (download.mock.calls[0][0] as Blob).text()).toContain('## Faits');
+    // Still open: the deletion is still to confirm
+    expect(deleteReport).not.toHaveBeenCalled();
+    expect(confirm()).not.toBeNull();
+    download.mockRestore();
   });
 });

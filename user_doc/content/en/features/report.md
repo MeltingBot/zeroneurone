@@ -43,7 +43,7 @@ Click the delete icon in the section header, then confirm. Ctrl+Z puts it back i
 
 ### Delete the report
 
-The delete icon to the right of the report title deletes the report and all its sections, after confirmation. This cannot be undone: export it first if needed. In collaboration, the report also disappears for the other participants.
+The delete icon to the right of the report title deletes the report and all its sections, after confirmation. This cannot be undone: the confirmation window offers to export it to Markdown first. In collaboration, the report also disappears for the other participants.
 
 ### Expand/Collapse
 

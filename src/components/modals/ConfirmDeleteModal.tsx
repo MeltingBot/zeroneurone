@@ -20,6 +20,8 @@ interface ConfirmDeleteModalProps {
    * the encrypted one on top (ZN's own storage encrypted).
    */
   exportFirst?: { onExport: (password?: string) => Promise<void>; encryptedFirst?: boolean };
+  /** A plain button next to Cancel (e.g. an export of what is deleted); this window stays open */
+  secondaryAction?: { label: string; onClick: () => void | Promise<void>; testId?: string };
 }
 
 const NO_SECRET: DeleteExportState = { encrypted: true, password: '', confirm: '' };
@@ -33,6 +35,7 @@ export function ConfirmDeleteModal({
   confirmLabel,
   detail,
   exportFirst,
+  secondaryAction,
 }: ConfirmDeleteModalProps) {
   const { t } = useTranslation(['modals', 'common']);
   const [isLoading, setIsLoading] = useState(false);
@@ -50,6 +53,16 @@ export function ConfirmDeleteModal({
     try {
       await exportFirst.onExport(password);
       setSecret(null);
+    } finally {
+      setIsSecondary(false);
+    }
+  };
+
+  const runSecondary = async () => {
+    if (!secondaryAction) return;
+    setIsSecondary(true);
+    try {
+      await secondaryAction.onClick();
     } finally {
       setIsSecondary(false);
     }
@@ -109,6 +122,16 @@ export function ConfirmDeleteModal({
               >
                 {exportFirst.encryptedFirst ? [encrypted, plain] : [plain, encrypted]}
             </DropdownMenu>
+            ) : null}
+            {secondaryAction ? (
+              <Button
+                variant="secondary"
+                onClick={() => void runSecondary()}
+                disabled={isSecondary || isLoading}
+                data-testid={secondaryAction.testId}
+              >
+                {secondaryAction.label}
+              </Button>
             ) : null}
             <Button
               variant="primary"
