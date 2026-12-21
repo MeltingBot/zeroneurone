@@ -70,7 +70,7 @@ Cliquez sur le nom d'un onglet dans la barre pour l'ouvrir. Cliquez sur **Tous**
 
 Chaque onglet retient son **zoom et son cadrage** : en revenant sur un onglet, la vue est celle que vous aviez laissée (enregistrée sur ce poste). Un onglet ouvert pour la première fois se cadre sur ses éléments. **Tous** retient aussi sa vue, le temps de la session. C'est vrai quelle que soit la façon de changer d'onglet (barre, Alt+flèches, recherche, Ctrl+Z, vues enregistrées).
 
-Un dossier s'ouvre sur la vue laissée la dernière fois. Si cette vue ne montre aucun de ses éléments (ajoutés ailleurs depuis, ou zoom sur un coin vide), elle se cadre sur eux.
+Un dossier s'ouvre, ou se recharge, avec tout son graphe cadré au milieu.
 
 ---
 

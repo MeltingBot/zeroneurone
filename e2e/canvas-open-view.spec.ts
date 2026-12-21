@@ -41,18 +41,18 @@ test('a dossier saved on an empty area opens framed on its elements', async ({ p
   await expect.poll(() => someNodeShown(page), { timeout: 5000 }).toBe(true);
 });
 
-test('a dossier saved on a view showing elements opens on that view', async ({ page }) => {
+test('a dossier opens framed on its graph, whatever view was left', async ({ page }) => {
   const id = await openImported(page);
   await page.waitForTimeout(800);
-  // The current view (it shows both), slightly moved: kept as is on reopening
-  const shown = await canvasViewport(page);
-  const saved = { x: shown.x + 20, y: shown.y + 10, zoom: shown.zoom };
-  await page.evaluate(([key, v]) => localStorage.setItem(key as string, v as string), [`viewport_${id}`, JSON.stringify(saved)]);
+  // Opened framed; a view left elsewhere (old key) is not taken back on reload
+  const framed = await canvasViewport(page);
+  await page.evaluate(([key, v]) => localStorage.setItem(key as string, v as string),
+    [`viewport_${id}`, JSON.stringify({ x: framed.x + 300, y: framed.y + 200, zoom: framed.zoom / 2 })]);
   await page.reload();
   await expect(page.locator('.react-flow__node').first()).toBeAttached({ timeout: 15000 });
   await page.waitForTimeout(1500);
   const after = await canvasViewport(page);
-  expect(after.x).toBeCloseTo(saved.x, 0);
-  expect(after.y).toBeCloseTo(saved.y, 0);
-  expect(after.zoom).toBeCloseTo(saved.zoom, 2);
+  expect(after.x).toBeCloseTo(framed.x, 0);
+  expect(after.y).toBeCloseTo(framed.y, 0);
+  expect(after.zoom).toBeCloseTo(framed.zoom, 2);
 });

@@ -1342,9 +1342,9 @@ export function Canvas() {
     [builtNodes, elementMap],
   );
 
-  // A dossier opens on the view left last time. When that view shows none of
-  // its elements (added elsewhere since, or zoomed into an empty corner), it
-  // is framed on them instead. Checked once per dossier, its nodes loaded.
+  // A dossier opens framed on its graph. When the nodes arrive after that
+  // framing (a large dossier still loading) and none is in view, it is framed
+  // again. Checked once per dossier, its nodes loaded.
   const viewCheckedRef = useRef<string | null>(null);
   useEffect(() => {
     const dossierId = currentDossier?.id;

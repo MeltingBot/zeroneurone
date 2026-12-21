@@ -88,8 +88,6 @@ export function DossierPage() {
   const clearFilters = useViewStore((s) => s.clearFilters);
   const loadViews = useViewStore((s) => s.loadViews);
   const resetViewState = useViewStore((s) => s.resetDossierState);
-  const loadViewportForDossier = useViewStore((s) => s.loadViewportForDossier);
-  const saveViewportForDossier = useViewStore((s) => s.saveViewportForDossier);
   const requestFitView = useViewStore((s) => s.requestFitView);
 
   const syncMode = useSyncStore((state) => state.mode);
@@ -253,21 +251,12 @@ export function DossierPage() {
   useEffect(() => {
     if (id) {
       loadDossier(id);
-      // Restore the saved viewport for this dossier; if none (first time the
-      // dossier is opened — e.g. a freshly imported one), fit the view to its
-      // content instead of landing on the default origin.
-      const hadViewport = loadViewportForDossier(id);
-      if (!hadViewport) {
-        requestFitView();
-      }
+      // Opened or reloaded, the dossier shows its whole graph in the middle
+      requestFitView();
       // A base that cannot be read fails the tabs too: loadDossier says why
       loadTabs(id).catch((err) => console.warn('[ZN] Tabs not loaded', id, err));
     }
     return () => {
-      // Save viewport before unloading
-      if (id) {
-        saveViewportForDossier(id);
-      }
       unloadDossier();
       searchService.clear();
       // Reset dossier-specific state (selection, filters, insights, redaction, tabs)
@@ -277,7 +266,7 @@ export function DossierPage() {
       resetViewState();
       resetTabState();
     };
-  }, [id, loadDossier, unloadDossier, clearSelection, clearInsights, resetUIState, resetViewState, resetTabState, loadViewportForDossier, saveViewportForDossier, loadTabs, requestFitView]);
+  }, [id, loadDossier, unloadDossier, clearSelection, clearInsights, resetUIState, resetViewState, resetTabState, loadTabs, requestFitView]);
 
   // Option of the dossier: media blurred on opening, and as soon as the option
   // turns on while open (a joiner gets it from the sync after loading). Never
