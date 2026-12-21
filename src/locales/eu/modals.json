@@ -202,6 +202,8 @@
     "zip": {
       "standard": "Estandarra",
       "encrypted": "Pasahitzarekin zifratua",
+      "withDataLake": "Sartu DataLake-a",
+      "encrypt": "Zifratu pasahitzarekin",
       "integrity": "Sartu SHA aztarna",
       "password": "Pasahitza",
       "confirm": "Berretsi pasahitza",

@@ -64,7 +64,7 @@ test('the DataLake travels apart from the dossier ZIP', async ({ page }) => {
   // The dossier ZIP: no DataLake unless its box is checked
   let dialog = await openExport(page);
   await dialog.getByText('ZIP (complete)', { exact: true }).click();
-  const box = dialog.getByLabel('DataLake', { exact: true });
+  const box = dialog.getByLabel('Include the DataLake', { exact: true });
   await expect(box).not.toBeChecked();
   if (process.env.ZN_SHOTS) await dialog.screenshot({ path: `${process.env.ZN_SHOTS}/export-zip.png` });
   const zip = await download(page, () => dialog.getByRole('button', { name: 'Export', exact: true }).click());
@@ -125,7 +125,7 @@ test('the dossier ZIP takes its DataLake and its fingerprints by their own boxes
   const exportZip = async (withDataLake: boolean, withSums: boolean) => {
     const dialog = await openExport(page);
     await dialog.getByText('ZIP (complete)', { exact: true }).click();
-    await dialog.getByLabel('DataLake', { exact: true }).setChecked(withDataLake);
+    await dialog.getByLabel('Include the DataLake', { exact: true }).setChecked(withDataLake);
     await dialog.getByLabel('Include the SHA fingerprint').setChecked(withSums);
     const zip = await download(page, () => dialog.getByRole('button', { name: 'Export', exact: true }).click());
     await page.keyboard.press('Escape');

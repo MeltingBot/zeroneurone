@@ -202,6 +202,8 @@
     "zip": {
       "standard": "Standard",
       "encrypted": "Cifrato con password",
+      "withDataLake": "Includi il DataLake",
+      "encrypt": "Cifra con una password",
       "integrity": "Includi l'impronta SHA",
       "password": "Password",
       "confirm": "Conferma password",

@@ -202,6 +202,8 @@
     "zip": {
       "standard": "Estàndard",
       "encrypted": "Xifrat amb contrasenya",
+      "withDataLake": "Inclou el DataLake",
+      "encrypt": "Xifra amb una contrasenya",
       "integrity": "Inclou l'empremta SHA",
       "password": "Contrasenya",
       "confirm": "Confirma la contrasenya",

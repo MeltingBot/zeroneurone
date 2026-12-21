@@ -589,7 +589,8 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       ))}
     </div>
   );
-  const checkbox = (checked: boolean, onChange: (v: boolean) => void, label: string) => (
+  /** A checkbox row; `ext`: the file extension it gives, shown as on the format rows */
+  const checkbox = (checked: boolean, onChange: (v: boolean) => void, label: string, ext?: string) => (
     <label className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
       <input
         type="checkbox"
@@ -598,6 +599,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
         className="accent-[var(--color-accent)]"
       />
       {label}
+      {ext ? <span className="text-xs font-mono text-text-tertiary">{ext}</span> : null}
     </label>
   );
   const fieldLabel = 'w-24 shrink-0 text-xs font-medium text-text-primary';
@@ -694,15 +696,11 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
             {archive && (
               <div className="space-y-2">
                 <div className={sectionTitle}>{t('export.optionsTitle')}</div>
-                {shownFormat === 'zip' && hasDataLake && !redact ? checkbox(withDataLake, setWithDataLake, 'DataLake') : null}
+                {shownFormat === 'zip' && hasDataLake && !redact ? checkbox(withDataLake, setWithDataLake, t('export.zip.withDataLake')) : null}
                 {dataLakeRedacted ? <p className="text-xs text-error" data-testid="export-datalake-redacted">{t('export.dataLakeRedacted')}</p> : null}
-                <div role="radiogroup" className="space-y-1.5">
-                  {choice('export-zip', !zipEncrypted, () => setZipEncrypted(false), t('export.zip.standard'), '.zip')}
-                  {choice('export-zip', zipEncrypted, () => setZipEncrypted(true), t('export.zip.encrypted'), shownFormat === 'datalakeParquet' ? '.zip AES' : '.znzip')}
-                </div>
-                {checkbox(zipIntegrity, setZipIntegrity, t('export.zip.integrity'))}
+                {checkbox(zipEncrypted, setZipEncrypted, t('export.zip.encrypt'), shownFormat === 'datalakeParquet' ? '.zip AES' : '.znzip')}
                 {zipEncrypted && (
-                  <div className="space-y-2 pt-1">
+                  <div className="space-y-2 pl-6">
                     <div className="relative">
                       <input
                         autoFocus
@@ -736,6 +734,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
                     {passwordsMismatch && <p className="text-xs text-error">{t('export.zip.mismatch')}</p>}
                   </div>
                 )}
+                {checkbox(zipIntegrity, setZipIntegrity, t('export.zip.integrity'))}
               </div>
             )}
 
