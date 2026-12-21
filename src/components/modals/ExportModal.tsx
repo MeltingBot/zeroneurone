@@ -18,6 +18,7 @@ import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { DialogFrame } from '../common/DialogFrame';
 import { isExportedNode, isExportedRedactedNode, withLayersAt } from '../canvas/overview/exportLayers';
 import { emitExport } from '../../plugins/pluginEventBus';
+import { usePlugins } from '../../plugins/usePlugins';
 import { useEncryptionStore } from '../../stores/encryptionStore';
 import { downloadBlob } from '../../utils/download';
 import { useShallow } from 'zustand/react/shallow';
@@ -128,6 +129,10 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
   // The dossier's DataLake: its own export, and left out of the dossier ZIP unless asked
   const hasDataLake = !!useDossierMass(currentDossier?.id);
   const [withDataLake, setWithDataLake] = useState(false);
+  // Plugin data with a box of its own (ZIP): as ticked here, else as the plugin says
+  const optionHooks = usePlugins('export:hooks').filter((hook) => hook.option);
+  const [hookTicks, setHookTicks] = useState<Record<string, boolean>>({});
+  const optionalHooks = Object.fromEntries(optionHooks.map((hook) => [hook.name, hookTicks[hook.name] ?? hook.option?.checked ?? false]));
 
   const handleExport = useCallback(async (format: ExportFormat, obsidianFolderByTag?: boolean, csvOptions?: CSVExportOptions, anxOptions?: ANXExportOptions) => {
     if (!currentDossier) return;
@@ -178,7 +183,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
           }
         : undefined;
 
-      const build = () => exportService.exportDossier(format, currentDossier, elements, links, assets, report, tabs, views, queries, queryHistory, exportComments, obsidianLabels, obsidianFolderByTag, csvOptions, anxOptions, redact, jsonCompact, zipIntegrity, withDataLake && hasDataLake);
+      const build = () => exportService.exportDossier(format, currentDossier, elements, links, assets, report, tabs, views, queries, queryHistory, exportComments, obsidianLabels, obsidianFolderByTag, csvOptions, anxOptions, redact, jsonCompact, zipIntegrity, withDataLake && hasDataLake, optionalHooks);
       const exported = await (format === 'zip' || format === 'obsidian' ? withExportProgress(build) : build());
       toast.success(t('export.successFormat', { format: format.toUpperCase() }));
       if (exported) setExportedFile(exported);
@@ -188,7 +193,8 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
     } finally {
       setIsProcessing(false);
     }
-  }, [currentDossier, elements, links, comments, redact, jsonCompact, zipIntegrity, withDataLake, hasDataLake, onClose, t]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- optionalHooks: a new object each render, read when exporting
+  }, [currentDossier, elements, links, comments, redact, jsonCompact, zipIntegrity, withDataLake, hasDataLake, hookTicks, onClose, t]);
 
   const handleExportEncryptedZip = useCallback(async () => {
     if (!currentDossier || zipPassword.length < 1) return;
@@ -215,7 +221,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
         data.queries,
         data.queryHistory,
         data.comments,
-        { pluginHooks: !redact, imported: withDataLake && hasDataLake && !redact, integrity: zipIntegrity },
+        { pluginHooks: !redact, imported: withDataLake && hasDataLake && !redact, integrity: zipIntegrity, optionalHooks },
       ));
 
       const now = new Date();
@@ -235,7 +241,8 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
     } finally {
       setIsProcessing(false);
     }
-  }, [currentDossier, elements, links, comments, zipPassword, redact, zipIntegrity, withDataLake, hasDataLake, onClose, t]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- optionalHooks: a new object each render, read when exporting
+  }, [currentDossier, elements, links, comments, zipPassword, redact, zipIntegrity, withDataLake, hasDataLake, hookTicks, onClose, t]);
 
   /** The DataLake as Parquet (its elements, its links) in a ZIP, encrypted with the password when asked (never redacted) */
   const handleExportDataLakeParquet = useCallback(async () => {
@@ -698,6 +705,11 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
                 <div className={sectionTitle}>{t('export.optionsTitle')}</div>
                 {shownFormat === 'zip' && hasDataLake && !redact ? checkbox(withDataLake, setWithDataLake, t('export.zip.withDataLake')) : null}
                 {dataLakeRedacted ? <p className="text-xs text-error" data-testid="export-datalake-redacted">{t('export.dataLakeRedacted')}</p> : null}
+                {shownFormat === 'zip' && !redact ? optionHooks.map((hook) => (
+                  <div key={hook.name}>
+                    {checkbox(optionalHooks[hook.name], (on) => setHookTicks((ticks) => ({ ...ticks, [hook.name]: on })), hook.option!.label())}
+                  </div>
+                )) : null}
                 {checkbox(zipEncrypted, setZipEncrypted, t('export.zip.encrypt'), shownFormat === 'datalakeParquet' ? '.zip AES' : '.znzip')}
                 {zipEncrypted && (
                   <div className="space-y-2 pl-6">

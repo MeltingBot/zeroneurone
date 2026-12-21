@@ -157,3 +157,21 @@ describe('Plugin import hooks', () => {
     expect((await db.elements.get(newId!))?.label).toBe('A');
   });
 });
+
+describe('Plugin export hooks with a box', () => {
+  afterEach(() => clearAllPlugins());
+
+  const files = async (options?: { optionalHooks?: Record<string, boolean> }) => {
+    const blob = await exportService.exportToZip(dossier, [element], [], [], undefined, undefined, undefined, undefined, undefined, undefined, options);
+    return Object.keys((await JSZip.loadAsync(await blob.arrayBuffer())).files).filter((n) => n.startsWith('plugins/') && !n.endsWith('/'));
+  };
+
+  it('run only when ticked in the export window, always elsewhere', async () => {
+    registerPlugin('export:hooks', { name: 'opt', option: { label: () => 'Opt' }, onExport: async (zip: JSZip) => { zip.file('plugins/opt.json', '{}'); } });
+    registerPlugin('export:hooks', { name: 'always', onExport: async (zip: JSZip) => { zip.file('plugins/always.json', '{}'); } });
+    expect(await files({ optionalHooks: { opt: false } })).toEqual(['plugins/always.json']);
+    expect((await files({ optionalHooks: { opt: true } })).sort()).toEqual(['plugins/always.json', 'plugins/opt.json']);
+    // A backup, the copy before a deletion: no choice given
+    expect((await files()).sort()).toEqual(['plugins/always.json', 'plugins/opt.json']);
+  });
+});

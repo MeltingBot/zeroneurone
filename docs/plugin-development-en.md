@@ -453,6 +453,8 @@ registerPlugin('import:hooks', {
 });
 ```
 
+**Box in the export window:** an export hook may declare `option: { label: () => string, checked?: boolean }`. The export window then shows a box among the ZIP options (unticked by default) and calls `onExport` only when it is ticked. Other exports (backup, copy before a deletion) always call it.
+
 **Ids:** the import gives elements, links and files new ids. `onImport` gets their old → new correspondence as its third argument (`ids.elements`, `ids.links`, `ids.assets`, `Map`s): rewire with it the ids your data names. An id that is absent was not imported.
 
 **Error handling:** If your hook throws, ZN catches the error, logs a warning, and continues. Your plugin failing never blocks the export/import.

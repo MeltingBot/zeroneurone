@@ -453,6 +453,8 @@ registerPlugin('import:hooks', {
 });
 ```
 
+**Case dans la fenetre d'export :** un hook d'export peut declarer `option: { label: () => string, checked?: boolean }`. La fenetre d'export affiche alors une case dans les options du ZIP (decochee par defaut) et n'appelle `onExport` que si elle est cochee. Les autres exports (sauvegarde, copie avant suppression) l'appellent toujours.
+
 **Identifiants :** l'import donne de nouveaux identifiants aux elements, liens et fichiers. `onImport` recoit en troisieme argument leur correspondance ancien → nouveau (`ids.elements`, `ids.links`, `ids.assets`, des `Map`) : reecrivez avec elle les identifiants que vos donnees mentionnent. Un identifiant absent n'a pas ete importe.
 
 **Gestion d'erreur :** Si votre hook lance une exception, ZN l'intercepte, logue un avertissement et continue. L'echec de votre plugin ne bloque jamais l'export/import.

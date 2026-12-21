@@ -48,6 +48,18 @@ export interface CSVExportOptions {
 }
 
 /** A file downloaded by an export and its SHA-256, as `sha256sum` gives it. */
+/** What a dossier ZIP holds besides the graph */
+export interface ZipExportOptions {
+  /** false: no plugin data (a redacted export: plugins add their data unredacted) */
+  pluginHooks?: boolean;
+  /** false: the dossier's imported mass (DataLake) left out */
+  imported?: boolean;
+  /** false: no SHA256SUMS */
+  integrity?: boolean;
+  /** The hooks with a box in the export window, ticked or not; absent: all of them run */
+  optionalHooks?: Readonly<Record<string, boolean>>;
+}
+
 export interface ExportedFile {
   filename: string;
   sha256: string;
@@ -233,7 +245,7 @@ class ExportService {
     queryHistory?: string[],
     comments?: Comment[],
     /** `imported: false` leaves the dossier's imported mass out (a redacted export: the mass is not redacted). */
-    options: { pluginHooks?: boolean; imported?: boolean; integrity?: boolean } = {}
+    options: ZipExportOptions = {}
   ): Promise<Blob> {
     const zip = new JSZip();
     // Only the files still in use: those left behind by a deleted element or
@@ -285,7 +297,9 @@ class ExportService {
     }
 
     // Plugin export hooks (left out of a redacted export: they add their data unredacted)
-    const exportHooks = options.pluginHooks === false ? [] : getPlugins('export:hooks');
+    // A hook with a box in the export window runs only when ticked there (all of them when no choice is given)
+    const exportHooks = options.pluginHooks === false ? [] : getPlugins('export:hooks')
+      .filter((hook) => !hook.option || !options.optionalHooks || options.optionalHooks[hook.name] === true);
     for (const hook of exportHooks) {
       try {
         await hook.onExport(zip, dossier.id);
@@ -330,7 +344,7 @@ class ExportService {
     queryHistory?: string[],
     comments?: Comment[],
     /** `imported: false` leaves the dossier's imported mass out (a redacted export: the mass is not redacted). */
-    options: { pluginHooks?: boolean; imported?: boolean; integrity?: boolean } = {}
+    options: ZipExportOptions = {}
   ): Promise<Blob> {
     const zipBlob = await this.exportToZip(dossier, elements, links, assets, report, tabs, views, queries, queryHistory, comments, options);
     reportExportProgress('encrypt', 0, 1);
@@ -994,6 +1008,8 @@ ${edges}
     zipIntegrity = true,
     /** ZIP: with the dossier's DataLake (never in a redacted export) */
     withDataLake = true,
+    /** ZIP: the plugin hooks with a box, ticked or not in the export window */
+    optionalHooks?: Readonly<Record<string, boolean>>,
   ): Promise<ExportedFile | undefined> {
     if (redact) {
       ({ dossier, elements, links, assets, report, tabs, views, queries, queryHistory, comments } =
@@ -1007,7 +1023,7 @@ ${edges}
     let exported: ExportedFile | undefined;
     switch (format) {
       case 'zip': {
-        const zipBlob = await this.exportToZip(dossier, elements, links, assets || [], report, tabs, views, queries, queryHistory, comments, { pluginHooks: !redact, imported: withDataLake && !redact, integrity: zipIntegrity });
+        const zipBlob = await this.exportToZip(dossier, elements, links, assets || [], report, tabs, views, queries, queryHistory, comments, { pluginHooks: !redact, imported: withDataLake && !redact, integrity: zipIntegrity, optionalHooks });
         downloadBlob(zipBlob, `${baseName}.zip`);
         exported = await fingerprint(`${baseName}.zip`, zipBlob);
         break;

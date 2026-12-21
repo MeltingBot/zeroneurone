@@ -47,6 +47,12 @@ export interface KeyboardShortcut {
 export interface ExportHook {
   name: string;
   onExport: (zip: JSZip, dossierId: string) => Promise<void>;
+  /**
+   * A box of the export window's ZIP options: from there, the hook runs only
+   * when it is ticked (`checked`: its state when the window opens, unticked by
+   * default). Other exports (a backup, the copy before a deletion) run it always.
+   */
+  option?: { label: () => string; checked?: boolean };
   pluginId?: string;
 }
 
