@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Ban, Check, ChevronLeft, ChevronRight, Copy, FileText, Info, X } from 'lucide-react';
 import type { Asset } from '../../types';
 import { fileService } from '../../services/fileService';
-import { metadataService, type ImageTags } from '../../services/metadataService';
+import { metadataService, type ExtractedMetadata, type ImageTags, type TagGroup } from '../../services/metadataService';
+import { formatPropertyValue } from '../../utils/dates';
+import { formatBytes } from '../../utils/formatBytes';
 import { PdfPreview } from '../common/PdfPreview';
 import { ImagePreview } from '../common/ImagePreview';
 import { DialogFrame } from '../common/DialogFrame';
@@ -26,7 +28,7 @@ interface AssetPreviewModalProps {
 
 export function AssetPreviewModal({ asset: opened, assets, onClose, file: given, layer = 'z-50' }: AssetPreviewModalProps) {
   const { t: tCommon } = useTranslation('common');
-  const { t: tPanels } = useTranslation('panels');
+  const { t: tPanels, i18n } = useTranslation('panels');
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [textContent, setTextContent] = useState<string | null>(null);
@@ -153,15 +155,21 @@ export function AssetPreviewModal({ asset: opened, assets, onClose, file: given,
     };
   }, [asset, given, isImage, decoder, isPdf, isText, isDoc, isEml, isVideo, isAudio, hasPreview]);
 
+  // Images: every tag block (EXIF, GPS, XMP…); documents and mails: what the
+  // metadata import reads; other files (video, sound): nothing past the file itself
+  const readsImageTags = asset.mimeType.startsWith('image/');
+  const readsDocument = hasDocumentMetadata(asset.filename, asset.mimeType);
   useEffect(() => {
-    if (!showInfo || !isImage || tags !== undefined) return;
+    if (!showInfo || tags !== undefined || (!readsImageTags && !readsDocument)) return;
     let live = true;
     readFile(asset, given)
-      .then((file) => metadataService.readImageTags(file))
+      .then(async (file) => readsImageTags
+        ? metadataService.readImageTags(file)
+        : documentTags(await metadataService.extractMetadata(file, await file.arrayBuffer()), asset.filename, i18n.language))
       .then((read) => { if (live) setTags(read); })
       .catch(() => { if (live) setTags(null); });
     return () => { live = false; };
-  }, [showInfo, isImage, asset, given, tags]);
+  }, [showInfo, readsImageTags, readsDocument, asset, given, tags, i18n.language]);
 
   const titleId = useId();
 
@@ -180,17 +188,16 @@ export function AssetPreviewModal({ asset: opened, assets, onClose, file: given,
           {asset.filename}
         </h3>
         <div className="flex items-center gap-1 flex-shrink-0">
-        {isImage && (
-          <button
-            onClick={() => setShowInfo((v) => !v)}
-            className={`p-1 rounded ${showInfo ? 'text-accent bg-accent-light' : 'text-text-tertiary hover:text-text-primary'}`}
-            title={tPanels('detail.files.metadata')}
-            aria-label={tPanels('detail.files.metadata')}
-            aria-pressed={showInfo}
-          >
-            <Info size={16} />
-          </button>
-        )}
+        <button
+          onClick={() => setShowInfo((v) => !v)}
+          data-testid="preview-info"
+          className={`p-1 rounded ${showInfo ? 'text-accent bg-accent-light' : 'text-text-tertiary hover:text-text-primary'}`}
+          title={tPanels('detail.files.metadata')}
+          aria-label={tPanels('detail.files.metadata')}
+          aria-pressed={showInfo}
+        >
+          <Info size={16} />
+        </button>
         {browsable && (
           <>
             <button
@@ -283,12 +290,43 @@ export function AssetPreviewModal({ asset: opened, assets, onClose, file: given,
           </div>
         )}
       </div>
-      {showInfo && isImage && <ImageTagsPane tags={tags} />}
+      {showInfo && <ImageTagsPane tags={readsImageTags || readsDocument ? tags : null} file={fileFacts(asset, tPanels, i18n.language)} />}
       </div>
     </DialogFrame>
   );
 }
 
+
+/** Files whose metadata the import reads (PDF, Office, mail) */
+function hasDocumentMetadata(filename: string, mimeType: string): boolean {
+  return mimeType === 'application/pdf' || /\.(docx|xlsx|pptx)$/i.test(filename) || isEmlFile(filename, mimeType);
+}
+
+/** The metadata of a document as a block of tags, named after its format (PDF, EML…) */
+function documentTags(meta: ExtractedMetadata | null, filename: string, language: string): ImageTags | null {
+  if (!meta || (meta.properties.length === 0 && !meta.geo)) return null;
+  const format = filename.includes('.') ? filename.slice(filename.lastIndexOf('.') + 1).toUpperCase() : '';
+  return {
+    gps: meta.geo ? { lat: meta.geo.lat, lng: meta.geo.lng } : undefined,
+    groups: meta.properties.length === 0 ? [] : [{
+      name: format || '—',
+      tags: meta.properties.map((p) => [p.key, formatPropertyValue(p.value, p.type, language, p.timeZone)] as [string, string]),
+    }],
+  };
+}
+
+/** The file itself: name, size, type, fingerprint */
+function fileFacts(asset: Asset, t: (key: string) => string, language: string): TagGroup {
+  return {
+    name: t('detail.files.metaFile'),
+    tags: [
+      [t('detail.files.metaName'), asset.filename],
+      [t('detail.files.metaSize'), formatBytes(asset.size, language)],
+      [t('detail.files.metaType'), asset.mimeType || '—'],
+      ...(asset.hash ? [['SHA-256', asset.hash] as [string, string]] : []),
+    ],
+  };
+}
 
 /** The file shown: the one given (not stored), else the stored one */
 function readFile(asset: Asset, given: File | undefined): Promise<File> {
@@ -296,14 +334,13 @@ function readFile(asset: Asset, given: File | undefined): Promise<File> {
 }
 
 /** The tags read from the shown image: summary, then every block as found */
-function ImageTagsPane({ tags }: { tags: ImageTags | null | undefined }) {
+function ImageTagsPane({ tags, file }: { tags: ImageTags | null | undefined; file: TagGroup }) {
   const { t } = useTranslation('panels');
   const { t: tCommon } = useTranslation('common');
   const [copied, setCopied] = useState(false);
 
   const copyAll = () => {
-    if (!tags) return;
-    const text = tags.groups
+    const text = [file, ...(tags?.groups ?? [])]
       .map((g) => [`[${g.name}]`, ...g.tags.map(([k, v]) => `${k}: ${v}`)].join('\n'))
       .join('\n\n');
     void navigator.clipboard.writeText(text).then(() => {
@@ -318,8 +355,41 @@ function ImageTagsPane({ tags }: { tags: ImageTags | null | undefined }) {
     ...(tags.gps ? [['GPS', `${tags.gps.lat}, ${tags.gps.lng}`] as [string, string]] : []),
   ] : [];
 
+  const section = (group: TagGroup) => (
+    <section key={group.name} className="p-3 border-b border-border-default">
+      <h4 className="font-semibold text-text-primary mb-1">{group.name}</h4>
+      <dl className="grid grid-cols-[minmax(0,40%)_minmax(0,1fr)] gap-x-2 gap-y-0.5">
+        {group.tags.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-text-secondary [overflow-wrap:anywhere]">{k}</dt>
+            <dd className="text-text-primary font-mono [overflow-wrap:anywhere]">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+
   return (
     <aside className="w-80 flex-shrink-0 border-l border-border-default overflow-auto text-xs select-text" aria-label={t('detail.files.metadata')}>
+      <div className="flex items-start gap-2 p-3 border-b border-border-default">
+        <dl className="flex-1 min-w-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
+          {summary.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-text-secondary">{k}</dt>
+              <dd className="text-text-primary font-medium [overflow-wrap:anywhere]">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <button
+          onClick={copyAll}
+          className="p-1 text-text-tertiary hover:text-text-primary flex-shrink-0"
+          title={tCommon('actions.copy')}
+          aria-label={tCommon('actions.copy')}
+        >
+          {copied ? <Check size={14} /> : <Copy size={14} />}
+        </button>
+      </div>
+      {section(file)}
       {tags === undefined ? (
         <div className="flex justify-center p-4">
           <div className="w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
@@ -329,39 +399,7 @@ function ImageTagsPane({ tags }: { tags: ImageTags | null | undefined }) {
           <Ban size={16} aria-label={t('detail.files.noMetadata')} />
         </div>
       ) : (
-        <>
-          <div className="flex items-start gap-2 p-3 border-b border-border-default">
-            <dl className="flex-1 min-w-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
-              {summary.map(([k, v]) => (
-                <div key={k} className="contents">
-                  <dt className="text-text-secondary">{k}</dt>
-                  <dd className="text-text-primary font-medium [overflow-wrap:anywhere]">{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <button
-              onClick={copyAll}
-              className="p-1 text-text-tertiary hover:text-text-primary flex-shrink-0"
-              title={tCommon('actions.copy')}
-              aria-label={tCommon('actions.copy')}
-            >
-              {copied ? <Check size={14} /> : <Copy size={14} />}
-            </button>
-          </div>
-          {tags.groups.map((group) => (
-            <section key={group.name} className="p-3 border-b border-border-default">
-              <h4 className="font-semibold text-text-primary mb-1">{group.name}</h4>
-              <dl className="grid grid-cols-[minmax(0,40%)_minmax(0,1fr)] gap-x-2 gap-y-0.5">
-                {group.tags.map(([k, v]) => (
-                  <div key={k} className="contents">
-                    <dt className="text-text-secondary [overflow-wrap:anywhere]">{k}</dt>
-                    <dd className="text-text-primary font-mono [overflow-wrap:anywhere]">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </>
+        tags.groups.map(section)
       )}
     </aside>
   );
