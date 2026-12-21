@@ -208,8 +208,10 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
         }
       }
 
-      // Cancelled: nothing remains, even if the import finished in the meantime
+      // Cancelled: nothing remains, even if the import finished in the meantime.
+      // The storage released first: the deletion waits for it to be free
       if (controller.signal.aborted) {
+        await releaseStorage();
         await deleteDossier(dossierId).catch(() => {});
         toast.info(t('import.cancelled'));
         return;
