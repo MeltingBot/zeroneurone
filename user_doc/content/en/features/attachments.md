@@ -92,6 +92,8 @@ Images display as thumbnails on the canvas. When you zoom in or resize a node be
 
 **Metadata** — the **i** button in the header opens, beside the image, everything the file says about itself: EXIF, GPS, IPTC, XMP, colour profile, PNG header. Camera, shooting date and position come first; the copy icon copies it all as text. The pane follows from one image to the next. Nothing is written to the element: to turn them into properties, use **Extract metadata** in the **Files** panel. An EXIF date has no time zone: it shows as the camera wrote it. Photos posted on social media (Instagram, Facebook…) are usually stripped of their metadata by the platform.
 
+The **i** button is in the preview of every file: a **File** block (name, size, type, SHA-256), then for a PDF, an Office document or a mail what the metadata import reads from it (author, dates, sender, originating IP…). A video or a sound has the File block only.
+
 
 ### PDF
 

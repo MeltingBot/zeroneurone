@@ -91,6 +91,8 @@ Les images s'affichent en miniature sur le canvas. Lorsque vous zoomez ou redime
 
 **Métadonnées** — le bouton **i** de l'en-tête ouvre, à droite de l'image, tout ce que le fichier dit de lui-même : EXIF, GPS, IPTC, XMP, profil couleur, en-tête PNG. En tête figurent l'appareil, la date de prise de vue et la position ; l'icône de copie copie l'ensemble en texte. Le volet suit le passage d'une image à l'autre. Rien n'est écrit dans l'élément : pour en faire des propriétés, utilisez **Extraire les métadonnées** dans le panneau **Fichiers**. Une date EXIF n'a pas de fuseau : elle s'affiche telle qu'écrite par l'appareil. Les photos publiées sur les réseaux sociaux (Instagram, Facebook…) sont en général dépouillées de leurs métadonnées par la plateforme.
 
+Le bouton **i** existe dans l'aperçu de tout fichier : une rubrique **Fichier** (nom, taille, type, SHA-256), puis pour un PDF, un document Office ou un mail ce que l'import des métadonnées en lit (auteur, dates, expéditeur, IP d'origine…). Une vidéo ou un son n'a que la rubrique Fichier.
+
 
 ### PDF
 
