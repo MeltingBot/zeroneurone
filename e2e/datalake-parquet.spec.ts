@@ -93,7 +93,7 @@ test('the DataLake as Parquet: its elements and links, one column per property',
   await page.getByTitle('Export', { exact: true }).click();
   await dialog.getByRole('button', { name: 'Data' }).click();
   await dialog.getByText('DataLake (Parquet)', { exact: true }).click();
-  await dialog.getByText('Encrypted with password', { exact: true }).click();
+  await dialog.getByRole('checkbox', { name: /Encrypt with a password/ }).check();
   await dialog.locator('input[aria-label="Password"]').fill('s3cret');
   await dialog.locator('input[aria-label="Confirm password"]').fill('s3cret');
   const [aes] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Export', exact: true }).click()]);

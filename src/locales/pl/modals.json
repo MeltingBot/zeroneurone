@@ -206,6 +206,8 @@
     "zip": {
       "standard": "Standardowy",
       "encrypted": "Zaszyfrowany hasłem",
+      "withDataLake": "Dołącz DataLake",
+      "encrypt": "Zaszyfruj hasłem",
       "integrity": "Dołącz skrót SHA",
       "password": "Hasło",
       "confirm": "Potwierdź hasło",

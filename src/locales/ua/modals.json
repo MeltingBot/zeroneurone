@@ -206,6 +206,8 @@
     "zip": {
       "standard": "Стандартний",
       "encrypted": "Зашифрований паролем",
+      "withDataLake": "Додати DataLake",
+      "encrypt": "Зашифрувати паролем",
       "integrity": "Додати відбиток SHA",
       "password": "Пароль",
       "confirm": "Підтвердіть пароль",
