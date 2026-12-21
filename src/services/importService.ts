@@ -1462,13 +1462,15 @@ export class ImportService {
       return content;
     }
 
-    return content.replace(reportRefRegex(), (match, label, oldId) => {
+    // Only the id changes: an escaped pipe ([[Label\|id]], in a table) stays escaped
+    const withRefId = (match: string, id: string) => `${match.slice(0, match.lastIndexOf('|') + 1)}${id}]]`;
+    return content.replace(reportRefRegex(), (match, _label, oldId) => {
       // Try element map first
       if (hasElementMap) {
         const newElementId = elementIdMap!.get(oldId as ElementId)
           || elementIdMap!.get(oldId.toLowerCase() as ElementId);
         if (newElementId) {
-          return `[[${label}|${newElementId}]]`;
+          return withRefId(match, newElementId);
         }
       }
 
@@ -1477,7 +1479,7 @@ export class ImportService {
         const newLinkId = linkIdMap!.get(oldId as LinkId)
           || linkIdMap!.get(oldId.toLowerCase() as LinkId);
         if (newLinkId) {
-          return `[[${label}|${newLinkId}]]`;
+          return withRefId(match, newLinkId);
         }
       }
 

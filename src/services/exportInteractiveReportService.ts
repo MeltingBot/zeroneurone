@@ -29,6 +29,8 @@ function parseElementReferences(html: string): string {
   return replaceReportRefs(
     html,
     (label: string, id: string) => {
+      // Read in HTML: a label holding a tag spans cells or blocks, not a reference
+      if (label.includes('<')) return `[[${label}|${id}]]`;
       const safeLabel = label.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       return `<a href="#" class="element-ref" data-element-id="${id}" title="${safeLabel}">${safeLabel}</a>`;
     }

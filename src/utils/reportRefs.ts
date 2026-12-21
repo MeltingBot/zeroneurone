@@ -5,8 +5,11 @@
  * Ids are UUIDs, in any case; the short ids some hand-written archives use
  * are matched too. They are kept to word characters and hyphens, so an id is
  * safe to put in a URL (#element:id) or an HTML attribute.
+ *
+ * In a table the pipe may already be escaped ([[Label\|id]], as GFM asks):
+ * that is the same reference, the backslash is not part of the label.
  */
-export const REPORT_REF_SOURCE = String.raw`\[\[([^\]|]+)\|([\w-]+)\]\]`;
+export const REPORT_REF_SOURCE = String.raw`\[\[([^\]|]+?)\\?\|([\w-]+)\]\]`;
 
 /** Older form, still found in some content: [Label](#element:id) */
 export const LEGACY_ELEMENT_LINK_SOURCE = String.raw`\[([^\]]+)\]\(#element:([\w-]+)\)`;
