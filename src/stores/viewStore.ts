@@ -166,8 +166,6 @@ interface ViewState {
   // Actions - Viewport
   setViewport: (viewport: { x: number; y: number; zoom: number }) => void;
   setZoom: (zoom: number) => void;
-  saveViewportForDossier: (dossierId: DossierId) => void;
-  loadViewportForDossier: (dossierId: DossierId) => boolean;
   requestViewportChange: (viewport: { x: number; y: number; zoom: number }) => void;
   clearPendingViewport: () => void;
   requestFitView: (nodeIds?: string[]) => void;
@@ -244,31 +242,6 @@ export const useViewStore = create<ViewState>((set, get) => ({
   // Viewport
   setViewport: (viewport) => {
     set({ viewport });
-  },
-
-  saveViewportForDossier: (dossierId: DossierId) => {
-    const { viewport } = get();
-    try {
-      localStorage.setItem(`viewport_${dossierId}`, JSON.stringify(viewport));
-    } catch {
-      // Ignore localStorage errors
-    }
-  },
-
-  loadViewportForDossier: (dossierId: DossierId) => {
-    try {
-      const saved = localStorage.getItem(`viewport_${dossierId}`);
-      if (saved) {
-        const viewport = JSON.parse(saved);
-        if (viewport && typeof viewport.x === 'number' && typeof viewport.y === 'number' && typeof viewport.zoom === 'number') {
-          set({ viewport });
-          return true;
-        }
-      }
-    } catch {
-      // Ignore parse errors
-    }
-    return false;
   },
 
   setZoom: (zoom) => {
