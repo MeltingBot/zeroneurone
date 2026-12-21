@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Ban, Check, FilePlus, Paperclip } from 'lucide-react';
+import { Ban, Check, Eye, FilePlus, Paperclip } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDossierStore, toast } from '../../stores';
 import type { Asset } from '../../types';
@@ -8,6 +8,13 @@ import { attachmentFile, attachmentMimeType, type EmlAttachment } from '../../se
 import { isAllowedAttachment } from '../../utils/attachmentTypes';
 import { formatBytes } from '../../utils/formatBytes';
 import { attachFile, type AssetOwner } from '../panels/assetActions';
+import { hasFilePreview } from '../../utils/fileTypes';
+import { AssetPreviewModal } from './AssetPreviewModal';
+
+/** An attachment the preview window can show from its bytes alone (Word needs its stored text) */
+function previewable(a: EmlAttachment): boolean {
+  return hasFilePreview(a.filename, attachmentMimeType(a.filename, a.mimeType)) && !/\.(docx|odt)$/i.test(a.filename);
+}
 
 async function sha256(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes as BufferSource);
@@ -18,7 +25,12 @@ async function sha256(bytes: Uint8Array): Promise<string> {
  * The files of a mail, under its preview: each one can join the element (or
  * link) that holds the mail, as a file dropped there would.
  */
-export function EmlAttachments({ mail, attachments }: { mail: Asset; attachments: readonly EmlAttachment[] }) {
+export function EmlAttachments({ mail, attachments, onPreviewOpen }: {
+  mail: Asset;
+  attachments: readonly EmlAttachment[];
+  /** An attachment is shown above the mail, or no longer */
+  onPreviewOpen?: (open: boolean) => void;
+}) {
   const { t, i18n } = useTranslation('panels');
   const { elements, links, assets } = useDossierStore(useShallow((s) => ({ elements: s.elements, links: s.links, assets: s.assets })));
   const owners = useMemo<AssetOwner[]>(() => [
@@ -37,6 +49,27 @@ export function EmlAttachments({ mail, attachments }: { mail: Asset; attachments
 
   const [hashes, setHashes] = useState<(string | null)[]>([]);
   const [busy, setBusy] = useState<number | null>(null);
+  // The attachment shown: a file the dossier does not hold, under a name of its own
+  const [shown, setShown] = useState<{ asset: Asset; file: File } | null>(null);
+  const show = (index: number) => {
+    try {
+      const file = attachmentFile(attachments[index]);
+      setShown({
+        file,
+        asset: {
+          id: `${mail.id}#${index}`, dossierId: mail.dossierId, filename: file.name, mimeType: file.type, size: file.size,
+          hash: hashes[index] ?? '', opfsPath: '', thumbnailDataUrl: null, extractedText: null, createdAt: mail.createdAt,
+        },
+      });
+      onPreviewOpen?.(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    }
+  };
+  const hide = () => {
+    setShown(null);
+    onPreviewOpen?.(false);
+  };
   useEffect(() => {
     let live = true;
     void Promise.all(attachments.map((a) => {
@@ -71,6 +104,18 @@ export function EmlAttachments({ mail, attachments }: { mail: Asset; attachments
           <span key={`${i}-${a.filename}`} className="inline-flex items-center gap-1 px-2 py-1 rounded border border-border-default bg-bg-secondary max-w-full">
             <span className="truncate text-text-primary" title={a.filename}>{a.filename}</span>
             {a.size !== null && <span className="text-text-tertiary flex-shrink-0">{formatBytes(a.size, i18n.language)}</span>}
+            {previewable(a) && (
+              <button
+                type="button"
+                onClick={() => show(i)}
+                data-testid="eml-attachment-preview"
+                className="p-0.5 text-text-tertiary hover:text-text-primary flex-shrink-0"
+                title={t('detail.files.preview')}
+                aria-label={t('detail.files.preview')}
+              >
+                <Eye size={13} />
+              </button>
+            )}
             {owners.length === 0 ? null : !allowed ? (
               <Ban size={13} className="text-text-tertiary flex-shrink-0" aria-label={t('detail.files.emlNotAccepted')}>
                 <title>{t('detail.files.emlNotAccepted')}</title>
@@ -95,6 +140,7 @@ export function EmlAttachments({ mail, attachments }: { mail: Asset; attachments
           </span>
         );
       })}
+      {shown && <AssetPreviewModal asset={shown.asset} file={shown.file} layer="z-[60]" onClose={hide} />}
     </div>
   );
 }

@@ -104,7 +104,7 @@ PDFs open in an integrated viewer. Pages scroll continuously; the counter follow
 
 ### Emails
 
-The preview of a mail (.eml) shows its headers and text; its attachments are listed above. **Add to the element** (file + icon) joins an attachment to the element or link holding the mail, as a dropped file; a check mark shows the ones it already has.
+The preview of a mail (.eml) shows its headers and text; its attachments are listed above. The eye opens the preview of an attachment (image, PDF, text, mail…) over the mail. **Add to the element** (file + icon) joins an attachment to the element or link holding the mail, as a dropped file; a check mark shows the ones it already has.
 
 ### Other Files
 
