@@ -1,6 +1,6 @@
 import { useCallback, useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { File, Image, ImageOff, FileText, FileX2, Film, Music, X, Download, Eye, GripVertical, ScanText, ChevronDown, ChevronUp, Info } from 'lucide-react';
+import { File, Image, ImageOff, FileText, FileX2, Film, Music, X, Download, Eye, GripVertical, ScanText, ChevronDown, ChevronUp, Info, ArrowUpRight } from 'lucide-react';
 import { useDossierStore, useHistoryStore } from '../../stores';
 import { toast } from '../../stores';
 import { useUIStore, type MetadataImportBatch } from '../../stores/uiStore';
@@ -15,6 +15,7 @@ import { AssetPreviewModal } from '../modals/AssetPreviewModal';
 import { emitExport } from '../../plugins/pluginEventBus';
 import { isEmlFile } from '../../utils/fileTypes';
 import { useShallow } from 'zustand/react/shallow';
+import { extractFileToElement } from './assetActions';
 
 /** The files of an element, or of a link (no metadata import nor canvas thumbnail there) */
 type AssetsPanelProps = { element: Element; link?: never } | { link: Link; element?: never };
@@ -387,6 +388,7 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
               onExtractMetadata={element ? () => handleExtractMetadata(asset) : undefined}
               isExtractingMetadata={extractingMetadataId === asset.id}
               onDownload={() => handleDownload(asset)}
+              onExtractToElement={element ? () => { void extractFileToElement(element, asset).catch((err) => console.error('Extract file failed:', err)); } : undefined}
               onPreview={() => setPreviewAsset(asset)}
               isDragging={draggingAssetId === asset.id}
               isDragOver={dragOverAssetId === asset.id}
@@ -454,6 +456,8 @@ interface AssetItemProps {
   onExtractMetadata?: () => void;
   isExtractingMetadata: boolean;
   onDownload: () => void;
+  /** Take the file out into an element of its own (elements only) */
+  onExtractToElement?: () => void;
   onPreview: () => void;
   isDragging: boolean;
   isDragOver: boolean;
@@ -475,6 +479,7 @@ function AssetItem({
   onExtractMetadata,
   isExtractingMetadata,
   onDownload,
+  onExtractToElement,
   onPreview,
   isDragging,
   isDragOver,
@@ -606,6 +611,17 @@ function AssetItem({
           >
             <Download size={14} />
           </button>
+          {onExtractToElement && (
+            <button
+              onClick={onExtractToElement}
+              data-testid="extract-file-to-element"
+              className="p-1 text-text-tertiary hover:text-accent"
+              title={tPanels('detail.files.extractToElement')}
+              aria-label={tPanels('detail.files.extractToElement')}
+            >
+              <ArrowUpRight size={14} />
+            </button>
+          )}
           {onExtractText && !isExtracting && (
             <button
               onClick={onExtractText}

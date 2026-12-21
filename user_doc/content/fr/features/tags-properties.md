@@ -176,7 +176,7 @@ Transformez une propriété en un élément autonome sur le canvas :
 3. Un nouvel élément est créé avec la **valeur** de la propriété, relié à l'élément source
 4. Le **nom** de la propriété devient le libellé du lien et un tag du nouvel élément (`Email` : `Alice —Email→ alice@exemple.fr`, tag `Email`)
 
-Une propriété géographique donne sa position au nouvel élément, une propriété date sa date. La propriété est retirée de l'élément source. L'opération est réversible avec **Ctrl+Z**.
+Une propriété géographique donne sa position au nouvel élément, une propriété date sa date ; il reprend la source de l'élément d'origine. La propriété est retirée de l'élément source. L'opération est réversible avec **Ctrl+Z**.
 
 ---
 

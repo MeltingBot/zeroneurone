@@ -303,6 +303,10 @@
       "emlDate": "Дата",
       "emlSubject": "Тема",
       "emlAttachments": "Вкладення",
+      "emlAddToElement": "Додати до елемента",
+      "emlInElement": "Уже в елементі",
+      "emlNotAccepted": "Тип файлу не підтримується",
+      "extractToElement": "Виокремити як елемент",
       "extractForPreview": "Видобудьте текст, щоб побачити попередній перегляд",
       "previewUnavailable": "Попередній перегляд недоступний"
     },

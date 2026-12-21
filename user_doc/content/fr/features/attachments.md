@@ -101,6 +101,10 @@ Les PDF s'ouvrent dans une visionneuse intégrée. Les pages défilent en contin
 - **Sélectionner** — le texte se sélectionne et se copie comme dans un document ; relâcher la souris dans une zone vide arrête la sélection à cet endroit.
 
 
+### Emails
+
+L'aperçu d'un mail (.eml) montre ses en-têtes et son texte ; ses pièces jointes sont listées au-dessus. **Ajouter à l'élément** (icône fichier +) joint une pièce jointe à l'élément ou au lien qui porte le mail, comme un fichier déposé ; une coche marque celles qu'il a déjà.
+
 ### Autres fichiers
 
 Les autres formats affichent une icône et permettent le téléchargement.
@@ -115,6 +119,7 @@ Les autres formats affichent une icône et permettent le téléchargement.
 |--------|-------------|
 | **Prévisualiser** | Ouvrir dans la visionneuse |
 | **Télécharger** | Sauvegarder sur votre machine |
+| **Extraire en élément** | Créer un élément à côté, relié à celui-ci, qui prend le fichier et reprend sa source (Ctrl+Z annule) |
 | **Extraire le texte** | Lancer ou relancer l'extraction du contenu textuel |
 | **Effacer le texte** | Supprimer le texte extrait de l'index |
 | **Supprimer** | Retirer le fichier de l'élément ou du lien |

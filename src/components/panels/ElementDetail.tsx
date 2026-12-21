@@ -599,8 +599,10 @@ export function ElementDetail({ element }: ElementDetailProps) {
         y: element.position.y,
       };
 
+      // The new element keeps the source of the one it comes from
       const options: Partial<Element> = {
         tags: [property.key],
+        source: element.source ?? '',
       };
 
       // Map specific property types to element fields
@@ -642,7 +644,7 @@ export function ElementDetail({ element }: ElementDetailProps) {
         },
       });
     },
-    [element.id, element.position, element.properties, createElement, createLink, updateElement, pushAction]
+    [element.id, element.position, element.properties, element.source, createElement, createLink, updateElement, pushAction]
   );
 
   // Extract an event as a new independent element linked to this one
@@ -662,7 +664,8 @@ export function ElementDetail({ element }: ElementDetailProps) {
       const elementOptions: Partial<Element> = {
         tags: ['event'],
         notes: event.description || '',
-        source: event.source || '',
+        // Its own source, else the one of the element it comes from
+        source: event.source || element.source || '',
         properties: copiedProperties,
       };
 
@@ -707,7 +710,7 @@ export function ElementDetail({ element }: ElementDetailProps) {
         },
       });
     },
-    [element.id, element.position, element.events, createElement, createLink, updateElement, pushAction]
+    [element.id, element.position, element.events, element.source, createElement, createLink, updateElement, pushAction]
   );
 
   // Handle new tag (save to dossier settings for reuse)

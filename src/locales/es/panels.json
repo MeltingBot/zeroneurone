@@ -303,6 +303,10 @@
       "emlDate": "Fecha",
       "emlSubject": "Asunto",
       "emlAttachments": "Adjuntos",
+      "emlAddToElement": "Añadir al elemento",
+      "emlInElement": "Ya está en el elemento",
+      "emlNotAccepted": "Tipo de archivo no aceptado",
+      "extractToElement": "Extraer como elemento",
       "extractForPreview": "Extrae el texto para ver la vista previa",
       "previewUnavailable": "Vista previa no disponible"
     },
