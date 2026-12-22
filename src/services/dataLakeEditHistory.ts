@@ -119,3 +119,26 @@ export async function saveBulkEdit(lake: string, ids: readonly string[], op: Bul
   dossierMassEdited(lake);
   return changed.length;
 }
+
+/** Ids of the DataLake's elements of a tag, read at once. */
+const TAG_IDS_PAGE = 100_000;
+
+/**
+ * A tag of the DataLake renamed: every element holding it given the new one
+ * (saveBulkEdit, the graph's copies with them, one undo step), kept through
+ * a re-analysis as any correction. How many changed.
+ */
+export async function renameLakeTag(lake: string, from: string, to: string, onProgress?: (done: number) => void): Promise<number> {
+  const name = to.trim();
+  if (name === '' || name === from) return 0;
+  const ids = await withLakeBase(lake, async (base) => {
+    const out: string[] = [];
+    for (let after: string | null = null; ; ) {
+      const page: { ids: string[]; next: string | null } = await base.findIds(IMPORTED_ELEMENTS, { where: { kind: from }, limit: TAG_IDS_PAGE, after });
+      out.push(...page.ids);
+      if ((after = page.next) === null) return out;
+    }
+  });
+  if (!ids || ids.length === 0) return 0;
+  return saveBulkEdit(lake, ids, { kind: 'setTag', tag: name }, true, onProgress);
+}
