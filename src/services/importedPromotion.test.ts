@@ -106,7 +106,12 @@ describe('imported rows into the working graph', () => {
 
     // From +33622 now: everything is already there, nothing changed
     const again = await promoteImported(store, DOSSIER_LAKE, b, { id: '+33622', label: '+33622', kind: null }, (await importedContacts(b, '+33622')).contacts, { x: 900, y: 900 });
-    expect(again).toEqual({ elements: [], links: [], updated: [], linksTotal: 0 });
+    const { shown, ...rest } = again;
+    expect(rest).toEqual({ elements: [], links: [], updated: [], linksTotal: 0 });
+    // The copies already there, for the open tab to show them
+    const ofCopy = (id: string) => store.elements.find((e) => importedIdOf(e, DOSSIER_LAKE) === id)!.id;
+    expect(shown[0]).toBe(ofCopy('+33622'));
+    expect(shown).toHaveLength(1 + (await importedContacts(b, '+33622')).contacts.length);
     b.close();
   });
 

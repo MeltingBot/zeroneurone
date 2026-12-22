@@ -6,7 +6,7 @@ import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import { circleRing, convexHull } from '../utils/geo';
 import { haversineKm } from '../services/query/evaluator';
 import { useImportedFocus } from '../services/importedFocus';
-import { useTabStore } from '../stores/tabStore';
+import { addTargetTabId, useTabStore } from '../stores/tabStore';
 import { readableReferentials, readsReferential } from '../services/readableReferentials';
 import { dossierBaseState, withDossierBase, withExistingDossierBase, withLakeBase } from '../db/storageSelect';
 import { dossierMassChanged, onDossierMassChanged } from '../hooks/useDossierMass';
@@ -567,6 +567,8 @@ export const pluginDataLake = {
       return promoteImported(useDossierStore.getState(), DOSSIER_LAKE, base, origin, chosen, opts.at ?? placeInGraph(useDossierStore.getState().elements, viewCentre()));
     });
     if (made === null) throw new Error('api.datalake: the dossier has no DataLake');
+    const tabId = addTargetTabId();
+    if (tabId) await useTabStore.getState().addMembers(tabId, made.shown);
     if (made.elements.length > 0 || made.links.length > 0) {
       useHistoryStore.getState().pushAction({
         type: 'create-elements',

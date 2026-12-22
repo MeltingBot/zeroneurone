@@ -831,7 +831,7 @@ export async function promoteImported(
   chosen: readonly ImportedContact[],
   center: Position,
   limit = LINK_ADD_LIMIT,
-): Promise<{ elements: Element[]; links: Link[]; updated: LinkUpdate[]; linksTotal: number }> {
+): Promise<{ elements: Element[]; links: Link[]; updated: LinkUpdate[]; linksTotal: number; shown: ElementId[] }> {
   const copied = new Map<string, Element>();
   for (const el of store.elements) {
     const id = importedIdOf(el, from);
@@ -871,7 +871,9 @@ export async function promoteImported(
   const ring = ringPositions(start.position, chosen.length, { nodeLabels: [origin.label, ...chosen.map((c) => c.label)], linkLabels });
   for (const [i, c] of chosen.entries()) await ensure(c.id, c.label, ring[i]!);
   const { links, updated, total } = await copyImportedLinks(store, from, base, copied, touched, limit, groups);
-  return { elements: created, links, updated, linksTotal: total };
+  // The graph's elements of the origin and the chosen, made or already there: what the open tab is to show
+  const shown = [...new Set([origin.id, ...chosen.map((c) => c.id)].flatMap((id) => copied.get(id)?.id ?? []))];
+  return { elements: created, links, updated, linksTotal: total, shown };
 }
 
 /** Imported links of an element per equal slice of time, outgoing and incoming, on the same slices. */

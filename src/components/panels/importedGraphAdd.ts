@@ -1,6 +1,7 @@
 import { placeInGraph } from '../../utils/graphPlacement';
 import { useDossierStore, useTabStore, useViewStore } from '../../stores';
 import { useHistoryStore } from '../../stores/historyStore';
+import { addTargetTabId } from '../../stores/tabStore';
 import { useSelectionStore } from '../../stores/selectionStore';
 import { useTagSetStore } from '../../stores/tagSetStore';
 import { addRowsToGraph, rowOf, type RowsAdded } from '../../services/dataLakeRows';
@@ -91,8 +92,9 @@ export async function addImportedLink(link: ImportedLinkDoc, lake: string): Prom
       }])
     : [];
   if (made.length > 0 || links.length > 0) {
-    const { activeTabId, addMembers } = useTabStore.getState();
-    if (activeTabId && made.length > 0) await addMembers(activeTabId, made.map((e) => e.id));
+    // Both ends in the tab, those already in the graph too: else the link stays out of sight
+    const tabId = addTargetTabId();
+    if (tabId) await useTabStore.getState().addMembers(tabId, [fromEl, toEl].flatMap((e) => (e ? [e.id] : [])));
     useHistoryStore.getState().pushAction({
       type: 'create-elements',
       undo: {},
