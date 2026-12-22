@@ -13,6 +13,13 @@ export interface ImageDecoder {
 }
 
 const decoders = new Set<ImageDecoder>();
+const addedListeners = new Set<() => void>();
+
+/** Called each time a decoder is added; the function returned stops it. */
+export function onImageDecoderAdded(listener: () => void): () => void {
+  addedListeners.add(listener);
+  return () => { addedListeners.delete(listener); };
+}
 
 /** Adds a decoder; the function returned removes it. */
 export function registerImageDecoder(decoder: ImageDecoder): () => void {
@@ -20,6 +27,9 @@ export function registerImageDecoder(decoder: ImageDecoder): () => void {
     throw new TypeError('registerImageDecoder: { accepts, decode } functions are expected');
   }
   decoders.add(decoder);
+  for (const listener of addedListeners) {
+    try { listener(); } catch { /* a faulty listener is skipped */ }
+  }
   return () => { decoders.delete(decoder); };
 }
 

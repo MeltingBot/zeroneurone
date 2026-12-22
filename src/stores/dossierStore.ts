@@ -38,6 +38,7 @@ import { dossierRepository } from '../db/repositories';
 import { elementRepository } from '../db/repositories/elementRepository';
 import { linkRepository } from '../db/repositories/linkRepository';
 import { fileService } from '../services/fileService';
+import { imageDecoderFor, onImageDecoderAdded } from '../plugins/imageDecoders';
 import { sameLinkContent } from '../utils/mergePreview';
 import { isAssetInHistory, isAssetReferenced } from '../utils/assetReferences';
 import { syncService } from '../services/syncService';
@@ -3737,6 +3738,43 @@ syncService.onFilesChange(watchFilesDocument);
 useDossierStore.subscribe((state, previous) => {
   if (state.currentDossier?.id !== previous.currentDossier?.id) watchFilesDocument();
 });
+
+/** Files whose missing thumbnail was tried (made, or that failed: not tried again) */
+const thumbnailTried = new Set<string>();
+let thumbnailRepairing = false;
+/**
+ * The thumbnails a decoder lent by a plugin can make (a HEIC imported with a
+ * dossier, or added before the plugin gave one): made once the dossier is
+ * open and the decoder lent, one file at a time, and shown at once.
+ */
+async function repairThumbnails(): Promise<void> {
+  if (thumbnailRepairing) return;
+  thumbnailRepairing = true;
+  try {
+    for (;;) {
+      const asset = useDossierStore.getState().assets.find((a) =>
+        !a.thumbnailDataUrl && !thumbnailTried.has(a.id) && imageDecoderFor(a.mimeType, a.filename));
+      if (!asset) return;
+      thumbnailTried.add(asset.id);
+      try {
+        const thumbnailDataUrl = await fileService.makeMissingThumbnail(asset);
+        if (thumbnailDataUrl) {
+          useDossierStore.setState((state) => ({
+            assets: state.assets.map((a) => (a.id === asset.id ? { ...a, thumbnailDataUrl } : a)),
+          }));
+        }
+      } catch (error) {
+        console.warn('[thumbnails] could not make the missing thumbnail:', error);
+      }
+    }
+  } finally {
+    thumbnailRepairing = false;
+  }
+}
+useDossierStore.subscribe((state, previous) => {
+  if (state.assets !== previous.assets) void repairThumbnails();
+});
+onImageDecoderAdded(() => { void repairThumbnails(); });
 
 /** Requests being answered, so a repeated one is not sent twice at once */
 const answering = new Set<string>();

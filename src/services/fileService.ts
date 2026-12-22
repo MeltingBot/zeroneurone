@@ -5,7 +5,7 @@ import type { Asset, AssetId, DossierId } from '../types';
 import { useEncryptionStore } from '../stores/encryptionStore';
 import { encryptOpfsBuffer, decryptOpfsBuffer, isOpfsEncrypted } from './encryption/opfsEncryption';
 import { generateImageThumbnail } from '../utils/imageThumbnail';
-import { decodedForThumbnail } from '../plugins/imageDecoders';
+import { decodedForThumbnail, imageDecoderFor } from '../plugins/imageDecoders';
 import { ATTACHMENT_LIMITS } from '../utils/attachmentTypes';
 import { safeDataImageUrl } from '../utils/escapeHtml';
 
@@ -233,6 +233,20 @@ class FileService {
     // the asset's real filename so consumers (metadata modal, downloads…)
     // never surface the internal hash name.
     return new File([rawFile], asset.filename, { type: asset.mimeType || rawFile.type });
+  }
+
+  /**
+   * A thumbnail made now, through a decoder a plugin lends, for a stored file
+   * ZN cannot draw and that has none (a HEIC imported with a dossier, or
+   * added before the plugin gave one). Saved with the asset; null when none
+   * can be made.
+   */
+  async makeMissingThumbnail(asset: Asset): Promise<string | null> {
+    if (asset.thumbnailDataUrl || !imageDecoderFor(asset.mimeType, asset.filename)) return null;
+    const decoded = await decodedForThumbnail(await this.getAssetFile(asset));
+    const thumbnailDataUrl = decoded ? await generateImageThumbnail(decoded) : null;
+    if (thumbnailDataUrl) await db.assets.update(asset.id, { thumbnailDataUrl });
+    return thumbnailDataUrl;
   }
 
   async getAssetUrl(asset: Asset): Promise<string> {
