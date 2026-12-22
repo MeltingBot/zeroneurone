@@ -950,6 +950,7 @@
     "selectAll": "Select all",
     "add": "Add to graph (element + {{count}})",
     "addOne": "Add to graph",
+    "addLink": "Add this link alone to the graph",
     "addHint": "All links, all periods",
     "added": "Added to the graph: {{elements}} elements, {{links}} links",
     "links": "Links: {{count}}",

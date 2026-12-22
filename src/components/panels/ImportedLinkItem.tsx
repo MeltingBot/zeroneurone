@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { linkDateText, type ImportedLinkDoc } from '../../services/importedPromotion';
 
 /** A property's value as shown under a link: text as it is, an object as indented JSON. */
@@ -17,15 +17,18 @@ function valueOf(v: unknown): { text: string; block: boolean } {
  * first fields in a line. A click on it unfolds every property, one key per
  * line in the order the writer gave them (objects as indented JSON).
  * `focused`: unfolded and scrolled to (a link found by the search).
- * `actions`: what plugins offer on it.
+ * `actions`: what plugins offer on it. `onAdd`: adds it alone to the graph
+ * (a button), `inGraph` marking it there already.
  */
-export function ImportedLinkItem({ link, originId, names, focused = false, actions }: {
+export function ImportedLinkItem({ link, originId, names, focused = false, actions, inGraph = false, onAdd }: {
   link: ImportedLinkDoc;
   originId: string;
   /** Labels of the ends, by id (an id stands for a label missing) */
   names: Readonly<Record<string, string>>;
   focused?: boolean;
   actions?: ReactNode;
+  inGraph?: boolean;
+  onAdd?: () => void;
 }) {
   const { t, i18n } = useTranslation('panels');
   const [open, setOpen] = useState(focused);
@@ -85,7 +88,22 @@ export function ImportedLinkItem({ link, originId, names, focused = false, actio
           {name ? <span className="text-text-secondary">{` · ${name}`}</span> : null}
           {preview && !open ? <span className="block text-text-tertiary truncate">{preview}</span> : null}
         </span>
-        <span onClick={(e) => e.stopPropagation()}>{actions}</span>
+        <span className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+          {inGraph ? (
+            <span className="p-0.5 text-text-tertiary" title={t('imported.inGraph')} data-testid="imported-link-in-graph"><Check size={12} /></span>
+          ) : onAdd ? (
+            <button
+              onClick={onAdd}
+              className="p-0.5 rounded text-text-tertiary hover:bg-bg-tertiary hover:text-text-primary"
+              title={t('imported.addLink')}
+              aria-label={t('imported.addLink')}
+              data-testid="imported-link-add"
+            >
+              <Plus size={12} />
+            </button>
+          ) : null}
+          {actions}
+        </span>
       </div>
       {open && foldable ? (
         <dl className="ml-4 mt-0.5 mb-1 grid gap-x-3 gap-y-0.5" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)' }} data-testid="imported-contact-link-properties">

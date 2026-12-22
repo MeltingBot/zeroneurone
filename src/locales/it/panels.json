@@ -951,6 +951,7 @@
     "selectAll": "Seleziona tutti",
     "add": "Aggiungi al grafo (elemento + {{count}})",
     "addOne": "Aggiungi al grafo",
+    "addLink": "Aggiungi solo questo collegamento al grafo",
     "addHint": "Tutti i collegamenti, tutti i periodi",
     "added": "Aggiunti al grafo: {{elements}} elementi, {{links}} collegamenti",
     "links": "Collegamenti: {{count}}",

@@ -1,18 +1,18 @@
 import { useRef, useState } from 'react';
 import { placeInGraph } from '../../utils/graphPlacement';
 import { useTranslation } from 'react-i18next';
-import { useDossierStore, useTabStore, useViewStore } from '../../stores';
+import { useDossierStore, useTabStore } from '../../stores';
 import { useHistoryStore } from '../../stores/historyStore';
 import { useSelectionStore } from '../../stores/selectionStore';
 import { ADD_LIMIT, addedNote, addRowsToGraph, type DataLakeRow, type RowsAdded } from '../../services/dataLakeRows';
 import { copyImportedLinks, importedIdOf, type ImportedHit } from '../../services/importedPromotion';
+import { lookOfTag, viewCentre } from './importedGraphAdd';
 import { recordCopies } from '../../services/referentialCopies';
 import { targetOfLake } from '../../utils/dataLakeTarget';
 import { pushLinkUpdates } from '../../services/dataLakeHistory';
 import { withLakeBase } from '../../db/storageSelect';
-import type { Element, Link, Position } from '../../types';
+import type { Element, Link } from '../../types';
 import { TagDot } from './TagDot';
-import { useTagSetStore } from '../../stores/tagSetStore';
 
 /**
  * A list of imported elements read page by page (a zone of the DataLake's
@@ -25,14 +25,6 @@ import { useTagSetStore } from '../../stores/tagSetStore';
 
 export const KEPT_ROWS = 2000;
 
-/** Centre of the canvas on screen, in canvas units. */
-function viewCentre(): Position {
-  const { x, y, zoom } = useViewStore.getState().viewport;
-  const box = document.querySelector('.react-flow')?.getBoundingClientRect();
-  const w = box?.width ?? window.innerWidth / 2;
-  const h = box?.height ?? window.innerHeight / 2;
-  return { x: Math.round((w / 2 - x) / zoom), y: Math.round((h / 2 - y) / zoom) };
-}
 
 /**
  * Copies rows of the DataLake into the working graph (addRowsToGraph), then
@@ -44,12 +36,11 @@ function viewCentre(): Position {
  * the add was asked: the links are read there, the copies name it, and a
  * referential's copies are recorded (referentialCopies.ts).
  */
+
+
 export async function addImportedRows(rows: readonly DataLakeRow[], lake: string): Promise<RowsAdded> {
   const from = targetOfLake(lake);
-  const made = addRowsToGraph(useDossierStore.getState(), from, rows, placeInGraph(useDossierStore.getState().elements, viewCentre()), (tag) => {
-    const dv = useTagSetStore.getState().getByName(tag)?.defaultVisual;
-    return { ...(dv?.color ? { color: dv.color } : {}), ...(dv?.shape ? { shape: dv.shape } : {}), ...(dv?.icon ? { icon: dv.icon } : {}) };
-  });
+  const made = addRowsToGraph(useDossierStore.getState(), from, rows, placeInGraph(useDossierStore.getState().elements, viewCentre()), lookOfTag);
   let links: Link[] = [];
   let linksTotal = 0;
   const store = useDossierStore.getState();
