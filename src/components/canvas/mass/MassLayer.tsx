@@ -1136,7 +1136,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
           {t('dossier.linksLayoutFailed', { message: linksFailed })}
         </div>
       ) : null}
-      <DataLakeTagSelect dossierId={dossierId} size={size.elements} single={standalone} />
+      <DataLakeTagSelect dossierId={dossierId} size={size.elements} />
         </div>,
         toolbarSlot,
       ) : null}

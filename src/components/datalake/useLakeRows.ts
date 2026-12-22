@@ -10,11 +10,11 @@ export type LakeRows = RowsSnapshot & { setView: (first: number, last: number) =
  */
 export function useLakeRows(params: RowsParams): LakeRows {
   const [store] = useState(() => new LakeRowsStore(browseRows));
-  const { id, key, text, tag, ids, pageSize, enabled, format, onCorrupt } = params;
+  const { id, key, text, tags, ids, pageSize, enabled, format, onCorrupt } = params;
   useEffect(() => store.attach(), [store]);
   useEffect(() => {
-    store.configure({ id, key, text, tag, ids, pageSize, enabled, format, onCorrupt });
-  }, [store, id, key, text, tag, ids, pageSize, enabled, format, onCorrupt]);
+    store.configure({ id, key, text, tags, ids, pageSize, enabled, format, onCorrupt });
+  }, [store, id, key, text, tags, ids, pageSize, enabled, format, onCorrupt]);
   const setView = useCallback((first: number, last: number) => store.setView(first, last), [store]);
   const retry = useCallback(() => store.retry(), [store]);
   const snap = useSyncExternalStore(store.subscribe, store.getSnapshot);

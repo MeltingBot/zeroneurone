@@ -34,8 +34,24 @@ import { useDataLakeActions } from '../hooks/useDataLakeActions';
 import { useDiscreetMode } from '../hooks/useDiscreetMode';
 import { REFERENTIALS_CHANGED, useReferentials } from '../hooks/useReferentials';
 import { referentialUses, type ReferentialUse } from '../services/referentialArchive';
+import { TAGS_SHOWN_MAX } from '../services/dataLakeTagFilter';
+import type { LakeStats } from '../db/lakeStatsDoc';
 
 const LIST = '/?tab=datalakes';
+/** No tag: every row. */
+const NO_TAGS: readonly string[] = [];
+
+/** The rows of these tags, when the statistics count each of them (undefined otherwise). */
+function tagsTotal(stats: LakeStats | null | undefined, tags: readonly string[]): number | undefined {
+  if (tags.length === 0) return undefined;
+  let n = 0;
+  for (const tag of tags) {
+    const found = stats?.tags?.find((x) => x.tag === tag);
+    if (!found) return undefined;
+    n += found.count;
+  }
+  return n;
+}
 
 function Count({ icon: Icon, label, value, testId }: { icon: LucideIcon; label: string; value: string; testId: string }) {
   return (
@@ -76,8 +92,8 @@ export function DataLakePage() {
   // A read refused as damaged: the recovery takes the place of the table
   const [corrupt, setCorrupt] = useState<string | null>(null);
   const onCorrupt = useCallback(() => setCorrupt(id), [id]);
-  const [tagState, setTagState] = useState<{ id: string; tag: string | null }>({ id, tag: null });
-  const tag = tagState.id === id ? tagState.tag : null;
+  const [tagState, setTagState] = useState<{ id: string; tags: readonly string[] }>({ id, tags: NO_TAGS });
+  const tags = tagState.id === id ? tagState.tags : NO_TAGS;
   // The side panel's tabs, as a dossier's: Detail (the DataLake's figures) and Query. The query panel, once
   // opened, stays mounted (its query lives on under the Detail tab); the query it holds answers in the table
   const [sideTab, setSideTab] = useState<'detail' | 'query'>('detail');
@@ -178,10 +194,10 @@ export function DataLakePage() {
     useImportedFocus.setState({ hit: null, current: null, flyTo: null });
     useImportedZone.getState().close();
   }, [id]);
-  // A tag chosen ends the query: it would replace the tag
-  const setTag = (next: string | null) => {
-    if (next !== null && asked) leaveQuery();
-    setTagState({ id, tag: next });
+  // A tag chosen ends the query: it would replace the tags
+  const setTags = (next: readonly string[]) => {
+    if (next.length > 0 && asked) leaveQuery();
+    setTagState({ id, tags: next.length === 0 ? NO_TAGS : [...new Set(next)].slice(0, TAGS_SHOWN_MAX) });
   };
   // Bumped by every change of the referentials: the page reads the base again even when the counts are equal
   const [changes, setChanges] = useState(0);
@@ -326,11 +342,11 @@ export function DataLakePage() {
             </div>
           ) : view === 'map' ? (
             // A query replaces the tag, as in the table; the map only asks whether rows are placed (the exact count, read later, does not redraw it)
-            <DataLakeMap key={id} lake={lakeId} geoCount={placed > 0 ? 1 : 0} tag={asked ? null : tag} focus={card?.id ?? null} />
+            <DataLakeMap key={id} lake={lakeId} geoCount={placed > 0 ? 1 : 0} tags={asked ? NO_TAGS : tags} focus={card?.id ?? null} />
           ) : view === 'graph' ? (
-            <DataLakeGraph key={id} lake={lakeId} tag={asked ? null : tag} onTag={setTag} />
+            <DataLakeGraph key={id} lake={lakeId} tags={asked ? NO_TAGS : tags} onTags={setTags} />
           ) : (
-            <DataLakeTable id={id} version={version} tag={tag} onTag={setTag} total={lake.elements} tagTotal={tag === null ? undefined : statistics.stats?.tags?.find((x) => x.tag === tag)?.count} onCorrupt={onCorrupt} query={query} onLeaveQuery={leaveQuery}
+            <DataLakeTable id={id} version={version} tags={tags} onTags={setTags} total={lake.elements} tagTotal={tagsTotal(statistics.stats, tags)} onCorrupt={onCorrupt} query={query} onLeaveQuery={leaveQuery}
               pinned={card?.id ?? null}
               onOpen={(row) => {
                 showCard({ id: row.id, label: row.label, kind: row.kind ?? null });
@@ -372,7 +388,7 @@ export function DataLakePage() {
           <DataLakeInfo id={id} version={version} statistics={statistics} />
           {corrupt === id ? null : (
             <>
-              <DataLakeTagBars stats={statistics.stats} tag={tag} onTag={setTag} />
+              <DataLakeTagBars stats={statistics.stats} tags={tags} onTags={setTags} />
               <DataLakeProfile stats={statistics.stats} />
             </>
           )}

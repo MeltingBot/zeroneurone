@@ -16,7 +16,7 @@ function reader(n: number, opts: { empty?: Set<number>; calls?: BrowseQuery[]; f
   };
 }
 
-const params = (over: Partial<RowsParams> = {}): RowsParams => ({ id: 'a', key: 'k', text: '', tag: null, pageSize: 100, enabled: true, format: (v) => v, onCorrupt: () => {}, ...over });
+const params = (over: Partial<RowsParams> = {}): RowsParams => ({ id: 'a', key: 'k', text: '', tags: [], pageSize: 100, enabled: true, format: (v) => v, onCorrupt: () => {}, ...over });
 const settle = async (store: LakeRowsStore) => {
   for (let i = 0; i < 50; i++) {
     await new Promise((r) => setTimeout(r, 0));

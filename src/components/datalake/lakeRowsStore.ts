@@ -17,8 +17,9 @@ export interface RowsParams {
   /** Names the query: any change starts again from the top */
   key: string;
   text: string;
-  tag: string | null;
-  /** The ids a query found: the rows read are these (`text` and `tag` then unused) */
+  /** Only the rows of these tags (none: all) */
+  tags: readonly string[];
+  /** The ids a query found: the rows read are these (`text` and `tags` then unused) */
   ids?: readonly string[];
   pageSize: number;
   /** False: nothing is read yet */
@@ -153,10 +154,10 @@ export class LakeRowsStore {
 
   private async readChunk(p: RowsParams, cursor: string | null): Promise<BrowsePage> {
     let at = cursor;
-    let page = await this.read(p.id, { text: p.text, tag: p.tag, after: at, limit: p.pageSize, ...(p.ids !== undefined ? { ids: p.ids } : {}) });
+    let page = await this.read(p.id, { text: p.text, tags: p.tags, after: at, limit: p.pageSize, ...(p.ids !== undefined ? { ids: p.ids } : {}) });
     for (let hop = 0; hop < EMPTY_HOPS && page.rows.length === 0 && page.next !== null; hop++) {
       at = page.next;
-      page = await this.read(p.id, { text: p.text, tag: p.tag, after: at, limit: p.pageSize, ...(p.ids !== undefined ? { ids: p.ids } : {}) });
+      page = await this.read(p.id, { text: p.text, tags: p.tags, after: at, limit: p.pageSize, ...(p.ids !== undefined ? { ids: p.ids } : {}) });
     }
     return page;
   }

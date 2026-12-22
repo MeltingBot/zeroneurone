@@ -70,6 +70,13 @@ test('the table pages, searches and filters by tag; the side shows tags, profile
   await expect(page.getByTestId('datalake-tag-chip')).toContainText('Mairie');
   await expect(rows).toHaveCount(60);
   await expect(rows.locator('td:nth-child(2)')).toHaveText(Array(60).fill('Mairie'));
+  // A second tag: the rows of both, each tag a chip
+  await bars.filter({ hasText: 'Ecole' }).click();
+  await expect(page.getByTestId('datalake-tag-chip')).toHaveCount(2);
+  await expect(rows).toHaveCount(100);
+  await expect(range).toHaveText(/^Page 1 \/ 1 /);
+  await bars.filter({ hasText: 'Ecole' }).click();
+  await expect(rows).toHaveCount(60);
   // A second click lifts the filter
   await bars.filter({ hasText: 'Mairie' }).click();
   await expect(page.getByTestId('datalake-tag-chip')).toHaveCount(0);
