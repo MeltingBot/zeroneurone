@@ -1,7 +1,7 @@
 import { GEO_FIELDS, IMPORTED_ELEMENTS, IMPORTED_META, ISLANDS_LAYOUT_COLLECTION, LINKS_LAYOUT_COLLECTION, LINKS_LAYOUT_FIELDS } from '../db/importedData';
 import { readStatsDoc } from '../db/lakeStatsDoc';
 import { TAGS_DOC } from './massImport';
-import type { NeuroneDBHandle } from '../db/neuronedbStorage';
+import type { CollectionInfo, NeuroneDBHandle } from '../db/neuronedbStorage';
 import { massKeys } from './query/ndb/importedRun';
 
 /**
@@ -50,17 +50,32 @@ const nameOf = (space: TagSpace, tag: string) => (PREFIX[space] + tag).slice(0, 
  * be partial (a list older than some elements, a tag set by a correction in a base written before the
  * list followed them); only a DataLake with neither is read through a sample of its elements.
  */
-export async function dataLakeTags(base: Pick<NeuroneDBHandle, 'scan' | 'inBox' | 'getMany' | 'collections'>): Promise<string[]> {
+export async function dataLakeTags(base: Pick<NeuroneDBHandle, 'scan' | 'inBox' | 'getMany' | 'collections' | 'count'>): Promise<string[]> {
   const tags = new Set<string>();
   const [doc] = await base.getMany(IMPORTED_META, [TAGS_DOC]).catch(() => [null]);
   const list = (doc as { list?: unknown } | null)?.list;
   if (Array.isArray(list)) for (const t of list) if (typeof t === 'string' && t !== '') tags.add(t);
   const stats = await readStatsDoc(base).catch(() => null);
   for (const t of stats?.tags ?? []) if (typeof t?.tag === 'string' && t.tag !== '') tags.add(t.tag);
-  if (tags.size > 0) return [...tags];
+  if (tags.size > 0) return withRows(base, [...tags]);
   const { sample } = await massKeys(base);
   for (const d of sample) if (typeof d.kind === 'string' && d.kind !== '') tags.add(d.kind);
   return [...tags];
+}
+
+/**
+ * The tags some element still holds: a tag renamed (or corrected away) stays in the list and the
+ * statistics, read again here. Only with an index on the tag (a count without it reads the whole
+ * DataLake): else the tags as given.
+ */
+async function withRows(base: Pick<NeuroneDBHandle, 'collections' | 'count'>, tags: string[]): Promise<string[]> {
+  const infos = await Promise.resolve(base.collections()).catch((): CollectionInfo[] => []);
+  const info = infos.find((c) => c.name === IMPORTED_ELEMENTS);
+  if (!info?.indexes.some((x) => x.kind === 'field' && x.path === 'kind')) return tags;
+  const out: string[] = [];
+  // One at a time: the engine reads one request at a time
+  for (const t of tags) if ((await base.count(IMPORTED_ELEMENTS, { where: { kind: t } }).catch(() => 1)) > 0) out.push(t);
+  return out;
 }
 
 /** The last sync of each space: the next waits for it (one run's drops never follow a later run's declarations). */

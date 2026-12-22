@@ -95,6 +95,11 @@ describe('the colour of the tags in the density cells', () => {
       // Completed by the statistics' tags
       await writeStatsDoc(b, { tags: [{ tag: 'Site', count: 1 }, { tag: 'Relais', count: 1 }] });
       expect((await dataLakeTags(b)).sort()).toEqual(['Relais', 'Site']);
+      // Renamed: no element holds « Relais » any more; with the tag indexed, it is left out
+      await b.putMany(IMPORTED_ELEMENTS, [{ id: 'a', kind: 'Pylône' }] as never);
+      expect((await dataLakeTags(b)).sort()).toEqual(['Relais', 'Site']);
+      await b.ensureIndex(IMPORTED_ELEMENTS, 'kind', { fold: false });
+      expect((await dataLakeTags(b)).sort()).toEqual(['Site']);
     } finally {
       b.close();
     }
