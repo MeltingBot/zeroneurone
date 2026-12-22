@@ -5,6 +5,7 @@ import type { Asset, AssetId, DossierId } from '../types';
 import { useEncryptionStore } from '../stores/encryptionStore';
 import { encryptOpfsBuffer, decryptOpfsBuffer, isOpfsEncrypted } from './encryption/opfsEncryption';
 import { generateImageThumbnail } from '../utils/imageThumbnail';
+import { decodedForThumbnail } from '../plugins/imageDecoders';
 import { ATTACHMENT_LIMITS } from '../utils/attachmentTypes';
 import { safeDataImageUrl } from '../utils/escapeHtml';
 
@@ -371,15 +372,18 @@ class FileService {
   }
 
   private async generateThumbnail(file: File, arrayBuffer: ArrayBuffer): Promise<string | null> {
-    if (file.type.startsWith('image/')) {
-      return generateImageThumbnail(file);
-    }
-
     if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
       return this.generatePdfThumbnail(arrayBuffer);
     }
 
-    return null;
+    if (file.type.startsWith('image/')) {
+      const thumbnail = await generateImageThumbnail(file);
+      if (thumbnail) return thumbnail;
+    }
+
+    // An image the browser cannot draw (HEIC): a decoder a plugin lends
+    const decoded = await decodedForThumbnail(file);
+    return decoded ? generateImageThumbnail(decoded) : null;
   }
 
   private async generatePdfThumbnail(arrayBuffer: ArrayBuffer): Promise<string | null> {

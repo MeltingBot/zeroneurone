@@ -43,5 +43,21 @@ export async function decodeImage(decoder: ImageDecoder, file: Blob): Promise<Bl
   return out;
 }
 
+/**
+ * The decoded image of a file ZN cannot draw, through a lent decoder; null
+ * when no decoder reads it or the decoding fails. Lets ZN make the thumbnail
+ * itself (a HEIC imported from a dossier archive, an undone removal…).
+ */
+export async function decodedForThumbnail(file: File): Promise<Blob | null> {
+  const decoder = imageDecoderFor(file.type, file.name);
+  if (!decoder) return null;
+  try {
+    return await decodeImage(decoder, file);
+  } catch (error) {
+    console.warn('Image decoder failed for the thumbnail:', error);
+    return null;
+  }
+}
+
 /** Test hook. */
 export function clearImageDecoders(): void { decoders.clear(); }

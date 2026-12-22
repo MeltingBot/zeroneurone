@@ -464,7 +464,9 @@ export interface UiAPI {
    * (HEIC…): opened, such a file is decoded from its stored bytes and shown
    * at full size instead of its thumbnail. `accepts` sees the stored mime
    * type and name; `decode` gets the file and returns an image the browser
-   * draws (JPEG, PNG, WebP…). The stored file is not changed. Returns a
+   * draws (JPEG, PNG, WebP…). The stored file is not changed. ZN also uses
+   * it for the thumbnail of a file it cannot draw when no caller gave one
+   * (a dossier archive imported, an undone removal). Returns a
    * function that removes the decoder. Community plugins also need
    * `stores:dossier:read`. ZN 3.0+: absent before.
    */

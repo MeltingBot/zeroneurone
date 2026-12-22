@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { registerImageDecoder, imageDecoderFor, decodeImage, clearImageDecoders } from './imageDecoders';
+import { registerImageDecoder, imageDecoderFor, decodeImage, clearImageDecoders, decodedForThumbnail } from './imageDecoders';
 
 const heic = {
   accepts: (f: { mimeType: string; filename: string }) => /\.hei[cf]$/i.test(f.filename),
@@ -31,5 +31,16 @@ describe('image decoders lent by plugins', () => {
 
   it('refuses a decoder without its functions', () => {
     expect(() => registerImageDecoder({} as never)).toThrow(TypeError);
+  });
+
+  it('decodes a file for its thumbnail, null without a decoder or when it fails', async () => {
+    const file = new File(['heic'], 'IMG_0001.HEIC', { type: 'image/heic' });
+    expect(await decodedForThumbnail(file)).toBeNull();
+    registerImageDecoder(heic);
+    expect((await decodedForThumbnail(file))?.type).toBe('image/jpeg');
+    expect(await decodedForThumbnail(new File(['x'], 'IMG_0002.JPG', { type: 'image/jpeg' }))).toBeNull();
+    clearImageDecoders();
+    registerImageDecoder({ ...heic, decode: async () => { throw new Error('boom'); } });
+    expect(await decodedForThumbnail(file)).toBeNull();
   });
 });
