@@ -2,12 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { linkDateText, type ImportedLinkDoc } from '../../services/importedPromotion';
+import { formatCellValue } from '../datalake/cellFormat';
 
-/** A property's value as shown under a link: text as it is, an object as indented JSON. */
-function valueOf(v: unknown): { text: string; block: boolean } {
+/** A property's value as shown under a link: a date in local time (as the link's), other text as it is, an object as indented JSON. */
+function valueOf(v: unknown, lang: string): { text: string; block: boolean } {
   if (v === null || v === undefined) return { text: '', block: false };
   if (typeof v === 'object') return { text: JSON.stringify(v, null, 2), block: true };
-  return { text: String(v), block: false };
+  return { text: formatCellValue(String(v), lang), block: false };
 }
 
 /**
@@ -51,7 +52,7 @@ export function ImportedLinkItem({ link, originId, names, focused = false, actio
   const preview = entries
     .filter(([, v]) => v !== null && v !== undefined && typeof v !== 'object' && String(v).length <= 40)
     .slice(0, 2)
-    .map(([k, v]) => `${k} ${String(v)}`)
+    .map(([k, v]) => `${k} ${formatCellValue(String(v), i18n.language)}`)
     .join(' · ');
   return (
     <li
@@ -114,7 +115,7 @@ export function ImportedLinkItem({ link, originId, names, focused = false, actio
             </div>
           ) : null}
           {entries.map(([k, v]) => {
-            const { text, block } = valueOf(v);
+            const { text, block } = valueOf(v, i18n.language);
             return (
               <div key={k} className="contents">
                 <dt className="text-text-tertiary truncate" title={k}>{k}</dt>

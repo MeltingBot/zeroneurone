@@ -21,6 +21,7 @@ import { useImportedFocus } from '../../services/importedFocus';
 import { PLACE_RADIUS_M, useImportedZone } from '../../services/importedZone';
 import { ImportedZoneSection } from './ImportedZoneSection';
 import { addImportedRows } from './ImportedRowList';
+import { formatCellValue } from '../datalake/cellFormat';
 import { addImportedLink, linkInGraph, linksInGraphOf } from './importedGraphAdd';
 import { ImportedPickSection } from './ImportedPickSection';
 import { useDataLakePick } from '../../services/dataLakePick';
@@ -151,6 +152,8 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
   /** A mass without links (a referential of sites, of subscribers…): an element shows its properties only. */
   const linked = total.links > 0;
   const fail = useCallback((err: unknown) => setFailed(t('imported.readFailed', { message: err instanceof Error ? err.message : String(err) })), [t]);
+  /** A field's value as shown: a date in local time, as the links' dates */
+  const shownValue = (v: unknown) => (typeof v === 'object' && v !== null ? JSON.stringify(v) : formatCellValue(String(v), i18n.language));
   const elements = useDossierStore((s) => s.elements);
   // A referential gives no copy to the graph (not yet): none of its rows is in it, whatever ids they share with the dossier's
   const inGraph = useMemo(() => copiedIds(elements, targetOfLake(dossierId)), [elements, dossierId]);
@@ -726,7 +729,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
                     title={t('imported.sameValue')}
                     data-testid="imported-same-value"
                   >
-                    {typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v)}
+                    {shownValue(v)}
                   </button>
                   {traceOf(`properties.${k}`)}
                 </dd>
@@ -1098,7 +1101,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
                             className="text-left text-text-primary break-words line-clamp-3 hover:text-accent hover:underline"
                             title={`${typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v)}\n${t('imported.sameValue')}`}
                           >
-                            {typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v)}
+                            {shownValue(v)}
                           </button>
                         </dd>
                       </div>
