@@ -262,6 +262,30 @@ describe('imported rows into the working graph', () => {
     b.close();
   });
 
+  it('a passage on a cell: the link runs to its end; one written ending at its start is repaired, an own date kept', async () => {
+    const b = await base();
+    const T = Date.UTC(2025, 5, 1, 8);
+    const H = 3_600_000;
+    await b.putMany(IMPORTED_LINKS, [{ id: 'p1', fromId: 'dev', toId: 'cell', at: T, end: T + 3 * H, type: 'passage' }]);
+    const contact = [{ id: 'cell', label: 'cell', count: 1, first: null, last: null, out: { count: 1, first: null, last: null }, in: { count: 0, first: null, last: null } }];
+    const store = memoryStore();
+    const made = await promoteImported(store, DOSSIER_LAKE, b, { id: 'dev', label: 'dev', kind: null }, contact, { x: 0, y: 0 });
+    const link = made.links[0]!;
+    expect(link.dateRange?.start?.getTime()).toBe(T);
+    expect(link.dateRange?.end?.getTime()).toBe(T + 3 * H);
+    // As written before: ending at its start; a new add repairs it
+    store.links = store.links.map((l) => (l.id === link.id ? { ...l, dateRange: { ...l.dateRange!, end: new Date(T) } } : l));
+    const again = await promoteImported(store, DOSSIER_LAKE, b, { id: 'cell', label: 'cell', kind: null }, [], { x: 0, y: 0 });
+    expect(again.updated).toHaveLength(1);
+    expect(store.links.find((l) => l.id === link.id)!.dateRange?.end?.getTime()).toBe(T + 3 * H);
+    // An end the analyst set stays
+    store.links = store.links.map((l) => (l.id === link.id ? { ...l, dateRange: { ...l.dateRange!, end: new Date(T + H) } } : l));
+    const kept = await promoteImported(store, DOSSIER_LAKE, b, { id: 'cell', label: 'cell', kind: null }, [], { x: 0, y: 0 });
+    expect(kept.updated).toEqual([]);
+    expect(store.links.find((l) => l.id === link.id)!.dateRange?.end?.getTime()).toBe(T + H);
+    b.close();
+  });
+
   it('a group of links with one label keeps it; past LINK_NOTE_LINES, the notes say how many more', async () => {
     const b = await base();
     const n = LINK_NOTE_LINES + 5;
@@ -479,6 +503,17 @@ describe('days and instants read by their marker, in any time zone', () => {
     expect(days.notes).not.toContain('00:00');
     const mixed = groupLinkFields({ id: 'g', fromId: 'a', toId: 'b', type: 't', rows: [mk('1', Date.UTC(1987, 10, 19), true), mk('2', Date.UTC(1987, 10, 20))] }, DOSSIER_LAKE);
     expect(mixed.dateRange?.precision).toBe('minute');
+  });
+
+  it('a promoted link with a period ends at its end, a group at the latest end', () => {
+    const T = Date.UTC(2024, 0, 2, 8);
+    const H = 3_600_000;
+    const one = groupLinkFields({ id: 'g', fromId: 'a', toId: 'b', type: 't', rows: [linkDocOf({ id: '1', fromId: 'a', toId: 'b', at: T, end: T + 2 * H })] }, DOSSIER_LAKE);
+    expect(one.dateRange?.start?.getTime()).toBe(T);
+    expect(one.dateRange?.end?.getTime()).toBe(T + 2 * H);
+    const rows = [linkDocOf({ id: '1', fromId: 'a', toId: 'b', at: T, end: T + 9 * H }), linkDocOf({ id: '2', fromId: 'a', toId: 'b', at: T + H, end: T + 3 * H })];
+    const two = groupLinkFields({ id: 'g', fromId: 'a', toId: 'b', type: 't', rows }, DOSSIER_LAKE);
+    expect(two.dateRange?.end?.getTime()).toBe(T + 9 * H);
   });
 
   it('an element: its date and its marker', async () => {

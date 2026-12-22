@@ -664,15 +664,17 @@ export function linkDateText(l: Pick<ImportedLinkDoc, 'at' | 'atRaw' | 'atDay' |
 }
 
 /**
- * What a group's graph link carries: its label, its period (first to last
- * dated link), and the DataLake id of the group. One link: its own fields,
+ * What a group's graph link carries: its label, its period (first dated
+ * link to the latest end), and the DataLake id of the group. One link: its own fields,
  * source and notes too. Several: their shared source, and notes summing them
  * up, one line each (date · label or type), LINK_NOTE_LINES at most, then
  * how many more there are; their fields stay in the DataLake.
  */
 export function groupLinkFields(g: LinkGroup, from: DataLakeTarget): Partial<Link> {
   const dated = g.rows.filter((r) => r.at !== null);
-  const range = dated.length > 0 ? { dateRange: { start: dated[0]!.at!, end: dated[dated.length - 1]!.at!, precision: (dated.every((r) => r.atDay) ? 'day' : 'minute') as 'day' | 'minute' } } : { dateRange: null };
+  // The period ends with the latest end: a link with a period (a passage on a cell) ends at its `end`, not at its start
+  const end = dated.reduce<Date | null>((m, r) => { const e = r.end ?? r.at!; return m === null || e > m ? e : m; }, null);
+  const range = dated.length > 0 ? { dateRange: { start: dated[0]!.at!, end: end!, precision: (dated.every((r) => r.atDay) ? 'day' : 'minute') as 'day' | 'minute' } } : { dateRange: null };
   if (g.rows.length === 1) {
     const l = g.rows[0]!;
     return {
@@ -713,6 +715,22 @@ const GENERATED_LINE = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}|—)( · .*)?$|^… \+\d
 const generatedNotes = (notes: string) => notes === '' || notes.split('\n').every((line) => GENERATED_LINE.test(line));
 
 /**
+ * A link written before its period ran to the links' end (ZN 0.10.0 and
+ * before: to the last link's start, a passage on a cell showing its start
+ * twice): its end moved to the latest end, only while it is still that old
+ * one (an analyst's own date is kept). Null when nothing is to change.
+ */
+function endRepair(g: LinkGroup, there: Link, from: DataLakeTarget): { before: Partial<Link>; after: Partial<Link> } | null {
+  const dated = g.rows.filter((r) => r.at !== null);
+  const was = there.dateRange;
+  if (dated.length === 0 || !was?.start || !was.end) return null;
+  const right = groupLinkFields(g, from).dateRange;
+  if (!right?.end || +right.end === +was.end) return null;
+  if (+was.start !== +dated[0]!.at! || +was.end !== +dated[dated.length - 1]!.at!) return null;
+  return { before: { dateRange: was }, after: { dateRange: { ...was, end: right.end } } };
+}
+
+/**
  * The changes bringing up to date a graph link of a group that grew (or
  * shrank) in the DataLake since it was written, null when its number is the
  * same: its period and number always; its label and notes only while they
@@ -721,7 +739,7 @@ const generatedNotes = (notes: string) => notes === '' || notes.split('\n').ever
  */
 function groupUpdate(g: LinkGroup, there: Link, from: DataLakeTarget): { before: Partial<Link>; after: Partial<Link> } | null {
   const was = countOf(there);
-  if (g.rows.length === was) return null;
+  if (g.rows.length === was) return endRepair(g, there, from);
   const fields = groupLinkFields(g, from);
   const before: Partial<Link> = { dateRange: there.dateRange ?? null, properties: there.properties };
   const after: Partial<Link> = {
