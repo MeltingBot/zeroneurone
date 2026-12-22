@@ -22,7 +22,7 @@ test('a DataLake link added alone to the graph', async ({ page }) => {
       const load = await base.bulkLoad(d.IMPORTED_LINKS, { edges: d.IMPORTED_EDGES });
       await load.add([
         { id: 'c1', fromId: numbers[0], toId: numbers[1], at: Date.UTC(2024, 0, 2), type: 'Appel', properties: { 'Durée': 42 } },
-        { id: 'c2', fromId: numbers[0], toId: numbers[1], at: Date.UTC(2024, 0, 3), type: 'Appel', properties: { 'Durée': 7 } },
+        { id: 'c2', fromId: numbers[0], toId: numbers[1], at: Date.UTC(2024, 0, 3), type: 'Appel', properties: { 'Durée': 7, fin: '2024-01-03T10:30:00.000Z' } },
         { id: 'c3', fromId: numbers[0], toId: numbers[1], at: Date.UTC(2024, 0, 4), type: 'Appel', properties: { 'Durée': 9 } },
         { id: 'c4', fromId: numbers[0], toId: numbers[2], at: Date.UTC(2024, 1, 1), type: 'Appel' },
       ]);
@@ -54,6 +54,10 @@ test('a DataLake link added alone to the graph', async ({ page }) => {
   await rows.first().getByTestId('imported-contact-links-toggle').click();
   const call = (id: string) => rows.first().locator(`[data-testid="imported-contact-link"][data-link-id="${id}"]`);
   await expect(call('c2')).toBeVisible();
+  // A date field reads in local time, as the call's own date, not as its ISO text
+  await call('c2').getByTestId('imported-contact-link-toggle').click();
+  await expect(call('c2').getByTestId('imported-contact-link-properties')).toContainText('fin');
+  await expect(call('c2').getByTestId('imported-contact-link-properties')).not.toContainText('2024-01-03T10:30');
 
   // The second call alone: both numbers, one link with its date and fields
   await call('c2').getByTestId('imported-link-add').click();
