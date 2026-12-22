@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { placeInGraph } from '../../utils/graphPlacement';
 import { useTranslation } from 'react-i18next';
 import { useDossierStore, useTabStore } from '../../stores';
+import { addTargetTabId } from '../../stores/tabStore';
 import { useHistoryStore } from '../../stores/historyStore';
 import { useSelectionStore } from '../../stores/selectionStore';
 import { ADD_LIMIT, addedNote, addRowsToGraph, type DataLakeRow, type RowsAdded } from '../../services/dataLakeRows';
@@ -61,8 +62,8 @@ export async function addImportedRows(rows: readonly DataLakeRow[], lake: string
     }
   }
   if (made.length > 0) {
-    const { activeTabId, addMembers } = useTabStore.getState();
-    if (activeTabId) await addMembers(activeTabId, made.map((e) => e.id));
+    const tabId = addTargetTabId();
+    if (tabId) await useTabStore.getState().addMembers(tabId, made.map((e) => e.id));
     useHistoryStore.getState().pushAction({
       type: 'create-elements',
       undo: {},

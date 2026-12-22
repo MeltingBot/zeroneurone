@@ -30,6 +30,12 @@ interface TabState {
    * from the tab bar when the dossier has a mass; any tab, or "All", closes it.
    */
   dataLake: DataLakeTarget | null;
+  /**
+   * The tab open when the DataLake was opened (null: "All"): what is added
+   * to the graph from the DataLake goes into it (addTargetTabId), and
+   * closing the DataLake comes back to it.
+   */
+  lakeFromTabId: TabId | null;
   /** Where the shown DataLake's canvas view stood when left (this session) */
   dataLakeViewport: { x: number; y: number; zoom: number } | null;
   /** The shown DataLake's canvas: the mass on its import grid, or drawn where its coordinates place it */
@@ -201,6 +207,15 @@ function onTab(get: () => { tabs: CanvasTab[] }, tabId: TabId, write: (dossierId
   return tab ? write(tab.dossierId) : Promise.resolve();
 }
 
+/**
+ * The tab new elements go into: the open one, or with the DataLake shown,
+ * the one it was opened from (lakeFromTabId); null: "All" alone.
+ */
+export function addTargetTabId(s: Pick<TabState, 'activeTabId' | 'dataLake' | 'lakeFromTabId' | 'tabs'> = useTabStore.getState()): TabId | null {
+  const id = s.activeTabId ?? (s.dataLake ? s.lakeFromTabId : null);
+  return id !== null && s.tabs.some((t) => t.id === id) ? id : null;
+}
+
 export const useTabStore = create<TabState>((set, get) => {
   /** Shows `next` (null: no DataLake), the view and layout of the one shown kept for it, those of `next` taken back. */
   function keepDataLake(next: DataLakeTarget | null): void {
@@ -215,6 +230,7 @@ export const useTabStore = create<TabState>((set, get) => {
   allViewport: null,
   extraTabIds: [],
   dataLake: null,
+  lakeFromTabId: null,
   dataLakeViewport: null,
   dataLakeLayout: 'grid',
   dataLakeKept: {},
@@ -233,6 +249,7 @@ export const useTabStore = create<TabState>((set, get) => {
     set({
       allViewport: null,
       dataLake: null,
+      lakeFromTabId: null,
       dataLakeViewport: null,
       dataLakeLayout: 'grid',
       dataLakeKept: {},
@@ -354,6 +371,7 @@ export const useTabStore = create<TabState>((set, get) => {
       else void get().saveTabViewport(previous, here);
     }
     if (dataLake) keepDataLake(null);
+    set({ lakeFromTabId: null });
 
     if (tab === null || tab === undefined) {
       // "All" (or no tabs exist)
@@ -379,11 +397,15 @@ export const useTabStore = create<TabState>((set, get) => {
 
   setDataLake: (target) => {
     if (!target) {
-      if (get().dataLake) get().setActiveTab(null);
+      // Back to the tab the DataLake was opened from, while it exists
+      const { dataLake: shown, lakeFromTabId: back, tabs } = get();
+      if (shown) get().setActiveTab(back !== null && tabs.some((t) => t.id === back) ? back : null);
       return;
     }
     const { activeTabId: previous, dataLake: shown } = get();
     if (sameTarget(shown, target)) return;
+    // Opened from a tab or "All" (not from another DataLake): that one is remembered
+    if (!shown) set({ lakeFromTabId: previous });
     if (viewportBridge !== null) {
       const here = viewportBridge.current();
       if (shown) set({ dataLakeViewport: here });
@@ -631,6 +653,7 @@ export const useTabStore = create<TabState>((set, get) => {
     set({
       allViewport: null,
       dataLake: null,
+      lakeFromTabId: null,
       dataLakeViewport: null,
       dataLakeLayout: 'grid',
       dataLakeKept: {},

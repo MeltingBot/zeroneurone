@@ -76,7 +76,7 @@ import {
   yMapToTab,
 } from '../services/yjs/tabMapper';
 import { useSyncStore } from './syncStore';
-import { useTabStore } from './tabStore';
+import { addTargetTabId, useTabStore } from './tabStore';
 import { useSelectionStore } from './selectionStore';
 import { toast } from './toastStore';
 import { formatBytes } from '../utils/formatBytes';
@@ -1962,11 +1962,11 @@ export const useDossierStore = create<DossierState>((set, get) => ({
       elementsMap.set(element.id, ymap);
     });
 
-    // Auto-assign to active tab (if any), before the write: in a tab, the
-    // element shows only once a member
-    const { activeTabId, addMembers } = useTabStore.getState();
-    if (activeTabId) {
-      void addMembers(activeTabId, [element.id]);
+    // Auto-assign to active tab (if any; with the DataLake shown, the one it
+    // was opened from), before the write: in a tab, the element shows only once a member
+    const tabId = addTargetTabId();
+    if (tabId) {
+      void useTabStore.getState().addMembers(tabId, [element.id]);
     }
 
     // The dossier's storage (same id): Y.Doc stays the source of truth, a failed write is told

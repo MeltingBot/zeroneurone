@@ -6,7 +6,7 @@ import { emptyDataLake } from '../../services/dataLakeEmpty';
 import { dossierMassChanged, onDossierMassEdited } from '../../hooks/useDossierMass';
 import { DataLakeElementEditor } from './DataLakeElementEditor';
 import { useMassQuery } from '../../services/massQuery';
-import { useTabStore } from '../../stores/tabStore';
+import { addTargetTabId, useTabStore } from '../../stores/tabStore';
 import { useLakeCorrupt } from '../../hooks/useLakeCorrupt';
 import { LakeRecoverLink } from '../common/LakeRecoverLink';
 import { useDossierStore, useUIStore, useViewStore } from '../../stores';
@@ -444,6 +444,9 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
         // Every link, whatever the period shown
         promoteImported(useDossierStore.getState(), from, base, origin, chosen, centre));
       if (made === null) return;
+      // Into the tab the DataLake was opened from, those already in the graph too
+      const tabId = addTargetTabId();
+      if (tabId) await useTabStore.getState().addMembers(tabId, made.shown);
       const here = useDossierStore.getState().currentDossier?.id;
       // The new copies only: one already there keeps when it was last aligned
       if (from.kind === 'referential' && here) await recordCopies(here, from.id, [...copiedIds(made.elements, from)]).catch((err) => console.warn('[ZN] Referential copies not recorded', err));
