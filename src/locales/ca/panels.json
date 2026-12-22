@@ -950,6 +950,7 @@
     "selectAll": "Marca-ho tot",
     "add": "Afegeix al graf (element + {{count}})",
     "addOne": "Afegeix al graf",
+    "addLink": "Afegeix només aquest enllaç al graf",
     "addHint": "Tots els enllaços, tots els períodes",
     "added": "Afegits al graf: {{elements}} elements, {{links}} enllaços",
     "links": "Enllaços: {{count}}",

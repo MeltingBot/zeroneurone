@@ -974,6 +974,7 @@
     "selectAll": "Zaznacz wszystkie",
     "add": "Dodaj do grafu (element + {{count}})",
     "addOne": "Dodaj do grafu",
+    "addLink": "Dodaj tylko to powiązanie do grafu",
     "addHint": "Wszystkie powiązania, wszystkie okresy",
     "added": "Dodano do grafu: elementy {{elements}}, powiązania {{links}}",
     "links": "Powiązania: {{count}}",

@@ -21,6 +21,7 @@ import { useImportedFocus } from '../../services/importedFocus';
 import { PLACE_RADIUS_M, useImportedZone } from '../../services/importedZone';
 import { ImportedZoneSection } from './ImportedZoneSection';
 import { addImportedRows } from './ImportedRowList';
+import { addImportedLink, linkInGraph } from './importedGraphAdd';
 import { ImportedPickSection } from './ImportedPickSection';
 import { useDataLakePick } from '../../services/dataLakePick';
 import { recordCopies } from '../../services/referentialCopies';
@@ -154,6 +155,12 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
   // A referential gives no copy to the graph (not yet): none of its rows is in it, whatever ids they share with the dossier's
   const inGraph = useMemo(() => copiedIds(elements, targetOfLake(dossierId)), [elements, dossierId]);
   const originInGraph = origin !== null && inGraph.has(origin.id);
+  // The DataLake links in the graph: copied alone, or the groups standing for them
+  const graphLinks = useDossierStore((s) => s.links);
+  const linksInGraph = useMemo(() => copiedIds(graphLinks, targetOfLake(dossierId)), [graphLinks, dossierId]);
+  const addLink = useCallback((l: ImportedLinkDoc) => {
+    addImportedLink(l, dossierId).then((made) => setNote(addedNote(t, made)), fail);
+  }, [dossierId, fail, t]);
 
   useEffect(() => {
     if (query === '' || zone) return;
@@ -846,7 +853,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
               <p className="text-xs text-text-secondary">{t('imported.linksWith', { name: contactLinks.otherLabel ?? other })}</p>
               <ul className="mt-1 space-y-1 border-l border-border-default pl-2" data-testid="imported-contact-links">
                 {contactLinks.links.map((l) => (
-                  <ImportedLinkItem key={l.id} link={l} originId={origin.id} names={names} focused={contactLinks.focus === l.id} actions={<DataLakeRowActions lake={dossierId} rowType="link" row={actionRowOfLink(l)} />} />
+                  <ImportedLinkItem key={l.id} link={l} originId={origin.id} names={names} focused={contactLinks.focus === l.id} actions={<DataLakeRowActions lake={dossierId} rowType="link" row={actionRowOfLink(l)} />} inGraph={linkInGraph(l, linksInGraph)} onAdd={() => addLink(l)} />
                 ))}
               </ul>
             </div>
@@ -936,7 +943,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
               {isOpen && contactLinks?.links ? (
                 <ul className="ml-7 mr-3 mb-2 space-y-1 border-l border-border-default pl-2" data-testid="imported-contact-links">
                   {contactLinks.links.map((l) => (
-                    <ImportedLinkItem key={l.id} link={l} originId={origin.id} names={{ [origin.id]: origin.label, [c.id]: c.label }} focused={contactLinks.focus === l.id} actions={<DataLakeRowActions lake={dossierId} rowType="link" row={actionRowOfLink(l)} />} />
+                    <ImportedLinkItem key={l.id} link={l} originId={origin.id} names={{ [origin.id]: origin.label, [c.id]: c.label }} focused={contactLinks.focus === l.id} actions={<DataLakeRowActions lake={dossierId} rowType="link" row={actionRowOfLink(l)} />} inGraph={linkInGraph(l, linksInGraph)} onAdd={() => addLink(l)} />
                   ))}
                   {c.count > contactLinks.links.length ? <li className="text-xs text-text-tertiary">{t('imported.linksMore', { count: c.count - contactLinks.links.length, formatted: (c.count - contactLinks.links.length).toLocaleString(i18n.language) })}</li> : null}
                 </ul>

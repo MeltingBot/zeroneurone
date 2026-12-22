@@ -951,6 +951,7 @@
     "selectAll": "Tout cocher",
     "add": "Ajouter au graphe (élément + {{count}})",
     "addOne": "Ajouter au graphe",
+    "addLink": "Ajouter ce lien seul au graphe",
     "addHint": "Tous les liens, toutes périodes",
     "added": "Ajoutés au graphe : {{elements}} éléments, {{links}} liens",
     "links": "Liens : {{count}}",

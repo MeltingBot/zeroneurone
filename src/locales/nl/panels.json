@@ -950,6 +950,7 @@
     "selectAll": "Alles aanvinken",
     "add": "Toevoegen aan graaf (element + {{count}})",
     "addOne": "Toevoegen aan graaf",
+    "addLink": "Alleen deze koppeling aan de graaf toevoegen",
     "addHint": "Alle koppelingen, alle periodes",
     "added": "Toegevoegd aan de graaf: {{elements}} elementen, {{links}} koppelingen",
     "links": "Koppelingen: {{count}}",

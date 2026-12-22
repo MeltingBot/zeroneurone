@@ -950,6 +950,7 @@
     "selectAll": "Alle auswählen",
     "add": "Zum Graphen hinzufügen (Element + {{count}})",
     "addOne": "Zum Graphen hinzufügen",
+    "addLink": "Nur diese Verknüpfung zum Graphen hinzufügen",
     "addHint": "Alle Verbindungen, alle Zeiträume",
     "added": "Zum Graphen hinzugefügt: {{elements}} Elemente, {{links}} Verbindungen",
     "links": "Verbindungen: {{count}}",
