@@ -951,6 +951,7 @@
     "add": "Toevoegen aan graaf (element + {{count}})",
     "addOne": "Toevoegen aan graaf",
     "addLink": "Alleen deze koppeling aan de graaf toevoegen",
+    "linkOver": "{{name}} in deze periode",
     "addHint": "Alle koppelingen, alle periodes",
     "added": "Toegevoegd aan de graaf: {{elements}} elementen, {{links}} koppelingen",
     "links": "Koppelingen: {{count}}",

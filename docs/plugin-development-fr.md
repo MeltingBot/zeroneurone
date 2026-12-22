@@ -808,7 +808,7 @@ correspondances d'import), `assets` et `pluginData`. Ses tables `elements`, `lin
 la console. Les dépôts (`api.repositories`) gardent leurs signatures ; un élément y est retrouvé dans
 son dossier d'après son id.
 
-## DataLake d'un dossier (`api.datalake`, contrat 11, NeuroneDB)
+## DataLake d'un dossier (`api.datalake`, contrat 12, NeuroneDB)
 
 Le DataLake est la masse de la base NeuroneDB d'un dossier. Elle est lue par requêtes (carte, chronologie,
 recherche, canevas DataLake), jamais chargée en entier, et copiée dans le graphe à la demande (promotion).
@@ -830,6 +830,7 @@ Testez `api.features?.datalake` : c'est la version du contrat. Chaque version aj
 | 9 | `build` de `query` |
 | 10 | `select` |
 | 11 | `groupBy`, `linkEnds` |
+| 12 | `end` des liens |
 
 Sans elle, ZN n'a pas de DataLake, et le plugin garde son comportement d'avant. Le contrat 2 ajoute le `label` des
 liens, le `scope` des lignes relues et le slot `datalake:rowActions`. Il change deux comportements, pour tous les
@@ -892,6 +893,10 @@ if ((api.features?.datalake ?? 0) >= 1 && dl) {
   `type = "link" AND geo NEAR 48.85,2.35 500m 10min` trouve les liens placés dans le rayon, et ceux sans lieu
   dont une extrémité a une position (`of`) dans le rayon à moins de la marge (10 min par défaut). Ne les
   écrivez que si `api.features.datalake >= 3`.
+- **Fin d'un lien** (contrat 12) : `end` sur une ligne de lien datée (`at` un instant), en ms, quand il a
+  duré (un séjour, un passage sur une cellule). Ignorée avant `at`, ou sur un jour seul. Relue avec la ligne. Le
+  panneau DataLake l'affiche, et ouvre l'autre extrémité sur la période de `at` à `end`. Ne l'écrivez que si
+  `api.features.datalake >= 12`.
 - **Montrer dans les vues du DataLake** (contrat 4, lecture) : `locate(dossierId, cible)` avec `{ element: id }`,
   `{ link: id }` ou `{ point: { lat, lng } }`. Quand le DataLake est la vue affichée du dossier ouvert, ZN amène
   la vue sur l'élément et l'entoure (pour un lien, sa première extrémité, le lien déplié dans le panneau DataLake

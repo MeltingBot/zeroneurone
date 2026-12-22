@@ -366,6 +366,8 @@ export interface ImportedLinkDoc {
   atRaw?: number;
   /** `atRaw` is a calendar day (its UTC midnight), not an instant */
   atDay?: true;
+  /** When it ended (contract 12: a stay, a passage), after `at` */
+  end?: Date;
   properties: Record<string, unknown> | null;
   source: string | null;
   notes: string | null;
@@ -383,6 +385,7 @@ export const linkDocOf = (d: Record<string, unknown>): ImportedLinkDoc => {
     label: typeof d.label === 'string' && d.label.trim() !== '' ? d.label : null,
     at: typeof d.at === 'number' && Number.isFinite(d.at) ? dateOfTime(d.at, d[LINK_DAY_FIELD] === true) : null,
     ...(typeof d.at === 'number' && Number.isFinite(d.at) ? { atRaw: d.at, ...(d[LINK_DAY_FIELD] === true ? { atDay: true as const } : {}) } : {}),
+    ...(typeof d.at === 'number' && typeof d.end === 'number' && Number.isFinite(d.end) && d.end >= d.at && d[LINK_DAY_FIELD] !== true ? { end: new Date(d.end) } : {}),
     properties: p && typeof p === 'object' && Object.keys(p).length > 0 ? (p as Record<string, unknown>) : null,
     source: typeof d.source === 'string' && d.source !== '' ? d.source : null,
     notes: typeof d.notes === 'string' && d.notes !== '' ? d.notes : null,
@@ -396,7 +399,9 @@ export const linkDocOf = (d: Record<string, unknown>): ImportedLinkDoc => {
  * documents. Links of an element to itself are left out. `withId`: a link
  * between the two always among them (read by its id first).
  */
-export async function importedLinksBetween(base: Pick<NeuroneDBHandle, 'edgesAmong' | 'getMany' | 'collections'>, a: string, b: string, limit = 50, withId: string | null = null): Promise<ImportedLinkDoc[]> {
+export async function importedLinksBetween(base: Pick<NeuroneDBHandle, 'edgesAmong' | 'getMany' | 'collections'>, a: string, b: string, limit = 50, withId: string | null = null, period: Period = null): Promise<ImportedLinkDoc[]> {
+  // Over a period: its dated links alone, both bounds included
+  const inPeriod = (l: ImportedLinkDoc) => period === null || (l.atRaw !== undefined && l.atRaw >= period[0] && l.atRaw <= period[1]);
   if (a === b || !(await hasLinks(base))) return [];
   const ids = await base.edgesAmong(IMPORTED_LINKS, [a, b]);
   const out: ImportedLinkDoc[] = [];
@@ -411,7 +416,7 @@ export async function importedLinksBetween(base: Pick<NeuroneDBHandle, 'edgesAmo
     for (const d of docs) {
       if (d === null) continue;
       const l = linkDocOf(d as Record<string, unknown>);
-      if (l.fromId !== l.toId && out.length < limit && l.id !== withId) out.push(l);
+      if (l.fromId !== l.toId && out.length < limit && l.id !== withId && inPeriod(l)) out.push(l);
     }
   }
   return out.sort((x, y) => (x.at?.getTime() ?? Infinity) - (y.at?.getTime() ?? Infinity));
@@ -648,9 +653,14 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const stamp = (d: Date, dayOnly = false) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}${dayOnly ? '' : ` ${pad(d.getHours())}:${pad(d.getMinutes())}`}`;
 
 /** A link's date for a list, in `locale`: a day marked as its day alone, an instant with its time; null for none. */
-export function linkDateText(l: Pick<ImportedLinkDoc, 'at' | 'atRaw' | 'atDay'>, locale?: string): string | null {
+export function linkDateText(l: Pick<ImportedLinkDoc, 'at' | 'atRaw' | 'atDay' | 'end'>, locale?: string): string | null {
   if (!l.at) return null;
-  return l.atDay && l.atRaw !== undefined ? formatTime(l.atRaw, true, locale) : l.at.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'medium' });
+  if (l.atDay && l.atRaw !== undefined) return formatTime(l.atRaw, true, locale);
+  const start = l.at.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'medium' });
+  if (!l.end) return start;
+  // Its end: the hour alone on the same day
+  const sameDay = l.end.toDateString() === l.at.toDateString();
+  return `${start} → ${sameDay ? l.end.toLocaleTimeString(locale, { timeStyle: 'medium' }) : l.end.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'medium' })}`;
 }
 
 /**

@@ -9,14 +9,14 @@ import type { DataLakeAPI } from '../types/plugin-api';
 describe('api.datalake for plugins', { timeout: 60_000 }, () => {
   it('announces contract version 10', async () => {
     const { pluginAPI } = await import('./pluginAPI');
-    expect(pluginAPI.features.datalake).toBe(11);
-    expect(pluginAPI.datalake.version).toBe(11);
+    expect(pluginAPI.features.datalake).toBe(12);
+    expect(pluginAPI.datalake.version).toBe(12);
     expect(pluginAPI.datalake.originProperty).toBe('DataLake');
     expect(pluginAPI.datalake.originOf({ properties: [{ key: 'DataLake', value: 'origin:x', type: 'text' }] })).toBe('origin:x');
     expect(pluginAPI.datalake.originOf({ properties: [] })).toBeNull();
     // The published contract (plugin-api.d.ts) is what the host gives
     const published: DataLakeAPI = pluginAPI.datalake;
-    expect(published.version).toBe(11);
+    expect(published.version).toBe(12);
     // Contract 7: where a copy comes from, its referential included
     expect(pluginAPI.datalake.copyOrigin({ properties: [{ key: 'DataLake', value: 'r1', type: 'text' }] })).toEqual({ id: 'r1', referential: null });
     expect(pluginAPI.datalake.copyOrigin({ properties: [{ key: 'DataLake', value: 'r1', type: 'text' }, { key: 'DataLakeRef', value: 'ref1', type: 'text' }] })).toEqual({ id: 'r1', referential: 'ref1' });
@@ -60,12 +60,12 @@ describe('api.datalake for plugins', { timeout: 60_000 }, () => {
     expect(read.search).toBe(scoped.datalake.search);
     expect(read.available).toBe(scoped.datalake.available);
     for (const member of ['get', 'contacts', 'query', 'referentials', 'referential', 'copyOrigin', 'show', 'linksAmong', 'scope', 'onScopeChange'] as const) expect(read[member]).toBe(scoped.datalake[member]);
-    expect(read.version).toBe(11);
+    expect(read.version).toBe(12);
     for (const member of ['write', 'remove', 'promote']) expect(read).not.toHaveProperty(member);
 
     expect(buildSandboxedAPI(scoped, 'community', ['stores:dossier:read']).datalake).toBeUndefined();
     // The capability is announced to every plugin: it tests it, then finds the member or not
-    expect(buildSandboxedAPI(scoped, 'community', []).features.datalake).toBe(11);
+    expect(buildSandboxedAPI(scoped, 'community', []).features.datalake).toBe(12);
   });
 
   it('is given to a plugin of a v1 manifest (all permissions) and to a trusted one', async () => {

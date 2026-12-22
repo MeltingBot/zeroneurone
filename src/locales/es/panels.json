@@ -951,6 +951,7 @@
     "add": "Añadir al grafo (elemento + {{count}})",
     "addOne": "Añadir al grafo",
     "addLink": "Añadir solo este vínculo al grafo",
+    "linkOver": "{{name}} en este período",
     "addHint": "Todos los vínculos, todos los periodos",
     "added": "Añadidos al grafo: {{elements}} elementos, {{links}} vínculos",
     "links": "Vínculos: {{count}}",

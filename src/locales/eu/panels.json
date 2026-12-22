@@ -951,6 +951,7 @@
     "add": "Gehitu grafora (elementua + {{count}})",
     "addOne": "Gehitu grafora",
     "addLink": "Gehitu esteka hau bakarrik grafoari",
+    "linkOver": "{{name}} aldi honetan",
     "addHint": "Lotura guztiak, aldi guztiak",
     "added": "Grafora gehituak: {{elements}} elementu, {{links}} lotura",
     "links": "Loturak: {{count}}",
