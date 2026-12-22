@@ -189,8 +189,11 @@ test('a group takes the background of a palette colour', async ({ page }) => {
   const background = async (color: string) => {
     const id = await page.evaluate(async (color) => {
       const { useDossierStore } = await window.__znImport('/src/stores/dossierStore.ts');
+      const { useViewStore } = await window.__znImport('/src/stores/viewStore.ts');
       const s = useDossierStore.getState();
-      const group = await s.createGroup('G', { x: 0, y: 400 }, { width: 300, height: 200 });
+      // In view (the dossier opens framed on its graph): a node out of view is not drawn
+      const v = useViewStore.getState().viewport;
+      const group = await s.createGroup('G', { x: -v.x / v.zoom + 20, y: -v.y / v.zoom + 20 }, { width: 300, height: 200 });
       await s.updateElement(group.id, { visual: { ...group.visual, color } });
       return group.id;
     }, color);

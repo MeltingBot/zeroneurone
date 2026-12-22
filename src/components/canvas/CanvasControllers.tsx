@@ -193,6 +193,8 @@ export function FitViewController() {
     // After import/load, nodes may not exist yet when this effect first fires.
     let attempts = 0;
     const maxAttempts = 20; // 20 × 100ms = 2s max
+    // A dossier still opening, or its elements not drawn yet: waited for longer
+    const maxWait = 300;
     const interval = setInterval(() => {
       attempts++;
       const nodes = getNodes();
@@ -202,15 +204,28 @@ export function FitViewController() {
       // A node hidden by the overview layer may never have been measured: its
       // estimated size (initialWidth) is enough to frame it
       const hasMeasuredNodes = nodes.length > 0 && nodes.some(n => (n.measured?.width || n.initialWidth) && (!wanted || wanted.has(n.id)));
+      const dossier = useDossierStore.getState();
+      // An empty dossier, opened: nothing to frame. Dropped at once, else the
+      // first elements added would be framed, zoomed on them
+      if (!dossier.isLoading && dossier.elements.length === 0 && nodes.length === 0) {
+        clearInterval(interval);
+        clearPendingFitView();
+        return;
+      }
+      const waiting = dossier.isLoading || (nodes.length === 0 && dossier.elements.length > 0);
+      if (!hasMeasuredNodes && waiting && attempts < maxWait) return;
       if (hasMeasuredNodes || attempts >= maxAttempts) {
         clearInterval(interval);
+        clearPendingFitView();
+        // Nothing to frame (an empty dossier): React Flow would keep the fit
+        // and run it on the first elements added, zoomed on them
+        if (nodes.length === 0) return;
         fitView({
           padding: 0.2,
           duration: 300,
           includeHiddenNodes: useUIStore.getState().canvasOverviewLayer,
           ...(pendingFitViewIds ? { nodes: pendingFitViewIds.map((id) => ({ id })) } : {}),
         });
-        clearPendingFitView();
       }
     }, 100);
     return () => clearInterval(interval);
