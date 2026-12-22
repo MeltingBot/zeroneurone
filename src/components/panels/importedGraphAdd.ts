@@ -4,7 +4,8 @@ import { useHistoryStore } from '../../stores/historyStore';
 import { useSelectionStore } from '../../stores/selectionStore';
 import { useTagSetStore } from '../../stores/tagSetStore';
 import { addRowsToGraph, rowOf, type RowsAdded } from '../../services/dataLakeRows';
-import { groupLinkFields, importedIdOf, linkGroupId, type ImportedLinkDoc } from '../../services/importedPromotion';
+import { copiedIds, groupLinkFields, importedIdOf, linkGroupId, type ImportedLinkDoc } from '../../services/importedPromotion';
+import type { DataLakeTarget } from '../../utils/dataLakeTarget';
 import { recordCopies } from '../../services/referentialCopies';
 import { targetOfLake } from '../../utils/dataLakeTarget';
 import { withLakeBase } from '../../db/storageSelect';
@@ -28,6 +29,22 @@ export function lookOfTag(tag: string): Partial<Element['visual']> {
   return { ...(dv?.color ? { color: dv.color } : {}), ...(dv?.shape ? { shape: dv.shape } : {}), ...(dv?.icon ? { icon: dv.icon } : {}) };
 }
 
+/**
+ * The DataLake links in the working graph: the graph's links copied from it
+ * (alone, or a group's), and the events naming a link of it (a plugin adding
+ * a message to its peer's element).
+ */
+export function linksInGraphOf(links: readonly Pick<Element, 'properties'>[], elements: readonly Pick<Element, 'events'>[], from: DataLakeTarget): Set<string> {
+  const out = copiedIds(links, from);
+  for (const el of elements) {
+    for (const ev of el.events ?? []) {
+      const id = importedIdOf({ properties: ev.properties ?? [] }, from);
+      if (id !== null) out.add(id);
+    }
+  }
+  return out;
+}
+
 /** Whether a DataLake link is in the working graph: copied on its own, or within its group's link. */
 export function linkInGraph(link: Pick<ImportedLinkDoc, 'id' | 'fromId' | 'toId' | 'type'>, copiedLinks: ReadonlySet<string>): boolean {
   return copiedLinks.has(link.id) || copiedLinks.has(linkGroupId(link.fromId, link.toId, link.type));
@@ -43,7 +60,7 @@ export async function addImportedLink(link: ImportedLinkDoc, lake: string): Prom
   const from = targetOfLake(lake);
   const store = useDossierStore.getState();
   const dossierId = store.currentDossier?.id;
-  const copiedLinks = new Set(store.links.map((l) => importedIdOf(l, from)).filter((id): id is string => id !== null));
+  const copiedLinks = linksInGraphOf(store.links, store.elements, from);
   if (!dossierId || linkInGraph(link, copiedLinks)) return { elements: 0, links: 0, linksTotal: 0 };
   const copiedOf = () => {
     const out = new Map<string, Element>();

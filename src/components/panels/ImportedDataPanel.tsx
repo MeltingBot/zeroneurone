@@ -21,7 +21,7 @@ import { useImportedFocus } from '../../services/importedFocus';
 import { PLACE_RADIUS_M, useImportedZone } from '../../services/importedZone';
 import { ImportedZoneSection } from './ImportedZoneSection';
 import { addImportedRows } from './ImportedRowList';
-import { addImportedLink, linkInGraph } from './importedGraphAdd';
+import { addImportedLink, linkInGraph, linksInGraphOf } from './importedGraphAdd';
 import { ImportedPickSection } from './ImportedPickSection';
 import { useDataLakePick } from '../../services/dataLakePick';
 import { recordCopies } from '../../services/referentialCopies';
@@ -157,7 +157,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
   const originInGraph = origin !== null && inGraph.has(origin.id);
   // The DataLake links in the graph: copied alone, or the groups standing for them
   const graphLinks = useDossierStore((s) => s.links);
-  const linksInGraph = useMemo(() => copiedIds(graphLinks, targetOfLake(dossierId)), [graphLinks, dossierId]);
+  const linksInGraph = useMemo(() => linksInGraphOf(graphLinks, elements, targetOfLake(dossierId)), [graphLinks, elements, dossierId]);
   const addLink = useCallback((l: ImportedLinkDoc) => {
     addImportedLink(l, dossierId).then((made) => setNote(addedNote(t, made)), fail);
   }, [dossierId, fail, t]);

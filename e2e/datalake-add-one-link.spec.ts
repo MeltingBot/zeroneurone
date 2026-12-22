@@ -72,4 +72,15 @@ test('a DataLake link added alone to the graph', async ({ page }) => {
   await page.keyboard.press('Control+z');
   await expect.poll(async () => (await graph()).elements.length).toBe(0);
   expect((await graph()).links).toHaveLength(0);
+
+  // A call added by a plugin as an event of an element, naming its DataLake link: marked there too
+  await expect(call('c3').getByTestId('imported-link-add')).toBeVisible();
+  await page.evaluate(async () => {
+    const s = (await import('/src/stores/dossierStore.ts')).useDossierStore.getState();
+    await s.createElement('+33622000002', { x: 0, y: 0 }, {
+      events: [{ id: 'ev-c3', date: new Date(Date.UTC(2024, 0, 4)), label: 'Appel', properties: [{ key: 'DataLake', value: 'c3', type: 'text' }] }],
+    } as never);
+  });
+  await expect(call('c3').getByTestId('imported-link-in-graph')).toBeVisible();
+  await expect(call('c3').getByTestId('imported-link-add')).toHaveCount(0);
 });
