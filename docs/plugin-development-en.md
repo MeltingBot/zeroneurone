@@ -843,7 +843,7 @@ mappings), `assets` and `pluginData`. Its tables `elements`, `links`, `views`, `
 through `api.storage`. The first read of each of them writes a warning to the console.
 The repositories (`api.repositories`) keep their signatures; an element is found in its dossier from its id.
 
-## A dossier's DataLake (`api.datalake`, contract 11, NeuroneDB)
+## A dossier's DataLake (`api.datalake`, contract 12, NeuroneDB)
 
 The DataLake is the mass of a dossier's NeuroneDB base. It is read through queries (map, timeline, search,
 DataLake canvas), never loaded whole, and copied into the graph on demand (promotion). `api.datalake` lets a
@@ -865,6 +865,7 @@ Test `api.features?.datalake`: it is the contract version. Each version adds:
 | 9 | `query`'s `build` |
 | 10 | `select` |
 | 11 | `groupBy`, `linkEnds` |
+| 12 | Links' `end` |
 
 Without it, ZN has no DataLake, and the plugin keeps its former behaviour. Contract 2 changes two behaviours
 for every plugin, whatever version it expects:
@@ -925,6 +926,9 @@ if ((api.features?.datalake ?? 0) >= 1 && dl) {
   (never an estimate). The DataLake's link queries use them: `type = "link" AND geo NEAR 48.85,2.35 500m 10min`
   finds the links placed within the radius, and those with no place one end of which has a position (`of`)
   within the radius, within the margin (10 min by default). Write them only if `api.features.datalake >= 3`.
+- **A link's end** (contract 12): `end` on a dated link row (`at` an instant), in ms, when it lasted (a stay,
+  a passage on a cell). Ignored before `at`, or on a day alone. Read back with the row. The DataLake panel shows
+  it, and opens the other end over the period from `at` to `end`. Write it only if `api.features.datalake >= 12`.
 - **Show in the DataLake's views** (contract 4, read): `locate(dossierId, target)` with `{ element: id }`,
   `{ link: id }` or `{ point: { lat, lng } }`. When the DataLake is the open dossier's view shown, ZN brings
   the view onto the element and rings it (for a link, its first end, the link unfolded in the DataLake panel

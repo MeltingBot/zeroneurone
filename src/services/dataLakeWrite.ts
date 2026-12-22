@@ -54,6 +54,8 @@ export interface LakeLinkRow {
   at?: number;
   /** `true`: `at` is a calendar day, given as its UTC midnight; absent: an instant, stored as given. */
   atDay?: true;
+  /** Contract 12: when it ended, in ms (a stay, a passage), with `at` an instant; ignored before `at`. */
+  end?: number;
   type?: string;
   /** Short text the writer chose to name this link (contract 2), shown in place of its type. */
   label?: string;
@@ -244,6 +246,8 @@ function linkDoc(row: LakeLinkRow, scope: string | undefined): Record<string, un
   if (at !== undefined) {
     doc.at = doc.t = at;
     if (row.atDay === true) doc[LINK_DAY_FIELD] = true;
+    const end = msOf(row.end);
+    if (end !== undefined && end >= at && row.atDay !== true) doc.end = end;
   }
   if (typeof row.type === 'string' && row.type !== '') doc.type = row.type;
   if (typeof row.label === 'string' && row.label.trim() !== '') doc.label = row.label;
@@ -258,7 +262,7 @@ function linkDoc(row: LakeLinkRow, scope: string | undefined): Record<string, un
 /** Fields of an element row that a row already there gets when it lacks them (completeProperties). */
 const ELEMENT_FILLED = ['kind', 'geo', 't', 'source', 'notes', 'of'] as const;
 /** The same for a link row: its ends never change. */
-const LINK_FILLED = ['at', 't', 'type', 'label', 'geo', 'source', 'notes'] as const;
+const LINK_FILLED = ['at', 't', 'end', 'type', 'label', 'geo', 'source', 'notes'] as const;
 
 /** The day markers (dayStamp.ts) that go with a time field: filled together with it. */
 const DAY_MARKERS: Record<string, readonly string[]> = { t: [ELEMENT_DAY_FIELD, LINK_DAY_FIELD], at: [LINK_DAY_FIELD] };

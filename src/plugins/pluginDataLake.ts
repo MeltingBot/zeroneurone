@@ -75,9 +75,11 @@ import { refuseWrite } from '../utils/dossierLock';
  * answer, 500 rows at most; past that, the query in the query panel). 11:
  * rows counted per value through the indexes (`groupBy`: elements per value
  * of a field; `linkEnds`: links per element at one end), the most or the
- * fewest first.
+ * fewest first. 12: a link row may say when it ended (`end`, ms, with `at`
+ * an instant), read back; the DataLake panel opens its other end over that
+ * period.
  */
-export const DATALAKE_CONTRACT = 11;
+export const DATALAKE_CONTRACT = 12;
 
 export type DataLakeAvailability = 'ready' | 'empty' | 'not-moved' | 'unsupported';
 

@@ -54,6 +54,7 @@ export function linkRowOf(d: Doc): LakeLinkRow {
   if (typeof d.at === 'number') {
     row.at = d.at;
     if (d[LINK_DAY_FIELD] === true) row.atDay = true;
+    if (typeof d.end === 'number') row.end = d.end;
   }
   const type = str(d.type);
   if (type) row.type = type;

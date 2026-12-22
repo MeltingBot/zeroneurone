@@ -975,6 +975,7 @@
     "add": "Dodaj do grafu (element + {{count}})",
     "addOne": "Dodaj do grafu",
     "addLink": "Dodaj tylko to powiązanie do grafu",
+    "linkOver": "{{name}} w tym okresie",
     "addHint": "Wszystkie powiązania, wszystkie okresy",
     "added": "Dodano do grafu: elementy {{elements}}, powiązania {{links}}",
     "links": "Powiązania: {{count}}",

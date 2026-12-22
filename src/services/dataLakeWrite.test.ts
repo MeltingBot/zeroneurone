@@ -9,7 +9,7 @@ import { deleteByScope, pruneOrphans } from './dataLakeEmpty';
 import { squareCell, writeRows, type LakeElementRow, type LakeLinkRow, type RowsBase } from './dataLakeWrite';
 import { MASS_SPACING } from './massImport';
 import { linkRowOf } from './dataLakeReads';
-import { linkDocOf } from './importedPromotion';
+import { importedLinksBetween, linkDocOf } from './importedPromotion';
 import { corrected, propertyField, tracesOf, type Doc } from './dataLakeEdit';
 
 const SOURCES = new URL('../../packages/neuronedb/src', import.meta.url).href;
@@ -440,6 +440,32 @@ describe('writeRows: contract 3 (an element\'s `of`, a link\'s `geo`)', () => {
       expect(linkRowOf((await base.get(IMPORTED_LINKS, 'm2')) as never)).not.toHaveProperty('geo');
       const world = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
       expect((await base.gridCount(IMPORTED_LINKS, LINK_GEO_INDEX, world, { cols: 1, rows: 1 })).total).toBe(1);
+    });
+  });
+
+  it('a link that lasted (contract 12): its end written and read back, never before its start; its other end read over that period, both bounds included', async () => {
+    await withBase(async (base) => {
+      const at = Date.UTC(2026, 10, 15, 3, 26, 16);
+      const end = Date.UTC(2026, 10, 15, 3, 29, 0);
+      await writeRows(base, {
+        elements: [[{ id: 'tel', label: 'Ligne' }, { id: 'cell', label: 'Cellule', canvas: false }, { id: 'p', label: 'Correspondant' }]],
+        links: [[
+          { id: 'pass', fromId: 'tel', toId: 'cell', at, end, type: 'cell' },
+          { id: 'odd', fromId: 'tel', toId: 'cell', at, end: at - 1, type: 'cell' },
+          // Calls: at the start, at the end, just before, the same day hours later
+          { id: 'c1', fromId: 'tel', toId: 'p', at, type: 'call' },
+          { id: 'c2', fromId: 'p', toId: 'tel', at: end, type: 'call' },
+          { id: 'c0', fromId: 'tel', toId: 'p', at: at - 1, type: 'call' },
+          { id: 'c3', fromId: 'tel', toId: 'p', at: end + 3 * 3_600_000, type: 'call' },
+        ]],
+      });
+      const [pass, odd] = await base.getMany(IMPORTED_LINKS, ['pass', 'odd']);
+      expect(linkRowOf(pass as never)).toMatchObject({ at, end });
+      expect(linkRowOf(odd as never)).not.toHaveProperty('end');
+      expect(linkDocOf(pass as never).end?.getTime()).toBe(end);
+      const over = await importedLinksBetween(base as never, 'tel', 'p', 50, null, [at, end]);
+      expect(over.map((l) => l.id)).toEqual(['c1', 'c2']);
+      expect(await importedLinksBetween(base as never, 'tel', 'p', 50)).toHaveLength(4);
     });
   });
 });

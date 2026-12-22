@@ -951,6 +951,7 @@
     "add": "Afegeix al graf (element + {{count}})",
     "addOne": "Afegeix al graf",
     "addLink": "Afegeix només aquest enllaç al graf",
+    "linkOver": "{{name}} en aquest període",
     "addHint": "Tots els enllaços, tots els períodes",
     "added": "Afegits al graf: {{elements}} elements, {{links}} enllaços",
     "links": "Enllaços: {{count}}",

@@ -15,7 +15,7 @@ import { useHistoryStore } from '../../stores/historyStore';
 import { useSelectionStore } from '../../stores/selectionStore';
 import { withLakeBase } from '../../db/storageSelect';
 import { useDebounce } from '../../hooks/useDebounce';
-import { importedContacts, importedContactTypes, importedHistogram, importedDetails, copiedIds, importedLinksBetween, importedNear, promoteImported, type ImportedNear, type ImportedLinkDoc, searchImportedWithFilters, searchImportedLinks, type ImportedLinkHit, type LinksHistogram, type ImportedContact, type FacetFilter, type ImportedDetails, type ImportedHit, type Period } from '../../services/importedPromotion';
+import { importedContacts, importedContactTypes, importedHistogram, importedDetails, copiedIds, importedLinksBetween, importedNear, linkDateText, promoteImported, type ImportedNear, type ImportedLinkDoc, searchImportedWithFilters, searchImportedLinks, type ImportedLinkHit, type LinksHistogram, type ImportedContact, type FacetFilter, type ImportedDetails, type ImportedHit, type Period } from '../../services/importedPromotion';
 import type { Position } from '../../types';
 import { useImportedFocus } from '../../services/importedFocus';
 import { PLACE_RADIUS_M, useImportedZone } from '../../services/importedZone';
@@ -136,9 +136,19 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
   const [origin, setOrigin] = useState<ImportedHit | null>(null);
   const [contacts, setContacts] = useState<{ id: string; list: ImportedContact[]; total: number } | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
-  const [fromDay, setFromDay] = useState('');
-  const [toDay, setToDay] = useState('');
-  const period = useMemo(() => periodOf(fromDay, toDay), [fromDay, toDay]);
+  const [fromDay, setFromDayState] = useState('');
+  const [toDay, setToDayState] = useState('');
+  // A period to the instant (a link's, from its start to its end), in place of the days while it stands
+  const [exact, setExact] = useState<[number, number] | null>(null);
+  const setFromDay = (v: string) => {
+    setExact(null);
+    setFromDayState(v);
+  };
+  const setToDay = (v: string) => {
+    setExact(null);
+    setToDayState(v);
+  };
+  const period = useMemo(() => exact ?? periodOf(fromDay, toDay), [exact, fromDay, toDay]);
   const periodKey = period ? period.join(':') : 'all';
   const [histogram, setHistogram] = useState<{ key: string; h: LinksHistogram | null } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -149,6 +159,12 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
   // `focus`: the link unfolded and shown (found by the search, or alone between two ends clicked on the canvas)
   // `otherLabel`: the other end's, to show the links when it is not among the contacts listed
   const [contactLinks, setContactLinks] = useState<{ key: string; links: ImportedLinkDoc[] | null; focus?: string | null; otherLabel?: string } | null>(null);
+  // Another period: the links unfolded under a contact are of the one before, folded
+  const [linksPeriod, setLinksPeriod] = useState(periodKey);
+  if (linksPeriod !== periodKey) {
+    setLinksPeriod(periodKey);
+    setContactLinks(null);
+  }
   /** A mass without links (a referential of sites, of subscribers…): an element shows its properties only. */
   const linked = total.links > 0;
   const fail = useCallback((err: unknown) => setFailed(t('imported.readFailed', { message: err instanceof Error ? err.message : String(err) })), [t]);
@@ -239,7 +255,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
       return;
     }
     setContactLinks({ key, links: null });
-    void withLakeBase(dossierId, (base) => importedLinksBetween(base, origin.id, c.id, LINKS_SHOWN))
+    void withLakeBase(dossierId, (base) => importedLinksBetween(base, origin.id, c.id, LINKS_SHOWN, null, period))
       .then((links) => setContactLinks((u) => (u?.key === key ? { key, links: links ?? [] } : u)))
       .catch(fail);
   };
@@ -306,6 +322,15 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
 
   // The path walked from the search, element by element: back goes to the one before
   const [trail, setTrail] = useState<ImportedHit[]>([]);
+  // The period before a link's other end was opened over the link's own: given back when the path returns there
+  const [restore, setRestore] = useState<{ at: number; from: string; to: string; exact: [number, number] | null } | null>(null);
+  const restoreAt = (length: number) => {
+    if (!restore || length > restore.at) return;
+    setFromDayState(restore.from);
+    setToDayState(restore.to);
+    setExact(restore.exact);
+    setRestore(null);
+  };
   const show = (hit: ImportedHit | null) => {
     setOrigin(hit);
     setChecked(new Set());
@@ -316,6 +341,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
   };
   /** An element opened: from the search (`from: 'search'`) the path starts again, from an element it goes on */
   const open = (hit: ImportedHit, from: 'search' | 'element' = 'search') => {
+    if (from === 'search') restoreAt(0);
     setTrail((prev) => {
       if (from === 'search') return [hit];
       // Already on the path: back to it
@@ -327,6 +353,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
   // The tab a path started from (the query's results): « back » at its start reopens it
   const [backTab, setBackTab] = useState<'query' | null>(null);
   const back = () => {
+    restoreAt(trail.length - 1);
     if (trail.length > 1) {
       const prev = trail[trail.length - 2]!;
       setTrail(trail.slice(0, -1));
@@ -341,6 +368,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
     }
   };
   const goTo = (index: number) => {
+    restoreAt(index + 1);
     if (index < 0) {
       setTrail([]);
       show(null);
@@ -348,6 +376,14 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
     }
     setTrail(trail.slice(0, index + 1));
     show(trail[index]!);
+  };
+  /** A link's other end opened over the link's period (its start to its end), the period of before kept for the way back */
+  const openOver = (link: ImportedLinkDoc, label: string) => {
+    if (!origin || !link.at || !link.end) return;
+    const other = link.fromId === origin.id ? link.toId : link.fromId;
+    if (!restore) setRestore({ at: trail.length, from: fromDay, to: toDay, exact });
+    setExact([link.at.getTime(), link.end.getTime()]);
+    open({ id: other, label, kind: null }, 'element');
   };
 
   // A new zone: its list, in place of an element opened before
@@ -749,13 +785,21 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
         {linked ? (
         <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-border-default text-xs text-text-secondary" data-testid="imported-period">
           <span>{t('imported.period')}</span>
-          <input type="date" aria-label={t('imported.periodFrom')} value={fromDay} onChange={(e) => setFromDay(e.target.value)} data-testid="imported-from"
-            className="px-1 py-0.5 text-xs rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent" />
-          <span>–</span>
-          <input type="date" aria-label={t('imported.periodTo')} value={toDay} onChange={(e) => setToDay(e.target.value)} data-testid="imported-to"
-            className="px-1 py-0.5 text-xs rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent" />
+          {exact ? (
+            <span className="text-text-primary tabular-nums" data-testid="imported-period-exact">
+              {linkDateText({ at: new Date(exact[0]), end: new Date(exact[1]) }, i18n.language)}
+            </span>
+          ) : (
+            <>
+              <input type="date" aria-label={t('imported.periodFrom')} value={fromDay} onChange={(e) => setFromDay(e.target.value)} data-testid="imported-from"
+                className="px-1 py-0.5 text-xs rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent" />
+              <span>–</span>
+              <input type="date" aria-label={t('imported.periodTo')} value={toDay} onChange={(e) => setToDay(e.target.value)} data-testid="imported-to"
+                className="px-1 py-0.5 text-xs rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent" />
+            </>
+          )}
           {period ? (
-            <button onClick={() => { setFromDay(''); setToDay(''); }} className="ml-auto text-xs text-text-tertiary hover:text-text-secondary">
+            <button onClick={() => { setFromDay(''); setToDay(''); }} className="ml-auto text-xs text-text-tertiary hover:text-text-secondary" data-testid="imported-all-time">
               {t('imported.allTime')}
             </button>
           ) : null}
@@ -856,7 +900,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
               <p className="text-xs text-text-secondary">{t('imported.linksWith', { name: contactLinks.otherLabel ?? other })}</p>
               <ul className="mt-1 space-y-1 border-l border-border-default pl-2" data-testid="imported-contact-links">
                 {contactLinks.links.map((l) => (
-                  <ImportedLinkItem key={l.id} link={l} originId={origin.id} names={names} focused={contactLinks.focus === l.id} actions={<DataLakeRowActions lake={dossierId} rowType="link" row={actionRowOfLink(l)} />} inGraph={linkInGraph(l, linksInGraph)} onAdd={() => addLink(l)} />
+                  <ImportedLinkItem key={l.id} link={l} originId={origin.id} names={names} focused={contactLinks.focus === l.id} actions={<DataLakeRowActions lake={dossierId} rowType="link" row={actionRowOfLink(l)} />} inGraph={linkInGraph(l, linksInGraph)} onAdd={() => addLink(l)} onOver={(label) => openOver(l, label)} />
                 ))}
               </ul>
             </div>
@@ -946,7 +990,7 @@ export function ImportedDataPanel({ dossierId, total, shared = false }: { dossie
               {isOpen && contactLinks?.links ? (
                 <ul className="ml-7 mr-3 mb-2 space-y-1 border-l border-border-default pl-2" data-testid="imported-contact-links">
                   {contactLinks.links.map((l) => (
-                    <ImportedLinkItem key={l.id} link={l} originId={origin.id} names={{ [origin.id]: origin.label, [c.id]: c.label }} focused={contactLinks.focus === l.id} actions={<DataLakeRowActions lake={dossierId} rowType="link" row={actionRowOfLink(l)} />} inGraph={linkInGraph(l, linksInGraph)} onAdd={() => addLink(l)} />
+                    <ImportedLinkItem key={l.id} link={l} originId={origin.id} names={{ [origin.id]: origin.label, [c.id]: c.label }} focused={contactLinks.focus === l.id} actions={<DataLakeRowActions lake={dossierId} rowType="link" row={actionRowOfLink(l)} />} inGraph={linkInGraph(l, linksInGraph)} onAdd={() => addLink(l)} onOver={(label) => openOver(l, label)} />
                   ))}
                   {c.count > contactLinks.links.length ? <li className="text-xs text-text-tertiary">{t('imported.linksMore', { count: c.count - contactLinks.links.length, formatted: (c.count - contactLinks.links.length).toLocaleString(i18n.language) })}</li> : null}
                 </ul>

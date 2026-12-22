@@ -675,6 +675,12 @@ export interface DataLakeLinkRow {
   toId: string;
   /** Date in ms, whole (rounded otherwise); beyond the dates of JavaScript: undated. */
   at?: number;
+  /**
+   * Contract 12 (`features.datalake >= 12`): when it ended, in ms (a stay, a passage on a cell), with `at` an
+   * instant; ignored before `at` or with a day alone. Read back; the DataLake panel opens the other end over
+   * the period from `at` to `end`.
+   */
+  end?: number;
   type?: string;
   /**
    * Contract 2 (`features.datalake >= 2`): a short text the writer chose to

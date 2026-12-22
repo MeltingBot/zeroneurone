@@ -951,6 +951,7 @@
     "add": "Add to graph (element + {{count}})",
     "addOne": "Add to graph",
     "addLink": "Add this link alone to the graph",
+    "linkOver": "{{name}} over this period",
     "addHint": "All links, all periods",
     "added": "Added to the graph: {{elements}} elements, {{links}} links",
     "links": "Links: {{count}}",

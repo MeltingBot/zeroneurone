@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { CalendarRange, Check, ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { linkDateText, type ImportedLinkDoc } from '../../services/importedPromotion';
 import { formatCellValue } from '../datalake/cellFormat';
 
@@ -19,9 +19,10 @@ function valueOf(v: unknown, lang: string): { text: string; block: boolean } {
  * line in the order the writer gave them (objects as indented JSON).
  * `focused`: unfolded and scrolled to (a link found by the search).
  * `actions`: what plugins offer on it. `onAdd`: adds it alone to the graph
- * (a button), `inGraph` marking it there already.
+ * (a button), `inGraph` marking it there already. `onOver`: a link with an
+ * end (contract 12) opens its other end over its period (a button, unfolded).
  */
-export function ImportedLinkItem({ link, originId, names, focused = false, actions, inGraph = false, onAdd }: {
+export function ImportedLinkItem({ link, originId, names, focused = false, actions, inGraph = false, onAdd, onOver }: {
   link: ImportedLinkDoc;
   originId: string;
   /** Labels of the ends, by id (an id stands for a label missing) */
@@ -30,6 +31,8 @@ export function ImportedLinkItem({ link, originId, names, focused = false, actio
   actions?: ReactNode;
   inGraph?: boolean;
   onAdd?: () => void;
+  /** Opens the other end (its label given) over this link's period */
+  onOver?: (label: string) => void;
 }) {
   const { t, i18n } = useTranslation('panels');
   const [open, setOpen] = useState(focused);
@@ -45,9 +48,11 @@ export function ImportedLinkItem({ link, originId, names, focused = false, actio
   }, [focused]);
   const name = link.label ?? link.type ?? '';
   const entries = Object.entries(link.properties ?? {});
-  const foldable = entries.length > 0 || link.source !== null || link.notes !== null;
+  const over = onOver && link.at && link.end ? onOver : undefined;
+  const foldable = entries.length > 0 || link.source !== null || link.notes !== null || over !== undefined;
   const when = linkDateText(link, i18n.language) ?? t('imported.undated');
   const nameOf = (id: string) => names[id] ?? id;
+  const otherName = nameOf(link.fromId === originId ? link.toId : link.fromId);
   // The first fields with a short value, read without unfolding
   const preview = entries
     .filter(([, v]) => v !== null && v !== undefined && typeof v !== 'object' && String(v).length <= 40)
@@ -136,6 +141,16 @@ export function ImportedLinkItem({ link, originId, names, focused = false, actio
               <dt className="text-text-tertiary truncate">{t('imported.notes')}</dt>
               <dd className="text-text-primary break-words whitespace-pre-line">{link.notes}</dd>
             </div>
+          ) : null}
+          {over ? (
+            <button
+              onClick={() => over(otherName)}
+              className="col-span-2 mt-0.5 inline-flex items-center gap-1 justify-self-start text-accent hover:underline"
+              data-testid="imported-link-over"
+            >
+              <CalendarRange size={12} />
+              {t('imported.linkOver', { name: otherName })}
+            </button>
           ) : null}
         </dl>
       ) : null}
