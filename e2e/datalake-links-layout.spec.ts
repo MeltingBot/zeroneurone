@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './fixtures/test';
-import { createTestDossier, setupCleanEnvironment } from './fixtures/test-utils';
+import { createTestDossier, keepToTags, setupCleanEnvironment } from './fixtures/test-utils';
 
 /**
  * The DataLake's canvas laid out by its links (« Liens »): computed when the
@@ -104,14 +104,23 @@ test('the DataLake laid out by its links: computed on demand, clicked, selected,
   await page.getByTestId('datalake-pick-clear').click();
 
   // The tag filter keeps its own, in this layout
-  await page.locator('select').filter({ hasText: /Tous les tags|Every tag/ }).first().selectOption({ label: 'groupe' });
+  await keepToTags(page, ['groupe']);
   await viewOn(page, ps!, 0.5);
   await expect(layer).toHaveAttribute('data-mass-total', '4', { timeout: 30_000 });
   // A tag off the grid: its elements laid out here too
-  await page.locator('select').filter({ hasText: /Tous les tags|Every tag/ }).first().selectOption({ label: 'cellule' });
+  await keepToTags(page, ['cellule']);
   await viewOn(page, (await placeOf(page, dossierId, 'c0'))!, 0.5);
   await expect(layer).toHaveAttribute('data-mass-total', '1', { timeout: 30_000 });
-  await page.locator('select').filter({ hasText: /Tous les tags|Every tag/ }).first().selectOption({ index: 0 });
+  // Two tags checked: the elements of both
+  await keepToTags(page, ['groupe', 'cellule']);
+  await viewOn(page, pa!, 0.1);
+  await expect(layer).toHaveAttribute('data-mass-total', '5', { timeout: 30_000 });
+  // The matrix lists the rows of both
+  await page.evaluate(async () => (await import('/src/stores/viewStore.ts')).useViewStore.getState().setDisplayMode('matrix'));
+  await expect(page.getByTestId('datalake-found')).toHaveAttribute('data-found', '5', { timeout: 90_000 });
+  await page.evaluate(async () => (await import('/src/stores/viewStore.ts')).useViewStore.getState().setDisplayMode('canvas'));
+  await expect(layer).toHaveAttribute('data-mass-layout', 'links', { timeout: 30_000 });
+  await keepToTags(page, []);
 
   // The DataLake changes: said out of date, nothing moves until the button
   await page.evaluate(async (dossierId) => {

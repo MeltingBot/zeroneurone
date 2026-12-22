@@ -9,7 +9,7 @@ import { tagColorOf } from '../../services/dataLakeColors';
 import { useDataLakeMenu } from '../../services/dataLakeMenu';
 import { lakeTags } from '../../services/dataLakeFields';
 import { syncTagIndexes, type TagIndex } from '../../services/dataLakeTagDensity';
-import { useDataLakeTagFilter, wantedTags } from '../../services/dataLakeTagFilter';
+import { chosenIndexes, useDataLakeTagFilter, wantedTags } from '../../services/dataLakeTagFilter';
 import { IMPORTED_ELEMENTS } from '../../db/importedData';
 import { useTagSetStore } from '../../stores/tagSetStore';
 import { useImportedZone } from '../../services/importedZone';
@@ -290,7 +290,7 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
   // density cells (built the first time, once per tag: a read of the whole DataLake)
   const tagColorsKey = useTagColorsKey();
   const [tagIndexes, setTagIndexes] = useState<TagIndex[]>([]);
-  const filterTag = useDataLakeTagFilter((s) => s.tag);
+  const filterTags = useDataLakeTagFilter((s) => s.tags);
   useEffect(() => {
     if (!dossierId || geoCount === 0) return;
     let cancelled = false;
@@ -306,7 +306,7 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
     return () => {
       cancelled = true;
     };
-  }, [dossierId, geoCount, tagColorsKey, filterTag]);
+  }, [dossierId, geoCount, tagColorsKey, filterTags]);
 
   const seqRef = useRef(0);
   // Rows corrected by hand (label, tag, place): the view read again
@@ -599,9 +599,9 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
       const side = (px: number) => Math.max(1, Math.min(MAX_CELLS, Math.ceil(px / CELL_PX)));
       const grid = { cols: side(box.clientWidth), rows: side(box.clientHeight) };
       if (rect.maxX <= rect.minX || rect.maxY <= rect.minY) return;
-      // Kept to one tag: its own index, once built (nothing drawn before)
-      const only = filterTag ? tagIndexes.find((x) => x.tag === filterTag) : undefined;
-      if (filterTag && !only) return;
+      // Kept to some tags: their own indexes, once all built (nothing drawn before)
+      const only = chosenIndexes(filterTags, tagIndexes);
+      if (only === null) return;
       if (filter && queryPending) return;
       if (answer && answer.ids === null) return;
       if (answer && answer.ids!.length === 0) {
@@ -644,7 +644,7 @@ export function useMapMass({ mapRef, mapLoadedRef, version, dossierId, geoCount,
     }, SETTLE_MS);
     return () => clearTimeout(timer);
     // themeMode: the colours of the layers
-  }, [mapRef, mapLoadedRef, version, dossierId, geoCount, themeMode, tagIndexes, filterTag, heat, answer, edited, filter, queryPending]);
+  }, [mapRef, mapLoadedRef, version, dossierId, geoCount, themeMode, tagIndexes, filterTags, heat, answer, edited, filter, queryPending]);
 
   // Nothing to show: no points, whatever the last query left
   return heat && dossierId && geoCount > 0 ? heatPoints : NO_POINTS;

@@ -63,15 +63,16 @@ export function DataLakeMatrix({ dossierId }: { dossierId: string }) {
   // Filters per column: a query on the mass; the search is off while they are set
   const [filters, setFilters] = useState<Record<string, string>>({});
   const settledFilters = useDebounce(filters, 250);
-  // The tag the DataLake's views are kept to: an exact condition on top of the column filters
-  const filterTag = useDataLakeTagFilter((s) => s.tag);
+  // The tags the DataLake's views are kept to: exact conditions (one of them) on top of the column filters
+  const filterTags = useDataLakeTagFilter((s) => s.tags);
   const filterQuery = useMemo((): QueryNode | null => {
     const columns = filtersToQuery(settledFilters);
-    if (!filterTag) return columns;
-    const tag: QueryNode = { type: 'condition', field: 'tag', operator: 'eq', value: filterTag };
+    if (filterTags.length === 0) return columns;
+    const conds: QueryNode[] = filterTags.map((value) => ({ type: 'condition', field: 'tag', operator: 'eq', value }));
+    const tag: QueryNode = conds.length === 1 ? conds[0]! : { type: 'or', children: conds };
     return columns === null ? tag : { type: 'and', children: [tag, columns] };
-  }, [settledFilters, filterTag]);
-  const filtersTyped = filterTag !== null || Object.values(filters).some((v) => v.trim() !== '');
+  }, [settledFilters, filterTags]);
+  const filtersTyped = filterTags.length > 0 || Object.values(filters).some((v) => v.trim() !== '');
   const query = filterQuery === null ? searched : '';
   // Columns: met once, kept in place for the whole reading of the mass (filters come and go)
   const colsKey = `${dossierId}\u0000${mass?.elements ?? -1}`;

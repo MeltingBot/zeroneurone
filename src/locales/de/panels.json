@@ -1011,6 +1011,8 @@
     "emptying": "Wird geleert…",
     "tagFilter": "Tag",
     "tagAll": "Alle Tags",
+    "tagsCount": "{{count}} Tags",
+    "tagsMax": "Höchstens {{count}}",
     "lookup": "Im DataLake suchen",
     "lookupTake": "Dieses Element aus dem DataLake übernehmen",
     "backTo": "Zurück zu {{name}}",

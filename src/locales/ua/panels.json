@@ -1035,6 +1035,8 @@
     "emptying": "Очищення…",
     "tagFilter": "Тег",
     "tagAll": "Усі теги",
+    "tagsCount": "{{count}} теги",
+    "tagsMax": "Щонайбільше {{count}}",
     "lookup": "Шукати в DataLake",
     "lookupTake": "Взяти цей елемент із DataLake",
     "backTo": "Назад до {{name}}",

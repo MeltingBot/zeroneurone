@@ -310,7 +310,7 @@ describe('computeLinksLayout on a base', () => {
       expect([...f.labels].sort()).toEqual(['Alpha', 'Bêta', 'Centre']);
       expect(f.tags[f.ids.indexOf('h')]).toBe('k');
       expect(f.links?.a.length).toBe(2);
-      expect(await pickMassOnCanvas(base as never, 0, 0, 10, null, 'links')).toEqual({ id: 'h', label: 'Centre' });
+      expect(await pickMassOnCanvas(base as never, 0, 0, 10, [], 'links')).toEqual({ id: 'h', label: 'Centre' });
       // A rectangle of the links layout lists the elements themselves
       const ring: [number, number][] = [[-1000, -1000], [1000, -1000], [1000, 1000], [-1000, 1000]];
       const page = await zonePage(base as never, ring, null, 10, 'links');
@@ -319,7 +319,7 @@ describe('computeLinksLayout on a base', () => {
       await deleteFromDataLake(base as never, ['h']);
       const g = await queryMass(base as never, all, 1, [], undefined, 'links');
       expect(g.kind === 'detail' ? [...g.labels].sort() : null).toEqual(['Alpha', 'Bêta']);
-      expect(await pickMassOnCanvas(base as never, 0, 0, 10, null, 'links')).toBeNull();
+      expect(await pickMassOnCanvas(base as never, 0, 0, 10, [], 'links')).toBeNull();
       expect((await zonePage(base as never, ring, null, 10, 'links')).docs).toHaveLength(2);
       expect(await linksLayoutState(base as never)).toBe('stale');
     } finally {

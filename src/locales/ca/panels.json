@@ -1011,6 +1011,8 @@
     "emptying": "Buidant…",
     "tagFilter": "Etiqueta",
     "tagAll": "Totes les etiquetes",
+    "tagsCount": "{{count}} etiquetes",
+    "tagsMax": "{{count}} com a màxim",
     "lookup": "Cercar al DataLake",
     "lookupTake": "Prendre aquest element del DataLake",
     "backTo": "Tornar a {{name}}",

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/test';
-import { setupCleanEnvironment } from './fixtures/test-utils';
+import { keepToTags, setupCleanEnvironment } from './fixtures/test-utils';
 
 /**
  * A referential of sites (one row per transmitter, a few operators, the
@@ -176,11 +176,9 @@ test('a referential of sites in mass: searched by its fields, drawn on the map, 
   await expect(layer).toHaveAttribute('data-mass-mode', 'density', { timeout: 15_000 });
   await expect.poll(async () => Number(await layer.getAttribute('data-mass-colored-cells')), { timeout: 30_000 }).toBeGreaterThan(0);
   // Kept to one tag: the tags of the DataLake offered, its elements drawn from its own index
-  const tagFilter = page.getByTestId('datalake-tag-filter').first();
-  await expect(tagFilter.locator('option', { hasText: 'Relais' })).toHaveCount(1);
-  await tagFilter.selectOption('Relais');
+  await keepToTags(page, ['Relais']);
   await expect.poll(async () => Number(await layer.getAttribute('data-mass-colored-cells')), { timeout: 30_000 }).toBeGreaterThan(0);
-  await tagFilter.selectOption('');
+  await keepToTags(page, []);
   await zoomTo(2);
   await expect.poll(async () => Number(await layer.getAttribute('data-mass-labels'))).toBeGreaterThan(0);
   // Site 7's four transmitters at one place: a click lists them

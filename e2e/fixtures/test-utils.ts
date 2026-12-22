@@ -272,3 +272,16 @@ export async function closeImportFingerprint(page: Page) {
   await dialog.waitFor({ timeout: 10_000 }).catch(() => {});
   if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Close', exact: true }).click();
 }
+
+/**
+ * The DataLake's views kept to these tags (none: every tag), from the tag filter of a dossier's DataLake
+ * (its list of checkboxes): every tag first, then each one checked, the list closed.
+ */
+export async function keepToTags(page: Page, tags: readonly string[]): Promise<void> {
+  const button = page.getByTestId('datalake-tag-filter').first();
+  await button.click();
+  await page.getByTestId('datalake-tag-all').click();
+  for (const tag of tags) await page.locator(`[data-testid="datalake-tag-option"][data-tag="${tag}"]`).click();
+  await button.click();
+  await expect(page.getByTestId('datalake-tag-all')).toHaveCount(0);
+}

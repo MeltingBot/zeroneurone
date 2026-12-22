@@ -1035,6 +1035,8 @@
     "emptying": "Opróżnianie…",
     "tagFilter": "Tag",
     "tagAll": "Wszystkie tagi",
+    "tagsCount": "{{count}} tagi",
+    "tagsMax": "Najwyżej {{count}}",
     "lookup": "Szukaj w DataLake",
     "lookupTake": "Weź ten element z DataLake",
     "backTo": "Wróć do {{name}}",
