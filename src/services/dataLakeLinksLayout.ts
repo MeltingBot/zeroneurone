@@ -17,6 +17,7 @@ import { breathe, MASS_SPACING } from './massImport';
  *
  * Computed on demand (the analyst chooses the layout), never by itself: the
  * elements placed on the canvas grid (with a `position`) read by batches,
+ * with those kept off the grid for the map (cells, sites) that have a link,
  * their neighbours by batches (the engine's `adjacent`), the layout computed
  * in memory on integer indexes (no document held), then the places loaded
  * in bulk into their own collection (LINKS_LAYOUT_COLLECTION, replaced
@@ -364,8 +365,11 @@ const STORED: Record<StoredLayout, { collection: string; index: string; doc: str
 /** What a layout was computed from (its document in IMPORTED_META). */
 interface LayoutMeta {
   id: string;
+  /** Elements laid out */
   elements: number;
   links: number;
+  /** Of them, the elements placed on the grid (absent: a layout of the grid's elements alone) */
+  gridded?: number;
 }
 
 
@@ -397,8 +401,13 @@ export async function linksLayoutState(base: Pick<Base, 'collections' | 'stats' 
   // Places without what they were computed from: a computation cancelled midway
   if (!meta) return 'stale';
   const placed = (await base.gridCount(IMPORTED_ELEMENTS, CANVAS_INDEX, CANVAS_WORLD, ONE)).total;
-  const laid = (await base.stats()).collections[cfg.collection]?.docs ?? 0;
-  return placed === laid && placed === meta.elements && (await linkCount(base)) === meta.links ? 'ready' : 'stale';
+  const stats = (await base.stats()).collections;
+  const laid = stats[cfg.collection]?.docs ?? 0;
+  if ((await linkCount(base)) !== meta.links || laid !== meta.elements) return 'stale';
+  // An element off the grid and linked comes with its link (counted above)
+  if (meta.gridded !== undefined) return placed === meta.gridded ? 'ready' : 'stale';
+  // Computed before the elements off the grid were laid out: out of date when there are some
+  return placed === laid && (stats[IMPORTED_ELEMENTS]?.docs ?? 0) === placed ? 'ready' : 'stale';
 }
 
 /**
@@ -429,24 +438,36 @@ export async function computeLinksLayout(
     t = now;
   };
   check();
-  // 1. The elements placed on the grid, in the order of their ids, with their tag
+  // 1. The elements placed on the grid, and those off it (kept for the map: cells, sites) that have a
+  // link to another element, in the order of their ids, with their tag
   const total = (await base.stats()).collections[IMPORTED_ELEMENTS]?.docs ?? 0;
-  const ids: string[] = [];
-  const kinds: (string | undefined)[] = [];
+  const hasLinks = (await base.collections()).some((c) => c.name === IMPORTED_LINKS);
+  const all: { id: string; kind: string | undefined; off: boolean }[] = [];
   let read = 0;
   for (let after: string | null = null; ; ) {
     const page: { docs: { id: string; [k: string]: unknown }[]; next: string | null } = await base.scan(IMPORTED_ELEMENTS, { limit: READ, after });
-    for (const d of page.docs) {
-      if (!d.position) continue;
-      ids.push(d.id);
-      kinds.push(typeof d.kind === 'string' && d.kind !== '' ? d.kind : undefined);
-    }
+    for (const d of page.docs) all.push({ id: d.id, kind: typeof d.kind === 'string' && d.kind !== '' ? d.kind : undefined, off: !d.position });
     read += page.docs.length;
     progress('elements', read, total);
     await breathe();
     check();
     if ((after = page.next) === null) break;
   }
+  const off = hasLinks ? all.filter((e) => e.off).map((e) => e.id) : [];
+  const linked = new Set<string>();
+  if (off.length > 0) {
+    const known = new Set(all.map((e) => e.id));
+    for (let s = 0; s < off.length; s += READ) {
+      for (const [u, v] of await base.adjacent(IMPORTED_LINKS, off.slice(s, s + READ))) if (u !== v && known.has(v)) linked.add(u);
+      await breathe();
+      check();
+    }
+  }
+  const kept = all.filter((e) => !e.off || linked.has(e.id));
+  const ids = kept.map((e) => e.id);
+  const kinds = kept.map((e) => e.kind);
+  const gridded = kept.length - linked.size;
+  all.length = 0;
   lap('elements');
   const index = new Map<string, number>();
   ids.forEach((id, i) => index.set(id, i));
@@ -454,7 +475,6 @@ export async function computeLinksLayout(
   const n = ids.length;
   const offsets = new Uint32Array(n + 1);
   const chunks: Uint32Array[] = [];
-  const hasLinks = (await base.collections()).some((c) => c.name === IMPORTED_LINKS);
   let filled = 0;
   for (let s = 0; s < n && hasLinks; s += READ) {
     const part = ids.slice(s, s + READ);
@@ -549,7 +569,7 @@ export async function computeLinksLayout(
   progress('index', 0, n);
   await base.ensurePointIndex(cfg.collection, cfg.index, { ...LINKS_LAYOUT_FIELDS, onProgress: (p) => progress('index', p.done, p.total) });
   await base.ensureCollection(IMPORTED_META);
-  const meta: LayoutMeta = { id: cfg.doc, elements: n, links: await linkCount(base) };
+  const meta: LayoutMeta = { id: cfg.doc, elements: n, links: await linkCount(base), gridded };
   await base.putMany(IMPORTED_META, [meta as never]);
   lap('index');
   progress('done', n, n);

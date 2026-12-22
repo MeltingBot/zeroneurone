@@ -51,11 +51,14 @@ test('the DataLake laid out by its links: computed on demand, clicked, selected,
       ...Array.from({ length: OWN }, (_, i) => ({ id: `b${i}`, label: `Contact B${i}`, kind: 'personne' })),
       ...Array.from({ length: 4 }, (_, i) => ({ id: `s${i}`, label: `Commun ${i}`, kind: 'groupe' })),
       ...Array.from({ length: 3 }, (_, i) => ({ id: `z${i}`, label: `Seul ${i}`, kind: 'personne' })),
+      // Off the grid (kept for the map), linked to A: laid out by its links all the same
+      { id: 'c0', label: 'Cellule 0', kind: 'cellule', canvas: false, geo: { lat: 45, lng: 4 } },
     ];
     const links = [
       ...Array.from({ length: OWN }, (_, i) => ({ id: `la${i}`, fromId: 'a', toId: `a${i}` })),
       ...Array.from({ length: OWN }, (_, i) => ({ id: `lb${i}`, fromId: 'b', toId: `b${i}` })),
       ...Array.from({ length: 4 }, (_, i) => [{ id: `sa${i}`, fromId: 'a', toId: `s${i}` }, { id: `sb${i}`, fromId: 'b', toId: `s${i}` }]).flat(),
+      { id: 'c0a', fromId: 'a', toId: 'c0' },
     ];
     await dl.write(dossierId, { elements: [elements], links: [links] }, { scope: 'test:layout' });
   }, { dossierId, OWN });
@@ -71,7 +74,7 @@ test('the DataLake laid out by its links: computed on demand, clicked, selected,
   await page.getByTestId('mass-layout-links').click();
   await expect(layer).toHaveAttribute('data-mass-layout', 'links', { timeout: 60_000 });
   await expect(page.getByTestId('mass-links-progress')).toHaveCount(0);
-  await expect(layer).toHaveAttribute('data-mass-total', String(all), { timeout: 30_000 });
+  await expect(layer).toHaveAttribute('data-mass-total', String(all + 1), { timeout: 30_000 });
   await expect(page.getByTestId('mass-links-stale')).toHaveCount(0);
   const [pa, pb, ps] = [await placeOf(page, dossierId, 'a'), await placeOf(page, dossierId, 'b'), await placeOf(page, dossierId, 's0')];
   expect(pa).toEqual({ x: 0, y: 0 });
@@ -104,6 +107,10 @@ test('the DataLake laid out by its links: computed on demand, clicked, selected,
   await page.locator('select').filter({ hasText: /Tous les tags|Every tag/ }).first().selectOption({ label: 'groupe' });
   await viewOn(page, ps!, 0.5);
   await expect(layer).toHaveAttribute('data-mass-total', '4', { timeout: 30_000 });
+  // A tag off the grid: its elements laid out here too
+  await page.locator('select').filter({ hasText: /Tous les tags|Every tag/ }).first().selectOption({ label: 'cellule' });
+  await viewOn(page, (await placeOf(page, dossierId, 'c0'))!, 0.5);
+  await expect(layer).toHaveAttribute('data-mass-total', '1', { timeout: 30_000 });
   await page.locator('select').filter({ hasText: /Tous les tags|Every tag/ }).first().selectOption({ index: 0 });
 
   // The DataLake changes: said out of date, nothing moves until the button

@@ -3,7 +3,7 @@
 // time), then computed and written on a real NeuroneDB base, in-process on a memory directory
 // (as dataLakeWrite.test.ts): read by batches, its point index, when it is out of date.
 import { describe, it, expect } from 'vitest';
-import { IMPORTED_ELEMENTS, LINKS_LAYOUT_COLLECTION, LINKS_LAYOUT_INDEX } from '../db/importedData';
+import { IMPORTED_ELEMENTS, IMPORTED_META, LINKS_LAYOUT_COLLECTION, LINKS_LAYOUT_DOC, LINKS_LAYOUT_INDEX } from '../db/importedData';
 import { computeLinksLayout, discRadius, layoutByLinks, linksLayoutState, LAYOUT_SPACING, type LayoutGraph } from './dataLakeLinksLayout';
 import { writeRows, type LakeElementRow, type LakeLinkRow, type RowsBase } from './dataLakeWrite';
 
@@ -156,30 +156,35 @@ describe('computeLinksLayout on a base', () => {
   it('writes each element\'s place and its index; out of date once the DataLake changes; a rewrite keeps the place', async () => {
     const base = await memoryBase();
     try {
-      // Two hubs of 12 each sharing 3, one element alone, one point off the canvas
+      // Two hubs of 12 each sharing 3, one element alone, one point off the canvas, one cell off the canvas linked to a hub
       const elements: LakeElementRow[] = [
         ...Array.from({ length: 30 }, (_, i) => ({ id: `e${String(i).padStart(2, '0')}`, label: `E${i}` })),
         { id: 'gps', label: 'GPS', canvas: false, geo: { lat: 45, lng: 4 } },
+        { id: 'cell', label: 'Cellule', kind: 'cellule', canvas: false, geo: { lat: 45, lng: 4 } },
       ];
       const links: LakeLinkRow[] = [];
       for (let i = 0; i < 12; i++) links.push({ id: `a${i}`, fromId: 'e00', toId: `e${String(2 + i).padStart(2, '0')}` }, { id: `b${i}`, fromId: 'e01', toId: `e${String(14 + i).padStart(2, '0')}` });
       for (const k of ['e26', 'e27', 'e28']) links.push({ id: `sa${k}`, fromId: 'e00', toId: k }, { id: `sb${k}`, fromId: 'e01', toId: k });
       // Many links between the same two count once
       for (let i = 0; i < 5; i++) links.push({ id: `dup${i}`, fromId: 'e00', toId: 'e02', at: i });
+      links.push({ id: 'seen', fromId: 'e00', toId: 'cell' });
       await writeRows(base, { elements: [elements], links: [links] }, { scope: 's' });
       expect(await linksLayoutState(base as never)).toBe('none');
 
       const phases = new Set<string>();
       const made = await computeLinksLayout(base as never, { onProgress: (p) => phases.add(p.phase) });
-      expect(made.elements).toBe(30);
+      expect(made.elements).toBe(31);
       expect(made.centres).toBe(2);
       expect([...phases]).toEqual(['elements', 'links', 'layout', 'write', 'index', 'done']);
       expect(await linksLayoutState(base as never)).toBe('ready');
       const placed = await base.gridCount(LINKS_LAYOUT_COLLECTION, LINKS_LAYOUT_INDEX, { minX: -1e9, minY: -1e9, maxX: 1e9, maxY: 1e9 }, { cols: 1, rows: 1 });
-      expect(placed.total).toBe(30);
+      expect(placed.total).toBe(31);
       // Places of their own: the element's id, place and tag; the elements untouched (as their writer wrote them, its time too)
       expect(await base.get(LINKS_LAYOUT_COLLECTION, 'e00')).toEqual({ id: 'e00', x: 0, y: 0 });
+      // Off the grid: laid out when linked (with its tag), left to the map when not
       expect(await base.get(LINKS_LAYOUT_COLLECTION, 'gps')).toBeNull();
+      expect(await base.get(LINKS_LAYOUT_COLLECTION, 'cell')).toMatchObject({ id: 'cell', kind: 'cellule' });
+      expect(await base.get(IMPORTED_ELEMENTS, 'cell')).not.toHaveProperty('position');
       const hub = (await base.get(IMPORTED_ELEMENTS, 'e00'))!;
       expect(Object.keys(hub).sort()).toEqual(['id', 'label', 'position', 'rev', 'scope']);
 
@@ -198,7 +203,25 @@ describe('computeLinksLayout on a base', () => {
       // Computed again: the collection replaced whole, its tag kept on the place
       await computeLinksLayout(base as never);
       expect(await base.get(LINKS_LAYOUT_COLLECTION, 'e99')).toMatchObject({ id: 'e99', kind: 'k' });
-      expect((await base.stats()).collections[LINKS_LAYOUT_COLLECTION]?.docs).toBe(31);
+      expect((await base.stats()).collections[LINKS_LAYOUT_COLLECTION]?.docs).toBe(32);
+      // A point off the grid and linked to nothing: the layout still up to date
+      await writeRows(base, { elements: [[{ id: 'gps2', label: 'GPS 2', canvas: false, geo: { lat: 46, lng: 4 } }]] }, { scope: 's' });
+      expect(await linksLayoutState(base as never)).toBe('ready');
+    } finally {
+      base.close();
+    }
+  });
+
+  it('a layout computed before the elements off the grid were laid out: out of date when there are some', async () => {
+    const base = await memoryBase();
+    try {
+      await writeRows(base, { elements: [[{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]], links: [[{ id: 'ab', fromId: 'a', toId: 'b' }]] });
+      await computeLinksLayout(base as never);
+      // Its record as written then (no count of the grid's elements)
+      await base.putMany(IMPORTED_META, [{ id: LINKS_LAYOUT_DOC, elements: 2, links: 1 } as never]);
+      expect(await linksLayoutState(base as never)).toBe('ready');
+      await writeRows(base, { elements: [[{ id: 'c', label: 'C', kind: 'cellule', canvas: false, geo: { lat: 45, lng: 4 } }]] });
+      expect(await linksLayoutState(base as never)).toBe('stale');
     } finally {
       base.close();
     }
