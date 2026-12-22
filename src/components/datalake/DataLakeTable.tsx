@@ -13,16 +13,19 @@ import {
   DEFAULT_KIND_WIDTH, DEFAULT_LABEL_WIDTH, HEADER_HEIGHT, ROW_HEIGHT, availableColumns, moveColumn, orderColumns, pageCount, pageOf, rowWindow, scrollToShow, visibleRows,
 } from './tableWindow';
 
+/** No tag: every row. */
+const NO_TAGS: readonly string[] = [];
+
 interface DataLakeTableProps {
   id: string;
   /** Changes when the rows change (a re-import, a merge into it): the table is read again from its start. */
   version: string;
-  /** The tag the rows are limited to */
-  tag: string | null;
-  onTag: (tag: string | null) => void;
+  /** The tags the rows are limited to (none: all) */
+  tags: readonly string[];
+  onTags: (tags: readonly string[]) => void;
   /** Rows of the whole DataLake, shown when nothing narrows them */
   total?: number;
-  /** Rows of the tag, when the statistics tell */
+  /** Rows of the tags, when the statistics tell */
   tagTotal?: number;
   onCorrupt: () => void;
   /**
@@ -43,12 +46,12 @@ const DEBOUNCE_MS = 300;
 /**
  * The rows of a DataLake in one continuous list: they are read by chunks (the page size) when the view nears
  * the bottom (cursor of the engine), only the rows in view are drawn, and the far chunks are dropped from memory
- * and read again when scrolled back to. All of them, those a text search finds, those of a tag, those a query
+ * and read again when scrolled back to. All of them, those a text search finds, those of some tags, those a query
  * finds (while it stands it replaces the search and the tag). Each read goes
  * through the pool and releases the base. Columns shown, their order and widths, and the page size are kept in
  * the DataLake's own base.
  */
-export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorrupt, query, onLeaveQuery, pinned = null, onOpen }: DataLakeTableProps) {
+export function DataLakeTable({ id, version, tags, onTags, total, tagTotal, onCorrupt, query, onLeaveQuery, pinned = null, onOpen }: DataLakeTableProps) {
   const { t, i18n } = useTranslation('modals');
   const num = (n: number) => n.toLocaleString(i18n.language);
   const [typed, setTyped] = useState('');
@@ -62,16 +65,16 @@ export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorr
   const queryOn = query != null;
   const found = query?.ids;
   const searchText = queryOn ? '' : text;
-  const searchTag = queryOn ? null : tag;
+  const searchTags = queryOn ? NO_TAGS : tags;
 
   const { settings, update } = useLakeTableSettings(id, onCorrupt);
   const pageSize = settings?.pageSize ?? 100;
   // A query not answered yet reads nothing (its own key: the table starts again from the top once it is)
-  const which = queryOn ? `q${query.key}` : `${searchText}\u0000${searchTag ?? ''}`;
+  const which = queryOn ? `q${query.key}` : `${searchText}\u0000${searchTags.join('\u0001')}`;
   const key = `${id}\u0000${version}\u0000${which}\u0000${pageSize}`;
   const lang = i18n.language;
   const format = useCallback((v: string) => formatCellValue(v, lang), [lang]);
-  const rows = useLakeRows({ id, key, text: searchText, tag: searchTag, ids: found, pageSize, enabled: settings !== null && (!queryOn || found !== undefined), format, onCorrupt });
+  const rows = useLakeRows({ id, key, text: searchText, tags: searchTags, ids: found, pageSize, enabled: settings !== null && (!queryOn || found !== undefined), format, onCorrupt });
 
   // Scroll state of the viewport
   const scroller = useRef<HTMLDivElement>(null);
@@ -223,7 +226,7 @@ export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorr
   const setPageSize = (size: number) => change((s) => ({ ...s, pageSize: size }));
 
   // Marker: the page and the rows the view shows
-  const filtered = queryOn ? found?.length : text !== '' ? undefined : tag === null ? total : tagTotal;
+  const filtered = queryOn ? found?.length : text !== '' ? undefined : tags.length === 0 ? total : tagTotal;
   const count = rows.end ? known : filtered;
   const pages = pageCount(count, pageSize);
   const marker = view
@@ -270,14 +273,14 @@ export function DataLakeTable({ id, version, tag, onTag, total, tagTotal, onCorr
             </button>
           ) : null}
         </label>
-        {tag !== null && !queryOn ? (
-          <span className="inline-flex items-center gap-1 h-6 pl-2 pr-1 border border-accent text-accent rounded text-xs max-w-48" data-testid="datalake-tag-chip">
+        {!queryOn ? tags.map((tag) => (
+          <span key={tag} className="inline-flex items-center gap-1 h-6 pl-2 pr-1 border border-accent text-accent rounded text-xs max-w-48" data-testid="datalake-tag-chip" data-tag={tag}>
             <span className="truncate" title={tag}>{tag}</span>
-            <button type="button" onClick={() => onTag(null)} aria-label={t('dataLakePage.removeTag')} title={t('dataLakePage.removeTag')} className="shrink-0 hover:text-text-primary" data-testid="datalake-tag-chip-clear">
+            <button type="button" onClick={() => onTags(tags.filter((x) => x !== tag))} aria-label={t('dataLakePage.removeTag')} title={t('dataLakePage.removeTag')} className="shrink-0 hover:text-text-primary" data-testid="datalake-tag-chip-clear">
               <X size={12} />
             </button>
           </span>
-        ) : null}
+        )) : null}
         <div className="ml-auto flex items-center gap-1 shrink-0 text-xs text-text-secondary">
           {rows.failed ? (
             <IconButton size="sm" onClick={rows.retry} aria-label={t('dataLakePage.retry')} title={t('dataLakePage.retry')} data-testid="datalake-retry">

@@ -10,7 +10,7 @@ import { planeOf } from '../../services/dataLakePlanes';
 import { dataLakeViewport, pickMassGeoOnCanvas, pickMassOnCanvas } from '../../services/massView';
 import { pickMassLink } from '../../services/massLinkPick';
 import { DATALAKE_MIN_ZOOM } from '../../services/massGeoLayout';
-import { useDataLakeTagFilter } from '../../services/dataLakeTagFilter';
+import { tagsKey, useDataLakeTagFilter } from '../../services/dataLakeTagFilter';
 import { useImportedFocus } from '../../services/importedFocus';
 import { useImportedZone } from '../../services/importedZone';
 import { MassLayer } from '../canvas/mass/MassLayer';
@@ -73,27 +73,26 @@ function TabIsolation() {
   return null;
 }
 
-function Inner({ lake, tag, onTag }: { lake: string; tag: string | null; onTag: (tag: string | null) => void }) {
+function Inner({ lake, tags, onTags }: { lake: string; tags: readonly string[]; onTags: (tags: readonly string[]) => void }) {
   const wrapper = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition, getViewport } = useReactFlow();
   const themeMode = useUIStore((s) => s.themeMode);
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
 
-  // The tag chosen on the page keeps the layer to its rows; one chosen in the layer's toolbar goes back to the page
-  const tagRef = useRef(tag);
-  const onTagRef = useRef(onTag);
+  // The tags chosen on the page keep the layer to their rows; those chosen in the layer's toolbar go back to the page
+  const tagsRef = useRef(tags);
+  const onTagsRef = useRef(onTags);
   useEffect(() => {
-    tagRef.current = tag;
-    onTagRef.current = onTag;
+    tagsRef.current = tags;
+    onTagsRef.current = onTags;
   });
+  const key = tagsKey(tags);
   useEffect(() => {
-    useDataLakeTagFilter.getState().setTag(tag);
-  }, [tag]);
+    useDataLakeTagFilter.getState().setTags(tagsRef.current);
+  }, [key]);
   useEffect(() => {
     const stop = useDataLakeTagFilter.subscribe((st) => {
-      // One tag on the page (its selector offers one): the store's first, none for every tag
-      const next = st.tags[0] ?? null;
-      if (next !== tagRef.current) onTagRef.current(next);
+      if (tagsKey(st.tags) !== tagsKey(tagsRef.current)) onTagsRef.current(st.tags);
     });
     return () => {
       stop();
@@ -162,16 +161,16 @@ function Inner({ lake, tag, onTag }: { lake: string; tag: string | null; onTag: 
 /**
  * The graph of a shared DataLake's page: the DataLake's layer of a dossier's canvas (MassLayer: the rows one by one when
  * they are few, their density beyond, the links; grid, map, links and islands layouts; the tag), read only, on a React Flow
- * without nodes, with none of the dossier's panels. `lake`: its key (lakeKey); `tag`: kept to this tag (null: all); a
+ * without nodes, with none of the dossier's panels. `lake`: its key (lakeKey); `tags`: kept to these tags (none: all); a
  * query's answer on the DataLake puts its rows forward (dataLakeOverlay.ts). A point or a place clicked, or a rectangle
  * drawn (Shift + drag), is asked of the page through the focus and zone stores, as on the map.
  */
-export function DataLakeGraph({ lake, tag, onTag }: { lake: string; tag: string | null; onTag: (tag: string | null) => void }) {
+export function DataLakeGraph({ lake, tags, onTags }: { lake: string; tags: readonly string[]; onTags: (tags: readonly string[]) => void }) {
   return (
     <>
       <TabIsolation />
       <ReactFlowProvider key={lake}>
-        <Inner lake={lake} tag={tag} onTag={onTag} />
+        <Inner lake={lake} tags={tags} onTags={onTags} />
       </ReactFlowProvider>
     </>
   );

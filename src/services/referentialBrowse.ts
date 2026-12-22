@@ -37,6 +37,8 @@ export interface BrowseQuery {
   text?: string;
   /** Only the rows of this tag; null or absent: all */
   tag?: string | null;
+  /** Only the rows of these tags (with `tag`, its rows too); empty or absent: all */
+  tags?: readonly string[];
   /** The cursor of the previous page (`next`), null for the first. Start again from null when `text` or `tag` change. */
   after: string | null;
   limit?: number;
@@ -97,10 +99,10 @@ const hasElements = async (base: Pick<NeuroneDBHandle, 'collections'>) => (await
 const EMPTY: BrowsePage = { rows: [], next: null, columns: [], capped: false };
 
 /**
- * A page of rows. Without text, in the order of the base; with text, most relevant first. With a tag, only
- * its rows: the page holds at least `limit` of them when there are, maybe more (whole pages of the engine
+ * A page of rows. Without text, in the order of the base; with text, most relevant first. With tags, only
+ * their rows: the page holds at least `limit` of them when there are, maybe more (whole pages of the engine
  * are kept so that the cursor loses none), fewer at the end or when the pages read in one call held few.
- * The cursor belongs to one (text, tag) pair.
+ * The cursor belongs to one (text, tags) pair.
  */
 export async function browseRowsOf(base: Base, q: BrowseQuery): Promise<BrowsePage> {
   const info = await hasElements(base);
@@ -108,7 +110,8 @@ export async function browseRowsOf(base: Base, q: BrowseQuery): Promise<BrowsePa
   const limit = Math.max(1, Math.min(q.limit ?? BROWSE_LIMIT, 1000));
   if (q.ids !== undefined) return browseIdsOf(base, q.ids, q.after, limit);
   const words = (q.text ?? '').trim();
-  const tag = q.tag === undefined || q.tag === null || q.tag === '' ? null : q.tag;
+  const tags = [...new Set([...(q.tags ?? []), ...(q.tag ? [q.tag] : [])])].filter((x) => x !== '');
+  const ofTags = (d: Doc) => typeof d.kind === 'string' && tags.includes(d.kind);
   const docs: Doc[] = [];
   let cursor = q.after;
   let capped = false;
@@ -117,24 +120,24 @@ export async function browseRowsOf(base: Base, q: BrowseQuery): Promise<BrowsePa
     if (!info.indexes.some((x) => x.kind === 'text' && x.name === IMPORTED_TEXT)) return EMPTY;
     for (let i = 0; i < BROWSE_PAGES && docs.length < limit; i++) {
       const page = await searchPage(base, words, cursor, limit);
-      docs.push(...(tag === null ? page.docs : page.docs.filter((d) => d.kind === tag)));
+      docs.push(...(tags.length === 0 ? page.docs : page.docs.filter(ofTags)));
       if (page.partial === true) capped = true;
       cursor = page.next;
       if (cursor === null) break;
     }
-  } else if (tag === null) {
+  } else if (tags.length === 0) {
     const page = await base.scan(IMPORTED_ELEMENTS, { limit, after: cursor });
     docs.push(...(page.docs as Doc[]));
     cursor = page.next;
   } else if (info.indexes.some((x) => x.kind === 'field' && x.path === 'kind' && x.expr === undefined)) {
-    const page = await base.find(IMPORTED_ELEMENTS, { where: { kind: tag }, limit, after: cursor });
+    const page = await base.find(IMPORTED_ELEMENTS, { where: { kind: tags.length === 1 ? tags[0]! : { in: tags } }, limit, after: cursor });
     docs.push(...(page.docs as Doc[]));
     cursor = page.next;
   } else {
     // No index on the tag (a base from before): the base read in pages and filtered
     for (let i = 0; i < BROWSE_PAGES && docs.length < limit; i++) {
       const page = await base.scan(IMPORTED_ELEMENTS, { limit: SCAN_PAGE, after: cursor });
-      docs.push(...(page.docs as Doc[]).filter((d) => d.kind === tag));
+      docs.push(...(page.docs as Doc[]).filter(ofTags));
       cursor = page.next;
       if (cursor === null) break;
     }

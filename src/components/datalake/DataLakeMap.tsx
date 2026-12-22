@@ -8,7 +8,7 @@ import { withLakeBase } from '../../db/storageSelect';
 import { IMPORTED_ELEMENTS } from '../../db/importedData';
 import { dataLakeGeoBounds } from '../../services/massView';
 import { DATALAKE_MIN_ZOOM } from '../../services/massGeoLayout';
-import { useDataLakeTagFilter } from '../../services/dataLakeTagFilter';
+import { tagsKey, useDataLakeTagFilter } from '../../services/dataLakeTagFilter';
 import { buildMapStyle, resolveLayerId } from '../map/mapStyles';
 import { useMapMass } from '../map/useMapMass';
 import { useMapSelectionZone } from '../map/useMapSelectionZone';
@@ -20,11 +20,11 @@ const FOCUS_ZOOM = 16;
 /**
  * The map of a shared DataLake's page: the DataLake's layer of a dossier's map (useMapMass: the rows one by one when
  * they are few, their density beyond, coloured by tag), without what belongs to a dossier (drawing, zones, links,
- * playback). `lake`: its key (lakeKey); `tag`: kept to this tag; the answer of a query on the DataLake (massQuery.ts) keeps
+ * playback). `lake`: its key (lakeKey); `tags`: kept to these tags (none: all); the answer of a query on the DataLake (massQuery.ts) keeps
  * the layer to the rows found. A point
  * clicked is asked of the page through the focus store (importedFocus.ts), as in a dossier.
  */
-export function DataLakeMap({ lake, geoCount, tag, focus = null }: { lake: string; geoCount: number; tag: string | null; focus?: string | null }) {
+export function DataLakeMap({ lake, geoCount, tags, focus = null }: { lake: string; geoCount: number; tags: readonly string[]; focus?: string | null }) {
   const { t } = useTranslation('pages');
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -107,11 +107,16 @@ export function DataLakeMap({ lake, geoCount, tag, focus = null }: { lake: strin
     frame(map, openedOn.current, 0);
   }, [frame, geoCount, version]);
 
-  // The tag chosen on the page keeps the layer to its rows
+  // The tags chosen on the page keep the layer to their rows
+  const tagsNow = useRef(tags);
   useEffect(() => {
-    useDataLakeTagFilter.getState().setTag(tag);
-    return () => useDataLakeTagFilter.getState().setTag(null);
-  }, [tag]);
+    tagsNow.current = tags;
+  });
+  const key = tagsKey(tags);
+  useEffect(() => {
+    useDataLakeTagFilter.getState().setTags(tagsNow.current);
+    return () => useDataLakeTagFilter.getState().setTags([]);
+  }, [key]);
 
   useMapMass({ mapRef, mapLoadedRef: loaded, version, dossierId: lake, geoCount, themeMode, filter: true });
   // The place clicked whose rows are listed: its point and its disc, as on a dossier's map

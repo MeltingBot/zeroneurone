@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { LakeStats } from '../../db/lakeStatsDoc';
 import { SideSection } from './SideSection';
 import { useTagColor } from '../../hooks/useTagColor';
+import { TAGS_SHOWN_MAX } from '../../services/dataLakeTagFilter';
 
 /** Tags listed at most (the rest is counted). */
 const TAGS_MAX = 30;
@@ -13,9 +14,9 @@ const TAGS_MAX = 30;
 interface DataLakeTagBarsProps {
   /** The stored statistics (none: nothing shown) */
   stats: LakeStats | null;
-  /** The tag the table is limited to */
-  tag: string | null;
-  onTag: (tag: string | null) => void;
+  /** The tags the table is limited to (none: all) */
+  tags: readonly string[];
+  onTags: (tags: readonly string[]) => void;
 }
 
 /** A tag's colour (its TagSet's, shared by every dossier), as a dot that opens its TagSet to change it (made when missing). */
@@ -36,8 +37,8 @@ function TagLook({ tag, onEdit }: { tag: string; onEdit: () => void }) {
   );
 }
 
-/** The elements per tag, as horizontal bars; a click limits the table to the tag, a second click lifts it. */
-export function DataLakeTagBars({ stats, tag, onTag }: DataLakeTagBarsProps) {
+/** The elements per tag, as horizontal bars; a click adds the tag to those the table is limited to, a second takes it out. */
+export function DataLakeTagBars({ stats, tags, onTags }: DataLakeTagBarsProps) {
   const { t, i18n } = useTranslation('modals');
   const num = (n: number) => n.toLocaleString(i18n.language);
   const [editing, setEditing] = useState<string | null>(null);
@@ -58,16 +59,18 @@ export function DataLakeTagBars({ stats, tag, onTag }: DataLakeTagBarsProps) {
     <SideSection id="tags" title={t('dataLakePage.tags')} icon={<Tags size={12} />}>
     <ul className="space-y-1" data-testid="datalake-tags">
       {data.tags.map((x) => {
-        const active = x.tag === tag;
+        const active = tags.includes(x.tag);
+        const full = !active && tags.length >= TAGS_SHOWN_MAX;
         return (
           <li key={x.tag} className="flex items-start gap-1.5">
             <span className="pt-[3px]"><TagLook tag={x.tag} onEdit={() => setEditing(x.tag)} /></span>
             <button
               type="button"
-              onClick={() => onTag(active ? null : x.tag)}
+              onClick={() => onTags(active ? tags.filter((y) => y !== x.tag) : [...tags, x.tag])}
               aria-pressed={active}
-              title={`${x.tag} (${num(x.count)})`}
-              className="block flex-1 min-w-0 text-left text-xs group"
+              disabled={full}
+              title={full ? t('panels:imported.tagsMax', { count: TAGS_SHOWN_MAX }) : `${x.tag} (${num(x.count)})`}
+              className="block flex-1 min-w-0 text-left text-xs group disabled:opacity-50 disabled:cursor-not-allowed"
               data-testid="datalake-tag-bar"
               data-tag={x.tag}
             >

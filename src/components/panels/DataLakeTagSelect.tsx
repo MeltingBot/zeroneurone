@@ -35,10 +35,9 @@ function TagColorDot({ tag }: { tag: string | null }) {
 
 /**
  * The tags the DataLake's views are kept to (useDataLakeTagFilter): « Every tag », or those checked
- * (TAGS_SHOWN_MAX at most). `single`: one tag or every tag (the DataLake's page, whose table takes one).
- * Nothing without tags.
+ * (TAGS_SHOWN_MAX at most). Nothing without tags.
  */
-export function DataLakeTagSelect({ dossierId, size, className = '', single = false }: { dossierId: string | undefined; size: number; className?: string; single?: boolean }) {
+export function DataLakeTagSelect({ dossierId, size, className = '' }: { dossierId: string | undefined; size: number; className?: string }) {
   const { t } = useTranslation('panels');
   const tags = useDataLakeTagList(dossierId, size);
   const chosen = useDataLakeTagFilter((s) => s.tags);
@@ -47,24 +46,6 @@ export function DataLakeTagSelect({ dossierId, size, className = '', single = fa
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   if (tags.length === 0) return null;
-  if (single) {
-    const tag = chosen[0] ?? null;
-    return (
-      <label className={`inline-flex items-center gap-1.5 text-xs text-text-secondary ${className}`}>
-        <TagColorDot tag={tag} />
-        <select
-          value={tag ?? ''}
-          onChange={(e) => setTag(e.target.value || null)}
-          aria-label={t('imported.tagFilter')}
-          className="px-1.5 py-0.5 text-xs rounded border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent"
-          data-testid="datalake-tag-filter"
-        >
-          <option value="">{t('imported.tagAll')}</option>
-          {tags.map((x) => <option key={x} value={x}>{x}</option>)}
-        </select>
-      </label>
-    );
-  }
   const full = chosen.length >= TAGS_SHOWN_MAX;
   return (
     <div className={`inline-flex ${className}`}>
