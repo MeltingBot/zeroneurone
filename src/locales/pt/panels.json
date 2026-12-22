@@ -1011,6 +1011,8 @@
     "emptying": "A esvaziar…",
     "tagFilter": "Etiqueta",
     "tagAll": "Todas as etiquetas",
+    "tagsCount": "{{count}} etiquetas",
+    "tagsMax": "No máximo {{count}}",
     "lookup": "Pesquisar no DataLake",
     "lookupTake": "Usar este elemento do DataLake",
     "backTo": "Voltar a {{name}}",

@@ -1011,6 +1011,8 @@
     "emptying": "Husten…",
     "tagFilter": "Etiketa",
     "tagAll": "Etiketa guztiak",
+    "tagsCount": "{{count}} etiketa",
+    "tagsMax": "Gehienez {{count}}",
     "lookup": "Bilatu DataLakean",
     "lookupTake": "Hartu elementu hau DataLaketik",
     "backTo": "Itzuli {{name}}(e)ra",

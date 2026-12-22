@@ -191,12 +191,34 @@ export async function linkLabelsAmong(base: Pick<NeuroneDBHandle, 'edgesAmong' |
   return out;
 }
 
+/** The indexes read: those of the tags chosen, or the plane's own. */
+const namesOf = (only: readonly TagIndex[] | undefined, index: string): string[] => (only ? only.map((x) => x.name) : [index]);
+
+/** A document of one of the tags chosen (none: every tag). */
+const ofTags = (d: Record<string, unknown>, tags: readonly string[]) => tags.length === 0 || (typeof d.kind === 'string' && tags.includes(d.kind));
+
+/**
+ * Counts per cell over indexes of one collection, summed: each a tag's (an
+ * element has one tag, so none is counted twice), or the plane's own.
+ */
+async function countIn(base: Pick<NeuroneDBHandle, 'gridCount'>, collection: string, indexes: readonly string[], rect: Rect, grid: { cols: number; rows: number }, among: { idSet?: string } = {}): Promise<{ counts: Uint32Array; total: number }> {
+  if (indexes.length === 1) return base.gridCount(collection, indexes[0]!, rect, grid, among);
+  const counts = new Uint32Array(grid.cols * grid.rows);
+  let total = 0;
+  for (const name of indexes) {
+    const read = await base.gridCount(collection, name, rect, grid, among);
+    for (let i = 0; i < counts.length; i++) counts[i] = counts[i]! + read.counts[i]!;
+    total += read.total;
+  }
+  return { counts, total };
+}
+
 /**
  * What to draw of the mass in `rect` of a plane (the grid, or the links
- * layout), seen at `zoom`. `only`: the views kept to one tag, read on its
- * own index (dataLakeTagFilter).
+ * layout), seen at `zoom`. `only`: the views kept to some tags, read on
+ * their own indexes (dataLakeTagFilter).
  */
-export async function queryMass(base: Base, rect: Rect, zoom: number, tags: readonly TagIndex[] = [], only?: TagIndex, plane: CanvasPlane = 'grid', idSet?: string): Promise<MassFrame> {
+export async function queryMass(base: Base, rect: Rect, zoom: number, tags: readonly TagIndex[] = [], only?: readonly TagIndex[], plane: CanvasPlane = 'grid', idSet?: string): Promise<MassFrame> {
   return queryMassIn(base, PLANES[plane].index, (d) => pointIn(d, plane), rect, gridFor(rect, zoom), true, tags, only, plane, idSet);
 }
 
@@ -205,7 +227,7 @@ export async function queryMass(base: Base, rect: Rect, zoom: number, tags: read
  * on a grid of `grid` cells: the elements placed there one by one when they
  * are few, their density beyond. No links (the map shows places).
  */
-export async function queryMassOnMap(base: Base, rect: Rect, grid: { cols: number; rows: number }, tags: readonly TagIndex[] = [], only?: TagIndex, idSet?: string): Promise<MassFrame> {
+export async function queryMassOnMap(base: Base, rect: Rect, grid: { cols: number; rows: number }, tags: readonly TagIndex[] = [], only?: readonly TagIndex[], idSet?: string): Promise<MassFrame> {
   return queryMassIn(base, GEO_INDEX, onMap, rect, grid, false, tags, only, 'grid', idSet);
 }
 
@@ -221,10 +243,10 @@ export interface MassHeat {
 /**
  * The mass on the map counted per cell (x: longitude, y: latitude), whatever
  * their number: the heatmap of the DataLake's places reads only these counts.
- * `only`: kept to one tag, on its own index.
+ * `only`: kept to some tags, on their own indexes.
  */
-export async function queryMassHeatOnMap(base: Pick<NeuroneDBHandle, 'gridCount'>, rect: Rect, grid: { cols: number; rows: number }, only?: TagIndex): Promise<MassHeat> {
-  const { counts, total } = await base.gridCount(IMPORTED_ELEMENTS, only ? only.name : GEO_INDEX, rect, grid);
+export async function queryMassHeatOnMap(base: Pick<NeuroneDBHandle, 'gridCount'>, rect: Rect, grid: { cols: number; rows: number }, only?: readonly TagIndex[]): Promise<MassHeat> {
+  const { counts, total } = await countIn(base, IMPORTED_ELEMENTS, namesOf(only, GEO_INDEX), rect, grid);
   return { rect, cols: grid.cols, rows: grid.rows, counts, total };
 }
 
@@ -237,16 +259,14 @@ export async function queryMassHeatOnMap(base: Pick<NeuroneDBHandle, 'gridCount'
  * (dataLakeIdSet.ts), what the DataLake puts forward; no links read then
  * (what is put forward brings its own).
  */
-async function queryMassIn(base: Base, index: string, at: (d: Record<string, unknown>) => Point | null, rect: Rect, grid: { cols: number; rows: number }, withLinks: boolean, tagIndexes: readonly TagIndex[] = [], only?: TagIndex, plane: CanvasPlane = 'grid', idSet?: string): Promise<MassFrame> {
+async function queryMassIn(base: Base, index: string, at: (d: Record<string, unknown>) => Point | null, rect: Rect, grid: { cols: number; rows: number }, withLinks: boolean, tagIndexes: readonly TagIndex[] = [], only?: readonly TagIndex[], plane: CanvasPlane = 'grid', idSet?: string): Promise<MassFrame> {
   const among = idSet === undefined ? {} : { idSet };
   if (idSet !== undefined) withLinks = false;
   const collection = PLANES[plane].collection;
-  // Kept to one tag: its own index, coloured by it alone
-  if (only) {
-    index = only.name;
-    tagIndexes = only.color ? [only] : [];
-  }
-  const density = await base.gridCount(collection, index, rect, grid, among);
+  // Kept to some tags: their own indexes, coloured by them alone
+  const indexes = namesOf(only, index);
+  if (only) tagIndexes = only.filter((x) => x.color !== null);
+  const density = await countIn(base, collection, indexes, rect, grid, among);
   if (density.total > DETAIL_LIMIT) {
     let max = 0;
     for (const c of density.counts) if (c > max) max = c;
@@ -255,7 +275,8 @@ async function queryMassIn(base: Base, index: string, at: (d: Record<string, unk
     const colors = colouring.length > 0 ? await dominantColors(base, colouring, rect, grid, density.counts, collection) : undefined;
     return { kind: 'density', rect, cols: grid.cols, rows: grid.rows, counts: density.counts, max, total: density.total, ...(colors ? { colors } : {}) };
   }
-  let { docs } = await base.inBox(collection, index, rect, { limit: DETAIL_LIMIT, ...among });
+  let docs: { id: string; [k: string]: unknown }[] = [];
+  for (const name of indexes) docs.push(...(await base.inBox(collection, name, rect, { limit: DETAIL_LIMIT, ...among })).docs);
   if (!PLANES[plane].elements && docs.length > 0) {
     // Places only: each with its element's label and tag, read now (always up to date)
     const els = await base.getMany(IMPORTED_ELEMENTS, docs.map((d) => d.id));
@@ -295,16 +316,15 @@ export const WORLD: Rect = { minX: -180, minY: -90, maxX: 180, maxY: 90 };
  * the geographic index over the box of longitudes and latitudes the
  * rectangle covers, drawn at their projected place.
  */
-export async function queryMassGeoLayout(base: Base, rect: Rect, zoom: number, tags: readonly TagIndex[] = [], only?: TagIndex, idSet?: string): Promise<MassFrame> {
+export async function queryMassGeoLayout(base: Base, rect: Rect, zoom: number, tags: readonly TagIndex[] = [], only?: readonly TagIndex[], idSet?: string): Promise<MassFrame> {
   const among = idSet === undefined ? {} : { idSet };
-  const index = only ? only.name : GEO_INDEX;
-  if (only) tags = only.color ? [only] : [];
+  if (only) tags = only.filter((x) => x.color !== null);
   const box = canvasToGeo(rect);
   const grid = gridFor(rect, zoom);
   if (box.maxX <= box.minX || box.maxY <= box.minY) {
     return { kind: 'density', rect, cols: grid.cols, rows: grid.rows, counts: new Uint32Array(grid.cols * grid.rows), max: 0, total: 0 };
   }
-  const density = await base.gridCount(IMPORTED_ELEMENTS, index, box, grid, among);
+  const density = await countIn(base, IMPORTED_ELEMENTS, namesOf(only, GEO_INDEX), box, grid, among);
   if (density.total > DETAIL_LIMIT) {
     let max = 0;
     for (const c of density.counts) if (c > max) max = c;
@@ -315,10 +335,10 @@ export async function queryMassGeoLayout(base: Base, rect: Rect, zoom: number, t
     const colors = colouring.length > 0 ? await dominantColors(base, colouring, box, grid, density.counts) : undefined;
     return { kind: 'density', rect, cols: grid.cols, rows: grid.rows, counts: density.counts, max, total: density.total, colX: [cells.minX, cells.maxX], rowY, ...(colors ? { colors } : {}) };
   }
-  const f = await queryMassIn(base, index, (d) => {
+  const f = await queryMassIn(base, GEO_INDEX, (d) => {
     const g = d.geo as { lat: number; lng: number } | undefined;
     return g ? project(g.lng, g.lat) : null;
-  }, box, grid, true, [], undefined, 'grid', idSet);
+  }, box, grid, true, [], only, 'grid', idSet);
   return { ...f, rect };
 }
 
@@ -330,10 +350,10 @@ const PLACE_MARGIN = 1e-7;
  * within `r` canvas units. `place`: when others are drawn at its very place
  * (antennas of one support), a ring of [lng, lat] just around them.
  */
-export async function pickMassGeoOnCanvas(base: Pick<NeuroneDBHandle, 'inBox'>, x: number, y: number, r: number, tag: string | null = null): Promise<{ id: string; label: string; place?: [number, number][] } | null> {
+export async function pickMassGeoOnCanvas(base: Pick<NeuroneDBHandle, 'inBox'>, x: number, y: number, r: number, tags: readonly string[] = []): Promise<{ id: string; label: string; place?: [number, number][] } | null> {
   const box = canvasToGeo({ minX: x - r, minY: y - r, maxX: x + r, maxY: y + r });
-  // Kept to one tag (dataLakeTagFilter): the others are not drawn, not picked
-  const docs = (await base.inBox(IMPORTED_ELEMENTS, GEO_INDEX, box, { limit: 200 })).docs.filter((d) => tag === null || d.kind === tag);
+  // Kept to some tags (dataLakeTagFilter): the others are not drawn, not picked
+  const docs = (await base.inBox(IMPORTED_ELEMENTS, GEO_INDEX, box, { limit: 200 })).docs.filter((d) => ofTags(d, tags));
   let best: { id: string; label: string; g: { lat: number; lng: number } } | null = null;
   let bestD = Infinity;
   for (const d of docs) {
@@ -464,8 +484,8 @@ export async function massCounts(base: Pick<NeuroneDBHandle, 'collections' | 'st
  * The imported element drawn nearest to (x, y) on the canvas, within `r`
  * canvas units (a click on a dot of the mass); null when none is that close.
  */
-export async function pickMassOnCanvas(base: Pick<NeuroneDBHandle, 'inBox' | 'getMany'>, x: number, y: number, r: number, tag: string | null = null, plane: CanvasPlane = 'grid'): Promise<{ id: string; label: string } | null> {
-  const docs = (await base.inBox(PLANES[plane].collection, PLANES[plane].index, { minX: x - r, minY: y - r, maxX: x + r, maxY: y + r }, { limit: 200 })).docs.filter((d) => tag === null || d.kind === tag);
+export async function pickMassOnCanvas(base: Pick<NeuroneDBHandle, 'inBox' | 'getMany'>, x: number, y: number, r: number, tags: readonly string[] = [], plane: CanvasPlane = 'grid'): Promise<{ id: string; label: string } | null> {
+  const docs = (await base.inBox(PLANES[plane].collection, PLANES[plane].index, { minX: x - r, minY: y - r, maxX: x + r, maxY: y + r }, { limit: 200 })).docs.filter((d) => ofTags(d, tags));
   let best: { id: string; label: string } | null = null;
   let bestD = Infinity;
   for (const d of docs) {

@@ -1012,6 +1012,8 @@
     "emptying": "Vidage…",
     "tagFilter": "Tag",
     "tagAll": "Tous les tags",
+    "tagsCount": "{{count}} tags",
+    "tagsMax": "{{count}} au plus",
     "lookup": "Chercher dans le DataLake",
     "lookupTake": "Reprendre cet élément du DataLake",
     "backTo": "Retour à {{name}}",

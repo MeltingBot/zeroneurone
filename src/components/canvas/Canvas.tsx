@@ -2491,8 +2491,8 @@ export function Canvas() {
         const layout = useTabStore.getState().dataLakeLayout;
         const at = { x: event.clientX, y: event.clientY };
         void withLakeBase(lake.key, async (base) => {
-          const tag = useDataLakeTagFilter.getState().tag;
-          const hit = layout === 'geo' ? await pickMassGeoOnCanvas(base, cx, cy, Math.max(6, 10 / zoom), tag) : await pickMassOnCanvas(base, cx, cy, Math.max(6, 10 / zoom), tag, planeOf(layout));
+          const tags = useDataLakeTagFilter.getState().tags;
+          const hit = layout === 'geo' ? await pickMassGeoOnCanvas(base, cx, cy, Math.max(6, 10 / zoom), tags) : await pickMassOnCanvas(base, cx, cy, Math.max(6, 10 / zoom), tags, planeOf(layout));
           return hit ? (await base.getMany(IMPORTED_ELEMENTS, [hit.id]))[0] : null;
         }).then((doc) => {
           if (doc) useDataLakeMenu.getState().open(at.x, at.y, doc as unknown as Record<string, unknown>);
@@ -2779,11 +2779,11 @@ export function Canvas() {
       const cx = (event.clientX - bounds.left - vx) / zoom;
       const cy = (event.clientY - bounds.top - vy) / zoom;
       const layout = useTabStore.getState().dataLakeLayout;
-      const tag = useDataLakeTagFilter.getState().tag;
+      const tags = useDataLakeTagFilter.getState().tags;
       const lake = currentLake(dossierId);
       const hit: { id: string; label: string; place?: [number, number][] } | null = await withLakeBase(lake.key, (base) => (layout === 'geo'
-        ? pickMassGeoOnCanvas(base, cx, cy, Math.max(6, 10 / zoom), tag)
-        : pickMassOnCanvas(base, cx, cy, Math.max(6, 10 / zoom), tag, planeOf(layout)))).catch(() => null);
+        ? pickMassGeoOnCanvas(base, cx, cy, Math.max(6, 10 / zoom), tags)
+        : pickMassOnCanvas(base, cx, cy, Math.max(6, 10 / zoom), tags, planeOf(layout)))).catch(() => null);
       if (hit && !hit.place && (event.ctrlKey || event.metaKey)) {
         // Ctrl / Cmd + click: picked (or taken out), to add several at once from the panel; the pick is
         // of the DataLake shown (its key), as the rectangle's (MassLayer) and the map's

@@ -40,7 +40,7 @@ import { tagColorOf } from '../../../services/dataLakeColors';
 import { lakeTags } from '../../../services/dataLakeFields';
 import { isMissingTagIndex, syncTagIndexes, tagSpaceOf, type TagIndex } from '../../../services/dataLakeTagDensity';
 
-import { useDataLakeTagFilter, wantedTags } from '../../../services/dataLakeTagFilter';
+import { chosenIndexes, useDataLakeTagFilter, wantedTags } from '../../../services/dataLakeTagFilter';
 import { DataLakeTagSelect } from '../../panels/DataLakeTagSelect';
 import { useTagSetStore } from '../../../stores/tagSetStore';
 import { importedIdOf } from '../../../services/importedPromotion';
@@ -246,7 +246,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
   // the colour of the density cells (built the first time, once per tag: a read of the whole DataLake)
   const tagColorsKey = useTagColorsKey();
   const [syncedIndexes, setTagIndexes] = useState<TagIndex[]>([]);
-  const filterTag = useDataLakeTagFilter((s) => s.tag);
+  const filterTags = useDataLakeTagFilter((s) => s.tags);
   // A tag index found missing on a read: the indexes made again (and the list given anew, read again)
   const [tagResync, setTagResync] = useState(0);
   const resyncedRef = useRef(0);
@@ -272,7 +272,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
     return () => {
       cancelled = true;
     };
-  }, [size, dossierId, layout, tagColorsKey, filterTag, laidOut, tagResync]);
+  }, [size, dossierId, layout, tagColorsKey, filterTags, laidOut, tagResync]);
 
   /** The view framed on a layout's elements (the first time it is shown) */
   const frameOn = (next: DataLakeLayout): Promise<void> => {
@@ -655,8 +655,8 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
       });
     };
 
-    // Kept to one tag: its own index, once built (nothing drawn before)
-    const only = filterTag ? tagIndexes.find((x) => x.tag === filterTag) : undefined;
+    // Kept to some tags: their own indexes, once all built (nothing drawn before)
+    const only = chosenIndexes(filterTags, tagIndexes);
     const fetchOverlay = async () => {
       const o = overlayRef.current;
       const ids = o.ids;
@@ -679,7 +679,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
 
     const fetchNow = async () => {
       void fetchOverlay();
-      if (filterTag && !only) return;
+      if (only === null) return;
       const { rect, zoom } = view();
       if (held && frameServes(held.frame, rect, zoom, held.zoom)) return;
       const mine = ++seq;
@@ -687,7 +687,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
       try {
         const wanted = fetchRect(rect);
         // The same read already in flight (an earlier run of this effect): waited for, not asked again
-        const key = [dossierId, layout, laidOut, wanted.minX, wanted.minY, wanted.maxX, wanted.maxY, zoom, tagIndexes.map((x) => x.name).join(','), only?.name ?? ''].join('\u0000');
+        const key = [dossierId, layout, laidOut, wanted.minX, wanted.minY, wanted.maxX, wanted.maxY, zoom, tagIndexes.map((x) => x.name).join(','), only?.map((x) => x.name).join(',') ?? ''].join('\u0000');
         let reading = readingRef.current;
         if (reading?.key !== key) {
           const promise = withLakeBase(dossierId, (base) => (layout === 'geo' ? queryMassGeoLayout(base, wanted, zoom, tagIndexes, only) : queryMass(base, wanted, zoom, tagIndexes, only, planeOf(layout))));
@@ -887,7 +887,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
       refetchOverlayRef.current = () => {};
       stopEdited();
     };
-  }, [store, size, dossierId, layout, tagIndexes, filterTag, laidOut, setLayout, tagResync]);
+  }, [store, size, dossierId, layout, tagIndexes, filterTags, laidOut, setLayout, tagResync]);
 
   // Shift + drag: React Flow's selection rectangle, kept while drawn (it is cleared before its end):
   // once released, the elements of the mass inside it join the points picked (ringed, added at once
@@ -1136,7 +1136,7 @@ function MassLayerComponent({ dossierId, themeMode, toolbarSlot, standalone = fa
           {t('dossier.linksLayoutFailed', { message: linksFailed })}
         </div>
       ) : null}
-      <DataLakeTagSelect dossierId={dossierId} size={size.elements} />
+      <DataLakeTagSelect dossierId={dossierId} size={size.elements} single={standalone} />
         </div>,
         toolbarSlot,
       ) : null}

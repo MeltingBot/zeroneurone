@@ -91,7 +91,9 @@ function Inner({ lake, tag, onTag }: { lake: string; tag: string | null; onTag: 
   }, [tag]);
   useEffect(() => {
     const stop = useDataLakeTagFilter.subscribe((st) => {
-      if (st.tag !== tagRef.current) onTagRef.current(st.tag);
+      // One tag on the page (its selector offers one): the store's first, none for every tag
+      const next = st.tags[0] ?? null;
+      if (next !== tagRef.current) onTagRef.current(next);
     });
     return () => {
       stop();
@@ -104,7 +106,7 @@ function Inner({ lake, tag, onTag }: { lake: string; tag: string | null; onTag: 
     const { zoom } = getViewport();
     const at = screenToFlowPosition({ x: event.clientX, y: event.clientY });
     const layout = useTabStore.getState().dataLakeLayout;
-    const filter = useDataLakeTagFilter.getState().tag;
+    const filter = useDataLakeTagFilter.getState().tags;
     const hit: { id: string; label: string; place?: [number, number][] } | null = await withLakeBase(lake, (base) => (layout === 'geo'
       ? pickMassGeoOnCanvas(base, at.x, at.y, Math.max(6, 10 / zoom), filter)
       : pickMassOnCanvas(base, at.x, at.y, Math.max(6, 10 / zoom), filter, planeOf(layout)))).catch(() => null);

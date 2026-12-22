@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './fixtures/test';
-import { createTestDossier, setupCleanEnvironment } from './fixtures/test-utils';
+import { createTestDossier, keepToTags, setupCleanEnvironment } from './fixtures/test-utils';
 
 /**
  * api.datalake from a plugin's side: a community plugin granted
@@ -98,12 +98,12 @@ test('a plugin writes 100 000 rows: the DataLake tab, map, timeline and search s
   await expect(page.getByRole('button', { name: /^(Éléments|Elements)$/ })).toHaveCount(0);
   // Relative to the view, and said so: the densest cell's count under the legend
   await expect(page.getByTestId('map-density-scale')).toContainText(/\d/);
-  await page.locator('select').filter({ hasText: /Tous les tags|Every tag/ }).first().selectOption({ label: 'antenne' });
+  await keepToTags(page, ['antenne']);
   await expect(map).toHaveAttribute('data-mass-mode', 'heat');
   await expect(map).toHaveAttribute('data-mass-total', String(ELEMENTS), { timeout: 30_000 });
   await density.click();
   await expect(map).toHaveAttribute('data-mass-mode', /density|detail/, { timeout: 30_000 });
-  await page.locator('select').filter({ hasText: /Tous les tags|Every tag/ }).first().selectOption({ index: 0 });
+  await keepToTags(page, []);
 
   // The timeline: elements and links counted from the base
   await page.evaluate(async () => {

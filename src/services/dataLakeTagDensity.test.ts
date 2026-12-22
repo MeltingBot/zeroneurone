@@ -3,6 +3,7 @@ import { IMPORTED_ELEMENTS, IMPORTED_META, TAGS_DOC } from '../db/importedData';
 import type { NeuroneDBHandle } from '../db/neuronedbStorage';
 import { writeStatsDoc } from '../db/lakeStatsDoc';
 import { dataLakeTags, dominantColors, isMissingTagIndex, syncTagIndexes, tagSpaceOf } from './dataLakeTagDensity';
+import { pickMassOnCanvas, queryMass, queryMassHeatOnMap, WORLD } from './massView';
 
 const SOURCES = new URL('../../packages/neuronedb/src', import.meta.url).href;
 type Base = NeuroneDBHandle & { close(): void };
@@ -94,6 +95,34 @@ describe('the colour of the tags in the density cells', () => {
       // Completed by the statistics' tags
       await writeStatsDoc(b, { tags: [{ tag: 'Site', count: 1 }, { tag: 'Relais', count: 1 }] });
       expect((await dataLakeTags(b)).sort()).toEqual(['Relais', 'Site']);
+    } finally {
+      b.close();
+    }
+  });
+
+  it('several tags: their elements together, counted, read one by one and picked; the others left out', async () => {
+    const [{ Engine }, { MemoryDir }] = (await Promise.all([
+      import(/* @vite-ignore */ `${SOURCES}/engine.ts`),
+      import(/* @vite-ignore */ `${SOURCES}/storage/fs.ts`),
+    ])) as [{ Engine: { open(dir: unknown): Promise<Base> } }, { MemoryDir: new () => unknown }];
+    const b = await Engine.open(new MemoryDir());
+    try {
+      await b.ensureCollection(IMPORTED_ELEMENTS);
+      const kinds = [...Array(10).fill('cellule'), ...Array(5).fill('personne'), ...Array(7).fill('lieu')] as string[];
+      await b.putMany(IMPORTED_ELEMENTS, kinds.map((kind, i) => ({ id: `e${i}`, label: `E${i}`, kind, position: { x: i * 20, y: 0 }, geo: { lat: 45, lng: 4 + i / 100 } })) as never);
+      const wanted = [{ tag: 'cellule', color: null }, { tag: 'personne', color: '#2563eb' }];
+      const canvas = await syncTagIndexes(b, 'canvas', wanted);
+      const f = await queryMass(b, { minX: -10, minY: -10, maxX: 1000, maxY: 10 }, 1, [], canvas);
+      expect(f.kind).toBe('detail');
+      if (f.kind !== 'detail') return;
+      expect(f.ids).toHaveLength(15);
+      expect(new Set(f.tags)).toEqual(new Set(['cellule', 'personne']));
+      const geo = await syncTagIndexes(b, 'geo', wanted);
+      expect((await queryMassHeatOnMap(b, WORLD, { cols: 2, rows: 2 }, geo)).total).toBe(15);
+      // A dot of another tag is not picked
+      await b.ensurePointIndex(IMPORTED_ELEMENTS, 'canvas', { x: 'position.x', y: 'position.y' });
+      expect(await pickMassOnCanvas(b, 0, 0, 5, ['cellule', 'personne'])).toMatchObject({ id: 'e0' });
+      expect(await pickMassOnCanvas(b, 300, 0, 5, ['cellule', 'personne'])).toBeNull();
     } finally {
       b.close();
     }
