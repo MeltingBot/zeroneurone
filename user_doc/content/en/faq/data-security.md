@@ -22,6 +22,12 @@ Technically:
 
 Details in [Data storage]({{< relref "/reference/data-storage" >}}).
 
+### And the map, who does it talk to?
+
+To the tile providers (OpenFreeMap, OpenStreetMap, Esri for satellite, and Amazon S3 for relief in 3D mode): they know which area you are looking at, like any map site. Your elements do not leave.
+
+The map's **place search** is another matter: the text you type goes to Nominatim (OpenStreetMap). For a sensitive address, type its coordinates in **Location** instead. See [Map View]({{< relref "/features/map-view#searching-for-a-place" >}}).
+
 ### What is the NeuroneDB migration?
 
 Since version 3, each dossier can have its own database, NeuroneDB. Only it can hold a DataLake (data imported in bulk). On first launch, ZeroNeurone offers to migrate your dossiers, after a ZIP backup. **Later** changes nothing. Details are in [Data storage]({{< relref "/reference/data-storage" >}}).

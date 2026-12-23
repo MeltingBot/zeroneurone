@@ -62,7 +62,21 @@ Yes. Dossier panel → **Information evaluation** → pick **Europol (4x4)** or 
 
 1. Select the element
 2. Detail panel → **Location**
-3. Type the coordinates or click directly on the map
+3. Type the coordinates, paste a `latitude, longitude` pair copied elsewhere, or **Pick on map**
+
+More direct: in map view, right-click the spot → **New element**. It is born located.
+
+### My map is completely flat, where is the 3D?
+
+Off by default. **Views** panel → **Relief**: the globe for terrain and tilt, the building for buildings in volume (from zoom 14). Right-click + drag to tilt the map.
+
+### What is this "+2" under my marker?
+
+Two elements linked to this one that have no location: an account, a document, a handle... Click the badge and they unfold around it in dotted lines. Click again and they fold back.
+
+### I want a 5 km perimeter around a place
+
+**Zone** → **Circle** in the map toolbar, one click at the centre, move the mouse until "r = 5 km", a second click. The zone becomes an element like any other, with its area and radius as properties. See [Geographic zones]({{< relref "/features/map-view#geographic-zones" >}}).
 
 ### Can I write my report in it?
 
