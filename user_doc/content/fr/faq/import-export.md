@@ -69,8 +69,8 @@ Déposez le fichier `.js` et son `manifest.json` dans le dossier `dist/plugins/`
 
 C'est le plugin IA de ZeroNeurone. **OneNeurone** ajoute un assistant intelligent à votre dossier : dialogue avec le graphe en contexte, extraction d'entités et relations (NER), génération de rapports selon 5 registres (judiciaire, renseignement, corporate, journalistique, CERT), détection de patterns et anomalies, et analyse croisée inter-dossiers.
 
-Philosophie : **"Le Neurone propose, l'analyste dispose."** Il ne modifie jamais le graphe directement, aucune donnée n'est envoyée sans votre action explicite, et il fonctionne 100% hors-ligne avec Ollama ou LM Studio. Multi-provider : Ollama, LM Studio, Anthropic, OpenAI, ou endpoint custom.
+Philosophie : **"Le Neurone propose, l'analyste dispose."** Il ne modifie jamais le graphe directement, aucune donnée n'est envoyée sans votre action explicite, et il fonctionne 100% hors-ligne avec Ollama ou LM Studio. Multi-provider : Ollama, LM Studio, Anthropic, OpenAI, Mistral, directement dans le navigateur (WebLLM), ou endpoint custom.
 
 Si vous le retirez, ZeroNeurone fonctionne à l'identique. C'est un plugin, pas une dépendance.
 
-OneNeurone est payant — parce qu'il faut bien faire vivre le projet open-source.
+Et il est open-source, sous licence EUPL-1.2, comme ZeroNeurone : le code est sur [GitHub](https://github.com/MeltingBot/oneneurone).
