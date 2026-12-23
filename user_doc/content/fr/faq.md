@@ -143,6 +143,10 @@ Oui, depuis la v2.82.0 : panneau Détail ▸ **Dates** ▸ **Clôturer**. Le dos
 
 Oui, depuis la v2.89.0 : dans la fenêtre d'export, cochez **Caviarder** (en bas). Libellés, notes, sources, propriétés, géolocalisation et fichiers joints sont retirés de l'export, dans tous les formats ; la structure du graphe, les dates et les tags restent. Votre dossier n'est pas modifié. Voir [Export caviardé]({{< relref "import-export/export#export-caviardé" >}}).
 
+### Je fais une démo, je peux cacher certains dossiers ?
+
+Oui : menu **⋯** de la carte → **Cacher en mode discret**, puis l'œil de l'en-tête (**Mode discret**). Les dossiers cachés deviennent des barres grises, sans nom ni dates, et la recherche ne les trouve plus. Ça marche aussi pour les DataLakes partagés. Le réglage reste sur cet appareil : il ne part ni dans un export, ni en collab. Un dossier caché que vous ouvrez s'affiche, lui, en entier. Voir [Mode discret]({{< relref "getting-started/first-investigation#mode-discret" >}}).
+
 ### ZeroNeurone grossit, c'est normal ?
 
 Un peu. Chaque dossier garde la trace de tout ce que vous avez bougé, retouché, supprimé. Et jusqu'à la v2.60.0, chaque fichier joint était stocké en double. Ça pèse.
@@ -158,6 +162,10 @@ Un fichier que plus rien n'utilise est effacé du navigateur. Il reste listé ta
 ### Je débute, par où je commence ?
 
 Par le **tutoriel guidé** : bouton dans le bandeau d'accueil, ou l'icône **chapeau de diplômé**. Des bulles vous montrent où cliquer, et chaque étape se valide quand vous l'avez vraiment faite. Pas de « Suivant » à marteler. Le tout se passe dans un dossier d'entraînement, à jeter à la fin sans remords.
+
+### J'ai trop de dossiers pour des cartes
+
+Les deux boutons à droite de la recherche passent de la grille à une liste dense, une ligne par dossier, même menu **⋯**. Les favoris (l'étoile) restent groupés en tête. Le choix est gardé sur cet appareil.
 
 ### Comment je crée un truc ?
 
@@ -316,6 +324,34 @@ Non. Il reste dans votre navigateur, même en session partagée. Ce que vous ajo
 ### La première requête est lente ?
 
 La première sur un champ, oui : ZeroNeurone construit son index (« Indexation » s'affiche). Les suivantes en profitent. Ordres de grandeur dans [Limites et performances]({{< relref "reference/performance" >}}).
+
+### DataLake du dossier ou DataLake partagé ?
+
+Le DataLake du dossier, c'est le relevé d'appels de *cette* affaire. Le DataLake partagé, c'est l'annuaire, le registre des sociétés, la liste des antennes : ce qui resservira dans la prochaine. On l'importe une fois depuis l'onglet **DataLakes** de l'accueil, puis chaque dossier l'ouvre par son bouton **DataLake**. Détails dans [DataLakes partagés]({{< relref "features/referentials" >}}).
+
+### Je ré-importe l'annuaire mis à jour, je perds mes corrections ?
+
+Non, elles restent. Par défaut, une ligne déjà présente (même identifiant) n'est pas touchée et les nouvelles s'ajoutent. Cochez **Remplacer les éléments déjà présents (même id)** pour réécrire les lignes depuis le fichier. La case n'apparaît que si une colonne est réglée sur **Identifiant** : encore une bonne raison de le faire dès la création.
+
+### J'ai corrigé une ligne d'un DataLake partagé : les autres dossiers suivent ?
+
+La ligne, oui : elle est corrigée pour tout le monde. Les copies dans les graphes des autres dossiers, non : personne ne touche à votre graphe dans votre dos. À l'ouverture de ces dossiers, un avis signale les copies qui diffèrent ; **Voir**, on coche ce qu'on veut suivre, **Réaligner**. Ou **Ignorer**.
+
+### Mon dossier me dit qu'une copie diffère, alors que c'est moi qui ai corrigé
+
+La case **Aussi dans le graphe** était décochée : vous avez corrigé le DataLake partagé, pas la copie de votre graphe. **Voir**, cochez, **Réaligner**, et c'est rangé.
+
+### J'ai deux annuaires qui se recoupent
+
+Menu **⋯** de l'un → **Fusionner dans un autre DataLake partagé**, en rapprochant par **Identifiant** (ou par la propriété du numéro). Les lignes communes se complètent, les autres s'ajoutent. La source ne se supprime dans la foulée que si aucun dossier ne s'en sert.
+
+### Je passe un DataLake partagé à un collègue comment ?
+
+Menu **⋯** de sa carte → **Exporter**, en `.znzip` si ça voyage. Le collègue fait **Importer** dans son onglet **DataLakes**. Le DataLake partagé garde son identifiant : si vous lui passez aussi vos dossiers, leurs copies le retrouvent.
+
+### J'importe un dossier et on me dit qu'il manque un DataLake partagé
+
+L'archive d'un dossier emporte ses copies, pas les DataLakes partagés d'où elles viennent. Rien n'est perdu : importez l'archive du DataLake partagé (onglet **DataLakes** → **Importer**) et les copies s'y rebranchent.
 
 ---
 

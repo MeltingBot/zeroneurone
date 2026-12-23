@@ -143,6 +143,10 @@ Yes, since v2.82.0: Detail panel ▸ **Dates** ▸ **Close**. The dossier become
 
 Yes, since v2.89.0: in the export window, check **Redact** (at the bottom). Labels, notes, sources, properties, locations and attached files are removed from the export, in every format; the graph structure, dates and tags stay. Your dossier is not changed. See [Redacted Export]({{< relref "import-export/export#redacted-export" >}}).
 
+### I'm giving a demo, can I hide some dossiers?
+
+Yes: **⋯** menu of the card → **Hide in discreet mode**, then the eye in the header (**Discreet mode**). Hidden dossiers become grey bars, with no name or dates, and the search no longer finds them. It works for shared DataLakes too. The setting stays on this device: it goes neither into an export nor into a collab session. A hidden dossier you open shows in full, though. See [Discreet mode]({{< relref "getting-started/first-investigation#discreet-mode" >}}).
+
 ### ZeroNeurone is getting fat, is that normal?
 
 A bit. Each dossier remembers everything you moved, tweaked, deleted. And up to v2.60.0, every attached file was stored twice. It adds up.
@@ -158,6 +162,10 @@ A file nothing uses anymore is erased from the browser. It stays listed as long 
 ### I'm new, where do I start?
 
 With the **guided tutorial**: button in the welcome banner, or the **graduation cap** icon. Bubbles show you where to click, and each step completes when you've actually done it. No "Next" button to hammer. It all happens in a practice dossier you can bin at the end, guilt-free.
+
+### I have too many dossiers for cards
+
+The two buttons right of the search switch from the grid to a dense list, one line per dossier, same **⋯** menu. Favourites (the star) stay grouped at the top. The choice is kept on this device.
 
 ### How do I create something?
 
@@ -316,6 +324,34 @@ No. It stays in your browser, even in a shared session. What you add to the grap
 ### The first query is slow?
 
 The first one on a field, yes: ZeroNeurone builds its index ("Indexing" is shown). The next ones benefit from it. Orders of magnitude in [Limits and performance]({{< relref "reference/performance" >}}).
+
+### Dossier's DataLake or shared DataLake?
+
+The dossier's DataLake is the call records of *this* case. The shared DataLake is the directory, the company register, the antenna list: what will come in handy in the next one. You import it once from the home page's **DataLakes** tab, then each dossier opens it with its **DataLake** button. Details in [Shared DataLakes]({{< relref "features/referentials" >}}).
+
+### I re-import the updated directory, do I lose my corrections?
+
+No, they stay. By default, a row already there (same id) is left alone and the new ones are added. Check **Replace the elements already present (same id)** to rewrite the rows from the file. The checkbox only appears when a column is set to **Identifier**: one more reason to do it at creation.
+
+### I corrected a row of a shared DataLake: do the other dossiers follow?
+
+The row, yes: it is corrected for everyone. The copies in the other dossiers' graphs, no: nobody touches your graph behind your back. When those dossiers open, a notice flags the copies that differ; **View**, check what you want to follow, **Realign**. Or **Ignore**.
+
+### My dossier says a copy differs, but I'm the one who corrected it
+
+The **Also in the graph** checkbox was unchecked: you corrected the shared DataLake, not the copy in your graph. **View**, check, **Realign**, done.
+
+### I have two directories that overlap
+
+**⋯** menu of one → **Merge into another shared DataLake**, matching by **Id** (or by the number's property). Common rows complete each other, the others are added. The source can only be deleted on the way if no dossier uses it.
+
+### How do I hand a shared DataLake to a colleague?
+
+**⋯** menu of its card → **Export**, as `.znzip` if it travels. Your colleague clicks **Import** in their **DataLakes** tab. The shared DataLake keeps its identifier: if you hand over your dossiers too, their copies find it.
+
+### I import a dossier and it says a shared DataLake is missing
+
+A dossier's archive carries its copies, not the shared DataLakes they come from. Nothing is lost: import the shared DataLake's archive (**DataLakes** tab → **Import**) and the copies plug back in.
 
 ---
 

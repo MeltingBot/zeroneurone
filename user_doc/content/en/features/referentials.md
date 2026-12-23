@@ -1,100 +1,186 @@
 ---
 title: "Shared DataLakes"
-weight: 16
+weight: 17
 ---
 
 # Shared DataLakes
 
-A **shared DataLake** is a DataLake common to every dossier in this browser: a list of companies, addresses or subscribers, imported once and consulted from each investigation. A dossier's DataLake stays with that dossier; a shared DataLake belongs to none.
+A **shared DataLake** is a DataLake common to every dossier in this browser: a subscriber directory, a company register or a list of antennas, imported once and consulted from each investigation. A [dossier's DataLake]({{< relref "datalake" >}}) stays with that dossier; a shared DataLake belongs to none.
 
 A dossier does not contain the rows of the shared DataLake. It keeps **copies** of them: the rows added to its graph.
 
+{{< hint info >}}
+Like a dossier's DataLake, a shared DataLake stays in this browser: it is not sent to collaborators, and another computer cannot see it. To pass it on, export it as an archive.
+{{< /hint >}}
+
+The examples on this page use three fictitious shared DataLakes: a directory of 21,000 subscribers, a register of 6,000 companies and 1,800 radio sites. The screenshots show the French interface.
+
 ---
 
-## Creating a shared DataLake
+## Create a shared DataLake
 
 1. On the home page, open the **DataLakes** tab (or the **Shared DataLakes** button of the presentation).
-2. Click **New DataLake**, type the name, then click the file upload icon.
-3. Choose the file (CSV, TSV, JSON, XLSX, ODS, Parquet) and set the mapping as for an import into the DataLake.
+2. Click **New DataLake**, type its name, then click the file upload icon.
+3. Choose the file (CSV, TSV, TXT, JSON, NDJSON, XLSX, ODS, Parquet) and set the mapping as for an [import into the DataLake]({{< relref "../import-export/import" >}}).
 
-The **DataLakes** tab shows one card per shared DataLake, with its number of elements and links, and the number of dossiers holding copies of it. It can be searched by name and sorted by name or creation date. The tab address (`?tab=datalakes`) can be bookmarked.
+In the mapping, map the column that identifies each row (number, company id, site code) to **Identifier**. A re-import then recognises the rows already there instead of adding them twice, and a merge can match two shared DataLakes by their id.
 
-The **DataLake actions** menu of each card gives Rename, Re-import, Export, Merge and Delete.
+If you close the mapping without importing, nothing is created.
 
-**Re-import** adds a file to an existing shared DataLake. Corrections already made to its rows are kept.
-
----
-
-## Shared DataLake page
-
-A click on a card opens the shared DataLake's page. It holds:
-
-- the title, edited in place (**Enter** or leaving the field confirms, **Esc** cancels);
-- the Re-import, Export, Merge and Delete actions, as icons;
-- the table of its rows, over the full width: label, tag, then every property (long values are cut, the full text shows on hover). It scrolls continuously: rows are read in chunks (50, 100, 250 or 500, your choice) as you near the bottom, only the rows on screen are drawn, and far chunks are released and read again when you come back, so a large shared DataLake is never loaded whole. A marker gives the page and the rows on screen ("Page 2 / 5 · rows 101–130"); the number of pages only shows when it is known (no search running, or the end of the table reached). The button at the top returns to the start;
-- the columns are set from the table: the **Columns** button ticks those shown (the label always stays), dragging a header moves the column (keyboard: Alt + arrows on the header, or the up/down arrows in the menu), dragging its right edge resizes it (keyboard: arrows on the edge, Enter for the automatic width; double-click: automatic width). These settings and the chunk size are kept for each shared DataLake, in its database (encrypted with it); a property that appears later is added at the end. An ISO date with a time zone (`1987-11-18T23:00:00.000Z`) is shown in local time (the date alone at local midnight); a date without a time (`1987-11-19`) is shown as it is. In a mass import, a date without a time (`19/11/1987`) is kept as a calendar day (`1987-11-19`), the same in every time zone, and dates its row at the UTC midnight of that day, with a marker beside it saying it is a day; a date with a time stays an instant, stored as given. The raw value stays in the cell tooltip;
-- three buttons at the top centre switch between the **graph**, the **map** and the table (the table is the default; the choice is kept on this device). The map is the DataLake layer of a dossier's map: rows one by one when they are few, their density beyond, coloured by tag; hovering shows the label. A click on a point opens its row, read only, in the **Detail** tab, in place of the DataLake's figures; points drawn on top of each other open their list first, sorted by date. A trail at the top of the tab leads back to the list or to the DataLake, and arrows go from one row of the place to the next. The row stays open from one view to another: the map and the graph then open on it, close enough to click it, and the table pins it under its headers, highlighted (as it is where it stands). In the table, a click on a row opens it too; from the keyboard, the up and down arrows go from row to row and **Enter** opens the row. The tags chosen and the active query keep the map to their rows. The Map icon is greyed out while no row has a position. The **graph** is the DataLake layer of a dossier's canvas, read only: rows one by one or their density, the links, and the grid, map, links and islands layouts (computed on demand, as in a dossier) chosen in the bar at the top left, with the tags (the bar is not shown when there is a single layout and no tag). A click on a point opens its row in the **Detail** tab, and Shift + drag lists the rows of the rectangle; the active query and the tags keep the graph to their rows. The Graph icon is greyed out while the DataLake is empty;
-- a search box above the table: it reads the same fields as the search of the dossiers, most relevant rows first;
-- the **Query** tab of the right panel: the dossier's own query panel (guided, visual and text modes, same syntax and autocomplete; see the [query reference]({{< relref "features/queries/reference" >}})), aimed at this shared DataLake. It shows the state of the query (indexes being built, step-by-step read with a stop button, refusals) and the number of rows found; the table then shows only those rows. Beyond 200,000 results, or if the read is stopped, a warning triangle marks partial results. The query stays active under the **Detail** tab and with the panel folded (a dot marks it on the tab); the panel's cross returns to the whole table. Actions that belong to a dossier (saved queries, adding to the graph, selecting) are not there, and a query on links shows no element (the table lists elements only). The query replaces the search and the tag while it stands: searching text or choosing a tag ends it;
-- on the right, a tabbed panel like a dossier's (width set by dragging its left edge, folded into a strip of icons). The **Detail** tab shows the counts, the facts of the database, the tags, the properties, and the dossiers holding copies of it (with the number of copies; a click opens the dossier).
-
-**Tags.** One bar per tag, sized by its number of elements (the largest thirty are listed). A click on a bar adds that tag to those the table is limited to (eight at most); a click on the bar again, or on the cross of the tag shown above the table, takes it out. It combines with the search, but ends a query in progress. The dot before the name shows the tag's colour, that of its tag in **Manage tags** (shared by every dossier); a click on it opens that tag to change it, and creates it when missing. The map and the graph take that colour.
-
-**Properties.** For each property, the share of rows where it is filled and the number of distinct values. A property holding a list counts its row once; a number and its text (30007, "30007") are one value. Beyond 10,000 distinct values the number is preceded by "≥". A magnifier marks the properties the search reads.
-
-**Statistics.** Tags and properties are counted over the whole shared DataLake while it is imported, then kept in its database (encrypted with it): the page shows them at once, even for hundreds of thousands of rows. Their date is in the info. Any change to the rows (a correction, a deletion, a write by a plugin) marks them out of date: they stay shown with a warning triangle until the **Recompute** button counts them again (one pass over the whole DataLake).
-
-**Info.** Creation date, date of the last import or merge (blank for a shared DataLake created before it was kept), size on disk when the browser can tell, the date of the statistics (with the recompute button), and whether the database is encrypted.
-
-**Back to DataLakes** returns to the tab. After a deletion, or a merge that deletes the source, the page closes onto the list or onto the target DataLake.
-
-When the shared DataLake's database is unreadable, the page offers its recovery in place of the table.
+DataLakes need the NeuroneDB storage: when the browser refuses it (Safari or Firefox private browsing, for instance), the **DataLakes** tab does not appear. See [Data storage]({{< relref "../reference/data-storage" >}}).
 
 ---
 
-## Viewing a shared DataLake from a dossier
+## The DataLakes tab
 
-As soon as a shared DataLake exists, the **DataLake** button of the tab bar opens a menu: **Dossier's DataLake** (when the dossier has one), then the shared DataLakes by name. The button shows the name of the open shared DataLake.
+{{< screenshot "shared-datalakes-tab.webp" "The DataLakes tab of the home page and the menu of a card" >}}
 
-A shared DataLake is used like the [dossier's DataLake]({{< relref "datalake" >}}): DataLake panel, canvas, map, timeline, matrix and ZNQuery queries.
+One card per shared DataLake, with its number of elements, links, and dossiers that hold copies of it. The search reads the name; sorting is by **Name** or by creation date (**Created**). The tab's address (`?tab=datalakes`) can be bookmarked.
+
+A click on the card opens the shared DataLake's page. Its **⋯** menu offers:
+
+- **Rename**;
+- **Re-import**: adds a file to the shared DataLake (see below);
+- **Export** and **Delete** (see [Export, import, delete](#export-import-delete));
+- **Merge into another shared DataLake** (greyed out while there is only one; see [Merge](#merge));
+- **Hide in discreet mode** (see [Discreet mode](#discreet-mode)).
+
+### Re-import
+
+A re-import goes through the same mapping as the creation. Use it to add a file of the same kind (the 4G sites after the 2G sites) or an update.
+
+When a column is mapped to **Identifier**, a checkbox appears: **Replace the elements already present (same id)**.
+
+- Unchecked (the default), a row whose id already exists is left as it is.
+- Checked, it is rewritten from the file.
+
+Either way, the corrections already made to the rows are kept.
+
+---
+
+## A shared DataLake's page
+
+{{< screenshot "shared-datalake-page.webp" "A shared DataLake's page: the table and the Detail tab" >}}
+
+At the top of the page:
+
+- the **title**, edited in place (**Enter** or a click elsewhere to confirm, **Escape** to cancel);
+- in the middle, the **Graph**, **Map** and **Table** views (table by default; the choice is kept on this device);
+- on the right, the **Re-import**, **Export**, **Merge into another shared DataLake**, **Delete** and **Manage tags** icons.
+
+**Back to DataLakes** (the arrow on the left) returns to the home tab.
+
+### Table
+
+One row per element: label, tag, then every property. The full text of a long value shows on hover.
+
+- The table scrolls in one piece, even for hundreds of thousands of rows: it reads them as you go, page by page. **Rows per page** sets the size of these pages (50, 100, 250 or 500). A marker tells where you are ("Page 2 / 5 · rows 101–130"), and an arrow goes back to the top.
+- The **Columns** button chooses the columns shown (the label always stays). Dragging a header moves the column, dragging its edge resizes it, a double click on the edge fits it to its content. With the keyboard: **Alt + arrows** on a header to move it; arrows on an edge for the width, **Enter** to fit it. These settings are kept with the shared DataLake.
+- A click on a row opens its record in the **Detail** tab. With the keyboard, **↑** and **↓** move from row to row, **Enter** opens the row.
+- Dates with a time show in local time. A date without a time (`19/11/1987`) stays a day, the same in every time zone. The raw value is in the tooltip.
+
+### Map and graph
+
+{{< screenshot "shared-datalake-map.webp" "Map view: 1,800 radio sites coloured by tag" >}}
+
+The **Map** shows the rows that have a location: one by one when they are few, as density beyond, coloured by tag. Hovering gives the label, a click opens the record. Points on top of each other open their list first. The **Map** icon is greyed out ("No location") while no row has a location.
+
+The **Graph** draws the rows and their links like the canvas of a dossier's DataLake, read-only. The bar at the top left chooses the layout (**Grid**, **Geographic**, **Links**, **Islands**, depending on the data) and the tags. **Shift + drag** lists the rows in a rectangle. The **Graph** icon is greyed out while the shared DataLake is empty.
+
+The open record follows from one view to the next: the map and the graph centre on its row, the table pins it under the headers.
+
+### Search and filter
+
+- The **search** above the table reads the same fields as a dossier's search, most relevant rows first.
+- The **tags** of the **Detail** tab filter the table, the map and the graph (see below).
+- The **Query** tab (`</>` icon) is a dossier's [query]({{< relref "features/queries/reference" >}}) panel, in guided, visual and text modes, aimed at this shared DataLake. The table, the map and the graph then show only the rows found. Beyond 200,000 results, a triangle flags partial results. **Clear** returns to all rows.
+
+A query replaces the search and the tags: typing a search or choosing a tag ends it. A dossier's own actions (saved queries, adding to the graph) are not there.
+
+### Detail tab
+
+The right panel is resized by dragging its left edge and folds into an icon bar. The **Detail** tab shows the counters (elements, links, dossiers), then:
+
+- **Info**: creation date, date of the last import or merge, size on disk, date of the statistics (with the **Recompute** button), and the storage: **Encrypted (AES-256)** or **Compressed, not encrypted**.
+- **Tags**: one bar per tag, sized by its number of rows (the thirty largest). A click on a bar limits the views to that tag; several tags add up, eight at most; a second click removes it. The dot before the name gives the tag's colour: a click on it opens that tag in **Manage tags** to change it (the colour applies to every dossier).
+- **Properties**: for each property, the share of rows where it is filled in (**%**) and the number of distinct values (**#**, preceded by "≥" beyond 10,000). A magnifier marks the properties the search reads.
+- **Dossiers**: the dossiers that hold copies, with their number. A click opens the dossier.
+
+The statistics (tags and properties) are computed at import and kept with the shared DataLake: the page shows at once. After any change to the rows (correction, deletion, writing by a plugin), they are marked **Out of date** (triangle next to their date) until you click **Recompute**, which reads the whole shared DataLake again.
+
+If the shared DataLake's base cannot be read on this device, the page offers **Try to recover the DataLake** instead of the table.
+
+---
+
+## From a dossier
+
+{{< screenshot "shared-datalake-dossier-menu.webp" "In a dossier, the DataLake button lists the dossier's DataLake and the shared DataLakes" >}}
+
+As soon as a shared DataLake exists, the **DataLake** button of the tab bar opens a menu: **Dossier's DataLake** (if the dossier has one), then the shared DataLakes by name. The button then shows the name of the open DataLake.
+
+A shared DataLake is then used like the [dossier's DataLake]({{< relref "datalake" >}}): canvas, map, timeline, matrix, search and queries.
 
 - **Add to graph** copies the chosen rows into the dossier's graph. A copy carries the `DataLakeRef` property, which names its shared DataLake.
-- **Correcting** a row (record, bulk correction from a query) changes the shared DataLake for every dossier. The correction is carried over to the copies of the open dossier.
-- Deleting rows or emptying the shared DataLake is not possible from a dossier: other dossiers may hold copies.
+- **Edit** (a row's record) or **Edit the elements found** (after a query) corrects the shared DataLake, for every dossier. If the dossier holds a copy of these rows, the **Also in the graph** checkbox corrects the copy too; it is unchecked by default.
+- Deleting rows or emptying a shared DataLake is not possible from a dossier: other dossiers may hold copies.
 
 ---
 
 ## Copies to realign
 
-When a dossier opens, ZeroNeurone compares its copies with their shared DataLake's rows. When rows have changed since (correction made from another dossier, re-import, imported archive), a notice says so: "N copies differ from their shared DataLake". **View** opens the **Copies to realign** window.
+When a dossier opens, ZeroNeurone compares its copies with the rows of their shared DataLake. If rows have changed (a correction from another dossier, a re-import, an imported archive), a notice says so: "1 copy differs from its shared DataLake". **View** opens the **Copies to realign** window.
 
-- For each copy, the fields that differ: the **Copy** value, the **Shared DataLake** value, and the dossier the correction came from.
-- Nothing is ticked at first: a copy changed by hand in the graph is listed too, and realigning it would overwrite that change.
-- **Realign** replaces the fields of the ticked copies with the shared DataLake's. **Ctrl+Z** undoes it.
-- **Ignore** keeps the ticked copies as they are. They are no longer flagged until their row changes.
+{{< screenshot "shared-datalake-realign.webp" "A row of the directory corrected from another dossier" 640 >}}
+
+- For each copy, the fields that differ: the **Copy** value, the **Shared DataLake** value, and the dossier the correction came from ("Corrected from…").
+- Nothing is checked at first: a copy edited by hand in the graph shows up too, and realigning it would erase that edit. **All** checks every copy.
+- **Realign** replaces the fields of the checked copies with those of the shared DataLake. **Ctrl+Z** undoes it.
+- **Ignore** keeps the checked copies as they are: they are no longer flagged while their row does not change.
 - Copies whose row is no longer in the shared DataLake are counted apart.
+
+The dossier the correction came from may show the notice itself: that happens when the **Also in the graph** checkbox was not checked.
+
+---
+
+## Merge
+
+**Merge into another shared DataLake** takes the rows and links of one shared DataLake into another.
+
+{{< screenshot "shared-datalake-merge.webp" "Merging the company register" 360 >}}
+
+- **Into**: the destination shared DataLake.
+- **Match by**: **Id**, **Label and tag**, or a property. A row that matches one in the destination completes it: only the fields and properties it lacks are added. The other rows are copied.
+- The window counts the matched rows and links. When the value is held by several rows of the destination, the source row is copied without matching; these cases are counted apart.
+- The **Delete “…” after the merge** checkbox only appears when no dossier holds a copy of the source. Otherwise the source is kept, and the window names the dossiers that use it: their copies stay attached to it.
 
 ---
 
 ## Export, import, delete
 
-From a card, or from the shared DataLake's page:
+From a card's menu, or from the page's icons:
 
-- **Export** produces an archive of the shared DataLake (its rows and their links), plain (`.zip`) or encrypted with a password (`.znzip`).
-- **Import** (button of the **DataLakes** tab, a `.zip` or `.znzip` archive) recreates the shared DataLake in another browser, with the same identifier: the dossiers' copies find it again. When the shared DataLake is already there, ZeroNeurone offers to **Replace** its rows; the copies are then checked at each dossier's next opening.
-- **Merge** takes the rows of one shared DataLake into another, and can delete the source afterwards.
-- **Delete** lists the dossiers holding copies and offers to export it first. The copies stay in the graphs, without their shared DataLake.
+- **Export** produces an archive of the shared DataLake (its rows and their links), compressed (`.zip`) or encrypted with a password (`.znzip`).
+- **Import** (button at the top of the **DataLakes** tab) reads a `.zip` or `.znzip` archive and recreates the shared DataLake in this browser, with the same identifier: the dossiers' copies find it. An encrypted archive asks for its password. If this shared DataLake is already there, ZeroNeurone offers to **Replace** its rows; the copies are checked the next time each dossier opens.
+- **Delete** lists the dossiers that hold copies and offers to **Export** first. The copies stay in the graphs, without their shared DataLake.
 
-A shared DataLake's archive is not imported as a dossier or as a dossier's DataLake: ZeroNeurone refuses it and points to the **DataLakes** tab of the home page.
+The two kinds of archive do not mix. A shared DataLake's archive is not imported as a dossier: ZeroNeurone refuses it and points to the **DataLakes** tab. A dossier's DataLake archive is refused by the **DataLakes** tab: import it from its dossier.
 
 ### Dossier exported with copies
 
-A dossier's ZIP export contains its copies and the names of the shared DataLakes they come from, not the shared DataLakes themselves. On import in another browser, a warning names the missing shared DataLakes. The copies are kept; import the shared DataLake's archive to link them again.
+A dossier's ZIP export contains its copies and the names of the shared DataLakes they come from, not the shared DataLakes themselves. When it is imported into another browser, a warning names the missing shared DataLakes. The copies are kept; import the shared DataLake's archive to link them again.
+
+---
+
+## Discreet mode
+
+A shared DataLake is hidden like a dossier: **⋯** menu of its card, **Hide in discreet mode**. While the header's **Discreet mode** is on, its card becomes a grey bar ("Hidden DataLake"), the search does not find it, and the merge window names it "Hidden DataLake". Its page still opens from the card. See [Discreet mode]({{< relref "../getting-started/first-investigation#discreet-mode" >}}).
 
 ---
 
 ## Several tabs
 
-A shared DataLake can be open from several tabs at once. A tab releases it 5 seconds after its last read, or as soon as it goes to the background, and reopens it by itself on the next read. Deleting it, replacing its rows and changing the encryption require that no other ZeroNeurone tab uses it: if ZeroNeurone refuses an action for that reason, retry once the other tab has released it, or close it.
+A shared DataLake can be open in several browser tabs at once. While its page is shown, that tab keeps it open; elsewhere, a tab releases it 5 seconds after its last read, or as soon as it goes to the background, and reopens it by itself afterwards.
 
-When at-rest encryption is on, shared DataLakes are encrypted like dossiers.
+Deleting it, replacing its rows and changing the encryption require that no other tab uses it. If ZeroNeurone refuses for that reason ("open in another tab"), close the other ZeroNeurone tabs and try again: nothing was changed.
+
+When [at-rest encryption]({{< relref "encryption" >}}) is on, shared DataLakes are encrypted like dossiers.

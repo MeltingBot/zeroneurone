@@ -29,6 +29,8 @@ La barre de recherche permet de filtrer les dossiers par nom ou description. Com
 
 ### Grille ou liste
 
+{{< screenshot "dossier-list-view.webp" "Vue liste : les favoris en tête, deux dossiers cachés en mode discret (œil barré)" >}}
+
 Deux boutons à côté de la recherche basculent entre la grille de cartes et une liste dense, une ligne par dossier avec le même menu. Le choix est conservé sur cet appareil. Les favoris sont groupés dans les deux vues.
 
 ### Tags de dossier
@@ -69,6 +71,8 @@ Pour afficher les dossiers archivés, cliquez sur le bouton **Archivés (N)** da
 Pour désarchiver un dossier, ouvrez le menu **⋯** et sélectionnez **Désarchiver**.
 
 ### Mode discret
+
+{{< screenshot "dossier-discreet.webp" "Mode discret actif : les dossiers cachés deviennent des barres grises" >}}
 
 Pour montrer ZeroNeurone (démonstration, écran partagé) sans montrer certains dossiers : menu **⋯** d'une carte, **Cacher en mode discret** (un petit œil barré marque la carte). Le bouton **Mode discret** de l'en-tête (œil) active le masquage : les dossiers cachés restent à leur place, leur nom, tags, compteurs et dates remplacés par des barres grises ; cliquer la carte ouvre toujours le dossier.
 
