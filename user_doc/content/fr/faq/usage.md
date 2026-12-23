@@ -117,7 +117,15 @@ Oui. Bouton de position dans l'en-tête du panneau — menu droite, bas, gauche 
 
 ### C'est quoi la vue Matrice ?
 
-Un **tableur** de vos éléments. Touche **4** pour y accéder. Tri, filtrage par colonne, édition en ligne, sélection multiple, export CSV. Comme Excel, mais avec vos données de dossier.
+Un **tableur** de vos éléments, ou de vos liens. Touche **4**. Tri, filtre par colonne, modification au double-clic, copie, export CSV, XLSX ou ODS. Comme Excel, mais branché sur le dossier : ce que vous corrigez dans une cellule est corrigé partout. Détails dans [Vue matrice]({{< relref "/features/matrix-view" >}}).
+
+### J'ai filtré la matrice, mais la carte affiche toujours tout
+
+Normal, les filtres de colonnes restent dans la matrice. Bouton **Toutes les vues** : ils deviennent une requête, et le canvas, la carte et la timeline suivent.
+
+### J'ai tapé une date dans la matrice et rien n'a changé
+
+La cellule n'a pas compris. Les dates s'écrivent `2024-03-15`, ou `2024-03-15 14:30` avec l'heure. Ce qui ne se lit pas comme une date est ignoré plutôt que de transformer votre date en texte.
 
 ### Et la Timeline ?
 
