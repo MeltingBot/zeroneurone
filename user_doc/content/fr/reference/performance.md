@@ -76,4 +76,4 @@ Mesures faites sur la version 3 en développement, sous **Firefox**, base en cla
 - En **collaboration**, sur un gros dossier.
 - Avec beaucoup de **fichiers joints** dont le texte est extrait (il est lu à l'ouverture).
 
-**Voir aussi** : [FAQ — Et les gros dossiers ?]({{< relref "../faq" >}}), [Onglets du canvas]({{< relref "../features/canvas-tabs" >}})
+**Voir aussi** : [FAQ — Et les gros dossiers ?]({{< relref "../faq/usage" >}}), [Onglets du canvas]({{< relref "../features/canvas-tabs" >}})

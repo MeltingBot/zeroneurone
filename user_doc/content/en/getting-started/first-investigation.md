@@ -20,6 +20,8 @@ A **dossier** in ZeroNeurone is a complete workspace containing your elements, l
 
 Click on a dossier card in the list to open it. On the presentation page, **Resume** lists the three dossiers modified last (archived ones and those hidden in discreet mode are left out): one click opens one.
 
+A dossier opens in only one browser tab at a time. Opened in a second tab, it is refused there; **Open here** takes it over, and the tab that held it goes back to the home page. See [One dossier, one tab]({{< relref "../reference/data-storage#one-dossier-one-tab" >}}).
+
 
 ## Organize Your Dossiers
 

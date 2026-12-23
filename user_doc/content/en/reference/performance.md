@@ -76,4 +76,4 @@ Measured on version 3 in development, in **Firefox**, unencrypted database, on a
 - In **collaboration**, on a large dossier.
 - With many **attachments** whose text is extracted (it is read on opening).
 
-**See also**: [FAQ — What about large dossiers?]({{< relref "../faq" >}}), [Canvas tabs]({{< relref "../features/canvas-tabs" >}})
+**See also**: [FAQ — What about large dossiers?]({{< relref "../faq/usage" >}}), [Canvas tabs]({{< relref "../features/canvas-tabs" >}})
