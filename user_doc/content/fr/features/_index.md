@@ -29,4 +29,5 @@ Explorez les fonctionnalités principales de ZeroNeurone.
 - [Chiffrement at-rest]({{< relref "encryption" >}}) — Protéger vos données par mot de passe
 - [Clôture et rétention]({{< relref "retention" >}}) — Clôture en lecture seule, durée de vie et politique d'expiration des dossiers
 - [Compagnon mobile]({{< relref "mobile-companion" >}}) — Consulter et compléter un dossier partagé depuis un téléphone
+- [DataLake]({{< relref "datalake" >}}) — Données importées en masse : panneau, canevas, carte, chronologie, matrice, ajout au graphe
 - [DataLakes partagés]({{< relref "referentials" >}}) — DataLake commun aux dossiers, copies et réalignement

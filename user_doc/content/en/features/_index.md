@@ -29,4 +29,5 @@ Explore the main features of ZeroNeurone.
 - [At-Rest Encryption]({{< relref "encryption" >}}) — Protect your data with a password
 - [Closure and Retention]({{< relref "retention" >}}) — Read-only closure, lifetime and expiration policy of dossiers
 - [Mobile companion]({{< relref "mobile-companion" >}}) — View and add to a shared dossier from a phone
+- [DataLake]({{< relref "datalake" >}}) — Bulk-imported data: panel, canvas, map, timeline, matrix, adding to the graph
 - [Shared DataLakes]({{< relref "referentials" >}}) — DataLake shared by the dossiers, copies and realignment

@@ -213,7 +213,7 @@ L'import se fait en un seul lot **annulable** (Ctrl+Z).
 
 Au-delà de 20 000 enregistrements, le réglage **Destination** apparaît :
 - **Canevas** : des éléments du graphe de travail, comme décrit ci-dessus ;
-- **DataLake** : le DataLake du dossier, à part du graphe. Ses lignes se cherchent (recherche, requêtes, carte, chronologie), puis s'ajoutent au graphe à la demande. Le bouton devient **Importer en masse**.
+- **DataLake** : le DataLake du dossier, à part du graphe. Ses lignes se cherchent (recherche, requêtes, carte, chronologie), puis s'ajoutent au graphe à la demande (voir [DataLake]({{< relref "../features/datalake" >}})). Le bouton devient **Importer en masse**.
 
 Le DataLake est conseillé au-delà de 20 000 enregistrements, et seul possible au-delà de 100 000. Il n'existe que pour un dossier migré vers NeuroneDB (voir [Stockage des données]({{< relref "../reference/data-storage" >}})) : pour un dossier de l'ancien stockage, ce choix est indisponible.
 
