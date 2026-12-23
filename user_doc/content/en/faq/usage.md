@@ -117,11 +117,27 @@ Yes. Position button in the panel header — menu with right, bottom, left or de
 
 ### What's the Matrix view?
 
-A **spreadsheet** of your elements. Press **4** to access it. Sort, per-column filter, inline editing, multi-row selection, CSV export. Like Excel, but with your dossier data.
+A **spreadsheet** of your elements, or of your links. Key **4**. Sorting, per-column filters, double-click editing, copying, CSV, XLSX or ODS export. Like Excel, but wired to the dossier: what you fix in a cell is fixed everywhere. Details in [Matrix view]({{< relref "/features/matrix-view" >}}).
+
+### I filtered the matrix, but the map still shows everything
+
+As expected: column filters stay in the matrix. Click **All views**: they become a query, and the canvas, map and timeline follow.
+
+### I typed a date in the matrix and nothing changed
+
+The cell did not understand it. Dates are written `2024-03-15`, or `2024-03-15 14:30` with a time. Anything that does not read as a date is ignored, rather than turning your date into text.
 
 ### And the Timeline?
 
-Chronological view of all dated elements. With a **density heatmap** showing the busiest periods. Click on it to filter by time range.
+Key **3**. Everything dated, laid out in time: events, relationships, date properties. The **density bar** shows the busy periods (a click filters on them), **swimlanes** answer "who did what, when", and the **activity histogram** gives habits away: morning calls, Sunday logins. Details in [Timeline]({{< relref "/features/timeline" >}}).
+
+### My event stretches all the way to today, is that normal?
+
+Yes: no end date, so an ongoing fact. A lease with no end, an account never closed... Give it an end in its element and the bar stops. For a one-off fact, use the same date as start and end.
+
+### I can't see my relationships in the swimlanes
+
+Hidden by default in swimlanes mode, so as not to drown everything. **Links** button in the timeline toolbar.
 
 ### Does it find things on its own?
 
