@@ -18,7 +18,7 @@ The timeline lays out in time everything dated in the dossier: element events, d
 
 If the dossier holds no date, the view shows "No temporal data".
 
-Timeline settings (mode, grouping, lanes, active buttons) are kept while you switch between views, and reset when the dossier is closed. [Saved views]({{< relref "filters-views" >}}) do not store them.
+Timeline settings (mode, grouping, lanes, the Density, Activity, Causality, Added and Positions buttons) are kept while you switch between views, and reset when the dossier is closed. [Saved views]({{< relref "filters-views" >}}) do not store them.
 
 ---
 
@@ -104,7 +104,7 @@ Every dated element, or element at the end of a dated relationship, gets a lane.
 - Everything else goes to a last **Other** lane.
 - With no tag ticked, every element has its own lane.
 
-{{< screenshot "timeline-element-lanes.webp" "Lanes per element, links shown: each transfer appears with both accounts, the meeting with Horizon Holding" >}}
+{{< screenshot "timeline-element-lanes.webp" "Lanes per element, links shown: each dated transfer between two accounts appears in both accounts' lanes, the meeting with Horizon Holding" >}}
 
 Lanes sharing rows are placed side by side, so that one fact forms a continuous column.
 

@@ -52,7 +52,7 @@ A row is dimmed when the element is dimmed in the other views (filter, query, fo
 
 ## Sorting and filtering
 
-{{< screenshot "matrix-filter.webp" "\"Personne\" filter on the Type column: 4 elements out of 19" 1020 >}}
+{{< screenshot "matrix-filter.webp" "“Personne” filter on the Type column: 4 elements out of 19" 1020 >}}
 
 - **Sort**: click a header, click again to reverse. Sorting follows the real value: numbers by value, dates in chronological order, the rest as text.
 - **Filter**: type in the **Filter...** row under the headers. The filter looks for the text as displayed, anywhere in the cell, ignoring case. Several filters add up (all conditions at once).

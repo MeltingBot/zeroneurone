@@ -18,7 +18,7 @@ La timeline range dans le temps tout ce qui est daté dans le dossier : événem
 
 Si le dossier ne contient aucune date, la vue affiche « Aucune donnée temporelle ».
 
-Les réglages de la timeline (mode, groupement, couloirs, boutons actifs) sont conservés quand on passe d'une vue à l'autre, puis remis à zéro à la fermeture du dossier. Les [vues sauvegardées]({{< relref "filters-views" >}}) ne les enregistrent pas.
+Les réglages de la timeline (mode, groupement, couloirs, boutons Densité, Activité, Causalités, Ajouts, Positions) sont conservés quand on passe d'une vue à l'autre, puis remis à zéro à la fermeture du dossier. Les [vues sauvegardées]({{< relref "filters-views" >}}) ne les enregistrent pas.
 
 ---
 
@@ -104,7 +104,7 @@ Chaque élément daté, ou au bout d'une relation datée, a son couloir. Le sél
 - Le reste va dans un dernier couloir **Autres**.
 - Sans tag coché, chaque élément a son propre couloir.
 
-{{< screenshot "timeline-element-lanes.webp" "Couloirs par élément, liens affichés : chaque virement apparaît chez les deux comptes, la réunion chez Horizon Holding" >}}
+{{< screenshot "timeline-element-lanes.webp" "Couloirs par élément, liens affichés : chaque transfert daté entre deux comptes apparaît dans le couloir de l'un et de l'autre, la réunion chez Horizon Holding" >}}
 
 Les couloirs qui partagent des lignes sont placés côte à côte, pour qu'un même fait forme une colonne continue.
 
