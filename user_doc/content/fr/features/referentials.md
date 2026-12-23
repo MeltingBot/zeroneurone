@@ -1,91 +1,169 @@
 ---
 title: "DataLakes partagés"
-weight: 16
+weight: 17
 ---
 
 # DataLakes partagés
 
-Un **DataLake partagé** est un DataLake commun à tous les dossiers de ce navigateur : une liste d'entreprises, d'adresses, d'abonnés, importée une fois et consultée depuis chaque enquête. Le DataLake d'un dossier reste à ce dossier ; un DataLake partagé n'appartient à aucun.
+Un **DataLake partagé** est un DataLake commun à tous les dossiers de ce navigateur : un annuaire d'abonnés, un registre de sociétés, une liste d'antennes, importé une fois et consulté depuis chaque enquête. Le [DataLake d'un dossier]({{< relref "datalake" >}}) reste à ce dossier ; un DataLake partagé n'appartient à aucun.
 
 Un dossier ne contient pas les lignes du DataLake partagé. Il en garde des **copies** : les lignes ajoutées à son graphe.
+
+{{< hint info >}}
+Comme le DataLake d'un dossier, un DataLake partagé reste dans ce navigateur : il n'est ni envoyé aux collaborateurs, ni visible depuis un autre ordinateur. Pour le transmettre, on l'exporte en archive.
+{{< /hint >}}
+
+Les exemples de cette page utilisent trois DataLakes partagés fictifs : un annuaire de 21 000 abonnés, un registre de 6 000 sociétés et 1 800 sites radio.
 
 ---
 
 ## Créer un DataLake partagé
 
 1. Sur l'accueil, ouvrez l'onglet **DataLakes** (ou le bouton **DataLakes partagés** de la présentation).
-2. Cliquez sur **Nouveau DataLake**, saisissez le nom, puis cliquez sur l'icône d'envoi de fichier.
-3. Choisissez le fichier (CSV, TSV, JSON, XLSX, ODS, Parquet) et réglez le mapping comme pour un import dans le DataLake.
+2. Cliquez sur **Nouveau DataLake**, saisissez son nom, puis cliquez sur l'icône d'envoi de fichier.
+3. Choisissez le fichier (CSV, TSV, TXT, JSON, NDJSON, XLSX, ODS, Parquet) et réglez le mapping comme pour un [import dans le DataLake]({{< relref "../import-export/import" >}}).
 
-L'onglet **DataLakes** montre une carte par DataLake partagé, avec son nombre d'éléments et de liens, et le nombre de dossiers qui en ont des copies. Il se recherche par nom et se trie par nom ou par date de création. L'adresse de l'onglet (`?tab=datalakes`) peut être mise en favori.
+Dans le mapping, associez la colonne qui identifie chaque ligne (numéro, SIREN, code du site) à **Identifiant**. Un ré-import reconnaît alors les lignes déjà présentes au lieu de les ajouter en double, et une fusion peut rapprocher deux DataLakes partagés par leur identifiant.
 
-Le menu **Actions du DataLake** de chaque carte donne accès à Renommer, Ré-importer, Exporter, Fusionner et Supprimer.
+Si vous fermez le mapping sans importer, rien n'est créé.
 
-**Ré-importer** ajoute un fichier à un DataLake partagé existant. Les corrections déjà faites sur ses lignes sont gardées.
+Les DataLakes ont besoin du stockage NeuroneDB : quand le navigateur le refuse (navigation privée de Safari ou de Firefox, par exemple), l'onglet **DataLakes** n'apparaît pas. Voir [Stockage des données]({{< relref "../reference/data-storage" >}}).
+
+---
+
+## L'onglet DataLakes
+
+{{< screenshot "shared-datalakes-tab.webp" "L'onglet DataLakes de l'accueil et le menu d'une carte" >}}
+
+Une carte par DataLake partagé, avec son nombre d'éléments, de liens et de dossiers qui en ont des copies. La recherche porte sur le nom ; le tri se fait par **Nom** ou par date de création (**Créé**). L'adresse de l'onglet (`?tab=datalakes`) peut se mettre en favori.
+
+Un clic sur la carte ouvre la page du DataLake partagé. Son menu **⋯** propose :
+
+- **Renommer** ;
+- **Ré-importer** : ajoute un fichier au DataLake partagé (voir ci-dessous) ;
+- **Exporter** et **Supprimer** (voir [Exporter, importer, supprimer](#exporter-importer-supprimer)) ;
+- **Fusionner dans un autre DataLake partagé** (grisé tant qu'il n'y en a qu'un ; voir [Fusionner](#fusionner)) ;
+- **Cacher en mode discret** (voir [Mode discret](#mode-discret)).
+
+### Ré-importer
+
+Le ré-import passe par le même mapping que la création. On s'en sert pour ajouter un fichier du même genre (les sites 4G après les sites 2G) ou une mise à jour.
+
+Quand une colonne est associée à **Identifiant**, une case apparaît : **Remplacer les éléments déjà présents (même id)**.
+
+- Décochée (par défaut), une ligne dont l'identifiant existe déjà est laissée telle quelle.
+- Cochée, elle est réécrite à partir du fichier.
+
+Dans les deux cas, les corrections déjà faites sur les lignes sont gardées.
 
 ---
 
 ## Page d'un DataLake partagé
 
-Un clic sur une carte ouvre la page du DataLake partagé. Elle contient :
+{{< screenshot "shared-datalake-page.webp" "La page d'un DataLake partagé : la table et l'onglet Détail" >}}
 
-- le titre, qui se modifie sur place (**Entrée** ou sortie du champ pour valider, **Échap** pour annuler) ;
-- les actions Ré-importer, Exporter, Fusionner et Supprimer, en icônes ;
-- le tableau de ses lignes, sur toute la largeur : libellé, tag, puis toutes les propriétés (les valeurs longues sont coupées, le texte entier s'affiche au survol). Il défile sans interruption : les lignes se lisent par tranches (50, 100, 250 ou 500, au choix) quand on approche du bas, seules les lignes à l'écran sont dessinées, et les tranches éloignées sont libérées puis relues au retour, si bien qu'un grand DataLake partagé n'est jamais chargé en entier. Un repère indique la page et les lignes à l'écran (« Page 2 / 5 · lignes 101–130 ») ; le nombre de pages n'apparaît que s'il est connu (aucune recherche en cours, ou fin du tableau atteinte). Le bouton en haut ramène au début ;
-- les colonnes se règlent depuis le tableau : le bouton **Colonnes** coche celles qui s'affichent (le libellé reste toujours), glisser un en-tête déplace la colonne (au clavier : Alt + flèches sur l'en-tête, ou les flèches haut/bas du menu), glisser son bord droit la redimensionne (au clavier : flèches sur le bord, Entrée pour la largeur automatique ; double-clic : largeur automatique). Ces réglages et la taille des tranches sont gardés pour chaque DataLake partagé, dans sa base (chiffrés avec elle) ; une propriété qui apparaît plus tard s'ajoute à la fin. Une date ISO avec fuseau (`1987-11-18T23:00:00.000Z`) s'affiche à l'heure locale (la date seule à minuit local) ; une date sans heure (`1987-11-19`) s'affiche telle quelle. À l'import en masse, une date sans heure (`19/11/1987`) est gardée comme un jour calendaire (`1987-11-19`), identique dans tous les fuseaux, et date la ligne à minuit UTC de ce jour, avec un repère à côté indiquant que c'est un jour ; une date avec heure reste un instant, enregistré tel quel. La valeur brute reste dans l'infobulle de la cellule ;
-- trois boutons en haut, au centre, pour passer du **graphe** à la **carte** ou au tableau (le tableau est la vue par défaut ; le choix est gardé sur cet appareil). La carte reprend le calque DataLake de la carte d'un dossier : les lignes une à une quand elles sont peu nombreuses, leur densité au-delà, colorées par tag ; le survol montre le libellé. Un clic sur un point ouvre sa fiche en lecture seule dans l'onglet **Détail**, à la place des infos du DataLake ; des points superposés ouvrent d'abord leur liste, triée par date. Un fil en haut de l'onglet ramène à la liste ou au DataLake, et des flèches passent d'une ligne du lieu à l'autre. La fiche reste ouverte d'une vue à l'autre : la carte et le graphe s'ouvrent alors sur sa ligne, assez près pour la cliquer, et le tableau l'épingle sous ses en-têtes, surlignée (elle l'est aussi à sa place). Dans le tableau, un clic sur une ligne ouvre aussi sa fiche ; au clavier, les flèches haut et bas passent d'une ligne à l'autre et **Entrée** ouvre la ligne. Les tags choisis et la requête active limitent la carte à leurs lignes. L'icône Carte est grisée tant qu'aucune ligne n'a de position . Le **graphe** reprend la couche DataLake du canevas d'un dossier, en lecture seule : les lignes une à une ou leur densité, les liens, et les dispositions grille, carte, liens et îlots (calculées à la demande, comme dans un dossier) choisies dans la barre en haut à gauche, avec les tags (la barre n'apparaît pas quand il n'y a qu'une disposition et aucun tag). Un clic sur un point ouvre sa fiche dans l'onglet **Détail**, et Maj + glisser liste les lignes du rectangle ; la requête active et les tags limitent le graphe à leurs lignes. L'icône Graphe est grisée tant que le DataLake est vide ;
-- une zone de recherche au-dessus du tableau : elle lit les mêmes champs que la recherche des dossiers, les lignes les plus pertinentes d'abord ;
-- l'onglet **Requête** du panneau de droite : le même panneau que celui d'un dossier (modes guidé, visuel et texte, même syntaxe et même autocomplétion ; voir [Référence des requêtes]({{< relref "features/queries/reference" >}})), visé sur ce DataLake partagé. Il montre l'état de la requête (index en construction, lecture pas à pas avec bouton d'arrêt, refus) et le nombre de lignes trouvées ; le tableau n'affiche que ces lignes. Au-delà de 200 000 résultats, ou si la lecture est arrêtée, un triangle d'avertissement signale des résultats partiels. La requête reste active sous l'onglet **Détail** et panneau replié (un point la signale sur l'onglet) ; la croix du panneau revient au tableau complet. Les actions propres à un dossier (requêtes enregistrées, ajout au graphe, sélection) n'y figurent pas, et une requête sur les liens ne montre aucun élément (le tableau ne liste que les éléments). La requête remplace la recherche et le tag tant qu'elle est active : chercher du texte ou choisir un tag y met fin ;
-- à droite, un panneau à onglets comme celui d'un dossier (largeur réglable en glissant son bord gauche, repli en barre d'icônes). L'onglet **Détail** montre les compteurs, les informations de la base, les tags, les propriétés, et les dossiers qui en ont des copies (avec le nombre de copies ; un clic ouvre le dossier).
+En haut de la page :
 
-**Tags.** Une barre par tag, proportionnelle à son nombre d'éléments (les trente plus gros sont listés). Un clic sur une barre ajoute ce tag à ceux qui limitent le tableau (huit au plus) ; un nouveau clic sur la barre, ou sur la croix du tag affiché au-dessus du tableau, le retire. Il se combine avec la recherche, mais met fin à une requête active. La pastille avant le nom montre la couleur du tag, celle de son tag dans **Gérer les tags** (commune à tous les dossiers) ; un clic dessus l'ouvre pour la changer, et le crée s'il n'existe pas. La carte et le graphe prennent cette couleur.
+- le **titre**, qui se modifie sur place (**Entrée** ou un clic ailleurs pour valider, **Échap** pour annuler) ;
+- au centre, les vues **Graphe**, **Carte** et **Table** (la table par défaut ; le choix est gardé sur cet appareil) ;
+- à droite, les icônes **Ré-importer**, **Exporter**, **Fusionner dans un autre DataLake partagé**, **Supprimer** et **Gérer les tags**.
 
-**Propriétés.** Pour chaque propriété, la part des lignes où elle est renseignée et le nombre de valeurs distinctes. Une propriété qui contient une liste compte sa ligne une fois ; un nombre et son texte (30007, « 30007 ») sont une seule valeur. Au-delà de 10 000 valeurs distinctes, le nombre est précédé de « ≥ ». Une loupe marque les propriétés que la recherche lit.
+**Retour aux DataLakes** (la flèche à gauche) ramène à l'onglet de l'accueil.
 
-**Statistiques.** Les tags et les propriétés sont comptés sur tout le DataLake partagé pendant l'import, puis conservés dans sa base (chiffrés avec elle) : la page les affiche tout de suite, même pour plusieurs centaines de milliers de lignes. Leur date figure dans les infos. Toute modification des lignes (correction, suppression, écriture par un plugin) les marque périmées : elles restent affichées avec un triangle d'avertissement, jusqu'au recalcul par le bouton **Recalculer** (un parcours de tout le DataLake).
+### Table
 
-**Infos.** Date de création, date du dernier import ou de la dernière fusion (vide pour un DataLake partagé créé avant que cette date soit conservée), taille sur disque quand le navigateur sait la donner, date des statistiques (avec le bouton de recalcul), base chiffrée ou non.
+Une ligne par élément : libellé, tag, puis toutes les propriétés. Le texte entier d'une valeur longue s'affiche au survol.
 
-**Retour aux DataLakes** ramène à l'onglet. Après une suppression, ou une fusion qui supprime la source, la page se referme sur la liste ou sur le DataLake de destination.
+- La table défile d'un seul tenant, même pour des centaines de milliers de lignes : elle les lit au fur et à mesure, par pages. **Lignes par page** règle la taille de ces pages (50, 100, 250 ou 500). Un repère indique où vous êtes (« Page 2 / 5 · lignes 101–130 »), et une flèche ramène en haut.
+- Le bouton **Colonnes** choisit les colonnes affichées (le libellé reste toujours). Glisser un en-tête déplace la colonne, glisser son bord la redimensionne, un double-clic sur le bord l'ajuste au contenu. Au clavier : **Alt + flèches** sur un en-tête pour le déplacer ; flèches sur un bord pour la largeur, **Entrée** pour l'ajuster. Ces réglages sont gardés avec le DataLake partagé.
+- Un clic sur une ligne ouvre sa fiche dans l'onglet **Détail**. Au clavier, **↑** et **↓** passent d'une ligne à l'autre, **Entrée** ouvre la ligne.
+- Les dates avec heure s'affichent à l'heure locale. Une date sans heure (`19/11/1987`) reste un jour, le même dans tous les fuseaux. La valeur brute est dans l'infobulle.
 
-Si la base du DataLake partagé est illisible, la page propose sa récupération à la place du tableau.
+### Carte et graphe
+
+{{< screenshot "shared-datalake-map.webp" "Vue Carte : 1 800 sites radio colorés par tag" >}}
+
+La **Carte** montre les lignes qui ont une position : une à une quand elles sont peu nombreuses, en densité au-delà, colorées par tag. Le survol donne le libellé, un clic ouvre la fiche. Des points superposés ouvrent d'abord leur liste. L'icône **Carte** est grisée (« Aucune position ») tant qu'aucune ligne n'a de position.
+
+Le **Graphe** dessine les lignes et leurs liens comme le canevas du DataLake d'un dossier, en lecture seule. La barre en haut à gauche choisit la disposition (**Grille**, **Géographique**, **Liens**, **Îlots**, selon les données) et les tags. **Maj + glisser** liste les lignes d'un rectangle. L'icône **Graphe** est grisée tant que le DataLake partagé est vide.
+
+La fiche ouverte suit d'une vue à l'autre : la carte et le graphe se centrent sur sa ligne, la table l'épingle sous les en-têtes.
+
+### Rechercher et filtrer
+
+- La **recherche** au-dessus de la table lit les mêmes champs que la recherche d'un dossier, les lignes les plus pertinentes d'abord.
+- Les **tags** de l'onglet **Détail** filtrent la table, la carte et le graphe (voir plus bas).
+- L'onglet **Requête** (icône `</>`) est le panneau de [requêtes]({{< relref "features/queries/reference" >}}) d'un dossier, en modes guidé, visuel et texte, visé sur ce DataLake partagé. La table, la carte et le graphe ne montrent plus que les lignes trouvées. Au-delà de 200 000 résultats, un triangle signale des résultats partiels. **Effacer** revient à toutes les lignes.
+
+Une requête remplace la recherche et les tags : chercher du texte ou choisir un tag y met fin. Les actions propres à un dossier (requêtes enregistrées, ajout au graphe) n'y sont pas.
+
+### Onglet Détail
+
+Le panneau de droite se redimensionne en glissant son bord gauche et se replie en barre d'icônes. L'onglet **Détail** montre les compteurs (éléments, liens, dossiers), puis :
+
+- **Infos** : date de création, date du dernier import ou de la dernière fusion, taille sur disque, date des statistiques (avec le bouton **Recalculer**), et le stockage : **Chiffrée (AES-256)** ou **Compressée, sans chiffrement**.
+- **Tags** : une barre par tag, à la taille de son nombre de lignes (les trente plus gros). Un clic sur une barre limite les vues à ce tag ; plusieurs tags se cumulent, huit au plus ; un second clic le retire. La pastille avant le nom donne la couleur du tag : un clic dessus ouvre ce tag dans **Gérer les tags** pour la changer (la couleur vaut pour tous les dossiers).
+- **Propriétés** : pour chaque propriété, la part des lignes où elle est renseignée (**%**) et le nombre de valeurs distinctes (**#**, précédé de « ≥ » au-delà de 10 000). Une loupe marque les propriétés que la recherche lit.
+- **Dossiers** : les dossiers qui ont des copies, avec leur nombre. Un clic ouvre le dossier.
+
+Les statistiques (tags et propriétés) sont calculées à l'import et gardées avec le DataLake partagé : la page s'affiche tout de suite. Après toute modification des lignes (correction, suppression, écriture par un plugin), elles sont marquées **Obsolètes** (triangle à côté de leur date) jusqu'à ce que vous cliquiez sur **Recalculer**, qui relit tout le DataLake partagé.
+
+Si la base du DataLake partagé est illisible sur cet appareil, la page propose **Tenter de récupérer le DataLake** à la place de la table.
 
 ---
 
-## Consulter un DataLake partagé depuis un dossier
+## Depuis un dossier
 
-Dès qu'un DataLake partagé existe, le bouton **DataLake** de la barre d'onglets ouvre un menu : **DataLake du dossier** (si le dossier en a un), puis les DataLakes partagés par leur nom. Le bouton affiche le nom du DataLake partagé ouvert.
+{{< screenshot "shared-datalake-dossier-menu.webp" "Dans un dossier, le bouton DataLake liste le DataLake du dossier et les DataLakes partagés" >}}
 
-Le DataLake partagé s'utilise comme le [DataLake du dossier]({{< relref "datalake" >}}) : panneau DataLake, canevas, carte, chronologie, matrice et requêtes ZNQuery.
+Dès qu'un DataLake partagé existe, le bouton **DataLake** de la barre d'onglets ouvre un menu : **DataLake du dossier** (si le dossier en a un), puis les DataLakes partagés par leur nom. Le bouton affiche ensuite le nom du DataLake ouvert.
+
+Un DataLake partagé s'utilise alors comme le [DataLake du dossier]({{< relref "datalake" >}}) : canevas, carte, chronologie, matrice, recherche et requêtes.
 
 - **Ajouter au graphe** copie les lignes choisies dans le graphe du dossier. Une copie porte la propriété `DataLakeRef`, qui désigne son DataLake partagé.
-- **Corriger** une ligne (fiche, correction en masse depuis une requête) modifie le DataLake partagé pour tous les dossiers. La correction est reportée sur les copies du dossier ouvert.
-- Supprimer des lignes ou vider le DataLake partagé n'est pas possible depuis un dossier : d'autres dossiers peuvent en avoir des copies.
+- **Modifier** (fiche d'une ligne) ou **Modifier les éléments trouvés** (après une requête) corrige le DataLake partagé, pour tous les dossiers. Si le dossier a une copie de ces lignes, la case **Aussi dans le graphe** corrige aussi la copie ; elle est décochée par défaut.
+- Supprimer des lignes ou vider un DataLake partagé n'est pas possible depuis un dossier : d'autres dossiers peuvent en avoir des copies.
 
 ---
 
 ## Copies à réaligner
 
-À l'ouverture d'un dossier, ZeroNeurone compare ses copies aux lignes de leur DataLake partagé. Si des lignes ont changé depuis (correction faite depuis un autre dossier, ré-import, archive importée), un avis l'indique : « N copies diffèrent de leur DataLake partagé ». **Voir** ouvre la fenêtre **Copies à réaligner**.
+À l'ouverture d'un dossier, ZeroNeurone compare ses copies aux lignes de leur DataLake partagé. Si des lignes ont changé (correction depuis un autre dossier, ré-import, archive importée), un avis l'indique : « 1 copie diffère de son DataLake partagé ». **Voir** ouvre la fenêtre **Copies à réaligner**.
 
-- Pour chaque copie, les champs qui diffèrent : la valeur de la **Copie**, celle du **DataLake partagé**, et le dossier d'où vient la correction.
-- Rien n'est coché au départ : une copie modifiée à la main dans le graphe apparaît aussi, et la réaligner écraserait cette modification.
+{{< screenshot "shared-datalake-realign.webp" "Une ligne de l'annuaire corrigée depuis un autre dossier" 640 >}}
+
+- Pour chaque copie, les champs qui diffèrent : la valeur de la **Copie**, celle du **DataLake partagé**, et le dossier d'où vient la correction (« Corrigé depuis… »).
+- Rien n'est coché au départ : une copie modifiée à la main dans le graphe apparaît aussi, et la réaligner effacerait cette modification. **Tout** coche l'ensemble.
 - **Réaligner** remplace les champs des copies cochées par ceux du DataLake partagé. **Ctrl+Z** l'annule.
-- **Ignorer** garde les copies cochées telles quelles. Elles ne sont plus signalées tant que leur ligne ne change pas.
+- **Ignorer** garde les copies cochées telles quelles : elles ne sont plus signalées tant que leur ligne ne change pas.
 - Les copies dont la ligne n'est plus dans le DataLake partagé sont comptées à part.
+
+Le dossier d'où vient la correction peut lui-même afficher l'avis : c'est le cas quand la case **Aussi dans le graphe** n'était pas cochée.
+
+---
+
+## Fusionner
+
+**Fusionner dans un autre DataLake partagé** reprend les lignes et les liens d'un DataLake partagé dans un autre.
+
+{{< screenshot "shared-datalake-merge.webp" "Fusion du registre des sociétés" 360 >}}
+
+- **Dans** : le DataLake partagé de destination.
+- **Rapprocher par** : **Identifiant**, **Libellé et tag**, ou une propriété. Une ligne qui en rejoint une de la destination la complète : seuls les champs et propriétés qui lui manquent sont ajoutés. Les autres lignes sont copiées.
+- La fenêtre compte les lignes et les liens rapprochés. Quand la valeur est portée par plusieurs lignes de la destination, la ligne de la source est copiée sans rapprochement ; ces cas sont comptés à part.
+- La case **Supprimer « … » après la fusion** n'apparaît que si aucun dossier n'a de copie de la source. Sinon la source est conservée, et la fenêtre nomme les dossiers qui l'utilisent : leurs copies restent reliées à elle.
 
 ---
 
 ## Exporter, importer, supprimer
 
-Depuis une carte, ou depuis la page du DataLake partagé :
+Depuis le menu d'une carte, ou depuis les icônes de la page :
 
-- **Exporter** produit une archive du DataLake partagé (ses lignes et leurs liens), en clair (`.zip`) ou chiffrée par mot de passe (`.znzip`).
-- **Importer** (bouton de l'onglet **DataLakes**, archive `.zip` ou `.znzip`) recrée le DataLake partagé dans un autre navigateur, avec le même identifiant : les copies des dossiers le retrouvent. Si le DataLake partagé est déjà là, ZeroNeurone propose de **Remplacer** ses lignes ; les copies sont alors vérifiées à la prochaine ouverture de chaque dossier.
-- **Fusionner** reprend les lignes d'un DataLake partagé dans un autre, et peut supprimer la source ensuite.
-- **Supprimer** liste les dossiers qui en ont des copies et propose de l'exporter d'abord. Les copies restent dans les graphes, sans leur DataLake partagé.
+- **Exporter** produit une archive du DataLake partagé (ses lignes et leurs liens), compressée (`.zip`) ou chiffrée par mot de passe (`.znzip`).
+- **Importer** (bouton en haut de l'onglet **DataLakes**) lit une archive `.zip` ou `.znzip` et recrée le DataLake partagé dans ce navigateur, avec le même identifiant : les copies des dossiers le retrouvent. Une archive chiffrée demande son mot de passe. Si ce DataLake partagé est déjà là, ZeroNeurone propose de **Remplacer** ses lignes ; les copies sont vérifiées à la prochaine ouverture de chaque dossier.
+- **Supprimer** liste les dossiers qui ont des copies et propose de l'**Exporter** d'abord. Les copies restent dans les graphes, sans leur DataLake partagé.
 
-L'archive d'un DataLake partagé ne s'importe pas comme un dossier ni comme le DataLake d'un dossier : ZeroNeurone la refuse et indique d'utiliser l'onglet **DataLakes** de l'accueil.
+Les deux sortes d'archive ne se mélangent pas. Celle d'un DataLake partagé ne s'importe pas comme un dossier : ZeroNeurone la refuse et renvoie à l'onglet **DataLakes**. Celle du DataLake d'un dossier est refusée par l'onglet **DataLakes** : elle s'importe depuis son dossier.
 
 ### Dossier exporté avec des copies
 
@@ -93,8 +171,16 @@ L'export ZIP d'un dossier contient ses copies et le nom des DataLakes partagés 
 
 ---
 
+## Mode discret
+
+Un DataLake partagé se cache comme un dossier : menu **⋯** de sa carte, **Cacher en mode discret**. Quand le **Mode discret** de l'en-tête est actif, sa carte devient une barre grise (« DataLake caché »), la recherche ne le trouve pas, et la fenêtre de fusion le nomme « DataLake caché ». Sa page s'ouvre toujours depuis la carte. Voir [Mode discret]({{< relref "../getting-started/first-investigation#mode-discret" >}}).
+
+---
+
 ## Plusieurs onglets
 
-Un DataLake partagé peut être ouvert depuis plusieurs onglets à la fois. Un onglet le libère 5 secondes après sa dernière lecture, ou dès qu'il passe en arrière-plan, et le rouvre tout seul à la lecture suivante. Sa suppression, le remplacement de ses lignes et le changement de chiffrement demandent qu'aucun autre onglet de ZeroNeurone ne l'utilise : si ZeroNeurone refuse une action pour cette raison, réessayez une fois l'autre onglet libéré, ou fermez-le.
+Un DataLake partagé peut être ouvert dans plusieurs onglets du navigateur à la fois. Tant que sa page est affichée, l'onglet le garde ouvert ; ailleurs, un onglet le libère 5 secondes après sa dernière lecture, ou dès qu'il passe en arrière-plan, et le rouvre tout seul ensuite.
 
-Quand le chiffrement at-rest est activé, les DataLakes partagés sont chiffrés comme les dossiers.
+La suppression, le remplacement des lignes et le changement de chiffrement demandent qu'aucun autre onglet ne l'utilise. Si ZeroNeurone refuse pour cette raison (« ouvert dans un autre onglet »), fermez les autres onglets de ZeroNeurone et recommencez : rien n'a été modifié.
+
+Quand le [chiffrement at-rest]({{< relref "encryption" >}}) est activé, les DataLakes partagés sont chiffrés comme les dossiers.

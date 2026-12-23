@@ -29,6 +29,8 @@ The search bar lets you filter dossiers by name or description. Combine with tag
 
 ### Grid or List
 
+{{< screenshot "dossier-list-view.webp" "List view: favourites first, two dossiers hidden in discreet mode (crossed eye; French interface)" >}}
+
 Two buttons next to the search switch between the grid of cards and a dense list, one line per dossier with the same menu. The choice is kept on this device. Favorites are grouped in both views.
 
 ### Dossier Tags
@@ -69,6 +71,8 @@ To show archived dossiers, click the **Archived (N)** button in the toolbar. Arc
 To unarchive a dossier, open the **⋯** menu and select **Unarchive**.
 
 ### Discreet mode
+
+{{< screenshot "dossier-discreet.webp" "Discreet mode on: hidden dossiers become grey bars (French interface)" >}}
 
 To show ZeroNeurone (a demo, a shared screen) without showing some dossiers: **⋯** menu of a card, **Hide in discreet mode** (a small crossed eye marks the card). The **Discreet mode** button in the header (eye) turns the masking on: hidden dossiers keep their place, their name, tags, counts and dates replaced by grey bars; clicking the card still opens the dossier.
 
