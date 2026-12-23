@@ -437,6 +437,28 @@ function buildGroupSVG(element: Element, pos: Position, dims: NodeDimensions): s
   return `  <g id="group-${element.id}">\n    ${rectSvg}\n    ${textSvg}\n  </g>`;
 }
 
+/**
+ * A note's lines as the canvas shows them: each paragraph (markdown marks
+ * dropped, a list item as a bullet) wrapped to the note's width, as many
+ * lines as its height holds, an ellipsis on the last one when the text runs
+ * past it.
+ */
+export function annotationLines(paragraphs: readonly string[], dims: Pick<NodeDimensions, 'width' | 'height'>): string[] {
+  const maxChars = Math.max(1, Math.floor((dims.width - 16) / 6.5));
+  const maxLines = Math.max(1, Math.floor((dims.height - 12) / 16));
+  const wrapped = paragraphs.flatMap((line) => {
+    const bullet = /^[-*]\s+/.test(line);
+    const clean = line.replace(/^#{1,3}\s+/, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/^[-*]\s+/, '');
+    const rows = fitLabelLines(clean, bullet ? maxChars - 4 : maxChars, Infinity);
+    return bullet ? rows.map((r, i) => (i === 0 ? `  \u2022 ${r}` : `    ${r}`)) : rows;
+  });
+  if (wrapped.length <= maxLines) return wrapped;
+  const kept = wrapped.slice(0, maxLines);
+  const last = kept[maxLines - 1]!;
+  kept[maxLines - 1] = (last.length >= maxChars ? last.slice(0, maxChars - 1) : last) + '\u2026';
+  return kept;
+}
+
 function buildAnnotationSVG(element: Element, pos: Position, dims: NodeDimensions): string {
   const borderColor = resolveColor(element.visual.borderColor || '#e8e3db');
   const borderWidth = element.visual.borderWidth ?? 1;
@@ -453,14 +475,9 @@ function buildAnnotationSVG(element: Element, pos: Position, dims: NodeDimension
   const rectSvg = `<rect x="${pos.x}" y="${pos.y}" width="${dims.width}" height="${dims.height}" rx="3" fill="${bgColor}" stroke="${borderColor}" stroke-width="${borderWidth}"${dashArray}/>`;
 
   let textSvg = '';
-  if (lines.length > 0) {
-    const tspans = lines.slice(0, Math.floor((dims.height - 12) / 16)).map((line, i) => {
-      // Strip markdown formatting for plain text SVG
-      const clean = line.replace(/^#{1,3}\s+/, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/^[-*]\s+/, '  \u2022 ');
-      const maxChars = Math.floor((dims.width - 16) / 6.5);
-      const displayLine = clean.length > maxChars ? clean.slice(0, maxChars - 1) + '\u2026' : clean;
-      return `<tspan x="${pos.x + 8}" dy="${i === 0 ? 0 : 16}">${escapeXml(displayLine)}</tspan>`;
-    }).join('\n      ');
+  const shown = annotationLines(lines, dims);
+  if (shown.length > 0) {
+    const tspans = shown.map((line, i) => `<tspan x="${pos.x + 8}" dy="${i === 0 ? 0 : 16}">${escapeXml(line)}</tspan>`).join('\n      ');
     textSvg = `<text x="${pos.x + 8}" y="${pos.y + 16}" font-size="13" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" fill="#6b6560">\n      ${tspans}\n    </text>`;
   }
 

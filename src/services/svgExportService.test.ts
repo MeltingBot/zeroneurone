@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Element, Link } from '../types';
 import { DEFAULT_LINK_VISUAL } from '../types';
-import { buildSVGExport, computeNodeLayout, firstFileDrawn, fitLabelLines, resolveExportColor } from './svgExportService';
+import { annotationLines, buildSVGExport, computeNodeLayout, firstFileDrawn, fitLabelLines, resolveExportColor } from './svgExportService';
 
 function makeElement(id: string, color: string): Element {
   return {
@@ -223,5 +223,21 @@ describe('elements drawn as their image', () => {
     expect(firstFileDrawn(photo(true), images)).toBe(false);
     const svg = buildSVGExport([photo(true)], [], { ...SETTINGS, assetDataUrls: images });
     expect(svg).not.toContain('<image ');
+  });
+});
+
+describe('a note in the export', () => {
+  it('wraps each paragraph to its width, as many lines as its height holds, an ellipsis past them', () => {
+    const dims = { width: 16 + 6.5 * 20, height: 12 + 16 * 4 };
+    const text = 'Les MT20 ne donnent pas d\u2019\u00e9tat de la ligne au moment des appels';
+    const lines = annotationLines([text], dims);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.every((l) => l.length <= 20)).toBe(true);
+    expect(lines.join(' ')).toBe(text);
+    // A bullet, then more than the note holds: four lines, the last one cut
+    const long = annotationLines(['- ' + text, text], dims);
+    expect(long).toHaveLength(4);
+    expect(long[0]!.startsWith('  \u2022 ')).toBe(true);
+    expect(long[3]!.endsWith('\u2026')).toBe(true);
   });
 });
