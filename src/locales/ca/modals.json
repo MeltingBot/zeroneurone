@@ -216,6 +216,13 @@
     "png": {
       "transparent": "Fons transparent"
     },
+    "header": {
+      "title": "Títol, data, nota",
+      "titleOn": "Títol",
+      "date": "Data de l'exportació",
+      "legend": "Llegenda",
+      "note": "Nota sota el títol"
+    },
     "pdf": {
       "paper": "Paper",
       "orientation": "Orientació",

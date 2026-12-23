@@ -216,6 +216,13 @@
     "png": {
       "transparent": "Fond transparent"
     },
+    "header": {
+      "title": "Titre, date, note",
+      "titleOn": "Titre",
+      "date": "Date de l'export",
+      "legend": "Légende",
+      "note": "Note sous le titre"
+    },
     "pdf": {
       "paper": "Papier",
       "orientation": "Orientation",

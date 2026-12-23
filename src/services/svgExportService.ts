@@ -30,6 +30,8 @@ interface SVGExportSettings {
   linkDatesLanguage?: string;
   /** Dossier legend drawn under the graph; entries without a label are left out */
   legend?: { title: string; entries: LegendEntry[] };
+  /** Drawn above the graph, each part when given: a title, a date, a note (its paragraphs wrapped to the drawing's width) */
+  header?: ExportHeader;
   /**
    * Display option "tag icons": the SVG of an element's icon, `size` px square,
    * or null when it is drawn as usual. The element is then drawn as its icon,
@@ -212,6 +214,53 @@ function legendSwatchSVG(entry: LegendEntry, x: number, cy: number): string {
     case 'diamond': return `<polygon points="${mx},${cy - 7} ${mx + 7},${cy} ${mx},${cy + 7} ${mx - 7},${cy}" ${c}/>`;
     default: return `<polygon points="${mx - 4},${cy - 6} ${mx + 4},${cy - 6} ${mx + 7},${cy} ${mx + 4},${cy + 6} ${mx - 4},${cy + 6} ${mx - 7},${cy}" ${c}/>`;
   }
+}
+
+/** What an export writes above the graph (buildHeaderSVG). */
+export interface ExportHeader {
+  title?: string;
+  date?: string;
+  note?: string;
+}
+
+const HEADER_TITLE_LINE = 26;
+const HEADER_DATE_LINE = 18;
+const HEADER_NOTE_LINE = 16;
+
+/** The header, its top-left corner at (x, y), `width` wide; null when it has nothing to write */
+export function buildHeaderSVG(header: ExportHeader, x: number, y: number, width: number): { svg: string; height: number } | null {
+  const title = header.title?.trim() ?? '';
+  const date = header.date?.trim() ?? '';
+  const paragraphs = (header.note ?? '').split('\n').map((l) => l.trim());
+  while (paragraphs.length > 0 && paragraphs[paragraphs.length - 1] === '') paragraphs.pop();
+  while (paragraphs.length > 0 && paragraphs[0] === '') paragraphs.shift();
+  if (!title && !date && paragraphs.length === 0) return null;
+  const parts = ['  <g id="header">'];
+  let at = y;
+  if (title) {
+    // Wrapped as the note, larger (about 11 px a character at 20 px)
+    for (const line of fitLabelLines(title, Math.max(1, Math.floor(width / 11)), Infinity)) {
+      parts.push(`    <text x="${x}" y="${at + 20}" font-size="20" font-weight="600" ${FONT} fill="#111827">${escapeXml(line)}</text>`);
+      at += HEADER_TITLE_LINE;
+    }
+  }
+  if (date) {
+    parts.push(`    <text x="${x}" y="${at + 13}" font-size="12" ${FONT} fill="#6b6560">${escapeXml(date)}</text>`);
+    at += HEADER_DATE_LINE;
+  }
+  if (paragraphs.length > 0) {
+    at += 4;
+    const maxChars = Math.max(1, Math.floor(width / 6.5));
+    for (const p of paragraphs) {
+      // An empty line keeps its space between two paragraphs
+      for (const line of p === '' ? [''] : fitLabelLines(p, maxChars, Infinity)) {
+        if (line) parts.push(`    <text x="${x}" y="${at + 12}" font-size="12" ${FONT} fill="#3d3833">${escapeXml(line)}</text>`);
+        at += HEADER_NOTE_LINE;
+      }
+    }
+  }
+  parts.push('  </g>');
+  return { svg: parts.join('\n'), height: at - y };
 }
 
 /** The legend alone as an SVG document (report under the graph image); null when no entry has a label */
@@ -751,6 +800,18 @@ export function buildSVGExport(
     svgWidth = Math.max(svgWidth, legend.width + padding * 2);
   }
 
+  // Header above the graph, as wide as the drawing: the drawing grows upwards to hold it
+  const headerWidth = Math.max(240, svgWidth - padding * 2);
+  const headerDraft = settings.header ? buildHeaderSVG(settings.header, 0, 0, headerWidth) : null;
+  let header: { svg: string; height: number } | null = null;
+  if (headerDraft) {
+    const grow = headerDraft.height + padding / 2;
+    minY -= grow;
+    svgHeight += grow;
+    svgWidth = Math.max(svgWidth, headerWidth + padding * 2);
+    header = buildHeaderSVG(settings.header!, minX + padding, minY + padding, headerWidth);
+  }
+
   // Assemble SVG
   const svgParts: string[] = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
@@ -786,6 +847,7 @@ export function buildSVGExport(
   }
 
   if (legend) svgParts.push(legend.svg);
+  if (header) svgParts.push(header.svg);
 
   svgParts.push(`</svg>`);
 

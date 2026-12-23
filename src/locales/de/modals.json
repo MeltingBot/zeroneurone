@@ -216,6 +216,13 @@
     "png": {
       "transparent": "Transparenter Hintergrund"
     },
+    "header": {
+      "title": "Titel, Datum, Notiz",
+      "titleOn": "Titel",
+      "date": "Exportdatum",
+      "legend": "Legende",
+      "note": "Notiz unter dem Titel"
+    },
     "pdf": {
       "paper": "Papier",
       "orientation": "Ausrichtung",
