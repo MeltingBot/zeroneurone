@@ -20,6 +20,8 @@ Un **dossier** dans ZeroNeurone est un espace de travail complet contenant vos �
 
 Cliquez sur une carte de dossier dans la liste pour l'ouvrir. Sur la page de présentation, **Reprendre** liste les trois derniers dossiers modifiés (les archivés et ceux cachés en mode discret en sont exclus) : un clic ouvre le dossier.
 
+Un dossier ne s'ouvre que dans un onglet du navigateur à la fois. Ouvert dans un second onglet, il y est refusé ; **Ouvrir ici** le récupère, et l'onglet qui le tenait revient à l'accueil. Voir [Un dossier, un onglet]({{< relref "../reference/data-storage#un-dossier-un-onglet" >}}).
+
 
 ## Organiser vos dossiers
 
