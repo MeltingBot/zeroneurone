@@ -40,7 +40,7 @@ import { emitExport } from '../../plugins/pluginEventBus';
 import { downloadBlob } from '../../utils/download';
 import { escapeCsvField } from '../../utils/csv';
 import { resolveLayerId, buildMapStyle, ensureTerrainSource, setBasemapBuildings, add3DBuildingsLayer } from './mapStyles';
-import { LINK_OUTLINE_LAYER, DENSITY_RAMP, DENSITY_SOURCE, DENSITY_LAYER, DENSITY_INTENSITY, DENSITY_RADIUS, densityPointWeight, ensureDensityLayer } from './mapLayers';
+import { LINK_OUTLINE_LAYER, DENSITY_RAMP_IDS, densityColor, densityGradient, DENSITY_SOURCE, DENSITY_LAYER, DENSITY_INTENSITY, DENSITY_RADIUS, densityPointWeight, ensureDensityLayer } from './mapLayers';
 import { useMapTemporalGeo } from './useMapTemporalGeo';
 import { useMapMarkers } from './useMapMarkers';
 import { useMapLinkLayers } from './useMapLinkLayers';
@@ -128,6 +128,7 @@ export function MapView() {
   const showDensity = useUIStore((s) => s.mapHeatmap);
   const densitySource = useUIStore((s) => s.mapHeatmapSource);
   const densityIntensity = useUIStore((s) => s.mapHeatmapIntensity);
+  const densityRampId = useUIStore((s) => s.mapHeatmapRamp);
   const densityPerElement = useUIStore((s) => s.mapHeatmapPerElement);
   const showMarkerLabels = useUIStore((s) => s.mapMarkerLabels);
   const showTagIcons = useUIStore((s) => s.mapTagIcons);
@@ -818,8 +819,9 @@ export function MapView() {
       map.setPaintProperty(DENSITY_LAYER, 'heatmap-weight',
         ['*', ['coalesce', ['get', 'w'], 1], densityPointWeight(heatPoints.length) * densityIntensity]);
     }
+    map.setPaintProperty(DENSITY_LAYER, 'heatmap-color', densityColor(densityRampId));
     map.setLayoutProperty(DENSITY_LAYER, 'visibility', showDensity ? 'visible' : 'none');
-  }, [heatPoints, massHeat, showDensity, densityIntensity, clusteringVersion]);
+  }, [heatPoints, massHeat, showDensity, densityIntensity, densityRampId, clusteringVersion]);
 
   /** In the DataLake: the map framed on every element, the whole world in view if need be (DATALAKE_MIN_ZOOM) */
   const frameDataLakeMap = useCallback(async () => {
@@ -1676,10 +1678,7 @@ export function MapView() {
           (or stays too faint) on a dossier */}
       {showDensity && (
         <div className="absolute bottom-8 left-2 z-10 w-44 px-2 py-1.5 bg-bg-primary border border-border-default rounded text-[10px] text-text-secondary">
-          <div
-            className="h-2 rounded"
-            style={{ background: `linear-gradient(to right, ${DENSITY_RAMP.map(([, color]) => color).join(', ')})` }}
-          />
+          <div className="h-2 rounded" style={{ background: densityGradient(densityRampId) }} />
           <div className="flex justify-between mt-0.5">
             <span>{t('map.densityLow', 'Faible')}</span>
             <span>{t('map.densityHigh', 'Forte')}</span>
@@ -1690,6 +1689,24 @@ export function MapView() {
               {t('map.densityRelative', { formatted: heatMax.toLocaleString(i18n.language) })}
             </div>
           )}
+          {/* The colours: one that stands out on the map shown */}
+          <div className="flex items-center gap-1.5 mt-1" role="radiogroup" aria-label={t('map.densityRamp', 'Couleurs')}>
+            <span className="shrink-0">{t('map.densityRamp', 'Couleurs')}</span>
+            {DENSITY_RAMP_IDS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={densityRampId === id}
+                onClick={() => useUIStore.setState({ mapHeatmapRamp: id })}
+                title={t(`map.densityRamp_${id}`)}
+                aria-label={t(`map.densityRamp_${id}`)}
+                className={`flex-1 h-2.5 rounded-sm border ${densityRampId === id ? 'border-text-primary' : 'border-transparent'}`}
+                style={{ background: densityGradient(id) }}
+                data-testid={`map-density-ramp-${id}`}
+              />
+            ))}
+          </div>
           <label className="flex items-center gap-1.5 mt-1" title={t('map.densityIntensityHint', 'Baisser si tout sature, monter si tout est pâle')}>
             <span className="shrink-0">{t('map.densityIntensity', 'Intensité')}</span>
             <input
