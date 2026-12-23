@@ -6,6 +6,7 @@ import { useHistoryStore } from '../stores/historyStore';
 import type { Element } from '../types';
 import { bulkEdit, bulkField, copyUpdate, editElement, undoBulkEdit, undoElementEdit, type BulkEdit, type Doc, type EditChanges } from './dataLakeEdit';
 import { importedIdOf } from './importedPromotion';
+import { readTagRenames, withRename, writeTagRenames, type TagRenames } from './dataLakeTagRenames';
 import { targetOfLake, type DataLakeTarget } from '../utils/dataLakeTarget';
 
 /**
@@ -76,7 +77,11 @@ export async function saveElementEdit(lake: string, id: string, changes: EditCha
  * Every element of `ids` corrected the same way (and their graph copies
  * when `copy`), page by page: how many changed.
  */
-export async function saveBulkEdit(lake: string, ids: readonly string[], op: BulkEdit, copy: boolean, onProgress?: (done: number) => void): Promise<number> {
+export async function saveBulkEdit(
+  lake: string, ids: readonly string[], op: BulkEdit, copy: boolean, onProgress?: (done: number) => void,
+  /** Done after the rows (and again on redo), undone after them: a rule the correction sets */
+  also?: { done: () => Promise<void>; undone: () => Promise<void> },
+): Promise<number> {
   const at = Date.now();
   const by = useDossierStore.getState().currentDossier?.id;
   const undo = await withLakeBase(lake, (base) => bulkEdit(base, ids, op, at, onProgress, by));
@@ -105,15 +110,18 @@ export async function saveBulkEdit(lake: string, ids: readonly string[], op: Bul
       await applyCopies(copies, 'after');
     }
   }
+  await also?.done();
   pushStep(
     lake,
     async () => {
       await withLakeBase(lake, (base) => undoBulkEdit(base, undo));
       await applyCopies(copies, 'before');
+      await also?.undone();
     },
     async () => {
       await withLakeBase(lake, (base) => bulkEdit(base, changed, op, at, undefined, by));
       await applyCopies(copies, 'after');
+      await also?.done();
     },
   );
   dossierMassEdited(lake);
@@ -126,7 +134,9 @@ const TAG_IDS_PAGE = 100_000;
 /**
  * A tag of the DataLake renamed: every element holding it given the new one
  * (saveBulkEdit, the graph's copies with them, one undo step), kept through
- * a re-analysis as any correction. How many changed.
+ * a re-analysis as any correction, and a rule (dataLakeTagRenames.ts): a row
+ * written after under the old name takes the new one. Undone, the rule is
+ * as it was. How many changed.
  */
 export async function renameLakeTag(lake: string, from: string, to: string, onProgress?: (done: number) => void): Promise<number> {
   const name = to.trim();
@@ -140,5 +150,8 @@ export async function renameLakeTag(lake: string, from: string, to: string, onPr
     }
   });
   if (!ids || ids.length === 0) return 0;
-  return saveBulkEdit(lake, ids, { kind: 'setTag', tag: name }, true, onProgress);
+  const before = (await withLakeBase(lake, (base) => readTagRenames(base))) ?? {};
+  const after = withRename(before, from, name);
+  const rule = (map: TagRenames) => async () => { await withLakeBase(lake, (base) => writeTagRenames(base, map)); };
+  return saveBulkEdit(lake, ids, { kind: 'setTag', tag: name }, true, onProgress, { done: rule(after), undone: rule(before) });
 }
