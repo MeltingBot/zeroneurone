@@ -22,6 +22,12 @@ Techniquement :
 
 Détails dans [Stockage des données]({{< relref "/reference/data-storage" >}}).
 
+### Et la carte, elle cause à qui ?
+
+Aux fournisseurs de tuiles (OpenFreeMap, OpenStreetMap, Esri pour le satellite, et Amazon S3 pour le relief en mode 3D) : ils savent quelle région vous regardez, comme n'importe quel site de cartes. Vos éléments, eux, ne partent pas.
+
+La **recherche de lieu** de la carte, c'est autre chose : le texte tapé part chez Nominatim (OpenStreetMap). Une adresse sensible, tapez plutôt ses coordonnées dans **Localisation**. Voir [Vue carte]({{< relref "/features/map-view#rechercher-un-lieu" >}}).
+
 ### C'est quoi la migration NeuroneDB ?
 
 Depuis la version 3, chaque dossier peut avoir sa propre base, NeuroneDB. Elle seule accueille un DataLake (les données importées en masse). Au premier lancement, ZeroNeurone propose de migrer vos dossiers, après une sauvegarde ZIP. **Plus tard** ne change rien. Le détail est dans [Stockage des données]({{< relref "/reference/data-storage" >}}).

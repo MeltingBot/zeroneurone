@@ -62,7 +62,21 @@ Des **espaces de travail thématiques** au sein d'un même dossier. Un onglet pa
 
 1. Sélectionnez l'élément
 2. Panneau de détail → **Localisation**
-3. Tapez les coordonnées ou cliquez directement sur la carte
+3. Tapez les coordonnées, collez une paire `latitude, longitude` copiée ailleurs, ou **Choisir sur la carte**
+
+Plus direct : en vue carte, clic droit à l'endroit voulu → **Nouvel élément**. Il naît déjà localisé.
+
+### Ma carte est toute plate, elle est où la 3D ?
+
+Coupée par défaut. Panneau **Vues** → **Relief** : le globe pour le terrain et l'inclinaison, l'immeuble pour les bâtiments en volume (à partir du zoom 14). Clic droit + glisser pour pencher la carte.
+
+### C'est quoi ce « +2 » sous mon marqueur ?
+
+Deux éléments reliés à celui-ci, qui n'ont pas de position : un compte, un document, un pseudo... Cliquez la pastille, ils se déploient autour en pointillés. Recliquez, ils rentrent.
+
+### Je veux un périmètre de 5 km autour d'un lieu
+
+**Zone** → **Cercle** dans la barre de la carte, un clic au centre, la souris jusqu'à « r = 5 km », un second clic. La zone devient un élément comme un autre, avec sa surface et son rayon en propriétés. Voir [Zones géographiques]({{< relref "/features/map-view#zones-géographiques" >}}).
 
 ### Je peux rédiger mon rapport dedans ?
 

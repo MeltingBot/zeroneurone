@@ -5,43 +5,44 @@ weight: 5
 
 # Map View
 
-Visualize your geolocated elements on an interactive 3D map.
+The map places the dossier's geolocated elements, their links and their zones on an OpenFreeMap, OpenStreetMap or satellite basemap, flat or in relief.
 
-{{< screenshot "map-view.webp" "Map view: geolocated elements, clusters and links" >}}
+{{< screenshot "map-view.webp" "Map view: grouped elements, links and the Views panel settings" >}}
 
-## Activate Map View
+## Opening the map
 
 | Method | Action |
 |--------|--------|
-| Key **2** | Map mode |
-| View button | Click on the map icon |
+| Key **2** | Switches to the map view |
+| **Map** button | At the top, between Canvas and Timeline |
+
+The toolbar counter gives the number of elements and links shown: "12 element(s) located (10 link(s))". With a filter or a query, it says how many are kept: "598 / 1034 element(s) located". A dossier without any position shows "No geolocated elements".
 
 ---
 
-## Geolocate an Element
+## Geolocating an element
 
-### From the Detail Panel
+### From the detail panel
 
 1. Select an element
-2. **Location** section
-3. Click to open the position picker
-4. Search for an address or click on the map to place the marker
-5. Confirm the position
+2. Open the **Location** section
+3. Type the latitude and longitude, or click **Pick on map**: search for an address or click on the map to place the marker, then confirm
+4. **Save** records the position
 
-The marker is draggable: drag it to adjust the position.
+**View on map** switches to the map view and centres the element. **Clear** (tooltip "Remove location") removes the position.
 
-### Copy / Paste GPS Coordinates
+A marker can also be moved directly on the map by dragging it. This is not possible for an element whose position is locked (right-click → **Organize** → **Lock position**), nor for a marker that comes from an event.
 
-The **Location** section shows the GPS coordinates (latitude, longitude), editable directly.
+### Copying / pasting GPS coordinates
 
-- **Copy**: the copy button next to "GPS coordinates" puts the coordinates on the clipboard as `latitude, longitude` (ready to paste into Google Maps, etc.).
-- **Paste**: paste a `latitude, longitude` pair into either field — both fill in automatically. Separators (comma, semicolon, space) and cardinal points are recognized (`48.8566 N, 2.3522 E`).
+- **Copy**: the button next to "GPS Coordinates" copies `latitude, longitude` (6 decimals), ready to paste into Google Maps or another tool.
+- **Paste**: paste a `latitude, longitude` pair into either field, both fill in. Comma, semicolon or space as separator, and cardinal points recognised (`48.8566 N, 2.3522 E`).
 
-Both actions are also available on the coordinates of each **event** of an element.
+The same actions exist on the coordinates of each **event** of an element.
 
 ---
 
-## Map Interactions
+## Navigating and selecting
 
 ### Navigation
 
@@ -50,207 +51,222 @@ Both actions are also available on the coordinates of each **event** of an eleme
 | **Drag** | Move the map |
 | **Wheel** | Zoom |
 | **Double-click** | Zoom in |
-| **Right-click + drag** | Pitch (tilt) and rotation |
+| **Right-click + drag** | Tilt and rotate |
+| **Compass** (top right) | Puts north back up |
 
-### Selection
+### Selection and menus
 
 | Action | Result |
 |--------|--------|
-| **Click marker** | Selects the element |
-| **Shift+click / Ctrl+click marker** | Adds the element to the selection or takes it out |
-| **Right-click marker** | The element's menu; with two elements selected, **Connect** links them |
-| **Drag marker** | Moves the element's position |
-| **Right-click on a link** | The link's menu: detail, reverse direction, select both ends, delete |
-| **Right-click in a zone** | The zone's menu (edit shape, delete…), with **New element** and **Zone** there as well |
-| **Right-click on the map** | **New element** located there, or a **Zone** to draw (polygon, circle, square); on the canvas it takes the free place nearest the centre |
+| **Click a marker** | Selects the element |
+| **Shift+click / Ctrl+click** | Adds the element to the selection or removes it |
+| **Click on empty map** | Clears the selection |
+| **Right-click a marker** | Element menu: **Open details**, **Focus mode**, **Analyze**, **Organize**, **Hide**, **Show only**, **Select neighbors**, **Delete**; with two elements selected, **Connect** |
+| **Right-click a link** | **Open details**, **Edit label**, **Reverse direction** (directed link), **Select both ends**, **Delete link** |
+| **Right-click a zone** | The zone's menu (including **Edit shape**), with **New element** and **Zone** at that spot |
+| **Right-click the map** | **New element** geolocated at that spot, or a **Zone** to draw (**Polygon**, **Circle**, **Square**); on the canvas, the new element takes the free spot closest to the centre |
+
+{{< screenshot "map-context-menu.webp" "Right-click on the map: new element or zone at that spot" 540 >}}
+
+When elements are selected, the toolbar shows **Selection** (frame the view on them) and a bin (**Delete selection**).
 
 ---
 
-## Place Search
+## Searching for a place
 
-The search field in the toolbar lets you locate a place on the map:
+The **Search a place...** field of the toolbar centres the map on an address or a place:
 
-1. Type a place name or address
-2. Press **Enter** or click the search icon
-3. The map flies to the result with a temporary marker (8 seconds)
+1. Type a place name or an address
+2. **Enter** or the magnifier
+3. The map frames the result and marks it with a dot for 8 seconds
 
-Search uses Nominatim (OpenStreetMap) and respects the interface language.
+{{< hint warning >}}
+The search goes through Nominatim (OpenStreetMap): **the text you type leaves your device**, as the field's tooltip says. Do not type a sensitive address from the case if that leak matters; type the coordinates in the **Location** section instead.
+{{< /hint >}}
 
----
-
-## 3D Mode
-
-The map uses MapLibre GL JS with WebGL rendering. 3D mode is enabled by default.
-
-### Globe
-
-At maximum zoom-out, the map transforms into a 3D globe. The transition to classic Mercator projection is automatic when zooming in.
-
-### 3D Terrain
-
-Elevation data provides real terrain relief. Mountains, valleys and plains are visible when tilting the map.
-
-### 3D Buildings
-
-From zoom level 14, buildings are displayed as 3D volumes with their real height. Toggle this with the **Buildings** button of the **Views** panel (see [Map display](#map-display)).
-
-### 3D Toggle
-
-The **3D** button of the **Views** panel switches between:
-- **3D mode**: globe, terrain relief, 45° pitch
-- **2D mode**: classic flat map (Mercator projection)
+Results follow the interface language.
 
 ---
 
-## Marker Appearance
+## Markers
 
-Markers reflect the appearance of elements:
+Markers take on the appearance of the elements:
 
-| Property | Map Display |
-|----------|-------------|
-| **Color** | Marker color |
-| **Shape** | Marker shape (circle, square, rectangle, diamond, hexagon) |
-| **Image** | Thumbnail if element has an attachment |
-| **Selection** | Accented border |
+| Property | On the map |
+|----------|------------|
+| **Colour** | Marker colour |
+| **Shape** | Circle, square, rectangle, diamond, hexagon, as on the canvas |
+| **Image** | Thumbnail of the first attachment (blurred when media are hidden) |
+| **Tag icon** | With the **Tag icons** setting, the icon in a larger shape, in place of the thumbnail |
+| **Name** | Under the marker, cut at 12 characters; hidden in anonymous mode |
+| **Selection** | Highlighted border |
 
-### Clusters
+### Grouping
 
-Nearby markers are automatically grouped. Click on a cluster to zoom and see individual markers.
+Nearby markers group into a badge that gives their number. A click zooms in until they separate. When they sit at the same spot (a company and its manager at the same address), the click fans them out around the point.
 
-The toolbar counter gives the number of located elements; with a filter or a query active, it says how many are kept ("598 / 1034 element(s) located").
+### Elements without a location
+
+A located element directly linked to elements without a location (no coordinates, no located event) carries a dashed `+N` badge under its name.
+
+{{< screenshot "map-unlocated.webp" "+2 badge unfolded: an email and a statement linked to Marc Delmas, without a location" 450 >}}
+
+- A click on the badge unfolds these elements around the marker, joined by dotted lines; a second click folds them back
+- A click on an unfolded element opens its details
+- Beyond 12, the last `+N` label selects all the others
+- Hidden or filtered-out elements do not count; in temporal mode, only active links count
+
+---
+
+## Links
+
+Links between located elements are drawn from one marker to the other:
+
+- the link's colour and style (solid, dashed, dotted);
+- an arrow for a directed link;
+- the label in the middle, unless **Link labels** is off;
+- a click selects the link, a right-click opens its menu.
+
+---
+
+## Geographic zones
+
+A zone is an element whose position is an area: a surveillance perimeter, an area of interest, an operating sector.
+
+### Creating a zone
+
+The toolbar's **Zone** button draws the shape picked in the arrow next to it; right-clicking the map offers the same shapes.
+
+| Shape | Drawing |
+|-------|---------|
+| **Polygon** | One click per vertex; double-click, or click the first point, to close |
+| **Circle** | 1st click at the centre, the mouse sets the radius (shown live: "r = 17.19 km"), 2nd click to confirm |
+| **Square** | 1st click at the centre, the mouse sets the size, 2nd click to confirm |
+
+{{< screenshot "map-zone-draw.webp" "Drawing a circle: the radius shows while you draw" 400 >}}
+
+**Escape** cancels the drawing in progress. The zone created is called "New zone", with the **Zone** tag and the properties **Surface** and, for a circle, **Rayon** (these two property names are the same in every language).
+
+### Editing a zone
+
+Double-click the zone, or choose **Edit shape** in its menu or in the **Location** section of its details (**Geometry** part; the map opens and frames the zone).
+
+| Shape | Editing |
+|-------|---------|
+| **Polygon / Square** | Drag a vertex to move it; click a midpoint to add a vertex; right-click a vertex to remove it (3 vertices at least) |
+| **Circle** | Four handles (N, E, S, W) set the radius |
+
+{{< screenshot "map-zone-edit.webp" "Circle being edited: cardinal handles, and the Geometry part of the details" >}}
+
+Click outside the zone to save, **Escape** to cancel. A zone that comes from an event cannot be edited on the map: use the event editor.
+
+### Moving a zone
+
+Drag the zone's central marker: the shape follows, unchanged.
+
+### Coordinates as text and relief
+
+- The `<>` icon next to **Edit shape** (**Edit as GeoJSON**) shows the zone's vertices as text, as a list of `[longitude, latitude]` pairs (3 at least), editable.
+- On an **event**, the **GeoJSON** button accepts a `Polygon` pasted from an external tool (QGIS, geojson.io…), alone or inside a `Feature` or a `FeatureCollection`.
+- The **3D** button next to the altitude (**3D Extrusion**) raises the zone as a volume, at a height taken from its **Altitude**.
 
 ---
 
 ## Density
 
-The **Density** button of the **Views** panel replaces markers and clusters with a heatmap: it shows where elements concentrate. Links stay as thin lines, without labels or arrows.
+The **Density instead of markers** button (flame, **Density** group of the **Views** panel) replaces markers and groups with a heat map: it shows where elements concentrate. Links stay as thin lines, without labels or arrows. The counter becomes "13 density point(s)".
 
-Two sources:
+{{< screenshot "map-density.webp" "Density: the dossier's concentrations, with the legend and the Intensity slider" >}}
+
+Two sources, next to the button:
 
 | Source | What counts |
 |--------|-------------|
 | **Elements** | One point per element shown, at its current position |
-| **Events** | One point per located event of the elements shown |
+| **Events** | One point per located event of the elements shown: a very active element weighs more |
 
-The density follows what is shown: elements outside the filters or the query do not count. With temporal mode, the Events source keeps only the events of the chosen period, or those before the chosen instant (the density builds up while playing).
+Density follows what is shown: elements outside a filter or a query do not count. With temporal mode, the Events source only keeps the events of the chosen period, or those before the chosen instant (density builds up during playback).
 
-The legend, bottom left, gives the colour scale and an **Intensity** slider: lower it if everything saturates, raise it if everything stays pale. In Events mode, **Weigh per element** keeps a very active element (thousands of GPS points) from dominating the map: its n events weigh √n together instead of n.
+The legend, bottom left, goes from **Low** to **High**. It offers:
+
+- **Colours**: three ramps, violet → magenta, night blue → yellow, orange → brown;
+- **Intensity**: lower it if everything saturates, raise it if everything stays pale;
+- **Weigh per element** (Events source): an element with thousands of GPS points no longer dominates the map; its n events weigh √n together instead of n.
 
 {{< hint info >}}
-Colours are relative: the same colour does not stand for a fixed number of elements, from one zoom or one dossier to another.
+Colours are relative: the same shade does not match a fixed number of elements from one zoom level to another.
 {{< /hint >}}
 
 ---
 
-## Links on Map
+## Relief and basemaps
 
-Links between geolocated elements are displayed as lines on the map.
+### Relief
 
-- Links retain their color and style (solid, dotted)
-- Directed links display an arrow
-- Click on a link to select it
+The **Relief** group of the **Views** panel has two buttons, off by default:
 
-## Elements Without Location
+- **3D mode** (globe): the map becomes a globe when zoomed out, the terrain gets relief and the view tilts to 45°. Off, the map is flat (Mercator projection).
+- **Toggle 3D buildings**: from zoom 14, buildings are drawn as volumes, at their height.
 
-A geolocated element directly linked to elements without location (no
-coordinates, no located event) shows a dashed `+N` badge under its label.
+{{< screenshot "map-3d.webp" "3D mode and 3D buildings on the Vieux-Port in Marseille" >}}
 
-- Click the badge to unfold these elements around the marker, joined by dashed
-  lines; click again to fold them
-- Click an unfolded element to open its details
-- Beyond 12 elements, the last `+N` chip selects all the others
-- Hidden or filtered-out elements are not counted; in temporal mode, only
-  active links count
+### Basemaps
 
----
+The **Basemap** list of the **Views** panel offers:
 
-## Geographic Zones
+| Basemap | Look |
+|---------|------|
+| **OpenFreeMap · Automatic** | Follows the app's light or dark theme (default) |
+| **OpenFreeMap · Light** | Very plain, lets the elements stand out |
+| **OpenFreeMap · Detailed** | Roads, relief and administrative boundaries easier to read |
+| **OpenFreeMap · Dark** | Dark equivalent of the light basemap |
+| **OpenFreeMap · High contrast** | Stronger contrasts, useful on a projector or in bright sunlight |
+| **OSM** | Standard OpenStreetMap map (image tiles) |
+| **Satellite** | Esri satellite imagery |
 
-Zones let you define areas on the map (surveillance perimeters, areas of interest, intervention sectors…).
+{{< screenshot "map-satellite.webp" "Satellite basemap over the port of Fos, with the zone drawn above" >}}
 
-### Create a Zone
-
-The **Zone** button in the toolbar offers three shapes via a dropdown menu:
-
-| Shape | Drawing |
-|-------|---------|
-| **Polygon** | Click to place each vertex, double-click or click on the first point to close |
-| **Circle** | 1st click = center, move the mouse to adjust radius (displayed in real time), 2nd click = confirm |
-| **Square** | 1st click = center, move the mouse to adjust size, 2nd click = confirm |
-
-Press **Escape** to cancel drawing.
-
-A Zone element is created with **Area** and **Radius** (for circles) properties.
-
-### Edit a Zone
-
-Double-click on a zone to enter edit mode, or choose **Edit shape** in its menu (right-click) or in the **Location** section of its detail (the map opens framed on the zone):
-
-| Type | Edit Mode |
-|------|-----------|
-| **Polygon / Square** | Drag vertices to move them. Click on midpoints to add a vertex. |
-| **Circle** | Four cardinal handles (N, E, S, W) allow resizing the radius by dragging. |
-
-Click outside the zone to save. Press **Escape** to cancel.
-
-### Move a Zone
-
-Drag the zone's central marker to move it. The shape (polygon, circle, square) is preserved.
-
-### Edit GeoJSON
-
-The code icon next to **Edit shape**, in the **Location** section, opens the zone's GeoJSON as text.
-
-For events with zones, a text editor allows copy/pasting GeoJSON from an external tool (QGIS, geojson.io…). Accepted formats: `Polygon` (Geometry, Feature or FeatureCollection).
+Tiles come from these providers' servers, and relief tiles (3D mode) from Amazon S3: the area you look at is known to them, as with any mapping site.
 
 ---
 
-## Base Maps
+## Map settings
 
-Three base maps are available in the **Basemap** list of the **Views** panel:
-
-| Base Map | Description |
-|----------|-------------|
-| **OpenFreeMap** | Clean vector map, the default, with several rendering variants |
-| **OpenStreetMap** | Standard raster map |
-| **Satellite** | Satellite imagery (Esri) |
-
-The same list offers the OpenFreeMap variants:
-
-| Variant | Rendering |
-|---------|-----------|
-| **Automatic** | Follows the application's light or dark theme (default) |
-| **Light** | Very restrained background, so your own elements stand out |
-| **Detailed** | Roads, terrain and administrative boundaries are more legible |
-| **Dark** | Dark counterpart of the light background |
-| **High contrast** | Stronger contrasts, useful when projecting or in bright light |
-
----
-
-## Map display
-
-In map view, the **Views** tab of the side panel shows the map's settings, kept on this device:
+In map view, the **Views** tab of the side panel opens **Map display**. These settings belong to the device.
 
 | Setting | Effect |
 |---------|--------|
-| **Basemap** | The base map, and the variant for OpenFreeMap |
-| **Relief** | 3D mode and 3D buildings |
-| **Density** | Heatmap instead of markers, fed by the elements or by the events |
+| **Basemap** | The basemap and its variant |
+| **Relief** | **3D mode** and **Toggle 3D buildings** |
+| **Density** | Heat map instead of markers, with its source |
 | **Marker names** | Hide the names under the markers; a selected marker keeps its own |
-| **Tag icons** | Show the elements that have an icon as that icon, in a larger shape, in place of their thumbnail (see [Tags and Properties]({{< relref "tags-properties" >}})) |
-| **Links** | Hide every link line |
-| **Link labels** | Hide the link labels |
-| **Show legend** | The dossier legend, shared with the canvas |
+| **Tag icons** | Show elements by their tag's icon, in place of the thumbnail (see [Tags and Properties]({{< relref "tags-properties" >}})) |
+| **Links** | Hide all link lines |
+| **Link labels** | Hide link labels (shown when **Links** is on) |
+| **Show legend** | The dossier's legend, shared with the canvas; the pencil edits it |
 
 The SVG export follows these settings: hidden names or links are left out.
 
 ---
 
-## Temporal Mode
+## Temporal mode
 
-Click **Temporal** to navigate through time, at a date or over a period. The bar is the same as on the canvas: see [Temporal Mode]({{< relref "temporal-mode" >}}).
+The toolbar's **Temporal** button, present when elements are dated, moves the dossier through time, at a date or over a period. The bar is the same as on the canvas: see [Temporal Mode]({{< relref "temporal-mode" >}}).
 
 Elements are dated by their events, their period and the date properties kept in the **Filters** panel (see [Filters and Views]({{< relref "filters-views" >}})). A dossier dated only by properties ("Start of facts") therefore has a temporal mode too.
+
+Two buttons join the bar on the map:
+
+- **Follow events** (crosshair): during playback, the map moves to each date's events before going on to the next one.
+- The route icon (trace of past events): positions already passed stay as dots, in the element's colour; the path draws itself as playback goes on.
+
+When several events fall at the same spot, a `+N` badge on the marker lists them ("3 events here").
+
+---
+
+## DataLake on the map
+
+When the dossier's [DataLake]({{< relref "datalake" >}}) is open, the map shows its located rows along with the graph's: "21,000 in the DataLake · 12 in the graph", the second number counting the graph's located elements. The **Zone** button becomes **Selection**: it draws a zone to select the DataLake rows inside it ("In the zone: N"), without creating an element. Details in [DataLake]({{< relref "datalake#map" >}}).
 
 ---
 
@@ -258,46 +274,44 @@ Elements are dated by their events, their period and the date properties kept in
 
 | Button | Action |
 |--------|--------|
-| **Search** | Search for a place (Nominatim) |
-| **Temporal** | Enable/disable temporal mode |
-| **Selection** | Zoom to selected elements |
-| **Zone** | Draw a zone (polygon, circle or square) |
-| **Fit** | Adjust view to see all markers |
-| **Export** | Export the map as CSV or SVG |
+| **Search a place...** | Search for a place (Nominatim) |
+| **Zone** and its arrow | Draw a zone: polygon, circle or square |
+| **Temporal** | Turn temporal mode on or off (dated dossier) |
+| **Selection** | Frame the view on the selected elements (non-empty selection) |
+| Bin | **Delete selection** (non-empty selection) |
+| Arrows | **Fit all elements** |
+| Export | **Export to CSV** or **Export to SVG** |
 
 ---
 
 ## Exports
 
-### CSV Export
+### CSV export
 
-Toolbar export icon → **Export to CSV**: the geolocated elements, one per row.
+Toolbar export → **Export to CSV**: the located elements, one per line, sorted by name, with the columns `label`, `type`, `latitude`, `longitude`, `couleur`, `tags`.
 
-### SVG Export
+### SVG export
 
-Toolbar export icon → **Export to SVG**: the map as on screen (framing, zoom, clusters, filters). When the dossier legend is shown, it is drawn under the map.
+Toolbar export → **Export to SVG**: the map as on screen (framing, zoom, groups, filters). When the dossier's legend is shown, it is drawn under the map.
 
 - The **basemap** is embedded as an image, at screen resolution.
-- **Zones**, **links** (colour, dashes, arrows), **markers**, **clusters** and **labels** are drawn as vectors: sharp in print and editable in Inkscape or Illustrator.
-- The **basemap credits** (OpenStreetMap, OpenFreeMap, Esri) are written in the bottom right corner, as on screen: keep them if you share the map.
-- In anonymous mode, no label is written; with media hidden, marker images are left out.
+- **Zones**, **links** (colour, dashes, arrows), **markers**, **groups** and **labels** are vector: sharp in print, editable in Inkscape or Illustrator.
+- The **basemap credits** (OpenStreetMap, OpenFreeMap, Esri) are written bottom right, as on screen: keep them if you share the map.
+- In anonymous mode, no name is written; with media hidden, marker images are left out.
 
-Temporal mode event badges and elements without a position are not included.
+Temporal-mode event badges and unfolded elements without a location are not included.
 
-### GeoJSON Export
+### GeoJSON export
 
-Menu **...** → **Export** → **GeoJSON**
+For a GIS (QGIS, ArcGIS), export the dossier: **Export** button in the dossier header, **GeoJSON** format (see [Export]({{< relref "../import-export/export" >}})).
 
-Exports geolocated elements in a GIS-compatible format (QGIS, ArcGIS).
-
-### Export Content
-
-| Element | GeoJSON Format |
-|---------|----------------|
-| Geolocated elements | Point |
-| Geographic zones | Polygon |
-| Links (if both ends geolocated) | LineString |
+| Content | Geometry |
+|---------|----------|
+| Located elements | Point |
+| Zones | Polygon |
+| Located events | Point or Polygon |
+| Links whose two ends are located | LineString |
 
 ---
 
-**See also**: [Timeline]({{< relref "timeline" >}})
+**See also**: [Temporal Mode]({{< relref "temporal-mode" >}}) | [Timeline]({{< relref "timeline" >}}) | [DataLake]({{< relref "datalake" >}})
