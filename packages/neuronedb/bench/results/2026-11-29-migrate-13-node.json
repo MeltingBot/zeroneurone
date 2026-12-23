@@ -1,0 +1,27 @@
+{
+ "date": "2026-11-29",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.3"
+ },
+ "versions": {
+  "neuronedb": "0.0.0"
+ },
+ "params": {
+  "edges": 5000000,
+  "peers": 5000
+ },
+ "notes": [
+  "Base chiffrée sur disque, une collection d’arêtes chargée en masse (un segment). migrateMs : ouverture avec upgrade, de 12 à 13. pageAfterMs : médiane de 10 premières pages (500 arêtes) entre le nœud dev et un correspondant."
+ ],
+ "cases": {
+  "edges": 5000000,
+  "migrateMs": 803,
+  "addedMiB": 14,
+  "baseMiB": 60,
+  "pageAfterMs": 210.8
+ }
+}

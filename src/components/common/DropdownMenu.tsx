@@ -135,12 +135,13 @@ interface DropdownItemProps {
   onClick?: () => void;
   onMenuClose?: () => void;
   destructive?: boolean;
+  disabled?: boolean;
   children: ReactNode;
   'data-testid'?: string;
   tabIndex?: number;
 }
 
-export function DropdownItem({ onClick, onMenuClose, destructive, children, 'data-testid': testId, tabIndex = -1 }: DropdownItemProps) {
+export function DropdownItem({ onClick, onMenuClose, destructive, disabled, children, 'data-testid': testId, tabIndex = -1 }: DropdownItemProps) {
   const handleClick = () => {
     onClick?.();
     onMenuClose?.();
@@ -159,10 +160,11 @@ export function DropdownItem({ onClick, onMenuClose, destructive, children, 'dat
       tabIndex={tabIndex}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
+      disabled={disabled}
       data-testid={testId}
       className={`
         w-full px-3 py-1.5 text-sm text-left
-        hover:bg-bg-tertiary focus:bg-bg-tertiary focus:outline-none
+        hover:bg-bg-tertiary focus:bg-bg-tertiary focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed
         ${destructive ? 'text-error' : 'text-text-primary'}
       `}
     >

@@ -71,7 +71,7 @@ export function DropdownPortal({
   useEffect(() => {
     if (!isOpen || !onClose) return;
 
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: PointerEvent) => {
       const target = e.target as Node;
 
       if (dropdownRef.current?.contains(target)) {
@@ -85,14 +85,17 @@ export function DropdownPortal({
       onClose();
     };
 
-    // Use setTimeout to avoid immediate close on the same click that opened it
+    // Use setTimeout to avoid immediate close on the same click that opened it.
+    // A pointer press, caught on its way down: a view that stops it (the
+    // canvas, the DataLake's views) or cancels its mouse events still closes
+    // the dropdown when pressed.
     const timeoutId = setTimeout(() => {
-      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('pointerdown', handleClickOutside, true);
     }, 0);
 
     return () => {
       clearTimeout(timeoutId);
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('pointerdown', handleClickOutside, true);
     };
   }, [isOpen, onClose, anchorRef]);
 

@@ -3,14 +3,21 @@ import { useTranslation } from 'react-i18next';
 import { useQueryStore, withLinkEnds } from '../../stores/queryStore';
 import { editQuery } from '../../stores/filterQuerySync';
 import { useDossierStore } from '../../stores/dossierStore';
+import { useQueryOnMass } from '../../hooks/useQueryOnMass';
+import { QueryMassResults } from './QueryMassResults';
 import { useViewStore } from '../../stores/viewStore';
+import { useTabStore } from '../../stores/tabStore';
+import { DOSSIER_LAKE } from '../../utils/dataLakeTarget';
 import { useSelectionStore } from '../../stores/selectionStore';
 import { useFilterOutcome, useShownSelection } from '../../hooks/useFilterOutcome';
 import { QueryBuilderText } from './QueryBuilderText';
 import { QueryBuilderVisual } from './QueryBuilderVisual';
+import { QueryGuided } from './QueryGuided';
+import { QueryModeButtons } from './QueryModeButtons';
+import { QueryRunButton } from './QueryRunButton';
 import { QueryResultsTable } from './QueryResultsTable';
 import { SavedQueriesList } from './SavedQueriesList';
-import { AlertCircle, X, Type, LayoutList, Filter, Table2, CheckSquare, SquareDashed, Eye, History, SearchX, Trash2, Crosshair, ArrowLeftRight, Group } from 'lucide-react';
+import { X, Filter, Table2, CheckSquare, SquareDashed, Eye, History, SearchX, Trash2, Crosshair, ArrowLeftRight, Group, Network, Database } from 'lucide-react';
 import { revealElements } from '../../utils/revealElement';
 import { groupElements, groupableElements } from '../../utils/groupElements';
 
@@ -18,14 +25,11 @@ export function QueryPanel() {
   const { t } = useTranslation('panels');
 
   const editorMode = useQueryStore((s) => s.editorMode);
-  const slowRegex = useQueryStore((s) => s.slowRegex);
-  const setEditorMode = useQueryStore((s) => s.setEditorMode);
   const outputMode = useQueryStore((s) => s.outputMode);
   const setOutputMode = useQueryStore((s) => s.setOutputMode);
   const outcome = useFilterOutcome();
   const results = useQueryStore((s) => s.results);
   const clear = useQueryStore((s) => s.clear);
-  const setText = useQueryStore((s) => s.setText);
   const currentAst = useQueryStore((s) => s.currentAst);
   const loadSavedQueries = useQueryStore((s) => s.loadSavedQueries);
   const selectAllResults = useQueryStore((s) => s.selectAllResults);
@@ -74,6 +78,10 @@ export function QueryPanel() {
   const currentDossier = useDossierStore((s) => s.currentDossier);
   const saveView = useViewStore((s) => s.saveView);
   const [showHistory, setShowHistory] = useState(false);
+  // The query may run on the imported mass, in any view (its own answer below the editor)
+  const massTarget = useQueryStore((s) => s.massTarget);
+  const setMassTarget = useQueryStore((s) => s.setMassTarget);
+  const { onMass, canAim: canAimMass, lake } = useQueryOnMass();
 
   useEffect(() => {
     if (currentDossier) {
@@ -81,7 +89,7 @@ export function QueryPanel() {
     }
   }, [currentDossier, loadSavedQueries]);
 
-  const showTable = results && (outputMode === 'table' || outputMode === 'both');
+  const showTable = !onMass && results && (outputMode === 'table' || outputMode === 'both');
 
   // Cleared here: the filters said by the filters' query go with it
   const handleClear = useCallback(() => {
@@ -107,36 +115,39 @@ export function QueryPanel() {
   }, [currentDossier, results, saveView]);
 
   const handleApplyHistory = useCallback((text: string) => {
-    setText(text);
+    // Chosen from the history: run at once, on a DataLake too
+    useQueryStore.getState().setText(text, { run: true });
     setShowHistory(false);
-  }, [setText]);
+  }, []);
 
   return (
     <div className="flex flex-col h-full">
       {/* Header: mode toggle */}
       <div className="flex items-center gap-1 px-3 py-2 border-b border-border-default">
-        <button
-          onClick={() => setEditorMode('visual')}
-          className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
-            editorMode === 'visual'
-              ? 'bg-accent/10 text-accent'
-              : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary'
-          }`}
-        >
-          <LayoutList size={12} />
-          {t('query.modeVisual')}
-        </button>
-        <button
-          onClick={() => setEditorMode('text')}
-          className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
-            editorMode === 'text'
-              ? 'bg-accent/10 text-accent'
-              : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary'
-          }`}
-        >
-          <Type size={12} />
-          {t('query.modeText')}
-        </button>
+        <QueryModeButtons onMass={onMass} />
+        {canAimMass ? (
+          <div className="ml-auto flex items-center gap-0.5" role="group" aria-label={t('query.mass.target')}>
+            {([false, true] as const).map((aim) => (
+              <button
+                key={String(aim)}
+                onClick={() => setMassTarget(aim ? (useTabStore.getState().dataLake ?? DOSSIER_LAKE) : null)}
+                aria-pressed={(massTarget !== null) === aim}
+                data-testid={aim ? 'query-target-mass' : 'query-target-graph'}
+                className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
+                  (massTarget !== null) === aim ? 'bg-accent/10 text-accent' : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary'
+                }`}
+              >
+                {aim ? <Database size={12} /> : <Network size={12} />}
+                {t(aim ? 'query.mass.targetMass' : 'query.mass.targetGraph')}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {onMass && lake ? (
+          <div className={canAimMass ? '' : 'ml-auto'}>
+            <QueryRunButton lake={lake} />
+          </div>
+        ) : null}
       </div>
 
       {/* Results bar, at the top like the filters header; wraps in a narrow
@@ -168,7 +179,7 @@ export function QueryPanel() {
         <div className="flex-1" />
 
         {/* Results count + actions */}
-        {results && (
+        {results && !onMass && (
           <>
             <span className="text-xs text-text-secondary">
               {results.elementIds.size} {t('query.elements')}, {results.linkIds.size} {t('query.links')}
@@ -267,10 +278,18 @@ export function QueryPanel() {
         )}
       </div>
       {/* Zero results indicator (#7) */}
-      {results && results.elementIds.size === 0 && results.linkIds.size === 0 && (
+      {results && !onMass && results.elementIds.size === 0 && results.linkIds.size === 0 && (
         <div className="flex items-center gap-2 px-3 py-2 border-b border-border-default bg-warning/5">
           <SearchX size={14} className="text-warning shrink-0" />
           <span className="text-xs text-text-secondary">{t('query.zeroResults')}</span>
+        </div>
+      )}
+      {/* A graph predicate refused for its size (PATH: too many pairs), which found nothing */}
+      {results?.refused && !onMass && (
+        <div className="flex items-center gap-2 px-3 py-2 border-b border-border-default bg-warning/5" data-testid="query-graph-refused">
+          <span className="text-xs text-warning">
+            {t('query.mass.pathPairs', { reached: results.refused.reached.toLocaleString(), max: results.refused.max.toLocaleString() })}
+          </span>
         </div>
       )}
       {/* Recent queries (#12) */}
@@ -306,18 +325,13 @@ export function QueryPanel() {
       )}
 
       {/* Editor */}
-      <div className={`overflow-y-auto ${showTable ? '' : 'flex-1'}`} style={showTable ? { maxHeight: '40%' } : undefined}>
-        {editorMode === 'text' ? <QueryBuilderText /> : <QueryBuilderVisual />}
-        {/* A regex too slow to apply: the query is not run (it would freeze the page) */}
-        {slowRegex && (
-          <div className="flex items-start gap-1.5 mx-3 mb-2 text-error" role="alert">
-            <AlertCircle size={12} className="mt-0.5 shrink-0" />
-            <span className="text-xs">{t('query.regexTooSlow', { pattern: slowRegex })}</span>
-          </div>
-        )}
+      <div className={`overflow-y-auto ${showTable || onMass ? '' : 'flex-1'}`} style={showTable || onMass ? { maxHeight: editorMode === 'guided' && onMass ? '55%' : '40%' } : undefined}>
+        {editorMode === 'text' ? <QueryBuilderText /> : editorMode === 'guided' && onMass && currentDossier && lake ? <QueryGuided key={lake} dossierId={lake} /> : <QueryBuilderVisual />}
 
         <SavedQueriesList />
       </div>
+
+      {onMass && currentDossier && lake ? <QueryMassResults key={lake} dossierId={lake} shared={lake !== currentDossier.id} /> : null}
 
       {/* Table results */}
       {showTable && (

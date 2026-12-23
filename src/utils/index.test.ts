@@ -84,3 +84,10 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime(old, 'fr')).toBe(old.toLocaleDateString('fr', { day: 'numeric', month: 'short' }));
   });
 });
+
+describe('stripLocalOnlyDossierFields (discreet)', () => {
+  it('does not export the hidden-in-discreet-mode mark', () => {
+    const out = stripLocalOnlyDossierFields({ id: 'd1', name: 'x', hiddenInDiscreet: true } as unknown as Dossier);
+    expect(out).not.toHaveProperty('hiddenInDiscreet');
+  });
+});

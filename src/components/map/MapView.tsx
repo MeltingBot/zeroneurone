@@ -11,7 +11,7 @@ import { getDimmedElementIds } from '../../utils/filterUtils';
 import { withGradedEvents } from './gradedEvents';
 import type { Element, GeoData, GeoPolygon, Link, MapCamera } from '../../types';
 import { getGeoCenter, isGeoPolygon, isGeoInRange, computePolygonCenter, computePolygonAreaKm2, formatAreaKm2 } from '../../utils/geo';
-import { MapPin, Upload, Search, Pentagon, Trash2, Circle, Square, ChevronDown, Maximize2, Crosshair, Route, Plus } from 'lucide-react';
+import { MapPin, Upload, Search, Pentagon, Trash2, Circle, Square, SquareDashed, ChevronDown, Maximize2, Crosshair, Route, X, Plus } from 'lucide-react';
 import { ViewToolbar } from '../common/ViewToolbar';
 import { DropdownPortal } from '../common/DropdownPortal';
 
@@ -24,6 +24,7 @@ import { ContextMenuShell } from '../canvas/contextMenu/ContextMenuShell';
 import type { MenuItem } from '../canvas/contextMenu/types';
 import { freeCanvasSpot } from '../../utils/freeCanvasSpot';
 import { TemporalNavigatorBar, TemporalToggleButton } from '../common/TemporalNavigatorBar';
+import { DataLakeTemporalBar, DataLakeTemporalToggle } from '../common/DataLakeTemporal';
 import { toMinuteStart, eventInterval, overlaps, navigatorWindow, closestDateIndex, computeCanvasTemporalClassification, summarizeActiveEvents, type TemporalEventSummary } from '../../utils/temporalUtils';
 import { useHiddenElementIds } from '../../hooks/useHiddenElementIds';
 import { TemporalEventsPopover } from '../common/TemporalEventsPopover';
@@ -39,13 +40,33 @@ import { emitExport } from '../../plugins/pluginEventBus';
 import { downloadBlob } from '../../utils/download';
 import { escapeCsvField } from '../../utils/csv';
 import { resolveLayerId, buildMapStyle, ensureTerrainSource, setBasemapBuildings, add3DBuildingsLayer } from './mapStyles';
-import { LINK_OUTLINE_LAYER, DENSITY_RAMP, DENSITY_SOURCE, DENSITY_LAYER, densityPointWeight, ensureDensityLayer } from './mapLayers';
+import { LINK_OUTLINE_LAYER, DENSITY_RAMP_IDS, densityColor, densityGradient, DENSITY_SOURCE, DENSITY_LAYER, DENSITY_INTENSITY, DENSITY_RADIUS, densityPointWeight, ensureDensityLayer } from './mapLayers';
 import { useMapTemporalGeo } from './useMapTemporalGeo';
 import { useMapMarkers } from './useMapMarkers';
 import { useMapLinkLayers } from './useMapLinkLayers';
 import { useMapPlayback } from './useMapPlayback';
+import { MASS_HEAT_RADIUS, MASS_HEAT_WEIGHT, useMapMass } from './useMapMass';
+import { useMapSelectionZone } from './useMapSelectionZone';
+import { DataLakeTagSelect } from '../panels/DataLakeTagSelect';
+import { DataLakePointMenu } from '../panels/DataLakePointMenu';
+import { useImportedZone } from '../../services/importedZone';
+import { useDossierMass } from '../../hooks/useDossierMass';
+import { importedIdOf } from '../../services/importedPromotion';
 import type { ClusterState } from './mapHookTypes';
 import { useShallow } from 'zustand/react/shallow';
+import { withLakeBase } from '../../db/storageSelect';
+import { lakeKey } from '../../utils/dataLakeTarget';
+import { IMPORTED_ELEMENTS } from '../../db/importedData';
+import { dataLakeGeoBounds } from '../../services/massView';
+import { DATALAKE_MIN_ZOOM } from '../../services/massGeoLayout';
+import { useImportedFocus } from '../../services/importedFocus';
+import { placeGuidedPoint, useGuidedQuery } from '../../services/guidedQuery';
+import { useEditPoint } from './useEditPoint';
+import { placeEditPoint, useDataLakeEditPick } from '../../services/dataLakeEditPick';
+import { useGuidedWhere } from './useGuidedWhere';
+
+/** Dossiers whose DataLake map was framed on its elements once in this session. */
+const framedDataLakeMaps = new Set<string>();
 
 /** Where the map looks, as a saved view keeps it */
 function cameraOf(map: maplibregl.Map): MapCamera {
@@ -107,6 +128,7 @@ export function MapView() {
   const showDensity = useUIStore((s) => s.mapHeatmap);
   const densitySource = useUIStore((s) => s.mapHeatmapSource);
   const densityIntensity = useUIStore((s) => s.mapHeatmapIntensity);
+  const densityRampId = useUIStore((s) => s.mapHeatmapRamp);
   const densityPerElement = useUIStore((s) => s.mapHeatmapPerElement);
   const showMarkerLabels = useUIStore((s) => s.mapMarkerLabels);
   const showTagIcons = useUIStore((s) => s.mapTagIcons);
@@ -129,6 +151,9 @@ export function MapView() {
   const setZoneShape = useUIStore((s) => s.setZoneShape);
   // Zone editing mode (editing polygon vertices)
   const [editingZoneId, setEditingZoneId] = useState<string | null>(null);
+  // A click while a zone is drawn places a vertex: it does not open a point of the imported mass
+  const drawingZoneRef = useRef(false);
+  useEffect(() => { drawingZoneRef.current = isDrawingZone; }, [isDrawingZone]);
 
   const [temporalMode, setTemporalMode] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -147,17 +172,19 @@ export function MapView() {
   // Publish the temporal scrubber into the view store so other views
   // and plugins can follow the scrubbed instant (deduped in the store).
   // In period mode the published instant is the end of the period (the
-  // leading edge while playing).
+  // leading edge while playing), and `startMs` the start of the window the
+  // map shows.
   useEffect(() => {
     const instant = periodEnd ?? selectedDate;
     useViewStore.getState().setMapTemporal({
       active: temporalMode,
       dateMs: temporalMode && instant ? instant.getTime() : null,
+      startMs: periodWindow ? periodWindow.from : null,
     });
-  }, [temporalMode, selectedDate, periodEnd]);
+  }, [temporalMode, selectedDate, periodEnd, periodWindow]);
   useEffect(() => () => {
     // Leaving the map view ends the scrub for followers.
-    useViewStore.getState().setMapTemporal({ active: false, dateMs: null });
+    useViewStore.getState().setMapTemporal({ active: false, dateMs: null, startMs: null });
   }, []);
 
   const { elements: storeElements, links, assets, comments, updateElement, createElement, deleteElements, currentDossier } = useDossierStore(useShallow((s) => ({ elements: s.elements, links: s.links, assets: s.assets, comments: s.comments, updateElement: s.updateElement, createElement: s.createElement, deleteElements: s.deleteElements, currentDossier: s.currentDossier })));
@@ -187,6 +214,12 @@ export function MapView() {
   const activeTabId = useTabStore((s) => s.activeTabId);
   const tabMemberSet = useTabStore((s) => s.memberSet);
   const tabGhostIds = useTabStore((s) => s.ghostIds);
+  // The DataLake: the imported mass, with the elements carried from it to the working graph
+  const dataLake = useTabStore((s) => s.dataLake);
+  // The DataLake shown (the dossier's or a referential's): its key reads it and keys what was read of it
+  const lakeId = currentDossier ? lakeKey(currentDossier.id, dataLake) : undefined;
+  // In a DataLake, the copies of its rows only (a referential's and the dossier's are not each other's)
+  const mapElements = useMemo(() => (dataLake ? elements.filter((el) => importedIdOf(el, dataLake) !== null) : elements), [dataLake, elements]);
 
   // Calculate dimmed element IDs based on filters, focus, and insights highlighting
   const tabFilterIds = useTabFilterIds();
@@ -249,7 +282,7 @@ export function MapView() {
     geoElementIds,
     geoLinks,
   } = useMapTemporalGeo({
-    elements,
+    elements: mapElements,
     links,
     filters,
     viewHiddenIds,
@@ -270,7 +303,8 @@ export function MapView() {
   const offMapNeighbors = useMemo(() => {
     const result = new Map<string, Element[]>();
     if (showDensity) return result;
-    const byId = new Map(elements.map((el) => [el.id, el]));
+    // In a DataLake, its copies alone: another element of the graph is not unfolded on its map
+    const byId = new Map(mapElements.map((el) => [el.id, el]));
     const isUnlocated = (el: Element) => !el.geo && !(el.events || []).some((e) => e.geo);
     const seen = new Map<string, Set<string>>();
     for (const link of links) {
@@ -290,7 +324,7 @@ export function MapView() {
     }
     for (const list of result.values()) list.sort((a, b) => (a.label || '').localeCompare(b.label || ''));
     return result;
-  }, [showDensity, elements, links, temporalMode, selectedDate, isLinkActiveAtTime, geoElementIds, effectiveDimmedIds, isOnMap]);
+  }, [showDensity, mapElements, links, temporalMode, selectedDate, isLinkActiveAtTime, geoElementIds, effectiveDimmedIds, isOnMap]);
 
   // Located elements whose unlocated neighbours are unfolded
   const [offMapExpanded, setOffMapExpanded] = useState<Set<string>>(new Set());
@@ -394,6 +428,16 @@ export function MapView() {
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), 'top-right');
 
     map.on('click', (e) => {
+      // The guided search waiting for its point: this click places it, nothing else
+      if (useGuidedQuery.getState().picking) {
+        placeGuidedPoint(e.lngLat.lat, e.lngLat.lng);
+        return;
+      }
+      // A DataLake element's place being pointed: this click gives it, nothing else
+      if (useDataLakeEditPick.getState().picking) {
+        placeEditPoint(e.lngLat.lat, e.lngLat.lng);
+        return;
+      }
       // Only clear selection if clicking on the map background (not a marker)
       // Shift / Ctrl / Cmd held: the click adds to the selection (a zone), it does not empty it
       const { shiftKey, ctrlKey, metaKey } = e.originalEvent;
@@ -635,7 +679,8 @@ export function MapView() {
     // Every located event; with the navigator, those of the period, or those
     // up to the instant (the density builds up while playing)
     const instant = temporalMode && selectedDate && !periodWindow ? toMinuteStart(selectedDate).getTime() : null;
-    for (const el of elements) {
+    // In a DataLake, the events of its copies alone (not those of the rest of the graph)
+    for (const el of mapElements) {
       if (!isOnMap(el.id) || effectiveDimmedIds.has(el.id)) continue;
       const kept: GeoData[] = [];
       for (const ev of el.events || []) {
@@ -653,7 +698,7 @@ export function MapView() {
       for (const geo of kept) add(geo, w);
     }
     return points;
-  }, [showDensity, densitySource, densityPerElement, effectiveGeoElements, effectiveDimmedIds, elements, isOnMap, temporalMode, selectedDate, periodWindow]);
+  }, [showDensity, densitySource, densityPerElement, effectiveGeoElements, effectiveDimmedIds, mapElements, isOnMap, temporalMode, selectedDate, periodWindow]);
 
   // Synthesis capture under way: markers are not gathered in clusters
   const [captureUnclustered, setCaptureUnclustered] = useState(false);
@@ -703,6 +748,28 @@ export function MapView() {
     t,
   });
 
+  // The dossier's imported mass placed on the map (read by query, never in the stores)
+  const mass = useDossierMass(lakeId);
+  const massOnMap = dataLake ? (mass?.geo ?? 0) : 0;
+  // On the DataLake's places, the density is the mass's own: its heatmap, read by counts per cell
+  const massHeat = showDensity && massOnMap > 0;
+  // The place of the query panel's guided search, drawn on the map
+  useGuidedWhere(mapRef, mapLoadedRef, clusteringVersion);
+  useEditPoint(mapRef, mapLoadedRef, clusteringVersion);
+  const massHeatPoints = useMapMass({ mapRef, mapLoadedRef, version: clusteringVersion, dossierId: lakeId, geoCount: massOnMap, themeMode, suspendedRef: drawingZoneRef, heat: massHeat });
+  const heatPoints = massHeat ? massHeatPoints : densityPoints;
+  // Positions in the densest cell of the view: the top of the DataLake's scale
+  const heatMax = useMemo(() => {
+    let max = 0;
+    for (const p of massHeatPoints) max = Math.max(max, Number(p.properties?.n ?? 0));
+    return max;
+  }, [massHeatPoints]);
+  // The DataLake's zone of selection: the Zone tool draws it there (not an element of the graph)
+  const selectsMass = dataLake && massOnMap > 0;
+  useMapSelectionZone({ mapRef, mapLoadedRef, version: clusteringVersion, active: dataLake !== null, themeMode });
+  const selectionZone = useImportedZone((s) => s.zone);
+  const selectionCount = useImportedZone((s) => s.count);
+
   useMapLinkLayers({
     mapRef,
     mapLoadedRef,
@@ -738,15 +805,70 @@ export function MapView() {
       return;
     }
     (map.getSource(DENSITY_SOURCE) as maplibregl.GeoJSONSource | undefined)
-      ?.setData({ type: 'FeatureCollection', features: densityPoints });
-    // Lighter points as they get numerous, so that thousands of them do not
-    // turn whole regions into the top colour (a lone point keeps full weight)
-    map.setPaintProperty(DENSITY_LAYER, 'heatmap-weight',
-      ['*', ['coalesce', ['get', 'w'], 1], densityPointWeight(densityPoints.length) * densityIntensity]);
+      ?.setData({ type: 'FeatureCollection', features: heatPoints });
+    if (massHeat) {
+      // The DataLake's counts per cell: a radius and weight set on its grid, the same at every zoom
+      map.setPaintProperty(DENSITY_LAYER, 'heatmap-radius', MASS_HEAT_RADIUS);
+      map.setPaintProperty(DENSITY_LAYER, 'heatmap-intensity', 1);
+      map.setPaintProperty(DENSITY_LAYER, 'heatmap-weight', ['*', ['coalesce', ['get', 'w'], 1], MASS_HEAT_WEIGHT * densityIntensity]);
+    } else {
+      map.setPaintProperty(DENSITY_LAYER, 'heatmap-radius', DENSITY_RADIUS);
+      map.setPaintProperty(DENSITY_LAYER, 'heatmap-intensity', DENSITY_INTENSITY);
+      // Lighter points as they get numerous, so that thousands of them do not
+      // turn whole regions into the top colour (a lone point keeps full weight)
+      map.setPaintProperty(DENSITY_LAYER, 'heatmap-weight',
+        ['*', ['coalesce', ['get', 'w'], 1], densityPointWeight(heatPoints.length) * densityIntensity]);
+    }
+    map.setPaintProperty(DENSITY_LAYER, 'heatmap-color', densityColor(densityRampId));
     map.setLayoutProperty(DENSITY_LAYER, 'visibility', showDensity ? 'visible' : 'none');
-  }, [densityPoints, showDensity, densityIntensity, clusteringVersion]);
+  }, [heatPoints, massHeat, showDensity, densityIntensity, densityRampId, clusteringVersion]);
+
+  /** In the DataLake: the map framed on every element, the whole world in view if need be (DATALAKE_MIN_ZOOM) */
+  const frameDataLakeMap = useCallback(async () => {
+    const map = mapRef.current;
+    const id = lakeId;
+    if (!map || !id) return;
+    const box = map.getContainer().getBoundingClientRect();
+    const b = await withLakeBase(id, (base) => dataLakeGeoBounds(base, box.width, box.height, DATALAKE_MIN_ZOOM)).catch(() => null);
+    if (!b || mapRef.current !== map) return;
+    map.fitBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: 50, maxZoom: 16 });
+  }, [lakeId]);
+
+  // Opened on what is selected: in the DataLake, the element open in its panel (a message shown keeps its own
+  // place); in the graph, the selected elements with a position (after handleZoomToSelected below). Before the
+  // framing on the whole DataLake, which it replaces.
+  const openedOnRef = useRef(false);
+  useEffect(() => {
+    const map = mapRef.current;
+    const id = lakeId;
+    if (openedOnRef.current || !map || !mapLoadedRef.current || !id || !dataLake) return;
+    openedOnRef.current = true;
+    const { current, currentLink } = useImportedFocus.getState();
+    if (currentLink?.place || !current) return;
+    framedDataLakeMaps.add(id);
+    void withLakeBase(id, (base) => base.getMany(IMPORTED_ELEMENTS, [current])).then((docs) => {
+      const g = (docs?.[0] as { geo?: { lat?: unknown; lng?: unknown } } | null | undefined)?.geo;
+      if (!g || typeof g.lat !== 'number' || typeof g.lng !== 'number' || mapRef.current !== map) return;
+      map.easeTo({ center: [g.lng, g.lat], duration: 600 });
+      map.getContainer().dataset.massFlownTo = current; // read by the e2e test
+    }).catch(() => {});
+  }, [dataLake, lakeId, clusteringVersion]);
+
+  // Opened on the DataLake: framed on its elements, the first time in the dossier (not when an element is asked at once)
+  useEffect(() => {
+    const id = lakeId;
+    if (!dataLake || massOnMap === 0 || !id || !mapLoadedRef.current || framedDataLakeMaps.has(id)) return;
+    framedDataLakeMaps.add(id);
+    if (useImportedFocus.getState().flyTo !== null) return;
+    void frameDataLakeMap();
+  }, [dataLake, massOnMap, lakeId, clusteringVersion, frameDataLakeMap]);
 
   const handleFit = useCallback(() => {
+    // In the DataLake: its elements, as on its canvas
+    if (dataLake && massOnMap > 0) {
+      void frameDataLakeMap();
+      return;
+    }
     if (!mapRef.current || geoElements.length === 0) return;
     const coords = geoElements.map(el => [getGeoCenter(el.geo).lng, getGeoCenter(el.geo).lat] as [number, number]);
     const bounds = coords.reduce(
@@ -754,7 +876,7 @@ export function MapView() {
       new maplibregl.LngLatBounds(coords[0], coords[0])
     );
     mapRef.current.fitBounds(bounds, { padding: 50 });
-  }, [geoElements]);
+  }, [geoElements, dataLake, massOnMap, frameDataLakeMap]);
 
   const handleZoomToSelected = useCallback(() => {
     if (!mapRef.current || selectedElementIds.size === 0) return;
@@ -769,6 +891,13 @@ export function MapView() {
       mapRef.current.fitBounds(bounds, { padding: 50 });
     }
   }, [geoElements, selectedElementIds]);
+  // Opened on the graph's selection: framed on the selected elements with a position
+  const openedOnSelectionRef = useRef(false);
+  useEffect(() => {
+    if (openedOnSelectionRef.current || dataLake || !mapRef.current || !mapLoadedRef.current) return;
+    openedOnSelectionRef.current = true;
+    if (selectedElementIds.size > 0) handleZoomToSelected();
+  }, [dataLake, clusteringVersion, selectedElementIds, handleZoomToSelected]);
 
   // Watch for pending zone draw/edit requests (from EventsEditor)
   const pendingZoneDrawCallbackRef = useRef<((geo: GeoData) => void) | null>(null);
@@ -797,6 +926,13 @@ export function MapView() {
       return;
     }
 
+    // In the DataLake: a zone of selection of the imported mass, listed in the side panel
+    if (selectsMass && currentDossier) {
+      useImportedZone.getState().open(currentDossier.id, geo.coordinates);
+      useUIStore.getState().setSidePanelTab('imported');
+      return;
+    }
+
     try {
       const newEl = await createElement(t('map.newZone'), canvasSpotForNewElement(), {
         tags: ['Zone'],
@@ -818,16 +954,17 @@ export function MapView() {
     } catch (e) {
       console.warn('Failed to create zone element:', e);
     }
-  }, [createElement, selectElement, t]);
+  }, [createElement, selectElement, t, selectsMass, currentDossier]);
 
   // Right-click on a link line: the link's menu; on a zone: its element's
   // menu. Elsewhere on the map: a new
   // element located there, or a zone to draw. Neither while a zone is drawn or
-  // edited (their own clicks); the map menu not in read-only.
+  // edited (their own clicks); the map menu not in read-only. None on the
+  // DataLake's map: a right-click on its points opens the DataLake's menu.
   const writable = useDossierStore((s) => !s.isReadOnly && !s.isShareReadOnly && !s.currentDossier?.closedAt);
   useEffect(() => {
     openMapMenuRef.current = (e) => {
-      if (isDrawingZone || editingZoneId || eventEditZoneGeo) return;
+      if (dataLake || isDrawingZone || editingZoneId || eventEditZoneGeo) return;
       const map = mapRef.current;
       const onLink = map?.getLayer(LINK_OUTLINE_LAYER)
         ? map.queryRenderedFeatures(e.point, { layers: [LINK_OUTLINE_LAYER] })[0]?.properties?.linkId
@@ -855,7 +992,7 @@ export function MapView() {
       setLinkMenu(null);
       setMapMenu({ x: e.originalEvent.clientX, y: e.originalEvent.clientY, lng: e.lngLat.lng, lat: e.lngLat.lat, key: Date.now() });
     };
-  }, [writable, isDrawingZone, editingZoneId, eventEditZoneGeo, selectElement]);
+  }, [writable, dataLake, isDrawingZone, editingZoneId, eventEditZoneGeo, selectElement]);
 
   const createElementAt = useCallback(async (lng: number, lat: number) => {
     try {
@@ -1132,6 +1269,23 @@ export function MapView() {
     }
   };
 
+  // In the DataLake the navigator is the DataLake's: the graph's one, left on
+  // from the other tab or from before the mass was read, would stay shown
+  // under it (its toggle hidden) and keep filtering the graph's markers.
+  // Turned off during render, on entering the DataLake (React's "adjusting
+  // state when a prop changes").
+  const lakeNavigator = dataLake && massOnMap > 0;
+  const [lakeNavigatorSeen, setLakeNavigatorSeen] = useState(lakeNavigator);
+  if (lakeNavigator !== lakeNavigatorSeen) {
+    setLakeNavigatorSeen(lakeNavigator);
+    if (lakeNavigator && temporalMode) {
+      setTemporalMode(false);
+      setSelectedDate(null);
+      setPeriodEnd(null);
+      setIsPlaying(false);
+    }
+  }
+
   useMapPlayback({
     mapRef,
     eventDates,
@@ -1256,7 +1410,14 @@ export function MapView() {
     }, 300);
   }, [geoElements, clusteringVersion]);
 
-  const showEmptyState = geoElements.length === 0 && !temporalMode && !hasZonePolygons;
+  // Not while a point or a zone is being placed (it would cover the map)
+  // Nor while the guided search's place is drawn on it
+  const editPointOpen = useDataLakeEditPick((s) => s.open);
+  const guidedPicking = useGuidedQuery((s) => s.picking) || editPointOpen;
+  const guidedWhere = useGuidedQuery((s) => s.where !== null);
+  const guidedMode = useQueryStore((s) => s.editorMode === 'guided');
+  const guidedShown = guidedWhere && guidedMode;
+  const showEmptyState = geoElements.length === 0 && !temporalMode && !hasZonePolygons && massOnMap === 0 && !guidedPicking && !isDrawingZone && !guidedShown;
 
   const handlePlaceSearch = async () => {
     if (!placeQuery.trim() || !mapRef.current) return;
@@ -1297,8 +1458,11 @@ export function MapView() {
       <ViewToolbar
         leftContent={
           <div className="flex items-center gap-3">
+            {dataLake && massOnMap > 0 ? <DataLakeTagSelect dossierId={lakeId} size={mass?.elements ?? 0} /> : null}
             <span className="text-xs text-text-secondary">
-              {showDensity
+              {dataLake && massOnMap > 0
+                ? t('map.dataLakeLocated', { formatted: massOnMap.toLocaleString(i18n.language), carried: locatedCounts.total })
+                : showDensity
                 ? t('map.densityPoints', { count: densityPoints.length })
                 : locatedCounts.kept < locatedCounts.total
                   ? t('map.elementsLocatedFiltered', { kept: locatedCounts.kept, count: locatedCounts.total })
@@ -1307,6 +1471,27 @@ export function MapView() {
                 <span className="ml-2 text-text-tertiary">{t('map.linksCount', { count: geoLinks.length })}</span>
               )}
             </span>
+            {dataLake && selectionZone && (
+              <span data-testid="map-zone-chip" className="inline-flex items-center gap-1 h-6 pl-2 pr-0.5 text-[10px] text-text-primary border border-border-default rounded bg-bg-primary">
+                {selectionZone.kind === 'place' ? <MapPin size={11} className="text-accent" /> : selectionZone.kind === 'box' ? <SquareDashed size={11} className="text-accent" /> : <Pentagon size={11} className="text-accent" />}
+                {selectionCount?.id === selectionZone.id && selectionCount.value !== null
+                  ? selectionZone.kind !== 'zone'
+                    ? selectionCount.value.toLocaleString(i18n.language)
+                    : t('map.selectionZoneCount', { formatted: selectionCount.value.toLocaleString(i18n.language) })
+                  : selectionCount?.failed
+                    ? t('map.selectionZoneFailed')
+                    : t('map.selectionZoneCounting')}
+                <button
+                  onClick={() => useImportedZone.getState().close()}
+                  className="p-0.5 rounded text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary"
+                  title={t('map.selectionZoneClose')}
+                  aria-label={t('map.selectionZoneClose')}
+                  data-testid="map-zone-close"
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            )}
           </div>
         }
         rightContent={
@@ -1339,10 +1524,12 @@ export function MapView() {
                 <button
                   onClick={() => setIsDrawingZone(v => !v)}
                   className={`px-2 h-6 text-[10px] flex items-center gap-1 border border-border-default rounded-l ${isDrawingZone ? 'bg-accent text-white' : 'text-text-secondary hover:bg-bg-tertiary'}`}
-                  title={isDrawingZone ? t('map.cancelDraw') : t('map.drawZone')}
+                  title={isDrawingZone ? t('map.cancelDraw') : selectsMass ? t('map.selectionZoneDraw') : t('map.drawZone')}
+                  data-testid="map-zone-draw"
                 >
                   {zoneShape === 'circle' ? <Circle size={11} /> : zoneShape === 'square' ? <Square size={11} /> : <Pentagon size={11} />}
-                  {t('map.zone')}
+                  {/* On the DataLake's places the zone selects rows of the mass, it makes no element */}
+                  {selectsMass ? t('map.selectionTool') : t('map.zone')}
                 </button>
                 <button
                   ref={zoneShapeButtonRef}
@@ -1375,7 +1562,10 @@ export function MapView() {
             </div>
 
             {/* Temporal mode toggle */}
-            {timeRange && (
+            {/* In the DataLake: its own navigator, over its dates */}
+            {lakeNavigator ? (
+              <DataLakeTemporalToggle dossierId={lakeId} />
+            ) : timeRange && (
               <TemporalToggleButton active={temporalMode} onClick={handleToggleTemporal} />
             )}
             {selectedElementIds.size > 0 && (
@@ -1439,7 +1629,7 @@ export function MapView() {
       />
 
       {/* Temporal slider */}
-      {temporalMode && timeRange && (
+      {temporalMode && timeRange && !lakeNavigator && (
         <TemporalNavigatorBar
           dates={eventDates}
           selectedDate={selectedDate}
@@ -1468,6 +1658,8 @@ export function MapView() {
         />
       )}
 
+      {lakeNavigator ? <DataLakeTemporalBar dossierId={lakeId} /> : null}
+
       {/* Map container */}
       <div className="flex-1 relative min-h-0">
         <div ref={mapContainerRef} className="h-full w-full" style={{ isolation: 'isolate' }} data-report-capture="map" />
@@ -1486,13 +1678,34 @@ export function MapView() {
           (or stays too faint) on a dossier */}
       {showDensity && (
         <div className="absolute bottom-8 left-2 z-10 w-44 px-2 py-1.5 bg-bg-primary border border-border-default rounded text-[10px] text-text-secondary">
-          <div
-            className="h-2 rounded"
-            style={{ background: `linear-gradient(to right, ${DENSITY_RAMP.map(([, color]) => color).join(', ')})` }}
-          />
+          <div className="h-2 rounded" style={{ background: densityGradient(densityRampId) }} />
           <div className="flex justify-between mt-0.5">
             <span>{t('map.densityLow', 'Faible')}</span>
             <span>{t('map.densityHigh', 'Forte')}</span>
+          </div>
+          {/* The DataLake's colours are relative to the view: say so, with the count of its densest cell */}
+          {massHeat && heatMax > 0 && (
+            <div className="mt-0.5 text-text-tertiary" data-testid="map-density-scale">
+              {t('map.densityRelative', { formatted: heatMax.toLocaleString(i18n.language) })}
+            </div>
+          )}
+          {/* The colours: one that stands out on the map shown */}
+          <div className="flex items-center gap-1.5 mt-1" role="radiogroup" aria-label={t('map.densityRamp', 'Couleurs')}>
+            <span className="shrink-0">{t('map.densityRamp', 'Couleurs')}</span>
+            {DENSITY_RAMP_IDS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={densityRampId === id}
+                onClick={() => useUIStore.setState({ mapHeatmapRamp: id })}
+                title={t(`map.densityRamp_${id}`)}
+                aria-label={t(`map.densityRamp_${id}`)}
+                className={`flex-1 h-2.5 rounded-sm border ${densityRampId === id ? 'border-text-primary' : 'border-transparent'}`}
+                style={{ background: densityGradient(id) }}
+                data-testid={`map-density-ramp-${id}`}
+              />
+            ))}
           </div>
           <label className="flex items-center gap-1.5 mt-1" title={t('map.densityIntensityHint', 'Baisser si tout sature, monter si tout est pâle')}>
             <span className="shrink-0">{t('map.densityIntensity', 'Intensité')}</span>
@@ -1506,7 +1719,7 @@ export function MapView() {
               className="flex-1 min-w-0 w-full h-1 accent-accent cursor-pointer"
             />
           </label>
-          {densitySource === 'events' && (
+          {densitySource === 'events' && !massHeat && (
             <label className="flex items-center gap-1.5 mt-1 cursor-pointer" title={t('map.densityPerElementHint', "Un élément très actif (milliers de points GPS) ne domine plus la carte")}>
               <input
                 type="checkbox"
@@ -1520,6 +1733,7 @@ export function MapView() {
         </div>
       )}
 
+      {dataLake ? <DataLakePointMenu /> : null}
 
       {/* Zone polygon layers */}
       <ZoneLayers

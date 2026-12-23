@@ -9,7 +9,9 @@ import { LabelWrapWidth } from './LabelWrapWidth';
 import { openLegendEditor } from './legendEditor';
 import { LABEL_WRAP_DEFAULT } from '../../utils/wrapLabel';
 import type { DossierOptions } from '../../types';
-import { useDossierStore, useViewStore, useHistoryStore, useUIStore } from '../../stores';
+import { useDossierStore, useViewStore, useHistoryStore, useUIStore, useTabStore } from '../../stores';
+import { useDossierMass } from '../../hooks/useDossierMass';
+import { lakeKey } from '../../utils/dataLakeTarget';
 import { BASE_LAYERS, OFM_VARIANTS } from '../map/mapStyles';
 import { useShallow } from 'zustand/react/shallow';
 import type { View } from '../../types';
@@ -165,6 +167,11 @@ function MapDisplaySection({ legendRow }: { legendRow: ReactNode }) {
     mapTagIcons: s.mapTagIcons,
   })));
   const basemap = mapBaseLayer === 'ofm' ? `ofm:${mapOfmVariant}` : mapBaseLayer;
+  // On the DataLake's map, the density is a heatmap of its positions (MapView): no elements or events to choose
+  const dataLake = useTabStore((s) => s.dataLake);
+  const currentDossier = useDossierStore((s) => s.currentDossier);
+  const mass = useDossierMass(currentDossier && dataLake ? lakeKey(currentDossier.id, dataLake) : undefined);
+  const massOnMap = dataLake ? (mass?.geo ?? 0) : 0;
 
   return (
     <div className="space-y-4">
@@ -208,10 +215,10 @@ function MapDisplaySection({ legendRow }: { legendRow: ReactNode }) {
         </OptionGroup>
         {/* Density in place of the markers, fed by the elements shown or by their events */}
         <OptionGroup label={tp('map.density', 'Densité')}>
-          <OptionButton active={mapHeatmap} title={tp('map.densityHint')} onClick={() => useUIStore.setState((s) => ({ mapHeatmap: !s.mapHeatmap }))}>
+          <OptionButton active={mapHeatmap} title={massOnMap > 0 ? tp('map.densityDataLakeHint') : tp('map.densityHint')} onClick={() => useUIStore.setState((s) => ({ mapHeatmap: !s.mapHeatmap }))}>
             <Flame size={14} />
           </OptionButton>
-          {mapHeatmap && (
+          {mapHeatmap && massOnMap === 0 && (
             <>
               <OptionButton active={mapHeatmapSource === 'elements'} title={tp('map.densityElementsHint')} onClick={() => useUIStore.setState({ mapHeatmapSource: 'elements' })}>
                 <MapPin size={14} />
@@ -300,6 +307,7 @@ export function ViewsPanel() {
   );
   const updateDossier = useDossierStore((s) => s.updateDossier);
   const displayMode = useViewStore((s) => s.displayMode);
+  const dataLake = useTabStore((s) => s.dataLake);
   const { savedViews, saveView, loadView, deleteView } = useViewStore(useShallow((s) => ({ savedViews: s.savedViews, saveView: s.saveView, loadView: s.loadView, deleteView: s.deleteView })));
   const [isCreating, setIsCreating] = useState(false);
   const [newViewName, setNewViewName] = useState('');
@@ -434,6 +442,15 @@ export function ViewsPanel() {
       onChange={(showLegend) => setOptions({ ...options, showLegend })}
     />
   );
+
+  // In the DataLake, the map's display settings alone: no saved views, nor the dossier's legend
+  if (dataLake) {
+    return (
+      <div className="p-4 space-y-6">
+        <MapDisplaySection legendRow={null} />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 space-y-6">

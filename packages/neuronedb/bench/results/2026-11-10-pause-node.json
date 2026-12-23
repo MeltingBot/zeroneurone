@@ -1,0 +1,38 @@
+{
+ "date": "2026-11-10",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.2"
+ },
+ "versions": {
+  "neuronedb": "0.0.0"
+ },
+ "params": {
+  "docs": 1000000
+ },
+ "notes": [
+  "Base chiffrée sur disque. worstWaitMs : plus long intervalle sans pause pendant la validation (attente d’une lecture arrivée au pire moment, sans crochet : toute la validation).",
+  "readsMs : temps passé dans les lectures servies aux pauses (un document par son id à chaque pause)."
+ ],
+ "cases": {
+  "sansCrochet": {
+   "commitMs": 24799,
+   "segmentsMerged": 1,
+   "pauses": 0,
+   "readsMs": 0,
+   "worstWaitMs": 24799,
+   "firstPauseAfterMs": null
+  },
+  "avecCrochet": {
+   "commitMs": 27119,
+   "segmentsMerged": 1,
+   "pauses": 2077,
+   "readsMs": 2230,
+   "worstWaitMs": 2050,
+   "firstPauseAfterMs": 2050
+  }
+ }
+}

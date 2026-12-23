@@ -1,25 +1,29 @@
 import { useState, useCallback, useRef, useId } from 'react';
-import { withExportProgress } from '../../services/exportProgress';
+import { reportExportProgress, withExportProgress, yieldForPaint } from '../../services/exportProgress';
+import { useDossierMass } from '../../hooks/useDossierMass';
 import { useTranslation } from 'react-i18next';
 import { X, FileSpreadsheet, FileArchive, Image, Eye, EyeOff, Network, NotebookText, Copy, Check } from 'lucide-react';
 import { exportService, type CSVExportOptions, type ExportFormat, type ExportedFile } from '../../services/exportService';
 import { sha256Hex } from '../../services/archiveIntegrity';
 import type { ANXExportOptions } from '../../services/exportANX';
-import { buildSVGExport, computeNodeLayout, mediaImageHeight } from '../../services/svgExportService';
+import { buildSVGExport, computeNodeLayout, firstFileDrawn, mediaImageHeight } from '../../services/svgExportService';
 import { buildPrintHtml, pageSize, printHtml, printImageDataUrl, printPixelsPerUnit, svgSize, PAPER_SIZES, type PaperOrientation, type PaperSize } from '../../services/printExportService';
 import { scaleElementsByDegree } from '../../utils/degreeSize';
 import { fileService } from '../../services/fileService';
 import { reportRepository, tabRepository } from '../../db/repositories';
-import { db } from '../../db/database';
+import { storage } from '../../db/storage';
 import { useDossierStore, useQueryStore, useUIStore, toast } from '../../stores';
 import { redactExport, REDACTED_FILE_BASE } from '../../utils/redactExport';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { DialogFrame } from '../common/DialogFrame';
 import { isExportedNode, isExportedRedactedNode, withLayersAt } from '../canvas/overview/exportLayers';
 import { emitExport } from '../../plugins/pluginEventBus';
+import { usePlugins } from '../../plugins/usePlugins';
+import { useEncryptionStore } from '../../stores/encryptionStore';
 import { downloadBlob } from '../../utils/download';
 import { useShallow } from 'zustand/react/shallow';
 import { displayedIcon, elementIconColor, iconSvgMarkup } from '../../utils/elementIcon';
+import type { Element } from '../../types';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -27,12 +31,16 @@ interface ExportModalProps {
 }
 
 type CategoryId = 'backup' | 'graph' | 'data' | 'notes' | 'image';
-type FormatId = ExportFormat | 'png' | 'svg' | 'pdf';
+type FormatId = ExportFormat | 'png' | 'svg' | 'pdf' | 'datalake' | 'datalakeParquet';
+
+/** The formats of the DataLake alone: offered only when the dossier has one */
+const isDataLakeFormat = (id: FormatId) => id === 'datalake' || id === 'datalakeParquet';
 
 /** Formats by use, in the order of the user documentation. */
 const CATEGORIES: { id: CategoryId; icon: typeof FileArchive; formats: { id: FormatId; ext: string }[] }[] = [
   { id: 'backup', icon: FileArchive, formats: [
     { id: 'zip', ext: '.zip' },
+    { id: 'datalake', ext: '.zip' },
     { id: 'json', ext: '.json' },
   ] },
   { id: 'graph', icon: Network, formats: [
@@ -45,6 +53,7 @@ const CATEGORIES: { id: CategoryId; icon: typeof FileArchive; formats: { id: For
   { id: 'data', icon: FileSpreadsheet, formats: [
     { id: 'csv', ext: '.csv' },
     { id: 'geojson', ext: '.geojson' },
+    { id: 'datalakeParquet', ext: '.zip' },
   ] },
   { id: 'notes', icon: NotebookText, formats: [
     { id: 'obsidian', ext: '.zip' },
@@ -90,7 +99,8 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [category, setCategory] = useState<CategoryId>(() => readLastFormat().category);
   const [format, setFormat] = useState<FormatId>(() => readLastFormat().format);
-  const [zipEncrypted, setZipEncrypted] = useState(false);
+  // Encrypted from the start for the DataLake in Parquet when ZN's storage is (its rows leave it in clear otherwise)
+  const [zipEncrypted, setZipEncrypted] = useState(() => readLastFormat().format === 'datalakeParquet' && useEncryptionStore.getState().isEnabled);
   const [zipIntegrity, setZipIntegrity] = useState(true);
   const [obsidianByTag, setObsidianByTag] = useState(true);
   const [jsonCompact, setJsonCompact] = useState(false);
@@ -111,11 +121,24 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
   // Redacted export: on by default while the dossier is shown anonymised
   const [redact, setRedact] = useState(() => useUIStore.getState().anonymousMode);
   const [confirmRedact, setConfirmRedact] = useState(false);
+  // Above the graph (SVG, PDF): its title (the dossier's name, none when redacted), the date, a note; the legend under it
+  const [headTitleOn, setHeadTitleOn] = useState(() => !useUIStore.getState().anonymousMode);
+  const [headTitle, setHeadTitle] = useState(() => useDossierStore.getState().currentDossier?.name ?? '');
+  const [headDateOn, setHeadDateOn] = useState(true);
+  const [headNote, setHeadNote] = useState('');
+  const [legendOn, setLegendOn] = useState(() => !!useDossierStore.getState().currentDossier?.options?.showLegend);
   // Fingerprint of the archive just downloaded, shown until closed
   const [exportedFile, setExportedFile] = useState<ExportedFile | null>(null);
   const [fingerprintCopied, setFingerprintCopied] = useState(false);
 
   const { currentDossier, elements, links, comments } = useDossierStore(useShallow((s) => ({ currentDossier: s.currentDossier, elements: s.elements, links: s.links, comments: s.comments })));
+  // The dossier's DataLake: its own export, and left out of the dossier ZIP unless asked
+  const hasDataLake = !!useDossierMass(currentDossier?.id);
+  const [withDataLake, setWithDataLake] = useState(false);
+  // Plugin data with a box of its own (ZIP): as ticked here, else as the plugin says
+  const optionHooks = usePlugins('export:hooks').filter((hook) => hook.option);
+  const [hookTicks, setHookTicks] = useState<Record<string, boolean>>({});
+  const optionalHooks = Object.fromEntries(optionHooks.map((hook) => [hook.name, hookTicks[hook.name] ?? hook.option?.checked ?? false]));
 
   const handleExport = useCallback(async (format: ExportFormat, obsidianFolderByTag?: boolean, csvOptions?: CSVExportOptions, anxOptions?: ANXExportOptions) => {
     if (!currentDossier) return;
@@ -139,10 +162,10 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
         ? await tabRepository.getByDossier(currentDossier.id)
         : undefined;
       const views = includeStructure
-        ? await db.views.where({ dossierId: currentDossier.id }).toArray()
+        ? await storage().dossier(currentDossier.id).views.all()
         : undefined;
       const queries = includeStructure
-        ? await db.savedQueries.where({ dossierId: currentDossier.id }).toArray()
+        ? await storage().dossier(currentDossier.id).savedQueries.all()
         : undefined;
       const queryHistory = includeStructure
         ? useQueryStore.getState().recentQueries
@@ -166,7 +189,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
           }
         : undefined;
 
-      const build = () => exportService.exportDossier(format, currentDossier, elements, links, assets, report, tabs, views, queries, queryHistory, exportComments, obsidianLabels, obsidianFolderByTag, csvOptions, anxOptions, redact, jsonCompact, zipIntegrity);
+      const build = () => exportService.exportDossier(format, currentDossier, elements, links, assets, report, tabs, views, queries, queryHistory, exportComments, obsidianLabels, obsidianFolderByTag, csvOptions, anxOptions, redact, jsonCompact, zipIntegrity, withDataLake && hasDataLake, optionalHooks);
       const exported = await (format === 'zip' || format === 'obsidian' ? withExportProgress(build) : build());
       toast.success(t('export.successFormat', { format: format.toUpperCase() }));
       if (exported) setExportedFile(exported);
@@ -176,7 +199,8 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
     } finally {
       setIsProcessing(false);
     }
-  }, [currentDossier, elements, links, comments, redact, jsonCompact, zipIntegrity, onClose, t]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- optionalHooks: a new object each render, read when exporting
+  }, [currentDossier, elements, links, comments, redact, jsonCompact, zipIntegrity, withDataLake, hasDataLake, hookTicks, onClose, t]);
 
   const handleExportEncryptedZip = useCallback(async () => {
     if (!currentDossier || zipPassword.length < 1) return;
@@ -185,8 +209,8 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       const assets = await fileService.getAssetsByDossier(currentDossier.id);
       const report = await reportRepository.getByDossierWithYDoc(currentDossier.id);
       const tabs = await tabRepository.getByDossier(currentDossier.id);
-      const views = await db.views.where({ dossierId: currentDossier.id }).toArray();
-      const queries = await db.savedQueries.where({ dossierId: currentDossier.id }).toArray();
+      const views = await storage().dossier(currentDossier.id).views.all();
+      const queries = await storage().dossier(currentDossier.id).savedQueries.all();
       const queryHistory = useQueryStore.getState().recentQueries;
       const input = { dossier: currentDossier, elements, links, assets, report, tabs, views, queries, queryHistory, comments };
       const data = redact ? redactExport(input) : input;
@@ -203,7 +227,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
         data.queries,
         data.queryHistory,
         data.comments,
-        { pluginHooks: !redact, integrity: zipIntegrity },
+        { pluginHooks: !redact, imported: withDataLake && hasDataLake && !redact, integrity: zipIntegrity, optionalHooks },
       ));
 
       const now = new Date();
@@ -223,7 +247,89 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
     } finally {
       setIsProcessing(false);
     }
-  }, [currentDossier, elements, links, comments, zipPassword, redact, zipIntegrity, onClose, t]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- optionalHooks: a new object each render, read when exporting
+  }, [currentDossier, elements, links, comments, zipPassword, redact, zipIntegrity, withDataLake, hasDataLake, hookTicks, onClose, t]);
+
+  /** The DataLake as Parquet (its elements, its links) in a ZIP, encrypted with the password when asked (never redacted) */
+  const handleExportDataLakeParquet = useCallback(async () => {
+    if (!currentDossier) return;
+    setIsProcessing(true);
+    try {
+      const [{ withExistingDossierBase }, { dataLakeToParquet }, { standardZip }] = await Promise.all([
+        import('../../db/storageSelect'), import('../../services/dataLakeParquet'), import('../../services/encryption/standardZip'),
+      ]);
+      const blob = await withExportProgress(async () => {
+        const files = await withExistingDossierBase(currentDossier.id, (base) => dataLakeToParquet(base, async (done, total) => {
+          reportExportProgress('data', done, total);
+          await yieldForPaint();
+        }));
+        if (!files || (!files.elements && !files.links)) return null;
+        // A standard ZIP, AES-256 with the password: opened outside ZN (7-Zip…), for DuckDB or pandas
+        if (zipEncrypted) reportExportProgress('encrypt', 0, 1);
+        await yieldForPaint();
+        return standardZip([
+          ...(files.elements ? [{ name: 'elements.parquet', blob: files.elements }] : []),
+          ...(files.links ? [{ name: 'links.parquet', blob: files.links }] : []),
+        ], zipEncrypted ? zipPassword : undefined);
+      });
+      if (!blob) {
+        toast.error(t('export.error'));
+        return;
+      }
+      const now = new Date();
+      const timestamp = `${now.toISOString().slice(0, 10)}_${now.toTimeString().slice(0, 8).replace(/:/g, '-')}`;
+      downloadBlob(blob, `${currentDossier.name.replace(/[^a-z0-9]/gi, '_')}_datalake_parquet_${timestamp}.zip`);
+      emitExport('datalakeParquet', zipEncrypted ? { encrypted: true } : undefined, currentDossier.id);
+      toast.success(t('export.successFormat', { format: 'Parquet' }));
+      setZipPassword('');
+      setZipPasswordConfirm('');
+      onClose();
+    } catch (err) {
+      console.error('[ExportModal] DataLake to Parquet:', err);
+      toast.error(t('export.error'));
+    } finally {
+      setIsProcessing(false);
+    }
+  }, [currentDossier, zipEncrypted, zipPassword, onClose, t]);
+
+  /** The DataLake alone, encrypted with the password when asked (never redacted: the export is blocked then) */
+  const handleExportDataLake = useCallback(async () => {
+    if (!currentDossier) return;
+    setIsProcessing(true);
+    try {
+      const [{ withExistingDossierBase }, { exportDataLake }, { massDocCount }] = await Promise.all([import('../../db/storageSelect'), import('../../services/dataLakeArchive'), import('../../services/massArchive')]);
+      const blob = await withExportProgress(async () => {
+        const zip = await withExistingDossierBase(currentDossier.id, async (base) => {
+          const total = await massDocCount(base);
+          return exportDataLake(base, currentDossier.name, async (docs) => {
+            reportExportProgress('data', docs, total);
+            await yieldForPaint();
+          });
+        });
+        if (!zip || !zipEncrypted) return zip;
+        reportExportProgress('encrypt', 0, 1);
+        await yieldForPaint();
+        const { encryptZip } = await import('../../services/encryption/zipEncryption');
+        return new Blob([await encryptZip(zip, zipPassword)], { type: 'application/octet-stream' });
+      });
+      if (!blob) {
+        toast.error(t('export.error'));
+        return;
+      }
+      const now = new Date();
+      const timestamp = `${now.toISOString().slice(0, 10)}_${now.toTimeString().slice(0, 8).replace(/:/g, '-')}`;
+      downloadBlob(blob, `${currentDossier.name.replace(/[^a-z0-9]/gi, '_')}_datalake_${timestamp}.${zipEncrypted ? 'znzip' : 'zip'}`);
+      emitExport('datalake', zipEncrypted ? { encrypted: true } : undefined, currentDossier.id);
+      toast.success(t('export.successFormat', { format: 'DataLake' }));
+      setZipPassword('');
+      setZipPasswordConfirm('');
+      onClose();
+    } catch {
+      toast.error(t('export.error'));
+    } finally {
+      setIsProcessing(false);
+    }
+  }, [currentDossier, zipEncrypted, zipPassword, onClose, t]);
 
   const handleExportPng = useCallback(async (scale: number) => {
     if (!currentDossier) return;
@@ -295,15 +401,15 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
 
     const data = redact ? redactExport({ dossier: currentDossier, elements, links }) : { elements, links };
     const settings = currentDossier.settings;
+    // Drawn as its media or icon: the square footprint of an image, as on the canvas
+    const drawnAsImage = (el: Element) => firstFileDrawn(el, assetDataUrls) || displayedIcon(el, settings?.showTagIcons) !== null;
     // Drawn as on the canvas: larger with more links when the option is on
     const shownElements = currentDossier.settings?.sizeByDegree
-      ? scaleElementsByDegree(data.elements, data.links, (el) =>
-        (Boolean(el.assetIds?.[0] && assetDataUrls.has(el.assetIds[0])) && el.visual.hideMedia !== true)
-        || displayedIcon(el, settings?.showTagIcons) !== null)
+      ? scaleElementsByDegree(data.elements, data.links, drawnAsImage)
       : data.elements;
     if (pixelsPerUnit) {
       // Largest frame each image is drawn in on the sheet, in print pixels
-      const { dimensions } = computeNodeLayout(shownElements);
+      const { dimensions } = computeNodeLayout(shownElements, drawnAsImage);
       const frames = new Map<string, { width: number; height: number }>();
       for (const el of shownElements) {
         const assetId = el.assetIds?.[0];
@@ -334,15 +440,21 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       linkCurveMode: settings?.linkCurveMode ?? 'curved',
       linkJumps: settings?.linkJumps,
       assetDataUrls: assetDataUrls.size > 0 ? assetDataUrls : undefined,
+      drawnAsImage,
       linkLabelWrap: currentDossier.options?.linkLabelWrap,
       linkMultiplicity: settings?.linkMultiplicity,
       // A redacted drawing writes no dates on the links, as the anonymous mode of the canvas
       linkDatesLanguage: settings?.showLinkDates && !redact ? i18n.language : undefined,
       background,
-      // As on the canvas: a hidden legend is not exported
-      legend: currentDossier.options?.showLegend && currentDossier.legend?.length
+      // The legend when asked (on by default when the canvas shows it)
+      legend: legendOn && currentDossier.legend?.length
         ? { title: i18n.t('pages:dossier.legend.title'), entries: currentDossier.legend }
         : undefined,
+      header: {
+        ...(headTitleOn && !redact && headTitle.trim() ? { title: headTitle.trim() } : {}),
+        ...(headDateOn ? { date: new Date().toLocaleString(i18n.language, { dateStyle: 'long', timeStyle: 'short' }) } : {}),
+        ...(headNote.trim() ? { note: headNote } : {}),
+      },
       // As on the canvas: elements drawn as their icon when the option is on
       iconMarkup: settings?.showTagIcons
         ? (el, size) => {
@@ -351,7 +463,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
         }
         : undefined,
     });
-  }, [currentDossier, elements, links, redact, i18n]);
+  }, [currentDossier, elements, links, redact, i18n, legendOn, headTitleOn, headTitle, headDateOn, headNote]);
 
   const handleExportSvg = useCallback(async () => {
     if (!currentDossier) return;
@@ -415,13 +527,19 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
 
   if (!isOpen) return null;
 
-  const formats = CATEGORIES.find((c) => c.id === category)?.formats ?? [];
+  const formats = (CATEGORIES.find((c) => c.id === category)?.formats ?? []).filter((f) => !isDataLakeFormat(f.id) || hasDataLake);
+  // A DataLake format remembered from another dossier: the first of its category in a dossier without one
+  const shownFormat: FormatId = isDataLakeFormat(format) && !hasDataLake ? (format === 'datalake' ? 'zip' : 'csv') : format;
+  const archive = shownFormat === 'zip' || isDataLakeFormat(shownFormat);
   const passwordsMismatch = zipPasswordConfirm !== '' && zipPassword !== zipPasswordConfirm;
-  const needsPassword = format === 'zip' && zipEncrypted && (!zipPassword || zipPassword !== zipPasswordConfirm);
-  const canExport = !isProcessing && !!currentDossier && !needsPassword;
+  const needsPassword = archive && zipEncrypted && (!zipPassword || zipPassword !== zipPasswordConfirm);
+  // The DataLake is never redacted: its export waits for the box to be unchecked
+  const dataLakeRedacted = isDataLakeFormat(shownFormat) && redact;
+  const canExport = !isProcessing && !!currentDossier && !needsPassword && !dataLakeRedacted;
 
   const chooseFormat = (id: FormatId) => {
     setFormat(id);
+    if (id === 'datalakeParquet' && useEncryptionStore.getState().isEnabled) setZipEncrypted(true);
     try { localStorage.setItem(LAST_FORMAT_KEY, id); } catch { /* per-viewer convenience only */ }
   };
   const choosePaper = (size: PaperSize) => {
@@ -451,7 +569,9 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       return;
     }
     setConfirmRedact(false);
-    switch (format) {
+    switch (shownFormat) {
+      case 'datalake': return handleExportDataLake();
+      case 'datalakeParquet': return handleExportDataLakeParquet();
       case 'png': return handleExportPng(pngScale);
       case 'svg': return handleExportSvg();
       case 'pdf': return handleExportPdf();
@@ -459,7 +579,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       case 'obsidian': return handleExport('obsidian', obsidianByTag);
       case 'csv': return handleExport('csv', undefined, { content: csvContent, delimiter: csvDelimiter, excel: csvExcel });
       case 'anx': return handleExport('anx', undefined, undefined, { images: anxImages, shownProperties: anxShownProperties, routes: anxRoutes });
-      default: return handleExport(format);
+      default: return handleExport(shownFormat);
     }
   };
 
@@ -487,7 +607,8 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       ))}
     </div>
   );
-  const checkbox = (checked: boolean, onChange: (v: boolean) => void, label: string) => (
+  /** A checkbox row; `ext`: the file extension it gives, shown as on the format rows */
+  const checkbox = (checked: boolean, onChange: (v: boolean) => void, label: string, ext?: string) => (
     <label className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
       <input
         type="checkbox"
@@ -496,6 +617,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
         className="accent-[var(--color-accent)]"
       />
       {label}
+      {ext ? <span className="text-xs font-mono text-text-tertiary">{ext}</span> : null}
     </label>
   );
   const fieldLabel = 'w-24 shrink-0 text-xs font-medium text-text-primary';
@@ -581,24 +703,27 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
             <div role="radiogroup" aria-label={t(`export.categories.${category}`)} className="space-y-1.5">
               {formats.map((f) => choice(
                 'export-format',
-                f.id === format,
+                f.id === shownFormat,
                 () => chooseFormat(f.id),
                 t(`export.formats.${f.id}`),
-                f.id === 'zip' && zipEncrypted ? '.znzip' : f.ext,
+                (f.id === 'zip' || f.id === 'datalake') && zipEncrypted ? '.znzip' : f.ext,
                 t(`export.formats.${f.id}Desc`),
               ))}
             </div>
 
-            {format === 'zip' && (
+            {archive && (
               <div className="space-y-2">
                 <div className={sectionTitle}>{t('export.optionsTitle')}</div>
-                <div role="radiogroup" className="space-y-1.5">
-                  {choice('export-zip', !zipEncrypted, () => setZipEncrypted(false), t('export.zip.standard'), '.zip')}
-                  {choice('export-zip', zipEncrypted, () => setZipEncrypted(true), t('export.zip.encrypted'), '.znzip')}
-                </div>
-                {checkbox(zipIntegrity, setZipIntegrity, t('export.zip.integrity'))}
+                {shownFormat === 'zip' && hasDataLake && !redact ? checkbox(withDataLake, setWithDataLake, t('export.zip.withDataLake')) : null}
+                {dataLakeRedacted ? <p className="text-xs text-error" data-testid="export-datalake-redacted">{t('export.dataLakeRedacted')}</p> : null}
+                {shownFormat === 'zip' && !redact ? optionHooks.map((hook) => (
+                  <div key={hook.name}>
+                    {checkbox(optionalHooks[hook.name], (on) => setHookTicks((ticks) => ({ ...ticks, [hook.name]: on })), hook.option!.label())}
+                  </div>
+                )) : null}
+                {checkbox(zipEncrypted, setZipEncrypted, t('export.zip.encrypt'), shownFormat === 'datalakeParquet' ? '.zip AES' : '.znzip')}
                 {zipEncrypted && (
-                  <div className="space-y-2 pt-1">
+                  <div className="space-y-2 pl-6">
                     <div className="relative">
                       <input
                         autoFocus
@@ -632,6 +757,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
                     {passwordsMismatch && <p className="text-xs text-error">{t('export.zip.mismatch')}</p>}
                   </div>
                 )}
+                {checkbox(zipIntegrity, setZipIntegrity, t('export.zip.integrity'))}
               </div>
             )}
 
@@ -699,6 +825,35 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
               </div>
             )}
 
+            {(format === 'svg' || format === 'pdf') && (
+              <div className="space-y-2" data-testid="export-header-options">
+                <div className={sectionTitle}>{t('export.header.title')}</div>
+                <div className="flex items-center gap-2">
+                  {checkbox(headTitleOn, setHeadTitleOn, t('export.header.titleOn'))}
+                  <input
+                    type="text"
+                    value={headTitle}
+                    disabled={!headTitleOn}
+                    onChange={(e) => setHeadTitle(e.target.value)}
+                    aria-label={t('export.header.titleOn')}
+                    className="flex-1 min-w-0 px-2 py-1 text-sm bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent disabled:opacity-50"
+                    data-testid="export-header-title"
+                  />
+                </div>
+                {checkbox(headDateOn, setHeadDateOn, t('export.header.date'))}
+                {currentDossier?.legend?.some((e) => e.label) ? checkbox(legendOn, setLegendOn, t('export.header.legend')) : null}
+                <textarea
+                  value={headNote}
+                  onChange={(e) => setHeadNote(e.target.value)}
+                  rows={3}
+                  placeholder={t('export.header.note')}
+                  aria-label={t('export.header.note')}
+                  className="w-full px-2 py-1 text-sm bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent resize-y"
+                  data-testid="export-header-note"
+                />
+              </div>
+            )}
+
             {format === 'pdf' && (
               <div className="space-y-3">
                 <div className={sectionTitle}>{t('export.optionsTitle')}</div>
@@ -744,7 +899,11 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
 
         <div className="flex items-center gap-2 px-4 py-3 border-t border-border-default bg-bg-secondary">
           {/* Applies to every format, hence here rather than among the format options */}
-          <div className="mr-auto">{checkbox(redact, setRedact, t('export.redact'))}</div>
+          <div className="mr-auto">{checkbox(redact, (on) => {
+            setRedact(on);
+            // Redacted: the dossier's name is not written above the graph
+            if (on) setHeadTitleOn(false);
+          }, t('export.redact'))}</div>
           <button
             onClick={close}
             className="border border-border-default text-text-primary bg-bg-primary hover:bg-bg-secondary px-3 py-1.5 text-sm font-medium rounded sketchy-border"

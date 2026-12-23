@@ -1,0 +1,70 @@
+{
+  "date": "2026-11-08",
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+    "cores": 12,
+    "memoryGiB": 31,
+    "os": "linux 7.0.0-42-generic"
+  },
+  "sonde": "tests/browser/pages/handles.html : fichiers OPFS créés puis ouverts en accès synchrone dans un Worker",
+  "runs": [
+    {
+      "browser": "chromium",
+      "version": "156.0.8078.4",
+      "max": 20000,
+      "batch": 1,
+      "opened": 20000,
+      "error": null,
+      "note": "création et ouverture comptées ensemble : 11 948 ms"
+    },
+    {
+      "browser": "firefox",
+      "version": "157.0",
+      "max": 20000,
+      "batch": 1,
+      "opened": 20000,
+      "error": null,
+      "note": "création et ouverture comptées ensemble : 213 999 ms"
+    },
+    {
+      "browser": "firefox",
+      "version": "157.0",
+      "max": 2000,
+      "batch": 1,
+      "opened": 2000,
+      "createMs": 3846,
+      "openMs": 6499,
+      "perOpenMs": 3.25
+    },
+    {
+      "browser": "firefox",
+      "version": "157.0",
+      "max": 2000,
+      "batch": 32,
+      "opened": 2000,
+      "createMs": 5246,
+      "openMs": 15019,
+      "perOpenMs": 7.51
+    },
+    {
+      "browser": "chromium",
+      "version": "156.0.8078.4",
+      "max": 2000,
+      "batch": 1,
+      "opened": 2000,
+      "createMs": 563,
+      "openMs": 218,
+      "perOpenMs": 0.11
+    },
+    {
+      "browser": "chromium",
+      "version": "156.0.8078.4",
+      "max": 2000,
+      "batch": 32,
+      "opened": 2000,
+      "createMs": 609,
+      "openMs": 96,
+      "perOpenMs": 0.05
+    }
+  ]
+}

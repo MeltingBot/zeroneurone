@@ -214,7 +214,7 @@
   "about": {
     "title": "Quant a",
     "version": "Versió {{version}}",
-    "license": "Llicència MIT",
+    "license": "Llicència EUPL-1.2",
     "docs": "Documentació",
     "github": "Codi font",
     "kofi": "Donar suport a Ko-fi",

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseEml, isEmlFile } from './emlParser';
+import { parseEml, isEmlFile, readFileAsLatin1, attachmentFile, attachmentMimeType } from './emlParser';
 
 function b64utf8(s: string): string {
   return btoa(String.fromCharCode(...new TextEncoder().encode(s)));
@@ -119,6 +119,82 @@ describe('parseEml', () => {
     expect(simple.from).toBe('a@b.c');
     expect(simple.textBody).toBe('Corps simple.');
     expect(simple.attachments).toHaveLength(0);
+  });
+});
+
+describe('files of a mail', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x80, 0x9f, 0xff, 0x00]);
+  const b64bytes = (b: Uint8Array) => btoa(String.fromCharCode(...b));
+  const MAIL = [
+    'From: a@exemple.test',
+    'Subject: Pièces',
+    'Content-Type: multipart/mixed; boundary="M"',
+    '',
+    '--M',
+    'Content-Type: multipart/related; boundary="R"',
+    '',
+    '--R',
+    'Content-Type: text/plain; charset=utf-8',
+    'Content-Transfer-Encoding: 8bit',
+    '',
+    'Voici l’accord — signé.',
+    '--R',
+    'Content-Type: image/png',
+    'Content-ID: <logo@exemple.test>',
+    'Content-Transfer-Encoding: base64',
+    '',
+    b64bytes(PNG),
+    '--R--',
+    '--M',
+    'Content-Type: application/octet-stream',
+    "Content-Disposition: attachment; filename*0*=utf-8''proc%C3%A8s-verbal; filename*1*=.pdf",
+    'Content-Transfer-Encoding: base64',
+    '',
+    btoa('%PDF-1.7 exemple'),
+    '--M',
+    'Content-Type: text/csv; name="liste.csv"',
+    'Content-Disposition: attachment; filename="liste.csv"',
+    'Content-Transfer-Encoding: quoted-printable',
+    '',
+    'num=C3=A9ro;nom',
+    '--M--',
+    '',
+  ].join('\r\n');
+  // As read from the disk: UTF-8 bytes, one char per byte
+  const raw = async () => readFileAsLatin1(new TextEncoder().encode(MAIL).buffer as ArrayBuffer);
+
+  it('reads every byte as itself, 0x80–0x9F included', async () => {
+    const text = await readFileAsLatin1(new Uint8Array([0x41, 0x80, 0x9f, 0xff]).buffer);
+    expect([...text].map((c) => c.charCodeAt(0))).toEqual([0x41, 0x80, 0x9f, 0xff]);
+    // A UTF-8 « ’ » (E2 80 99) of an 8-bit body comes back whole
+    expect(parseEml(await raw()).textBody).toBe('Voici l’accord — signé.');
+  });
+
+  it('gives each file its bytes, a nameless inline image and an RFC 2231 name included', async () => {
+    const { attachments } = parseEml(await raw());
+    expect(attachments.map((a) => a.filename)).toEqual(['image-1.png', 'procès-verbal.pdf', 'liste.csv']);
+    expect([...attachments[0].bytes()]).toEqual([...PNG]);
+    expect(new TextDecoder().decode(attachments[1].bytes())).toBe('%PDF-1.7 exemple');
+    expect(new TextDecoder().decode(attachments[2].bytes())).toBe('numéro;nom');
+  });
+
+  it('makes a file with a type ZN knows, from the extension when the mail is vague', async () => {
+    const { attachments } = parseEml(await raw());
+    const pdf = attachmentFile(attachments[1]);
+    expect(pdf.name).toBe('procès-verbal.pdf');
+    expect(pdf.type).toBe('application/pdf');
+    expect(pdf.size).toBe('%PDF-1.7 exemple'.length);
+    expect(attachmentMimeType('photo.JPG', 'image/jpg')).toBe('image/jpeg');
+    expect(attachmentMimeType('scan.pdf', 'application/x-pdf')).toBe('application/pdf');
+    expect(attachmentMimeType('outil.exe', 'application/octet-stream')).toBe('');
+  });
+
+  it('refuses unreadable base64 instead of giving an empty file', () => {
+    const mail = parseEml([
+      'Content-Type: multipart/mixed; boundary="B"', '', '--B',
+      'Content-Type: application/pdf; name="x.pdf"', 'Content-Transfer-Encoding: base64', '', '@@@=====', '--B--',
+    ].join('\r\n'));
+    expect(() => mail.attachments[0].bytes()).toThrow();
   });
 });
 

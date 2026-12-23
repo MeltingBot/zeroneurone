@@ -5,7 +5,7 @@
  *
  *   COMPANION_BENCH=1 COMPANION_BENCH_SIZES=2000,5000,1000+200 npx playwright test e2e/companion-scale.bench.spec.ts
  */
-import { test, expect, devices, type Page } from '@playwright/test';
+import { test, expect, devices, type Page } from './fixtures/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';

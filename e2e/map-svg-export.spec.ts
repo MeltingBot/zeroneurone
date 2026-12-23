@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { writeFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -19,7 +19,8 @@ const exposeImporter = (page: Page) =>
         .getEntriesByType('resource')
         .map((e) => e.name)
         .filter((name) => new URL(name).pathname === path);
-      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : path);
+      // Absolute: WebKit resolves a path imported from an init script against no page
+      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : new URL(path, location.href).href);
     };
   });
 
@@ -94,8 +95,7 @@ async function exportSvg(page: Page): Promise<string> {
   return readFileSync((await download.path())!, 'utf-8');
 }
 
-test('the map exports as SVG: basemap image, vector links, zones and markers', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('the map exports as SVG: basemap image, vector links, zones and markers', async ({ page }) => {
   test.setTimeout(120_000);
   await openMap(page);
   // The dossier legend shows on the map too
@@ -131,8 +131,7 @@ test('the map exports as SVG: basemap image, vector links, zones and markers', a
  * to wait for a signal a remote basemap may never send), and again after a
  * basemap switch; drawing a zone shows its outline.
  */
-test('zones show after a basemap switch, a zone being drawn shows', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('zones show after a basemap switch, a zone being drawn shows', async ({ page }) => {
   test.setTimeout(120_000);
   await openMap(page);
 
@@ -159,8 +158,7 @@ test('zones show after a basemap switch, a zone being drawn shows', async ({ pag
 });
 
 /** With no element located, the map stays usable: right-click makes an element or a zone there */
-test('right-click on a map with no element located: elements, a link, a zone', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('right-click on a map with no element located: elements, a link, a zone', async ({ page }) => {
   test.setTimeout(120_000);
   const data = JSON.parse(dossierJson());
   data.elements = data.elements.slice(0, 1).map((e: Record<string, unknown>) => ({ ...e, geo: null }));
@@ -246,8 +244,7 @@ test('right-click on a map with no element located: elements, a link, a zone', a
  * Over an existing zone: drawing a new one is not taken over by it (no
  * selection, no edit), and the zone is deleted from its menu (right-click in it)
  */
-test('drawing over a zone, deleting a zone from the map', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('drawing over a zone, deleting a zone from the map', async ({ page }) => {
   test.setTimeout(120_000);
   const data = JSON.parse(dossierJson());
   // Marseille's zone, wide enough to cover the middle of the map
@@ -284,8 +281,7 @@ test('drawing over a zone, deleting a zone from the map', async ({ page, browser
 });
 
 /** A zone's outline is edited on the map from its menu: a point dragged changes it */
-test('a zone outline is edited on the map from its menu', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('a zone outline is edited on the map from its menu', async ({ page }) => {
   test.setTimeout(120_000);
   await openMap(page);
   const zoneGeo = () => page.evaluate(async () => {
@@ -293,6 +289,14 @@ test('a zone outline is edited on the map from its menu', async ({ page, browser
     return JSON.stringify(useDossierStore.getState().elements.find((e: { label: string }) => e.label === 'Marseille').geo.coordinates);
   });
   const before = await zoneGeo();
+  // The map framed on Marseille first: in the opening frame its marker is below the map's edge, which
+  // Chromium scrolls to and WebKit does not
+  await page.evaluate(async () => {
+    const { useDossierStore } = await window.__znImport('/src/stores/dossierStore.ts');
+    const zone = useDossierStore.getState().elements.find((e: { label: string }) => e.label === 'Marseille');
+    window.dispatchEvent(new CustomEvent('map:flyToPolygon', { detail: { coordinates: zone.geo.coordinates } }));
+  });
+  await page.waitForTimeout(1500);
 
   // Marseille's marker: its menu, Edit shape (the map frames the zone)
   const editShape = async () => {
@@ -322,8 +326,7 @@ test('a zone outline is edited on the map from its menu', async ({ page, browser
  * The edit layers used to wait for a style signal a remote basemap may never
  * send, and the zone, hidden while edited, then vanished.
  */
-test('a zone just drawn shows while edited from its detail', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('a zone just drawn shows while edited from its detail', async ({ page }) => {
   test.setTimeout(120_000);
   const data = JSON.parse(dossierJson());
   data.elements = data.elements.slice(0, 1);
@@ -349,8 +352,7 @@ test('a zone just drawn shows while edited from its detail', async ({ page, brow
 });
 
 /** A zone and an element linked from the map: the element, Shift+click in the zone, Connect */
-test('a zone and an element are linked from the map', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('a zone and an element are linked from the map', async ({ page }) => {
   test.setTimeout(120_000);
   const data = JSON.parse(dossierJson());
   data.elements = data.elements.map((e: { id: string; geo: unknown }) => e.id === 'c'
@@ -379,8 +381,7 @@ test('a zone and an element are linked from the map', async ({ page, browserName
 });
 
 /** While a marker is dragged its links follow it, before the position is saved */
-test('links follow a marker while it is dragged', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('links follow a marker while it is dragged', async ({ page }) => {
   test.setTimeout(120_000);
   await openMap(page);
   const center = async (label: string) => {
@@ -419,8 +420,7 @@ test('links follow a marker while it is dragged', async ({ page, browserName }) 
  * The map's display settings sit in the Views tab, not in its toolbar:
  * marker names (a selected marker keeps its own), links and their labels.
  */
-test('map display settings: marker names, links and link labels', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('map display settings: marker names, links and link labels', async ({ page }) => {
   test.setTimeout(120_000);
   await openMap(page);
   await expect(page.getByRole('button', { name: '3D', exact: true })).toHaveCount(0);
@@ -457,8 +457,7 @@ test('map display settings: marker names, links and link labels', async ({ page,
  * opened again, from the canvas, the map goes back to it. Canvas positions,
  * meaningless there, are not offered.
  */
-test('a view saved on the map brings the map back to its framing', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('a view saved on the map brings the map back to its framing', async ({ page }) => {
   test.setTimeout(120_000);
   await openMap(page);
   const camera = () => page.evaluate(async () => {
@@ -505,8 +504,7 @@ test('a view saved on the map brings the map back to its framing', async ({ page
  * Tag icons on the map: an element with an icon is drawn as it, in a larger
  * shape, its name under it; the SVG export writes the icon in its colour.
  */
-test('map display settings: elements drawn as their tag icon', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('map display settings: elements drawn as their tag icon', async ({ page }) => {
   test.setTimeout(120_000);
   const dossier = JSON.parse(dossierJson());
   Object.assign(dossier.elements[0].visual, { icon: 'User', iconColor: '#dc2626' });

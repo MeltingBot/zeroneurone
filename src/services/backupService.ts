@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
-import { ZIP_LIMITS, ZipEntryTooLargeError, readZipEntryBuffer, readZipEntryText } from './zipLimits';
+import { ZIP_LIMITS, ZipEntryTooLargeError, maxArchiveBytes, readZipEntryBuffer, readZipEntryText } from './zipLimits';
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { dossierRepository } from '../db/repositories/dossierRepository';
 import { fileService } from './fileService';
 import { exportService } from './exportService';
@@ -23,6 +24,7 @@ import type {
 import type { JsonMappingTemplate } from '../utils/jsonMapping';
 import { replaceReportRefs } from '../utils/reportRefs';
 import { errorText, importMessage } from './importMessages';
+import { storageErrorText } from '../utils/storageErrorText';
 
 /**
  * 2.x: one dossier ZIP per dossier (the format of the dossier export, so a
@@ -108,11 +110,17 @@ class BackupService {
       onProgress?.(importMessage('backup.progress.exportDossier', {
         index: index + 1, count: dossiers.length, name: dossier.name,
       }));
-      const snapshot = await loadDossierSnapshot(dossier.id);
-      const blob = await exportService.exportToZip(
-        dossier, snapshot.elements, snapshot.links, snapshot.assets, snapshot.report,
-        snapshot.tabs, snapshot.views, snapshot.queries, snapshot.queryHistory, snapshot.comments,
-      );
+      let blob: Blob;
+      try {
+        const snapshot = await loadDossierSnapshot(dossier.id);
+        blob = await exportService.exportToZip(
+          dossier, snapshot.elements, snapshot.links, snapshot.assets, snapshot.report,
+          snapshot.tabs, snapshot.views, snapshot.queries, snapshot.queryHistory, snapshot.comments,
+        );
+      } catch (err) {
+        // The whole backup fails, naming the dossier (open in another tab: its storage is held there)
+        throw new Error(`"${dossier.name}": ${storageErrorText(err)}`, { cause: err });
+      }
       const file = `dossiers/${String(index + 1).padStart(4, '0')}.zip`;
       // Already compressed: stored as is
       zip.file(file, blob, { compression: 'STORE' });
@@ -240,7 +248,7 @@ class BackupService {
       });
 
       try {
-        const buffer = await readZipEntryBuffer(entry, ZIP_LIMITS.MAX_ZIP_SIZE);
+        const buffer = await readZipEntryBuffer(entry, maxArchiveBytes());
         const imported = await importService.importFromZip(
           new File([buffer], `${dossier.name}.zip`, { type: 'application/zip' }), newId,
         );
@@ -296,10 +304,14 @@ class BackupService {
     const linkIdMap = new Map<LinkId, LinkId>();
     const assetIdMap = new Map<AssetId, AssetId>();
 
-    // Every row is prepared first and written in one transaction: a failure
-    // leaves no half-restored dossier. Files go to OPFS beforehand (outside
-    // any transaction) and are removed again if the write fails.
+    // Every row is prepared first, then written in two atomic steps (elements
+    // and links, then the other tables): a failure leaves no half-restored
+    // dossier. Files go to OPFS beforehand (outside any transaction) and are
+    // removed again if a write fails, as are the elements and links.
     for (const inv of data.dossiers) dossierIdMap.set(inv.id, generateUUID());
+    let graphWritten = false;
+    let recordsWritten = false;
+    let writtenTagSetIds: string[] = [];
 
     onProgress?.(importMessage('backup.progress.files'));
     try {
@@ -435,20 +447,33 @@ class BackupService {
       }
 
       onProgress?.(importMessage('backup.progress.writing'));
-      await db.transaction('rw', [db.dossiers, db.elements, db.links, db.views, db.reports, db.tagSets], async () => {
+      // The dossier records first: the storage makes a dossier's base only
+      // once its record exists. If the graph then fails, the catch below
+      // takes the records and the graph back out
+      await db.transaction('rw', [db.dossiers, db.tagSets], async () => {
         await db.dossiers.bulkAdd(dossierRows);
-        await db.elements.bulkAdd(elementRows);
-        await db.links.bulkAdd(linkRows);
-        await db.views.bulkAdd(viewRows);
-        await db.reports.bulkAdd(reportRows);
         await db.tagSets.bulkAdd(tagSetRows);
       });
+      recordsWritten = true;
+      writtenTagSetIds = tagSetRows.map((t) => t.id);
+      graphWritten = true;
+      await storage().insertByDossier({ elements: elementRows, links: linkRows, views: viewRows, reports: reportRows });
       result.dossiers = dossierRows.length;
       result.elements = elementRows.length;
       result.links = linkRows.length;
     } catch (error) {
-      // Nothing was written to the tables: take the files back out of OPFS
+      // Nothing was written to the tables: take the files back out of OPFS,
+      // and the elements and links if they were written
+      if (recordsWritten) {
+        await db.transaction('rw', [db.dossiers, db.tagSets], async () => {
+          await db.dossiers.bulkDelete([...dossierIdMap.values()]);
+          await db.tagSets.bulkDelete(writtenTagSetIds);
+        }).catch(() => {});
+      }
       for (const newDossierId of dossierIdMap.values()) {
+        if (graphWritten) {
+          await storage().deleteDossier(newDossierId).catch(() => {});
+        }
         await fileService.deleteDossierAssets(newDossierId).catch(() => {});
       }
       result.assets = 0;

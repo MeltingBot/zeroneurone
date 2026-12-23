@@ -18,7 +18,10 @@ import {
   Upload,
   Trash2,
   Eraser,
+  Folder,
+  Network,
 } from 'lucide-react';
+import { storedBases, type StoredBase } from '../../db/storageSelect';
 import { Modal } from '../common';
 import {
   getDetailedStorageInfo,
@@ -47,6 +50,8 @@ export function StorageModal({ isOpen, onClose, onDataChanged }: StorageModalPro
   const { t, i18n } = useTranslation('modals');
   const [activeTab, setActiveTab] = useState<TabId>('storage');
   const [storageInfo, setStorageInfo] = useState<StorageInfo | null>(null);
+  /** The NeuroneDB bases (dossiers and DataLakes), part of what OPFS holds */
+  const [bases, setBases] = useState<StoredBase[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const [isPersisting, setIsPersisting] = useState(false);
@@ -69,11 +74,13 @@ export function StorageModal({ isOpen, onClose, onDataChanged }: StorageModalPro
   const loadStorageInfo = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
     try {
-      const [info] = await Promise.all([
+      const [info, listed] = await Promise.all([
         getDetailedStorageInfo(),
+        storedBases(),
         silent ? Promise.resolve() : new Promise(r => setTimeout(r, 400)),
       ]);
       setStorageInfo(info);
+      setBases(listed);
       setIsInitialLoad(false);
     } catch (error) {
       console.error('Failed to load storage info:', error);
@@ -127,7 +134,7 @@ export function StorageModal({ isOpen, onClose, onDataChanged }: StorageModalPro
       setBackupMessage(t('storage.backup.exportSuccess'));
     } catch (error) {
       console.error('Export failed:', error);
-      setBackupMessage(t('storage.backup.error'));
+      setBackupMessage(t('storageMove.backupFailed', { message: error instanceof Error ? error.message : String(error) }));
     } finally {
       setIsExporting(false);
     }
@@ -151,6 +158,8 @@ export function StorageModal({ isOpen, onClose, onDataChanged }: StorageModalPro
               links: result.links,
             }),
             ...result.errors,
+            // A DataLake left out (dossier in the former storage) is said too
+            ...result.warnings,
           ].join('\n')
         );
         await loadStorageInfo();
@@ -292,6 +301,9 @@ export function StorageModal({ isOpen, onClose, onDataChanged }: StorageModalPro
                     {(() => {
                       const dexieSize = storageInfo.tableSizes.reduce((sum, t) => sum + t.size, 0);
                       const measured = storageInfo.opfsSize + storageInfo.ydocEstimatedSize + dexieSize + storageInfo.cacheSize;
+                      // OPFS holds the NeuroneDB bases and the attached files
+                      const basesSize = Math.min(storageInfo.opfsSize, bases.reduce((n, b) => n + b.bytes, 0));
+                      const filesSize = storageInfo.opfsSize - basesSize;
                       if (measured === 0) return null;
                       const pct = (v: number) => `${(v / measured) * 100}%`;
                       return (
@@ -301,15 +313,22 @@ export function StorageModal({ isOpen, onClose, onDataChanged }: StorageModalPro
                             <span className="tabular-nums">{formatBytes(measured, locale)}</span>
                           </div>
                           <div className="h-2 bg-bg-tertiary rounded overflow-hidden flex">
-                            {storageInfo.opfsSize > 0 && <div className="h-full bg-accent" style={{ width: pct(storageInfo.opfsSize) }} />}
+                            {basesSize > 0 && <div className="h-full bg-text-secondary" style={{ width: pct(basesSize) }} />}
+                            {filesSize > 0 && <div className="h-full bg-accent" style={{ width: pct(filesSize) }} />}
                             {storageInfo.ydocEstimatedSize > 0 && <div className="h-full bg-warning" style={{ width: pct(storageInfo.ydocEstimatedSize) }} />}
                             {dexieSize > 0 && <div className="h-full bg-success/60" style={{ width: pct(dexieSize) }} />}
                             {storageInfo.cacheSize > 0 && <div className="h-full bg-accent/30" style={{ width: pct(storageInfo.cacheSize) }} />}
                           </div>
                           <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-text-tertiary">
+                            {basesSize > 0 && (
+                              <span className="flex items-center gap-1">
+                                <span className="inline-block w-2 h-2 rounded-full bg-text-secondary" />
+                                {t('storage.breakdown.neuronedb')} {formatBytes(basesSize, locale)}
+                              </span>
+                            )}
                             <span className="flex items-center gap-1">
                               <span className="inline-block w-2 h-2 rounded-full bg-accent" />
-                              {t('storage.breakdown.opfs')} {formatBytes(storageInfo.opfsSize, locale)}
+                              {t('storage.breakdown.opfs')} {formatBytes(filesSize, locale)}
                             </span>
                             <span className="flex items-center gap-1">
                               <span className="inline-block w-2 h-2 rounded-full bg-warning" />
@@ -542,6 +561,16 @@ export function StorageModal({ isOpen, onClose, onDataChanged }: StorageModalPro
                       </span>
                     </div>
 
+                    <div className="flex items-center justify-between text-xs" data-testid="storage-neuronedb">
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full bg-text-secondary" />
+                        <span className="text-text-secondary">{t('storage.breakdown.neuronedb')}</span>
+                      </div>
+                      <span className="text-text-tertiary">
+                        {formatBytes(bases.reduce((n, b) => n + b.bytes, 0), locale)} ({t('storage.details.databases', { count: bases.length })})
+                      </span>
+                    </div>
+
                     <div className="flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2">
                         <div className="w-2 h-2 rounded-full bg-warning" />
@@ -552,6 +581,30 @@ export function StorageModal({ isOpen, onClose, onDataChanged }: StorageModalPro
                       </span>
                     </div>
                   </div>
+
+                  {/* NeuroneDB bases: each dossier's and each shared DataLake's */}
+                  {bases.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-border-default">
+                      <span className="text-[10px] font-medium text-text-secondary mb-1.5 block">
+                        {t('storage.details.neuronedbBases')}
+                      </span>
+                      <div className="space-y-1 max-h-40 overflow-y-auto" data-testid="storage-bases">
+                        {bases.map((b) => {
+                          const name = b.referential?.name ?? (b.dossierId ? dossierNames[b.dossierId] : undefined);
+                          const Icon = b.referential ? Network : Folder;
+                          return (
+                            <div key={b.name} className="flex items-center justify-between gap-2 text-[10px]" data-testid="storage-base">
+                              <span className="flex items-center gap-1 min-w-0 text-text-tertiary" title={b.name}>
+                                {name !== undefined ? <Icon size={10} className="shrink-0" aria-hidden="true" /> : null}
+                                <span className={`truncate ${name === undefined ? 'italic' : ''}`}>{name ?? b.name}</span>
+                              </span>
+                              <span className="text-text-secondary tabular-nums shrink-0">{formatBytes(b.bytes, locale)}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Table size breakdown */}
                   {storageInfo.tableSizes.length > 0 && (

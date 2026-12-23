@@ -1,0 +1,50 @@
+{
+ "date": "2026-11-09",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.2"
+ },
+ "versions": {
+  "hyparquet": "1.31.5",
+  "neuronedb": "0.0.0"
+ },
+ "params": {
+  "rows": 6000000,
+  "group": 100000,
+  "batch": 5000,
+  "codec": "SNAPPY",
+  "source": "Blob (fs.openAsBlob), lu par tranches"
+ },
+ "notes": [
+  "Lignes lues puis jetées : coût de la lecture et de la conversion en documents JSON, sans écriture dans le moteur.",
+  "maxRssMiB : pointe du processus Node entier (un processus par cas). heapBetweenBatchesPeakMiB : relevé entre deux lots, pas pendant le décodage d’un groupe."
+ ],
+ "cases": {
+  "référence (rien lu)": {
+   "maxRssMiB": 72
+  },
+  "groupes de 100000": {
+   "rows": 6000000,
+   "rowGroups": 60,
+   "fileMB": 195.3,
+   "readMs": 7284,
+   "firstBatchMs": 152,
+   "rowsPerSecond": 823765,
+   "maxRssMiB": 510,
+   "heapBetweenBatchesPeakMiB": 367
+  },
+  "un seul groupe": {
+   "rows": 6000000,
+   "rowGroups": 1,
+   "fileMB": 195,
+   "readMs": 16510,
+   "firstBatchMs": 214,
+   "rowsPerSecond": 363410,
+   "maxRssMiB": 657,
+   "heapBetweenBatchesPeakMiB": 485
+  }
+ }
+}

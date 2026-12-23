@@ -224,6 +224,23 @@ describe('exportInteractiveReport — report rendering', () => {
     expect(anchor!.getAttribute('data-element-id')).toBe(id);
     expect(anchor!.textContent).toBe('Alice');
   });
+
+  it('keeps table cells whose references have their pipe escaped', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const panel = await reportPanel([
+      '| Véhicule | Marque | Couleur |',
+      '|---|---|---|',
+      String.raw`| **[[AA-000-ZZ\|${id}]]** | Exemple | Blanc |`,
+      String.raw`| *[[BB-111-YY\|${id}]]* | Autre | Gris |`,
+    ].join('\n'));
+
+    const rows = Array.from(panel.querySelectorAll('tbody tr'));
+    expect(rows.map((r) => r.querySelectorAll('td').length)).toEqual([3, 3]);
+    const anchors = Array.from(panel.querySelectorAll('td a.element-ref'));
+    expect(anchors.map((a) => a.textContent)).toEqual(['AA-000-ZZ', 'BB-111-YY']);
+    expect(panel.querySelector('td strong a.element-ref')).not.toBeNull();
+    expect(panel.textContent).not.toContain('[[');
+  });
 });
 
 describe('exportInteractiveReport graph', () => {

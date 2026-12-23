@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -20,7 +20,8 @@ const exposeImporter = (page: Page) =>
         .getEntriesByType('resource')
         .map((e) => e.name)
         .filter((name) => new URL(name).pathname === path);
-      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : path);
+      // Absolute: WebKit resolves a path imported from an init script against no page
+      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : new URL(path, location.href).href);
     };
   });
 
@@ -188,8 +189,11 @@ test('a group takes the background of a palette colour', async ({ page }) => {
   const background = async (color: string) => {
     const id = await page.evaluate(async (color) => {
       const { useDossierStore } = await window.__znImport('/src/stores/dossierStore.ts');
+      const { useViewStore } = await window.__znImport('/src/stores/viewStore.ts');
       const s = useDossierStore.getState();
-      const group = await s.createGroup('G', { x: 0, y: 400 }, { width: 300, height: 200 });
+      // In view (the dossier opens framed on its graph): a node out of view is not drawn
+      const v = useViewStore.getState().viewport;
+      const group = await s.createGroup('G', { x: -v.x / v.zoom + 20, y: -v.y / v.zoom + 20 }, { width: 300, height: 200 });
       await s.updateElement(group.id, { visual: { ...group.visual, color } });
       return group.id;
     }, color);

@@ -1,11 +1,14 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, X, ChevronLeft, ChevronRight, ChevronDown, Check } from 'lucide-react';
+import { Plus, X, ChevronLeft, ChevronRight, ChevronDown, Check, Database } from 'lucide-react';
 import { DropdownPortal } from '../common';
 import { useTabStore, useDossierStore, useHistoryStore } from '../../stores';
 import { ConfirmDeleteModal } from '../modals/ConfirmDeleteModal';
 import { useProgressStore } from '../../stores/progressStore';
 import type { TabId, DossierId } from '../../types';
+import { useDossierMass } from '../../hooks/useDossierMass';
+import { listReferentials } from '../../db/storageSelect';
+import { DOSSIER_LAKE, sameTarget, type DataLakeTarget } from '../../utils/dataLakeTarget';
 
 interface TabBarProps {
   dossierId: DossierId;
@@ -25,6 +28,25 @@ export function TabBar({ dossierId }: TabBarProps) {
   const reorderTab = useTabStore((s) => s.reorderTab);
   const elements = useDossierStore((s) => s.elements);
   const pushAction = useHistoryStore((s) => s.pushAction);
+  // The DataLake: there as soon as the dossier has an imported mass
+  const mass = useDossierMass(dossierId);
+  const dataLake = useTabStore((s) => s.dataLake);
+  const setDataLake = useTabStore((s) => s.setDataLake);
+  // The dossier's DataLake left empty closes (not while its size is read)
+  useEffect(() => {
+    if (dataLake?.kind === 'dossier' && mass === null) setDataLake(null);
+  }, [dataLake, mass, setDataLake]);
+  // The referentials: offered beside the dossier's DataLake, by the same button (D3)
+  const [referentials, setReferentials] = useState<{ id: string; name: string }[]>([]);
+  const lakeButtonRef = useRef<HTMLButtonElement>(null);
+  const [isLakeMenuOpen, setIsLakeMenuOpen] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    listReferentials()
+      .then((rows) => { if (!cancelled) setReferentials(rows.map(({ id, name }) => ({ id, name }))); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [dossierId, isLakeMenuOpen]);
 
   const [editingTabId, setEditingTabId] = useState<TabId | null>(null);
   const [editValue, setEditValue] = useState('');
@@ -123,9 +145,76 @@ export function TabBar({ dossierId }: TabBarProps) {
   };
 
   const switchToAll = () => {
-    if (activeTabId === null) return;
+    if (activeTabId === null && !dataLake) return;
     withActivity(() => setActiveTab(null));
   };
+
+  const openDataLake = (target: DataLakeTarget) => {
+    setIsLakeMenuOpen(false);
+    if (sameTarget(dataLake, target)) return;
+    withActivity(() => setDataLake(target));
+  };
+  const shownReferential = dataLake?.kind === 'referential' ? referentials.find((r) => r.id === dataLake.id) : undefined;
+
+  const allButton = (
+    <button
+      onClick={switchToAll}
+      data-testid="tab-all"
+      className={`px-2 h-6 text-xs rounded cursor-pointer select-none shrink-0 transition-colors ${
+        activeTabId === null && !dataLake
+          ? 'bg-bg-secondary text-text-primary font-medium border border-border-default'
+          : 'text-text-secondary hover:text-text-primary hover:bg-bg-tertiary'
+      }`}
+    >
+      {t('dossier.tabs.all')}
+    </button>
+  );
+
+  const dataLakeButton = mass || referentials.length > 0 ? (
+    <>
+    <button
+      ref={lakeButtonRef}
+      // No referential: the dossier's DataLake at once, as before; else the choice
+      onClick={() => (referentials.length === 0 ? openDataLake(DOSSIER_LAKE) : setIsLakeMenuOpen((open) => !open))}
+      aria-haspopup={referentials.length > 0 ? 'menu' : undefined}
+      aria-expanded={referentials.length > 0 ? isLakeMenuOpen : undefined}
+      data-testid="tab-datalake"
+      className={`flex items-center gap-1 px-2 h-6 text-xs rounded cursor-pointer select-none shrink-0 transition-colors ${
+        dataLake
+          ? 'bg-bg-secondary text-text-primary font-medium border border-border-default'
+          : 'text-text-secondary hover:text-text-primary hover:bg-bg-tertiary'
+      }`}
+    >
+      <Database size={12} />
+      <span className="truncate max-w-[200px]">{shownReferential ? shownReferential.name : t('dossier.tabs.dataLake')}</span>
+      {referentials.length > 0 && <ChevronDown size={12} />}
+    </button>
+    <DropdownPortal
+      anchorRef={lakeButtonRef}
+      isOpen={isLakeMenuOpen}
+      onClose={() => setIsLakeMenuOpen(false)}
+      className="py-1 min-w-[180px] max-h-[60vh] overflow-y-auto"
+    >
+      <div role="menu" data-testid="datalake-menu">
+        {[...(mass ? [{ target: DOSSIER_LAKE, name: t('dossier.tabs.dataLakeOfDossier') }] : []),
+          ...referentials.map((r) => ({ target: { kind: 'referential', id: r.id } as DataLakeTarget, name: r.name }))].map(({ target, name }) => (
+          <button
+            key={target.kind === 'referential' ? target.id : 'dossier'}
+            role="menuitem"
+            onClick={() => openDataLake(target)}
+            data-testid={target.kind === 'referential' ? 'datalake-menu-referential' : 'datalake-menu-dossier'}
+            className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left hover:bg-bg-tertiary ${
+              sameTarget(dataLake, target) ? 'text-text-primary font-medium' : 'text-text-secondary'
+            }`}
+          >
+            <span className="w-3 shrink-0">{sameTarget(dataLake, target) && <Check size={12} />}</span>
+            <span className="truncate max-w-[240px]" title={name}>{name}</span>
+          </button>
+        ))}
+      </div>
+    </DropdownPortal>
+    </>
+  ) : null;
 
   const handleCreate = async () => {
     const isFirst = tabs.length === 0;
@@ -211,10 +300,19 @@ export function TabBar({ dossierId }: TabBarProps) {
     setContextMenu(null);
   };
 
+  // The DataLake (the dossier's mass or a referential) apart, at the bar's far end: not a view of the graph
+  const lakeEnd = dataLakeButton ? (
+    <div className="ml-auto flex items-center gap-0.5 pl-1 shrink-0 border-l border-border-default">
+      {dataLakeButton}
+    </div>
+  ) : null;
+
   // No tabs: show minimal bar with just the "+" button
   if (tabs.length === 0) {
     return (
-      <div className="flex items-center h-8 bg-bg-primary border-b border-border-default px-1 shrink-0">
+      <div className="flex items-center h-8 bg-bg-primary border-b border-border-default px-1 gap-0.5 shrink-0">
+        {/* « All » when the DataLake is offered (the dossier's mass or a referential), to come back to the graph */}
+        {dataLakeButton ? allButton : null}
         <button
           onClick={handleCreate}
           className="flex items-center gap-1 px-2 h-6 rounded text-xs text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary transition-colors"
@@ -223,6 +321,7 @@ export function TabBar({ dossierId }: TabBarProps) {
           <Plus size={14} />
           <span>{t('dossier.tabs.new')}</span>
         </button>
+        {lakeEnd}
       </div>
     );
   }
@@ -230,17 +329,9 @@ export function TabBar({ dossierId }: TabBarProps) {
   return (
     <>
       <div className="flex items-center h-8 bg-bg-primary border-b border-border-default px-1 gap-0.5 shrink-0 overflow-hidden">
-        {/* "All" view button */}
-        <button
-          onClick={switchToAll}
-          className={`px-2 h-6 text-xs rounded cursor-pointer select-none shrink-0 transition-colors ${
-            activeTabId === null
-              ? 'bg-bg-secondary text-text-primary font-medium border border-border-default'
-              : 'text-text-secondary hover:text-text-primary hover:bg-bg-tertiary'
-          }`}
-        >
-          {t('dossier.tabs.all')}
-        </button>
+        {/* The "All" view next to the named tabs: views of the same graph; the DataLake, another
+            source of data, apart at the far end */}
+        {allButton}
 
         {/* Direct access to every tab, however many there are */}
         <button
@@ -365,6 +456,7 @@ export function TabBar({ dossierId }: TabBarProps) {
         >
           <Plus size={14} />
         </button>
+        {lakeEnd}
       </div>
 
       {/* Context menu */}

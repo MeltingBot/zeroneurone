@@ -14,7 +14,7 @@ import type { Element, Link, Position, EvaluationModel } from '../../types';
 import { getEvaluationBadge } from '../../utils/evaluation';
 import { FONT_SIZE_PX } from '../../types';
 import type { RemoteUserPresence } from './ElementNode';
-import { type TemporalEventSummary } from '../../utils/temporalUtils';
+import { type TemporalEventSummary, temporalBadgeZ } from '../../utils/temporalUtils';
 
 // Calculate best handles based on element positions
 export function calculateBestHandles(
@@ -92,6 +92,8 @@ export function elementToNode(
     return {
       id: element.id,
       type: 'annotation',
+      // In a group, its position is relative to the frame (as for elements)
+      ...(element.parentGroupId && !isGhost ? { parentId: element.parentGroupId } : {}),
       position,
       draggable: !element.isPositionLocked && !isGhost,
       data: {
@@ -179,6 +181,9 @@ export function elementToNode(
       showTagIcon,
     } satisfies ElementNodeData,
     selected: isGhost ? false : isSelected,
+    // The temporal badge hangs below its node: draw that node over its
+    // neighbours so the badge isn't hidden by the node underneath.
+    ...(activeEvents && !isGhost ? { zIndex: temporalBadgeZ(position.y) } : {}),
   };
 
   // Only set parentId for non-ghost nodes — ghost elements may have a parent group
@@ -291,6 +296,18 @@ export function linkToEdge(
         hasEndArrow,
         isDimmed,
         isSelected,
+        // Same route as the full edge, so selecting a link never moves its line
+        curveMode: linkCurveMode,
+        parallelIndex: parallelIndex ?? 0,
+        parallelCount: parallelCount ?? 1,
+        sourceSlot: handleSlots?.source ?? 0,
+        targetSlot: handleSlots?.target ?? 0,
+        sourceLane: handleSlots?.sourceLane,
+        targetLane: handleSlots?.targetLane,
+        laneSpacing: handleSlots?.laneSpacing,
+        curveOffset: (linkCurveMode === 'orthogonal' ? link.orthogonalOffset : link.curveOffset) ?? { x: 0, y: 0 },
+        orthogonalRoute: linkCurveMode === 'orthogonal' ? link.orthogonalRoute ?? null : null,
+        bendPoints: linkCurveMode === 'straight' ? link.bendPoints ?? null : null,
       },
       selected: isSelected,
     };
@@ -335,6 +352,9 @@ export function linkToEdge(
       // Offsets along the node side, shared by every link attached to the same handle
       sourceSlot: handleSlots?.source ?? 0,
       targetSlot: handleSlots?.target ?? 0,
+      sourceLane: handleSlots?.sourceLane,
+      targetLane: handleSlots?.targetLane,
+      laneSpacing: handleSlots?.laneSpacing,
       // Each route style keeps its own manual offset
       curveOffset: (linkCurveMode === 'orthogonal' ? link.orthogonalOffset : link.curveOffset) ?? { x: 0, y: 0 },
       onCurveOffsetChange,
@@ -359,4 +379,32 @@ export function linkToEdge(
     },
     selected: isSelected,
   };
+}
+
+/**
+ * Nodes whose group is not among the nodes drawn (group deleted, or hidden by
+ * the view or the time filter while its element shows): drawn on their own,
+ * at their absolute place. React Flow places a child from its parent, and
+ * without it warns at each render ("Parent node … not found") and leaves the
+ * child where it was. The same array when every parent is drawn.
+ */
+export function detachOrphanNodes(
+  nodes: Node[],
+  positionOf: (id: string) => { x: number; y: number } | undefined,
+): Node[] {
+  let ids: Set<string> | null = null;
+  let out: Node[] | null = null;
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (!n.parentId) continue;
+    ids ??= new Set(nodes.map((x) => x.id));
+    if (ids.has(n.parentId)) continue;
+    const parent = positionOf(n.parentId);
+    const { parentId: _parent, ...rest } = n;
+    out ??= nodes.slice();
+    out[i] = parent
+      ? { ...rest, position: { x: n.position.x + parent.x, y: n.position.y + parent.y } }
+      : rest;
+  }
+  return out ?? nodes;
 }

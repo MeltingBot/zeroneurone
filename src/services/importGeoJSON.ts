@@ -1,6 +1,7 @@
 /** GeoJSON import: features become located elements, with their properties */
 
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import type { DossierId, Element, Position, GeoData, Confidence, ElementShape, TagSetDefaultVisual, Property } from '../types';
 import { DEFAULT_ELEMENT_VISUAL } from '../types';
 import { useTagSetStore } from '../stores/tagSetStore';
@@ -297,7 +298,7 @@ export async function importFromGeoJSON(
     const dayMonth = dayMonthWarning(typeTextProperties(elements));
     if (dayMonth) result.warnings.push(dayMonth);
     for (const element of elements) {
-      await db.elements.add(element);
+      await storage().insertByDossier({ elements: [element] });
       result.elementsImported++;
     }
 

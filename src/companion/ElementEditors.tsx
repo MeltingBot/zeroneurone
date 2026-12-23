@@ -4,7 +4,8 @@
  * Changes are saved explicitly (no write per keystroke over the network).
  */
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { IconAction } from './IconAction';
@@ -22,7 +23,7 @@ import { choiceButton, inputClass, sectionTitle } from './ui';
 type Session = ReturnType<typeof useCompanionSession>;
 
 // react-markdown loads with the first note shown, not with the companion
-const MarkdownPreview = lazy(() =>
+const MarkdownPreview = lazyWithRetry(() =>
   import('../components/common/MarkdownEditor').then((m) => ({ default: m.MarkdownPreview })));
 
 function save(s: Session, elementId: string, changes: Parameters<typeof updateElementFields>[3]) {

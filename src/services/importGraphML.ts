@@ -1,6 +1,7 @@
 /** GraphML import: nodes and edges with their data keys */
 
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { generateUUID } from '../utils';
 import type { DossierId, Element, ElementId, Link, Position, GeoData, Confidence, ElementShape, LinkStyle, Property } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
@@ -142,7 +143,7 @@ export async function importFromGraphML(
     }
     const dayMonthKeys = typeTextProperties(elements);
     for (const element of elements) {
-      await db.elements.add(element);
+      await storage().insertByDossier({ elements: [element] });
       result.elementsImported++;
     }
 
@@ -239,7 +240,7 @@ export async function importFromGraphML(
     const dayMonth = dayMonthWarning([...dayMonthKeys, ...typeTextProperties(links)]);
     if (dayMonth) result.warnings.push(dayMonth);
     for (const link of links) {
-      await db.links.add(link);
+      await storage().insertByDossier({ links: [link] });
       result.linksImported++;
     }
 

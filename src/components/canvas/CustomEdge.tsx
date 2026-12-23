@@ -64,6 +64,9 @@ interface CustomEdgeData {
   parallelCount?: number;  // Total number of edges between same nodes
   // Offsets along the node side for links sharing a handle (orthogonal mode, set by Canvas)
   sourceSlot?: number;
+  sourceLane?: number;
+  targetLane?: number;
+  laneSpacing?: number;
   targetSlot?: number;
   // For manual curve offset (draggable) - 2D offset from midpoint
   curveOffset?: { x: number; y: number };
@@ -159,6 +162,9 @@ function CustomEdgeComponent(props: EdgeProps) {
 
   const sourceSlot = edgeData?.sourceSlot ?? 0;
   const targetSlot = edgeData?.targetSlot ?? 0;
+  const sourceLane = edgeData?.sourceLane;
+  const targetLane = edgeData?.targetLane;
+  const laneSpacing = edgeData?.laneSpacing;
 
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>(curveOffset);
@@ -307,6 +313,9 @@ function CustomEdgeComponent(props: EdgeProps) {
     parallelCount,
     sourceSlot,
     targetSlot,
+    sourceLane,
+    targetLane,
+    laneSpacing,
     offset: currentOffset,
     bends: curveMode === 'orthogonal' ? (draggedRoute?.orthogonalRoute ?? shownRoute) : null,
     bendPoints: curveMode === 'straight' ? (draggedRoute?.bendPoints ?? shownBends) : null,
@@ -596,7 +605,7 @@ function CustomEdgeComponent(props: EdgeProps) {
                   onChange={(e) => setEditValue(e.target.value)}
                   onKeyDown={handleInputKeyDown}
                   onBlur={handleInputBlur}
-                  className="w-full h-full text-center bg-transparent border-none outline-none"
+                  className="w-full h-full text-center bg-transparent border-none outline-none nodrag nopan select-text"
                   style={{
                     color: '#3d3833',
                     fontSize: labelFontSize,
@@ -964,6 +973,8 @@ function areEdgePropsEqual(prevProps: EdgeProps, nextProps: EdgeProps): boolean 
   if (prevData.parallelIndex !== nextData.parallelIndex) return false;
   if (prevData.parallelCount !== nextData.parallelCount) return false;
   if (prevData.sourceSlot !== nextData.sourceSlot) return false;
+  if (prevData.sourceLane !== nextData.sourceLane || prevData.targetLane !== nextData.targetLane) return false;
+  if (prevData.laneSpacing !== nextData.laneSpacing) return false;
   if (prevData.targetSlot !== nextData.targetSlot) return false;
   if (prevData.curveOffset?.x !== nextData.curveOffset?.x) return false;
   if (prevData.curveOffset?.y !== nextData.curveOffset?.y) return false;

@@ -9,7 +9,7 @@ import { recordImportedFile } from '../../services/importedFiles';
 import { snapshotBeforeImport, commitImportToYDoc } from '../../services/importCommit';
 import { withImportProgress } from '../../services/importProgress';
 import { elementRepository } from '../../db/repositories/elementRepository';
-import { db } from '../../db/database';
+import { storage } from '../../db/storage';
 import { hasHandDrawnRoute, shiftedRoute } from '../../utils/routeFollow';
 import { importFormatOf } from '../../plugins/pluginEventBus';
 import { sameValue } from '../../utils/jsonMapping';
@@ -237,14 +237,12 @@ export function useImportPlacement({
                 },
               }));
 
-              await elementRepository.updatePositions(positionUpdates);
+              await elementRepository.updatePositions(invId, positionUpdates);
 
               // Routes drawn by hand on the imported links move with their elements
-              const newLinks = (await db.links.where('dossierId').equals(invId).toArray())
+              const newLinks = (await storage().dossier(invId).links.all())
                 .filter((l) => !snapshot.linkIds.has(l.id) && hasHandDrawnRoute(l));
-              for (const link of newLinks) {
-                await db.links.update(link.id, shiftedRoute(link, { x: shiftX, y: shiftY }));
-              }
+              await storage().dossier(invId).links.patch(newLinks.map((link) => ({ id: link.id, changes: shiftedRoute(link, { x: shiftX, y: shiftY }) })));
             }
           }
         } else {

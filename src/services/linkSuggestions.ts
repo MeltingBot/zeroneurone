@@ -24,6 +24,7 @@
  * (synced, exported): a pivot id carries a digest of the value, never the value
  * itself (a phone number, an IBAN…).
  */
+import { byId } from '../utils/byId';
 import type { Asset, Element, Link } from '../types';
 import { closestPointOnPolygon, computePolygonAreaKm2, getGeoCenter, isGeoPolygon, pointInPolygon } from '../utils/geo';
 import { assetHashOf, findAssetByHash, isWebScheme, parseSourceLinks } from '../utils/sourceLinks';
@@ -738,9 +739,9 @@ export function computeLinkSuggestions(
  * is stale (element deleted, value gone) and can be dropped from the dossier.
  */
 export function analyzeLinkSuggestions(
-  elements: readonly Element[],
-  links: readonly Link[],
-  assets: readonly Asset[],
+  givenElements: readonly Element[],
+  givenLinks: readonly Link[],
+  givenAssets: readonly Asset[],
   options: SuggestionOptions = {},
 ): {
   suggestions: Suggestion[];
@@ -752,6 +753,10 @@ export function analyzeLinkSuggestions(
   /** Elements the places and meeting rules left out as crowds (not between two tags) */
   crowdedCount: number;
 } {
+  // In the order of their ids: the result does not depend on the order given (first forms, ties)
+  const elements = byId(givenElements);
+  const links = byId(givenLinks);
+  const assets = byId(givenAssets);
   const { dismissed, scope, nearbyRadius, meeting, candidateIds } = options;
   const valuesOn = options.rules?.sharedValue !== false;
   const sourcesOn = options.rules?.sharedSource !== false;

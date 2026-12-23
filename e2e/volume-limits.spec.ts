@@ -1,4 +1,4 @@
-import { test, expect, type Page, type CDPSession } from '@playwright/test';
+import { test, expect, type Page, type CDPSession } from './fixtures/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -12,7 +12,8 @@ import { buildLargeDossierJson } from './fixtures/large-dossier';
  * import, reopening (reload: Y.Doc decode, store, search index), search,
  * a property edit, and the matrix view (one column per distinct key).
  * Records JS heap after GC and the origin's storage usage.
- * Chromium only (CDP). Encryption is off. On the dev server, numbers are
+ * The CPU profile and the heap in Chromium only (CDP); Firefox has no long tasks either, so there only
+ * the durations count. Encryption is off. On the dev server, numbers are
  * pessimistic (React dev code, StrictMode, unminified). On a build made with
  * `--mode bench`, which exposes the modules the bench drives:
  *
@@ -141,7 +142,8 @@ async function measure(page: Page, name: string, action: () => Promise<void>, se
   return result;
 }
 
-async function heapMb(cdp: CDPSession) {
+async function heapMb(cdp: CDPSession | undefined) {
+  if (!cdp) return undefined;
   await cdp.send('HeapProfiler.collectGarbage');
   const { metrics } = await cdp.send('Performance.getMetrics');
   const used = metrics.find((m) => m.name === 'JSHeapUsedSize')?.value ?? 0;
@@ -190,7 +192,7 @@ async function wheelFrames(page: Page, at: { x: number; y: number }, dx: number,
   };
 }
 
-test('volume limits: elements and properties', async ({ page }) => {
+test('volume limits: elements and properties', async ({ page, browserName }) => {
   await page.addInitScript(() => {
     // Import the module URL the app actually loaded (?t=…), not a fresh copy.
     window.__znImport = async (path: string) => {
@@ -204,7 +206,8 @@ test('volume limits: elements and properties', async ({ page }) => {
         .getEntriesByType('resource')
         .map((e) => e.name)
         .filter((name) => new URL(name).pathname === path);
-      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : path);
+      // Absolute: WebKit resolves a path imported from an init script against no page
+      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : new URL(path, location.href).href);
     };
     window.__longTasks = [];
     try {
@@ -214,10 +217,10 @@ test('volume limits: elements and properties', async ({ page }) => {
     } catch { /* not supported */ }
   });
 
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Performance.enable');
-  await cdp.send('Profiler.enable');
-  await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+  const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : undefined;
+  await cdp?.send('Performance.enable');
+  await cdp?.send('Profiler.enable');
+  await cdp?.send('Profiler.setSamplingInterval', { interval: 500 });
 
   await setupCleanEnvironment(page);
   await waitForAppLoad(page);
@@ -250,7 +253,7 @@ test('volume limits: elements and properties', async ({ page }) => {
 
   // ── Reopen (reload): read from storage, as a user opening the dossier ────
   // The profiler follows the page across the reload (same renderer).
-  await cdp.send('Profiler.start');
+  await cdp?.send('Profiler.start');
   const reloadStart = Date.now();
   await page.reload();
   await expect.poll(() => storeElementCount(page).catch(() => 0), { timeout: 20 * 60 * 1000 }).toBe(ELEMENTS);
@@ -261,7 +264,7 @@ test('volume limits: elements and properties', async ({ page }) => {
   }, TARGET_VALUE), { timeout: 20 * 60 * 1000, intervals: [100, 250, 500] }).toBeGreaterThan(0);
   const searchReadyMs = Date.now() - reloadStart;
   await page.waitForTimeout(SETTLE_MS);
-  const reopenProfile = await stopProfile(cdp, 'reopen');
+  const reopenProfile = cdp ? await stopProfile(cdp, 'reopen') : {};
   record({
     name: 'reopen',
     storeReadyMs,

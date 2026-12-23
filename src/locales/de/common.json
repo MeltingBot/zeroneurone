@@ -113,7 +113,21 @@
     "importFailed": "Fehler beim Import",
     "exportFailed": "Fehler beim Export",
     "persistFailed": "Einige Änderungen konnten auf diesem Gerät nicht gespeichert werden.",
-    "storageFull": "Der Speicher ist voll: Änderungen können nicht mehr gespeichert werden. Geben Sie Speicherplatz frei oder exportieren Sie Ihren Fall."
+    "storageFull": "Der Speicher ist voll: Änderungen können nicht mehr gespeichert werden. Geben Sie Speicherplatz frei oder exportieren Sie Ihren Fall.",
+    "storageNoRoom": "Nicht genug Speicher: etwa {{needed}} MB nötig, {{free}} MB frei. Nichts wurde geändert.",
+    "storage": {
+      "BUSY": "Dieses Dossier ist in einem anderen Tab geöffnet. Schließen Sie es dort, um es hier zu öffnen.",
+      "WRONG_KEY": "Verschlüsselungsschlüssel abgelehnt. Entsperren Sie ZeroNeurone mit dem richtigen Passwort.",
+      "CORRUPT": "Die Daten des Dossiers sind auf diesem Gerät nicht lesbar. Stellen Sie eine Sicherung wieder her.",
+      "FORMAT": "Diese Version unterstützt das Format des Dossiers nicht. Aktualisieren Sie ZeroNeurone.",
+      "CONFLICT": "Die Daten haben sich während des Vorgangs geändert. Versuchen Sie es erneut.",
+      "CLOSED": "Das Dossier wurde während des Vorgangs geschlossen. Öffnen Sie es erneut.",
+      "NO_BASE": "Dieses Dossier hat noch keinen DataLake.",
+      "NOT_MOVED": "Dieses Dossier liegt im bisherigen Speicher. Migrieren Sie es über seine Karte auf der Startseite zu NeuroneDB.",
+      "NO_OPFS": "Der Browser verweigert seinen Dateispeicher (privates Surfen): hier kein DataLake. Öffnen Sie ZeroNeurone in einem normalen Fenster.",
+      "INTERNAL": "Interner Speicherfehler: {{message}}"
+    },
+    "storageUnavailable": "Speicher nicht verfügbar"
   },
   "confirm": {
     "delete": "Sind Sie sicher, dass Sie löschen möchten?",
@@ -329,7 +343,9 @@
     "details": "Technische Details",
     "retry": "Erneut versuchen",
     "reload": "Seite neu laden",
-    "home": "Startseite"
+    "home": "Startseite",
+    "copy": "Kopieren",
+    "copied": "Kopiert"
   },
   "presence": {
     "moving": "{{name}} verschiebt"

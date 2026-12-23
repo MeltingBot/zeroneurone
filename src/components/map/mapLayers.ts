@@ -18,15 +18,59 @@ const LINK_ARROWS_LAYER = 'link-arrows';
 const LINK_DASHES = { dashed: [10, 6], dotted: [3, 6] } as const;
 
 // Density overlay: one point source and one heatmap layer, drawn under the links
-/** Sequential ramp by density, transparent where there is nothing (also drawn in the legend) */
-export const DENSITY_RAMP: [number, string][] = [
-  [0, 'rgba(254, 240, 217, 0)'],
-  [0.05, 'rgba(253, 212, 158, 0.55)'],
-  [0.3, 'rgb(253, 187, 132)'],
-  [0.55, 'rgb(252, 141, 89)'],
-  [0.75, 'rgb(227, 74, 51)'],
-  [1, 'rgb(179, 0, 0)'],
-];
+/** The density's colour ramps, chosen in the map legend (uiStore.mapHeatmapRamp). */
+export type DensityRampId = 'violet' | 'plasma' | 'orange';
+
+/**
+ * Sequential ramps by density, transparent where there is nothing (also drawn in the legend).
+ * `violet` (default): lavender to violet, then magenta, colours an OSM map hardly holds (its roads
+ * are orange and red, its land beige and green). `plasma`: night blue to yellow, the widest
+ * contrast (its yellow near OSM's roads). `orange`: orange to brown, the former ramp made denser.
+ */
+export const DENSITY_RAMPS: Record<DensityRampId, [number, string][]> = {
+  violet: [
+    [0, 'rgba(201, 184, 240, 0)'],
+    [0.05, 'rgba(201, 184, 240, 0.7)'],
+    [0.3, 'rgb(158, 120, 226)'],
+    [0.55, 'rgb(126, 72, 200)'],
+    [0.75, 'rgb(106, 27, 154)'],
+    [1, 'rgb(194, 24, 91)'],
+  ],
+  plasma: [
+    [0, 'rgba(13, 8, 135, 0)'],
+    [0.05, 'rgba(13, 8, 135, 0.6)'],
+    [0.3, 'rgb(126, 3, 168)'],
+    [0.55, 'rgb(204, 71, 120)'],
+    [0.75, 'rgb(248, 149, 64)'],
+    [1, 'rgb(240, 249, 33)'],
+  ],
+  orange: [
+    [0, 'rgba(253, 174, 107, 0)'],
+    [0.05, 'rgba(253, 174, 107, 0.7)'],
+    [0.3, 'rgb(253, 141, 60)'],
+    [0.55, 'rgb(241, 105, 19)'],
+    [0.75, 'rgb(217, 72, 1)'],
+    [1, 'rgb(140, 45, 4)'],
+  ],
+};
+
+export const DENSITY_RAMP_IDS = Object.keys(DENSITY_RAMPS) as DensityRampId[];
+
+/** The ramp of an id (the default for an unknown one: a value kept by an older version). */
+export function densityRamp(id: string | undefined): [number, string][] {
+  return DENSITY_RAMPS[id as DensityRampId] ?? DENSITY_RAMPS.violet;
+}
+
+/** The heatmap colour of a ramp. */
+export function densityColor(id: string | undefined): maplibregl.ExpressionSpecification {
+  return ['interpolate', ['linear'], ['heatmap-density'], ...densityRamp(id).flat()] as maplibregl.ExpressionSpecification;
+}
+
+/** A ramp as a CSS gradient, left to right (the legend). */
+export const densityGradient = (id: string | undefined): string => `linear-gradient(to right, ${densityRamp(id).map(([, c]) => c).join(', ')})`;
+
+/** Opacity of the density layer. */
+export const DENSITY_OPACITY = 0.9;
 
 export const DENSITY_SOURCE = 'density-points';
 
@@ -38,6 +82,11 @@ export function densityPointWeight(count: number): number {
   return Math.min(1, 10 / Math.sqrt(Math.max(1, count)));
 }
 
+/** Intensity of the graph's density, by zoom. */
+export const DENSITY_INTENSITY: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 0, 1, 15, 3];
+/** Radius of the graph's density, by zoom: wide enough at low zoom for a lone point to stay visible. */
+export const DENSITY_RADIUS: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 0, 12, 6, 24, 15, 50];
+
 /** Adds the density source and layer, unless a style already has them. */
 export function ensureDensityLayer(map: maplibregl.Map) {
   if (map.getSource(DENSITY_SOURCE)) return;
@@ -48,12 +97,11 @@ export function ensureDensityLayer(map: maplibregl.Map) {
     source: DENSITY_SOURCE,
     paint: {
       'heatmap-weight': 1,
-      'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 1, 15, 3],
-      // Wide enough at low zoom for a lone point to stay visible
-      'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 12, 6, 24, 15, 50],
-      'heatmap-opacity': 0.8,
-      // Sequential ramp, transparent where there is nothing
-      'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], ...DENSITY_RAMP.flat()],
+      'heatmap-intensity': DENSITY_INTENSITY,
+      'heatmap-radius': DENSITY_RADIUS,
+      'heatmap-opacity': DENSITY_OPACITY,
+      // Sequential ramp, transparent where there is nothing (the one chosen: set by the view)
+      'heatmap-color': densityColor('violet'),
     },
   }, map.getLayer(LINK_OUTLINE_LAYER) ? LINK_OUTLINE_LAYER : undefined);
 }

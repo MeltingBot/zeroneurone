@@ -9,7 +9,8 @@ ZeroNeurone stocke des dossiers potentiellement sensibles (personnes, organisati
 Le chiffrement at-rest garantit que les données sont illisibles sans le mot de passe — même si quelqu'un a accès au profil du navigateur sur la machine.
 
 **Ce que le chiffrement protège :**
-- Le contenu des dossiers (éléments, liens, assets, rapports, vues)
+- Le contenu des dossiers (éléments, liens, assets, rapports, vues), dans IndexedDB ou dans les bases NeuroneDB
+- Le DataLake de chaque dossier et les DataLakes partagés (bases NeuroneDB)
 - Les fichiers joints (OPFS)
 - Les documents Yjs de collaboration (y-indexeddb)
 - Les données stockées par les plugins (`pluginData`)
@@ -117,6 +118,35 @@ Tweetnacl est utilisé pour sa propriété **synchrone** — les transactions In
 
 ---
 
+## Chiffrement des bases NeuroneDB
+
+Depuis la version 3.0, les éléments, liens, vues, rapports, onglets, requêtes et commentaires d'un dossier passé sur NeuroneDB, ainsi que son DataLake, sont dans une base NeuroneDB rangée dans OPFS (une par dossier, une par DataLake partagé). Le code est dans `packages/neuronedb/src/crypto/`.
+
+```
+DEK de ZeroNeurone (32 octets, voir plus haut)
+        │  = clé maîtresse de la base
+        ▼ enveloppe (AES-256-GCM)
+  Clé de données de la base
+  256 bits, tirée au hasard à la création de la base
+  rangée enveloppée dans l'en-tête du manifeste
+        │
+        ▼ HKDF-SHA256 (info « neuronedb/subkey/v1/<fichier> »)
+  Sous-clé AES-256-GCM par fichier
+        │
+        ▼
+  Blocs de 64 Kio compressés (deflate) puis scellés
+  nonce de 96 bits aléatoire par bloc
+```
+
+- **Tout fichier d'une base est scellé** : segments de données, index, n-grammes, positions, journal des écritures et corps du manifeste. Seul l'en-tête du manifeste reste en clair : version du format, génération, drapeau « chiffrée » et clé de données enveloppée.
+- **Données associées** de chaque bloc : version, identifiant du fichier, index du bloc, longueur du clair et drapeau de compression. Une table scellée en fin de fichier authentifie le nombre et la longueur des blocs : un bloc déplacé, échangé entre fichiers, retiré ou tronqué est refusé.
+- **Clés non extractibles** : les clés WebCrypto ne sortent pas du navigateur ; les copies brutes sont effacées dès l'import.
+- **Sans chiffrement**, chaque bloc porte un CRC-32 : cela détecte la corruption, pas une altération volontaire.
+- **Activer ou désactiver le chiffrement** recopie chaque base sous la nouvelle clé (une base neuve, l'ancienne supprimée une fois la copie faite). Une copie interrompue laisse chaque base lisible, sous l'ancienne ou la nouvelle clé, et l'opération suivante reprend celles qui restent. C'est refusé si un dossier ou un DataLake partagé est ouvert dans un autre onglet, ou si la place libre ne suffit pas.
+- **Changer le mot de passe** ne touche pas aux bases : seule la DEK est re-chiffrée.
+
+---
+
 ## Chiffrement des fichiers OPFS
 
 Les fichiers joints (assets binaires) stockés dans OPFS sont chiffrés séparément, avec **AES-256-GCM** (Web Crypto API).
@@ -152,6 +182,7 @@ Utilisateur définit un mot de passe
   → Migration : bulkPut de tous les enregistrements existants
     (le middleware chiffre à l'écriture)
   → Migration OPFS + y-indexeddb
+  → Copie de chaque base NeuroneDB sous la DEK
   → window.location.reload()
 ```
 
@@ -201,6 +232,7 @@ Vérification mot de passe
   → Réécriture via IndexedDB natif (bypass du middleware)
     (Dexie v4 n'a pas d'unuse() — impossible de retirer le middleware)
   → Migration OPFS + y-indexeddb vers le clair
+  → Copie de chaque base NeuroneDB sans clé
   → Suppression _encryptionMeta
   → window.location.reload()
 ```
@@ -213,6 +245,7 @@ Vérification mot de passe
 |-----------|--------|
 | Algorithme données | XSalsa20-Poly1305 (tweetnacl secretbox) |
 | Algorithme fichiers | AES-256-GCM |
+| Algorithme bases NeuroneDB | AES-256-GCM, sous-clé HKDF-SHA256 par fichier |
 | Dérivation de clé | PBKDF2-SHA256, 600 000 itérations |
 | Taille DEK | 256 bits |
 | Taille sel PBKDF2 | 128 bits |
@@ -229,7 +262,8 @@ Vérification mot de passe
 ## Ce que le chiffrement ne fait pas
 
 - **Pas de protection contre un attaquant avec session ouverte** — la DEK est en mémoire, le contenu est lisible dans DevTools.
-- **Pas de protection des indexes** — les UUIDs et timestamps sont en clair pour permettre les requêtes. Un attaquant connaissant la structure de la DB peut compter les éléments, voir les dates.
+- **Pas de protection des indexes IndexedDB** — les UUIDs et timestamps y sont en clair pour permettre les requêtes. Un attaquant connaissant la structure de la DB peut compter les éléments, voir les dates. Les index des bases NeuroneDB, eux, sont scellés.
+- **Tailles visibles dans NeuroneDB** — les noms et tailles des fichiers d'une base restent lisibles, et la longueur d'un bloc compressé dit combien son contenu se compresse (fuite connue et acceptée).
 - **Pas de chiffrement de `tagSets`** — les types de tags définis ne sont pas considérés sensibles.
 - **Pas de forward secrecy** — si le mot de passe est compromis, toutes les données historiques peuvent être déchiffrées (la DEK ne change pas).
 - **Pas de protection contre une extension malveillante** — les extensions navigateur de la même origine ont accès à IndexedDB.

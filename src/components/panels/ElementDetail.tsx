@@ -1,7 +1,10 @@
-import { useCallback, useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
+import { useCallback, useState, useEffect, useRef, useMemo, Suspense } from 'react';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { MapPin, X, Check, Map as MapIcon, Tag, FileText, Settings, Palette, Paperclip, Calendar, MessageSquare, Lock, LockOpen, Layers, Code, Copy, LocateFixed, PenLine } from 'lucide-react';
+import { MapPin, X, Check, Map as MapIcon, Tag, FileText, Settings, Palette, Paperclip, Calendar, MessageSquare, Lock, LockOpen, Layers, Code, Copy, LocateFixed, Database, PenLine } from 'lucide-react';
+import { DataLakeLookup } from './DataLakeLookup';
+import { useDossierMass } from '../../hooks/useDossierMass';
 import { useDossierStore, useTagSetStore, useTabStore, useHistoryStore, useViewStore, useUIStore, useSelectionStore } from '../../stores';
 import type { Element, Link, Confidence, Evaluation, ElementEvent, Property, PropertyDefinition, GeoData } from '../../types';
 import { getModelScale } from '../../utils/evaluation';
@@ -20,10 +23,11 @@ import { VisualEditor } from './VisualEditor';
 import { AssetsPanel } from './AssetsPanel';
 // GeoPicker pulls in maplibre-gl, by far the heaviest dependency. The panel is
 // mounted on every dossier, the picker only when the user opens it.
-const GeoPicker = lazy(() => import('./GeoPicker').then(m => ({ default: m.GeoPicker })));
+const GeoPicker = lazyWithRetry(() => import('./GeoPicker').then(m => ({ default: m.GeoPicker })));
 import { EventsEditor } from './EventsEditor';
 import { AccordionSection, MarkdownEditor } from '../common';
 import { CommentsSection } from './CommentsSection';
+import { ORIGIN_KEYS, useKeptOriginKeys } from '../../hooks/useDataLakeOrigin';
 import { CopyableId } from './CopyableId';
 import { revealElement } from '../../utils/revealElement';
 import { EvaluationInput } from './EvaluationInput';
@@ -149,6 +153,13 @@ export function ElementDetail({ element }: ElementDetailProps) {
 
   const [geoJsonEditing, setGeoJsonEditing] = useState(false);
   const [label, setLabel] = useState(element.label);
+  // The DataLake searched for the label (a dossier with a DataLake only)
+  const dossierId = useDossierStore((s) => s.currentDossier?.id);
+  const massSize = useDossierMass(dossierId);
+  const massHere = !!massSize && massSize.elements > 0;
+  // A copy of a DataLake row: its origin read only, kept while the row is there
+  const keptOriginKeys = useKeptOriginKeys(dossierId, element.properties, 'element');
+  const [lookup, setLookup] = useState(false);
   const [notes, setNotes] = useState(element.notes);
   const [source, setSource] = useState(element.source);
   // Read from the element (not local state) so a collaborator's change shows at once
@@ -588,8 +599,10 @@ export function ElementDetail({ element }: ElementDetailProps) {
         y: element.position.y,
       };
 
+      // The new element keeps the source of the one it comes from
       const options: Partial<Element> = {
         tags: [property.key],
+        source: element.source ?? '',
       };
 
       // Map specific property types to element fields
@@ -631,7 +644,7 @@ export function ElementDetail({ element }: ElementDetailProps) {
         },
       });
     },
-    [element.id, element.position, element.properties, createElement, createLink, updateElement, pushAction]
+    [element.id, element.position, element.properties, element.source, createElement, createLink, updateElement, pushAction]
   );
 
   // Extract an event as a new independent element linked to this one
@@ -651,7 +664,8 @@ export function ElementDetail({ element }: ElementDetailProps) {
       const elementOptions: Partial<Element> = {
         tags: ['event'],
         notes: event.description || '',
-        source: event.source || '',
+        // Its own source, else the one of the element it comes from
+        source: event.source || element.source || '',
         properties: copiedProperties,
       };
 
@@ -696,7 +710,7 @@ export function ElementDetail({ element }: ElementDetailProps) {
         },
       });
     },
-    [element.id, element.position, element.events, createElement, createLink, updateElement, pushAction]
+    [element.id, element.position, element.events, element.source, createElement, createLink, updateElement, pushAction]
   );
 
   // Handle new tag (save to dossier settings for reuse)
@@ -1033,15 +1047,31 @@ export function ElementDetail({ element }: ElementDetailProps) {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-medium text-text-secondary">{t('detail.labels.name')}</label>
-              <button
-                type="button"
-                onClick={() => revealElement(element.id)}
-                className="p-0.5 rounded text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary"
-                title={t('detail.revealElement')}
-                aria-label={t('detail.revealElement')}
-              >
-                <LocateFixed size={14} />
-              </button>
+              <div className="flex items-center gap-0.5">
+                {massHere && label.trim() ? (
+                  // The DataLake searched for this label: one found fills the element
+                  <button
+                    type="button"
+                    onClick={() => setLookup((v) => !v)}
+                    aria-pressed={lookup}
+                    className={`p-0.5 rounded hover:bg-bg-tertiary ${lookup ? 'text-accent' : 'text-text-tertiary hover:text-text-primary'}`}
+                    title={t('imported.lookup')}
+                    aria-label={t('imported.lookup')}
+                    data-testid="element-datalake-lookup"
+                  >
+                    <Database size={14} />
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => revealElement(element.id)}
+                  className="p-0.5 rounded text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary"
+                  title={t('detail.revealElement')}
+                  aria-label={t('detail.revealElement')}
+                >
+                  <LocateFixed size={14} />
+                </button>
+              </div>
             </div>
             <input
               type="text"
@@ -1063,6 +1093,18 @@ export function ElementDetail({ element }: ElementDetailProps) {
               className="w-full px-3 py-2 text-sm bg-bg-secondary border border-border-default sketchy-border focus:outline-none focus:border-accent input-focus-glow text-text-primary placeholder:text-text-tertiary transition-all"
               data-testid="element-label-input"
             />
+            {lookup && massHere && dossierId && label.trim() ? (
+              <DataLakeLookup
+                dossierId={dossierId}
+                elementId={element.id}
+                text={label}
+                onPicked={(picked) => {
+                  lastSyncedLabelRef.current = picked;
+                  setLabel(picked);
+                }}
+                onClose={() => setLookup(false)}
+              />
+            ) : null}
             {!label && (
               <p className="text-xs text-warning">{t('detail.warnings.noName')}</p>
             )}
@@ -1507,6 +1549,8 @@ export function ElementDetail({ element }: ElementDetailProps) {
           onToggleDisplayProperty={togglePropertyDisplay}
           onExtractToElement={handleExtractProperty}
           gradable
+          readOnlyKeys={ORIGIN_KEYS}
+          keptKeys={keptOriginKeys}
         />
         {element.tags.length > 0 && element.properties.some((p) => p.key.trim()) && (
           <button

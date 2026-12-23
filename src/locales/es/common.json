@@ -113,7 +113,21 @@
     "importFailed": "Error en la importación",
     "exportFailed": "Error en la exportación",
     "persistFailed": "Algunos cambios no se han podido guardar en este dispositivo.",
-    "storageFull": "El almacenamiento está lleno: los cambios ya no se pueden guardar. Libere espacio o exporte su expediente."
+    "storageFull": "El almacenamiento está lleno: los cambios ya no se pueden guardar. Libere espacio o exporte su expediente.",
+    "storageNoRoom": "Espacio insuficiente: se necesitan unos {{needed}} MB, {{free}} MB libres. No se ha modificado nada.",
+    "storage": {
+      "BUSY": "Este expediente está abierto en otra pestaña. Ciérrelo allí para abrirlo aquí.",
+      "WRONG_KEY": "Clave de cifrado rechazada. Desbloquee ZeroNeurone con la contraseña correcta.",
+      "CORRUPT": "Los datos del expediente no se pueden leer en este dispositivo. Restaure una copia de seguridad.",
+      "FORMAT": "Esta versión no admite el formato del expediente. Actualice ZeroNeurone.",
+      "CONFLICT": "Los datos cambiaron durante la operación. Inténtelo de nuevo.",
+      "CLOSED": "El expediente se cerró durante la operación. Vuelva a abrirlo.",
+      "NO_BASE": "Este expediente aún no tiene DataLake.",
+      "NOT_MOVED": "Este expediente está en el almacenamiento anterior. Mígrelo a NeuroneDB desde su tarjeta en la página de inicio.",
+      "NO_OPFS": "El navegador rechaza su almacenamiento de archivos (navegación privada): no hay DataLake aquí. Abra ZeroNeurone en una ventana normal.",
+      "INTERNAL": "Error interno del almacenamiento: {{message}}"
+    },
+    "storageUnavailable": "Almacenamiento no disponible"
   },
   "confirm": {
     "delete": "¿Está seguro de que desea eliminar?",
@@ -329,7 +343,9 @@
     "details": "Detalles técnicos",
     "retry": "Reintentar",
     "reload": "Recargar la página",
-    "home": "Inicio"
+    "home": "Inicio",
+    "copy": "Copiar",
+    "copied": "Copiado"
   },
   "presence": {
     "moving": "{{name}} está moviendo"

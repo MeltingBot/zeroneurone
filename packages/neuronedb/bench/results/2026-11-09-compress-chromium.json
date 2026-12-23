@@ -1,0 +1,351 @@
+{
+ "date": "2026-11-09",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.2"
+ },
+ "seed": "compress-2026-11-09",
+ "params": {
+  "docs": 500000,
+  "calls": 500000,
+  "getMany": 2000,
+  "rounds": 3,
+  "blockBytes": 65536,
+  "aesOverheadPerBlock": 28,
+  "positionTableEntryBytes": 8
+ },
+ "notes": [
+  "Mo = 10^6 octets. Tailles calculées sur le clair réel des fichiers référencés par le manifeste ; « chiffré » = clair + 28 o par bloc (identique à la base chiffrée réelle, base.chiffreMo, hors manifeste et journal).",
+  "« compressé puis chiffré » = somme par bloc de min(compressé, clair) (bloc gardé tel quel s’il ne gagne rien) + 28 o (AES-GCM) + 8 o (entrée d’une table des positions) par bloc.",
+  "CompressionStream : niveau non réglable (zlib par défaut, 6 sous Node) ; zlib synchrone de Node donné pour comparaison seulement.",
+  "Lecture « à froid » : bloc hors du cache du moteur, mais données en mémoire (MemoryDir) : aucune E/S. Le temps de lecture OPFS n’est pas mesuré ici.",
+  "Rejeu : les paquets de BlockCache.loadPart relevés pendant le getMany réel, rejoués dans le même ordre (Promise.all par paquet), avec le clair des mêmes blocs, scellé et éventuellement compressé ici.",
+  "Chromium : le premier getMany de chaque corpus (mêmes ids que sous Node) ; 200 blocs distincts au plus par paquet de fichiers sont envoyés, les autres blocs touchés les réutilisent à tour de rôle (envoyer ~120 Mo d'un coup faisait tomber la page). Mesure dans un Worker dédié.",
+  "CompressionStream('brotli') sous Node : accepté (niveau par défaut de Node, non réglable ici)."
+ ],
+ "browser": {
+  "name": "chromium",
+  "version": "156.0.8078.4"
+ },
+ "corpora": {
+  "anfr-seq": {
+   "ok": true,
+   "brotliSupported": false,
+   "sampleBlocks": 354,
+   "touchedBlocks": 1822,
+   "parts": 115,
+   "plainBytes": 23043984,
+   "compressedBytes": 3955175,
+   "compressMs": 357,
+   "sealMs": 10,
+   "perBlock": {
+    "corps": {
+     "blocks": 200,
+     "aes": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 38.3,
+       "medianUs": 30,
+       "p95Us": 40
+      },
+      "batch16PerBlockUs": 35.4
+     },
+     "inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 114.5,
+       "medianUs": 95,
+       "p95Us": 155
+      },
+      "batch16PerBlockUs": 115.1
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 112.1,
+       "medianUs": 85,
+       "p95Us": 200
+      },
+      "batch16PerBlockUs": 112.4
+     }
+    },
+    "structure": {
+     "blocks": 154,
+     "aes": {
+      "sequential": {
+       "n": 154,
+       "meanUs": 36.2,
+       "medianUs": 30,
+       "p95Us": 50
+      },
+      "batch16PerBlockUs": 30.9
+     },
+     "inflate": {
+      "sequential": {
+       "n": 154,
+       "meanUs": 108.1,
+       "medianUs": 90,
+       "p95Us": 195
+      },
+      "batch16PerBlockUs": 109.4
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 154,
+       "meanUs": 105.5,
+       "medianUs": 100,
+       "p95Us": 125
+      },
+      "batch16PerBlockUs": 162.1
+     }
+    }
+   },
+   "replay": {
+    "aes": 61.32,
+    "inflate": 196.38,
+    "aes+inflate": 208.97
+   },
+   "crossOriginIsolated": true
+  },
+  "anfr-uuid": {
+   "ok": true,
+   "brotliSupported": false,
+   "sampleBlocks": 400,
+   "touchedBlocks": 2039,
+   "parts": 129,
+   "plainBytes": 26087952,
+   "compressedBytes": 8779655,
+   "compressMs": 507,
+   "sealMs": 12,
+   "perBlock": {
+    "corps": {
+     "blocks": 200,
+     "aes": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 37.2,
+       "medianUs": 30,
+       "p95Us": 40
+      },
+      "batch16PerBlockUs": 31.9
+     },
+     "inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 133.6,
+       "medianUs": 125,
+       "p95Us": 160
+      },
+      "batch16PerBlockUs": 142.8
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 122.1,
+       "medianUs": 115,
+       "p95Us": 160
+      },
+      "batch16PerBlockUs": 147.5
+     }
+    },
+    "structure": {
+     "blocks": 200,
+     "aes": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 29.6,
+       "medianUs": 30,
+       "p95Us": 35
+      },
+      "batch16PerBlockUs": 28.1
+     },
+     "inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 165.5,
+       "medianUs": 190,
+       "p95Us": 210
+      },
+      "batch16PerBlockUs": 207.4
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 185,
+       "medianUs": 215,
+       "p95Us": 230
+      },
+      "batch16PerBlockUs": 211.6
+     }
+    }
+   },
+   "replay": {
+    "aes": 65.35,
+    "inflate": 303.43,
+    "aes+inflate": 319.63
+   },
+   "crossOriginIsolated": true
+  },
+  "appels-aretes": {
+   "ok": true,
+   "brotliSupported": false,
+   "sampleBlocks": 400,
+   "touchedBlocks": 1002,
+   "parts": 66,
+   "plainBytes": 26034352,
+   "compressedBytes": 7339799,
+   "compressMs": 479,
+   "sealMs": 16,
+   "perBlock": {
+    "corps": {
+     "blocks": 200,
+     "aes": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 32.3,
+       "medianUs": 30,
+       "p95Us": 40
+      },
+      "batch16PerBlockUs": 30.9
+     },
+     "inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 125.5,
+       "medianUs": 115,
+       "p95Us": 155
+      },
+      "batch16PerBlockUs": 132.6
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 144.1,
+       "medianUs": 125,
+       "p95Us": 230
+      },
+      "batch16PerBlockUs": 128.6
+     }
+    },
+    "structure": {
+     "blocks": 200,
+     "aes": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 35.7,
+       "medianUs": 30,
+       "p95Us": 40
+      },
+      "batch16PerBlockUs": 30.6
+     },
+     "inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 138.2,
+       "medianUs": 110,
+       "p95Us": 185
+      },
+      "batch16PerBlockUs": 140
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 158.2,
+       "medianUs": 130,
+       "p95Us": 250
+      },
+      "batch16PerBlockUs": 154.7
+     }
+    }
+   },
+   "replay": {
+    "aes": 31.38,
+    "inflate": 128.81,
+    "aes+inflate": 141.6
+   },
+   "crossOriginIsolated": true
+  },
+  "appels-elements": {
+   "ok": true,
+   "brotliSupported": false,
+   "sampleBlocks": 400,
+   "touchedBlocks": 1759,
+   "parts": 111,
+   "plainBytes": 26087952,
+   "compressedBytes": 8679246,
+   "compressMs": 524,
+   "sealMs": 12,
+   "perBlock": {
+    "corps": {
+     "blocks": 200,
+     "aes": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 38.7,
+       "medianUs": 30,
+       "p95Us": 45
+      },
+      "batch16PerBlockUs": 30.3
+     },
+     "inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 137.7,
+       "medianUs": 120,
+       "p95Us": 160
+      },
+      "batch16PerBlockUs": 151.8
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 180.1,
+       "medianUs": 185,
+       "p95Us": 250
+      },
+      "batch16PerBlockUs": 132.8
+     }
+    },
+    "structure": {
+     "blocks": 200,
+     "aes": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 32,
+       "medianUs": 30,
+       "p95Us": 40
+      },
+      "batch16PerBlockUs": 35
+     },
+     "inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 215,
+       "medianUs": 200,
+       "p95Us": 310
+      },
+      "batch16PerBlockUs": 184.1
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 200,
+       "meanUs": 230.5,
+       "medianUs": 220,
+       "p95Us": 330
+      },
+      "batch16PerBlockUs": 224.1
+     }
+    }
+   },
+   "replay": {
+    "aes": 55.27,
+    "inflate": 263.79,
+    "aes+inflate": 283.5
+   },
+   "crossOriginIsolated": true
+  }
+ }
+}

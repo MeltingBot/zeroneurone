@@ -1,0 +1,2749 @@
+{
+ "date": "2026-11-09",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.2"
+ },
+ "seed": "compress-2026-11-09",
+ "params": {
+  "docs": 500000,
+  "calls": 500000,
+  "getMany": 2000,
+  "rounds": 3,
+  "blockBytes": 65536,
+  "aesOverheadPerBlock": 28,
+  "positionTableEntryBytes": 8
+ },
+ "notes": [
+  "Mo = 10^6 octets. Tailles calculées sur le clair réel des fichiers référencés par le manifeste ; « chiffré » = clair + 28 o par bloc (identique à la base chiffrée réelle, base.chiffreMo, hors manifeste et journal).",
+  "« compressé puis chiffré » = somme par bloc de min(compressé, clair) (bloc gardé tel quel s’il ne gagne rien) + 28 o (AES-GCM) + 8 o (entrée d’une table des positions) par bloc.",
+  "CompressionStream : niveau non réglable (zlib par défaut, 6 sous Node) ; zlib synchrone de Node donné pour comparaison seulement.",
+  "Lecture « à froid » : bloc hors du cache du moteur, mais données en mémoire (MemoryDir) : aucune E/S. Le temps de lecture OPFS n’est pas mesuré ici.",
+  "Rejeu : les paquets de BlockCache.loadPart relevés pendant le getMany réel, rejoués dans le même ordre (Promise.all par paquet), avec le clair des mêmes blocs, scellé et éventuellement compressé ici.",
+  "CompressionStream('brotli') sous Node : accepté (niveau par défaut de Node, non réglable ici)."
+ ],
+ "corpora": {
+  "anfr-seq": {
+   "note": "500000 lignes simulées, 62666 supports (1 à 15 lignes chacun, mêmes adresse, commune, INSEE, coordonnées), 13 colonnes texte, longueur calibrée sur l'import réel (235 o par ligne) ; ids séquentiels (anfr#0000000, ordre du CSV) ; libellé « sup_id commune » ; index de points du canevas et plein texte du libellé, comme massImport.ts",
+   "csv": {
+    "bytes": 103291703,
+    "mo": 103.29,
+    "lines": 500000,
+    "bytesPerLine": 206.6
+   },
+   "jsonDocsMo": 252.87,
+   "base": {
+    "clairMo": 304.82,
+    "chiffreMo": 304.94,
+    "ratioClairCsv": 2.95,
+    "ratioChiffreCsv": 2.95,
+    "horsSegmentsOctets": 1599
+   },
+   "buckets": {
+    "corps": {
+     "clairMo": 246.87,
+     "chiffreMo": 246.98,
+     "compresseChiffreMo": 22.48,
+     "compresseChiffreDeflateMo": 22.5,
+     "compresseChiffreGzipMo": 22.54,
+     "compresseChiffreBrotliMo": 16.82,
+     "blocs16kCompresseChiffreMo": 28.21,
+     "blocs256kCompresseChiffreMo": 20.71,
+     "fichierEntierCompresseMo": 20.11,
+     "ratioClairCsv": 2.39,
+     "ratioChiffreCsv": 2.39,
+     "ratioCompresseChiffreCsv": 0.22,
+     "blocs": 3768
+    },
+    "structure": {
+     "clairMo": 10.12,
+     "chiffreMo": 10.12,
+     "compresseChiffreMo": 1.88,
+     "compresseChiffreDeflateMo": 1.88,
+     "compresseChiffreGzipMo": 1.88,
+     "compresseChiffreBrotliMo": 1.11,
+     "blocs16kCompresseChiffreMo": 1.83,
+     "blocs256kCompresseChiffreMo": 1.9,
+     "fichierEntierCompresseMo": 1.91,
+     "ratioClairCsv": 0.1,
+     "ratioChiffreCsv": 0.1,
+     "ratioCompresseChiffreCsv": 0.02,
+     "blocs": 168
+    },
+    "index": {
+     "clairMo": 47.81,
+     "chiffreMo": 47.83,
+     "compresseChiffreMo": 8.47,
+     "compresseChiffreDeflateMo": 8.48,
+     "compresseChiffreGzipMo": 8.48,
+     "compresseChiffreBrotliMo": 4.86,
+     "blocs16kCompresseChiffreMo": 8.53,
+     "blocs256kCompresseChiffreMo": 8.46,
+     "fichierEntierCompresseMo": 8.46,
+     "ratioClairCsv": 0.46,
+     "ratioChiffreCsv": 0.46,
+     "ratioCompresseChiffreCsv": 0.08,
+     "blocs": 732
+    },
+    "total": {
+     "clairMo": 304.8,
+     "chiffreMo": 304.93,
+     "compresseChiffreMo": 32.83,
+     "compresseChiffreDeflateMo": 32.86,
+     "compresseChiffreGzipMo": 32.91,
+     "compresseChiffreBrotliMo": 22.78,
+     "blocs16kCompresseChiffreMo": 38.57,
+     "blocs256kCompresseChiffreMo": 31.07,
+     "fichierEntierCompresseMo": 30.48,
+     "ratioClairCsv": 2.95,
+     "ratioChiffreCsv": 2.95,
+     "ratioCompresseChiffreCsv": 0.32,
+     "blocs": 4668
+    }
+   },
+   "compressionStreamEqualsZlib6": true,
+   "write": {
+    "bulkLoadAddMsClair": 4138,
+    "commitMsClair": 2,
+    "commitMsChiffre": 2,
+    "aesSealAllFilesMs": 664,
+    "compressionStreamDeflateRawAllFilesMs": 4420,
+    "zlibDeflateRaw6SyncAllFilesMs": 2460,
+    "compressionStreamBrotliAllFilesMs": 239645,
+    "note": "Fichiers du segment scellés un bloc après l’autre (comme StreamWriter) : AES-GCM seul, ou compression CompressionStream deflate-raw seule (à ajouter au scellement)."
+   },
+   "readPerBlock": {
+    "corps": {
+     "blocks": 1668,
+     "avgPlainBytes": 65498,
+     "avgCompressedBytes": 6255,
+     "avgBrotliBytes": 4670,
+     "aes": {
+      "sequential": {
+       "n": 1668,
+       "meanUs": 158.3,
+       "medianUs": 126.2,
+       "p95Us": 308
+      },
+      "batch16PerBlockUs": 89.5
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 1668,
+       "meanUs": 502.1,
+       "medianUs": 315.2,
+       "p95Us": 1192.9
+      },
+      "batch16PerBlockUs": 324.1
+     },
+     "inflate": {
+      "sequential": {
+       "n": 1668,
+       "meanUs": 429.8,
+       "medianUs": 265.6,
+       "p95Us": 890.5
+      },
+      "batch16PerBlockUs": 250
+     },
+     "crc": {
+      "sequential": {
+       "n": 1668,
+       "meanUs": 60.1,
+       "medianUs": 47,
+       "p95Us": 92.1
+      },
+      "batch16PerBlockUs": 79.7
+     },
+     "crc+inflate": {
+      "sequential": {
+       "n": 1668,
+       "meanUs": 457,
+       "medianUs": 301.6,
+       "p95Us": 965.6
+      },
+      "batch16PerBlockUs": 274.2
+     },
+     "zlibInflateSync": {
+      "sequential": {
+       "n": 1668,
+       "meanUs": 175.7,
+       "medianUs": 162.9,
+       "p95Us": 332
+      },
+      "batch16PerBlockUs": 158.1
+     },
+     "brotliDecompress": {
+      "sequential": {
+       "n": 1668,
+       "meanUs": 489.9,
+       "medianUs": 365.9,
+       "p95Us": 975.1
+      },
+      "batch16PerBlockUs": 270.6
+     }
+    },
+    "structure": {
+     "blocks": 154,
+     "avgPlainBytes": 64935,
+     "avgCompressedBytes": 12046,
+     "avgBrotliBytes": 7126,
+     "aes": {
+      "sequential": {
+       "n": 154,
+       "meanUs": 137.1,
+       "medianUs": 103.9,
+       "p95Us": 319
+      },
+      "batch16PerBlockUs": 219.3
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 154,
+       "meanUs": 611.9,
+       "medianUs": 419.8,
+       "p95Us": 1248
+      },
+      "batch16PerBlockUs": 261.3
+     },
+     "inflate": {
+      "sequential": {
+       "n": 154,
+       "meanUs": 487.8,
+       "medianUs": 302.2,
+       "p95Us": 899.2
+      },
+      "batch16PerBlockUs": 83.2
+     },
+     "crc": {
+      "sequential": {
+       "n": 154,
+       "meanUs": 54.8,
+       "medianUs": 47.1,
+       "p95Us": 58.2
+      },
+      "batch16PerBlockUs": 53.4
+     },
+     "crc+inflate": {
+      "sequential": {
+       "n": 154,
+       "meanUs": 497.9,
+       "medianUs": 552.2,
+       "p95Us": 759.5
+      },
+      "batch16PerBlockUs": 86
+     },
+     "zlibInflateSync": {
+      "sequential": {
+       "n": 154,
+       "meanUs": 172.9,
+       "medianUs": 176.1,
+       "p95Us": 253.9
+      },
+      "batch16PerBlockUs": 200.4
+     },
+     "brotliDecompress": {
+      "sequential": {
+       "n": 154,
+       "meanUs": 643.1,
+       "medianUs": 619.3,
+       "p95Us": 1091.6
+      },
+      "batch16PerBlockUs": 186.1
+     }
+    }
+   },
+   "getMany": {
+    "clair": [
+     {
+      "coldMs": 164.26,
+      "warmMs": 113.4,
+      "blocksRead": 1822,
+      "hits": 129,
+      "decryptMs": 121.8
+     },
+     {
+      "coldMs": 178.12,
+      "warmMs": 128.08,
+      "blocksRead": 1833,
+      "hits": 141,
+      "decryptMs": 142.72
+     },
+     {
+      "coldMs": 240.79,
+      "warmMs": 156.23,
+      "blocksRead": 1808,
+      "hits": 144,
+      "decryptMs": 191.16
+     }
+    ],
+    "chiffre": [
+     {
+      "coldMs": 214.9,
+      "warmMs": 156.28,
+      "blocksRead": 1822,
+      "hits": 129,
+      "decryptMs": 130.68
+     },
+     {
+      "coldMs": 165.8,
+      "warmMs": 172.61,
+      "blocksRead": 1833,
+      "hits": 141,
+      "decryptMs": 129.91
+     },
+     {
+      "coldMs": 267.48,
+      "warmMs": 169.62,
+      "blocksRead": 1808,
+      "hits": 144,
+      "decryptMs": 183.26
+     }
+    ],
+    "replay": [
+     {
+      "blocks": 1822,
+      "parts": 115,
+      "byBucket": {
+       "structure": 154,
+       "corps": 1668
+      },
+      "aes": 165.35,
+      "aes+inflate": 618.37,
+      "crc": 134.37,
+      "crc+inflate": 509.48
+     },
+     {
+      "blocks": 1833,
+      "parts": 116,
+      "byBucket": {
+       "structure": 154,
+       "corps": 1679
+      },
+      "aes": 192.58,
+      "aes+inflate": 572.75,
+      "crc": 141.16,
+      "crc+inflate": 400.87
+     },
+     {
+      "blocks": 1808,
+      "parts": 114,
+      "byBucket": {
+       "structure": 154,
+       "corps": 1654
+      },
+      "aes": 148.53,
+      "aes+inflate": 454.47,
+      "crc": 106.89,
+      "crc+inflate": 464.41
+     }
+    ]
+   },
+   "files": [
+    {
+     "bucket": "structure",
+     "role": "dictBytes",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "dictOffsets",
+     "plainBytes": 8,
+     "blocks": 1,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 5,
+      "deflate": 8,
+      "gzip": 8,
+      "brotli": 8
+     },
+     "zlibDeflateRaw6": 5,
+     "zlibWholeFile6": 5,
+     "zlibBlocks16k": 5,
+     "zlibBlocks256k": 5
+    },
+    {
+     "bucket": "structure",
+     "role": "sortedBytes",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "sortedOffsets",
+     "plainBytes": 8,
+     "blocks": 1,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 5,
+      "deflate": 8,
+      "gzip": 8,
+      "brotli": 8
+     },
+     "zlibDeflateRaw6": 5,
+     "zlibWholeFile6": 5,
+     "zlibBlocks16k": 5,
+     "zlibBlocks256k": 5
+    },
+    {
+     "bucket": "structure",
+     "role": "sortedIds",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "fence",
+     "plainBytes": 2,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 2,
+      "deflate": 2,
+      "gzip": 2,
+      "brotli": 2
+     },
+     "zlibDeflateRaw6": 2,
+     "zlibWholeFile6": 4,
+     "zlibBlocks16k": 2,
+     "zlibBlocks256k": 2
+    },
+    {
+     "bucket": "structure",
+     "role": "offsets",
+     "plainBytes": 4,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 4,
+      "deflate": 4,
+      "gzip": 4,
+      "brotli": 4
+     },
+     "zlibDeflateRaw6": 4,
+     "zlibWholeFile6": 6,
+     "zlibBlocks16k": 4,
+     "zlibBlocks256k": 4
+    },
+    {
+     "bucket": "structure",
+     "role": "nbr",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "t",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "docBytes",
+     "plainBytes": 6000000,
+     "blocks": 92,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 1140240,
+      "deflate": 1140792,
+      "gzip": 1141896,
+      "brotli": 378029
+     },
+     "zlibDeflateRaw6": 1140240,
+     "zlibWholeFile6": 1180392,
+     "zlibBlocks16k": 1062948,
+     "zlibBlocks256k": 1168747
+    },
+    {
+     "bucket": "structure",
+     "role": "docOffsets",
+     "plainBytes": 4000008,
+     "blocks": 62,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 714868,
+      "deflate": 715240,
+      "gzip": 715984,
+      "brotli": 719376
+     },
+     "zlibDeflateRaw6": 714868,
+     "zlibWholeFile6": 711677,
+     "zlibBlocks16k": 721753,
+     "zlibBlocks256k": 712875
+    },
+    {
+     "bucket": "structure",
+     "role": "docFence",
+     "plainBytes": 117196,
+     "blocks": 2,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 19879,
+      "deflate": 19891,
+      "gzip": 19915,
+      "brotli": 6216
+     },
+     "zlibDeflateRaw6": 19879,
+     "zlibWholeFile6": 19799,
+     "zlibBlocks16k": 20331,
+     "zlibBlocks256k": 19799
+    },
+    {
+     "bucket": "structure",
+     "role": "docPos",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "masks",
+     "plainBytes": 2,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 2,
+      "deflate": 2,
+      "gzip": 2,
+      "brotli": 2
+     },
+     "zlibDeflateRaw6": 2,
+     "zlibWholeFile6": 4,
+     "zlibBlocks16k": 2,
+     "zlibBlocks256k": 2
+    },
+    {
+     "bucket": "structure",
+     "role": "bloom",
+     "plainBytes": 12,
+     "blocks": 1,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 5,
+      "deflate": 11,
+      "gzip": 12,
+      "brotli": 12
+     },
+     "zlibDeflateRaw6": 5,
+     "zlibWholeFile6": 5,
+     "zlibBlocks16k": 5,
+     "zlibBlocks256k": 5
+    },
+    {
+     "bucket": "corps",
+     "role": "bodyBytes",
+     "plainBytes": 242874099,
+     "blocks": 3706,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 21021741,
+      "deflate": 21043977,
+      "gzip": 21088449,
+      "brotli": 15700221
+     },
+     "zlibDeflateRaw6": 21021741,
+     "zlibWholeFile6": 18794392,
+     "zlibBlocks16k": 26342352,
+     "zlibBlocks256k": 19355045
+    },
+    {
+     "bucket": "corps",
+     "role": "bodyOffsets",
+     "plainBytes": 4000008,
+     "blocks": 62,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 1319700,
+      "deflate": 1320072,
+      "gzip": 1320816,
+      "brotli": 982029
+     },
+     "zlibDeflateRaw6": 1319700,
+     "zlibWholeFile6": 1316699,
+     "zlibBlocks16k": 1329423,
+     "zlibBlocks256k": 1317395
+    },
+    {
+     "bucket": "index",
+     "role": "point:canvas/pts",
+     "plainBytes": 8000000,
+     "blocks": 123,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 973719,
+      "deflate": 974457,
+      "gzip": 975933,
+      "brotli": 724194
+     },
+     "zlibDeflateRaw6": 973719,
+     "zlibWholeFile6": 986002,
+     "zlibBlocks16k": 968482,
+     "zlibBlocks256k": 984164
+    },
+    {
+     "bucket": "index",
+     "role": "point:canvas/pos",
+     "plainBytes": 2000000,
+     "blocks": 31,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 1366794,
+      "deflate": 1366980,
+      "gzip": 1367352,
+      "brotli": 735059
+     },
+     "zlibDeflateRaw6": 1366794,
+     "zlibWholeFile6": 1368765,
+     "zlibBlocks16k": 1367431,
+     "zlibBlocks256k": 1366516
+    },
+    {
+     "bucket": "index",
+     "role": "point:canvas/bounds",
+     "plainBytes": 125024,
+     "blocks": 2,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 18515,
+      "deflate": 18527,
+      "gzip": 18551,
+      "brotli": 13671
+     },
+     "zlibDeflateRaw6": 18515,
+     "zlibWholeFile6": 18130,
+     "zlibBlocks16k": 20188,
+     "zlibBlocks256k": 18130
+    },
+    {
+     "bucket": "index",
+     "role": "text:text/bytes",
+     "plainBytes": 26803166,
+     "blocks": 409,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 3440781,
+      "deflate": 3443235,
+      "gzip": 3448143,
+      "brotli": 1587830
+     },
+     "zlibDeflateRaw6": 3440781,
+     "zlibWholeFile6": 3450549,
+     "zlibBlocks16k": 3407816,
+     "zlibBlocks256k": 3447915
+    },
+    {
+     "bucket": "index",
+     "role": "text:text/offsets",
+     "plainBytes": 10304040,
+     "blocks": 158,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 2521402,
+      "deflate": 2522350,
+      "gzip": 2524246,
+      "brotli": 1689749
+     },
+     "zlibDeflateRaw6": 2521402,
+     "zlibWholeFile6": 2512566,
+     "zlibBlocks16k": 2535803,
+     "zlibBlocks256k": 2513849
+    },
+    {
+     "bucket": "index",
+     "role": "text:text/fence",
+     "plainBytes": 579911,
+     "blocks": 9,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 123728,
+      "deflate": 123782,
+      "gzip": 123890,
+      "brotli": 79928
+     },
+     "zlibDeflateRaw6": 123728,
+     "zlibWholeFile6": 123264,
+     "zlibBlocks16k": 121980,
+     "zlibBlocks256k": 123245
+    }
+   ]
+  },
+  "anfr-uuid": {
+   "note": "500000 lignes simulées, 62666 supports (1 à 15 lignes chacun, mêmes adresse, commune, INSEE, coordonnées), 13 colonnes texte, longueur calibrée sur l'import réel (235 o par ligne) ; ids UUID v4 (massImport sans colonne id) ; libellé « sup_id commune » ; index de points du canevas et plein texte du libellé, comme massImport.ts",
+   "csv": {
+    "bytes": 103291703,
+    "mo": 103.29,
+    "lines": 500000,
+    "bytesPerLine": 206.6
+   },
+   "jsonDocsMo": 264.87,
+   "base": {
+    "clairMo": 348.41,
+    "chiffreMo": 348.54,
+    "ratioClairCsv": 3.37,
+    "ratioChiffreCsv": 3.37,
+    "horsSegmentsOctets": 1599
+   },
+   "buckets": {
+    "corps": {
+     "clairMo": 246.87,
+     "chiffreMo": 246.98,
+     "compresseChiffreMo": 50.24,
+     "compresseChiffreDeflateMo": 50.27,
+     "compresseChiffreGzipMo": 50.31,
+     "compresseChiffreBrotliMo": 41.17,
+     "blocs16kCompresseChiffreMo": 60.72,
+     "blocs256kCompresseChiffreMo": 46.76,
+     "fichierEntierCompresseMo": 45.55,
+     "ratioClairCsv": 2.39,
+     "ratioChiffreCsv": 2.39,
+     "ratioCompresseChiffreCsv": 0.49,
+     "blocs": 3768
+    },
+    "structure": {
+     "clairMo": 22.3,
+     "chiffreMo": 22.31,
+     "compresseChiffreMo": 10.59,
+     "compresseChiffreDeflateMo": 10.59,
+     "compresseChiffreGzipMo": 10.59,
+     "compresseChiffreBrotliMo": 9.47,
+     "blocs16kCompresseChiffreMo": 10.52,
+     "blocs256kCompresseChiffreMo": 10.56,
+     "fichierEntierCompresseMo": 10.55,
+     "ratioClairCsv": 0.22,
+     "ratioChiffreCsv": 0.22,
+     "ratioCompresseChiffreCsv": 0.1,
+     "blocs": 354
+    },
+    "index": {
+     "clairMo": 79.21,
+     "chiffreMo": 79.24,
+     "compresseChiffreMo": 33.72,
+     "compresseChiffreDeflateMo": 33.72,
+     "compresseChiffreGzipMo": 33.74,
+     "compresseChiffreBrotliMo": 28.55,
+     "blocs16kCompresseChiffreMo": 33.37,
+     "blocs256kCompresseChiffreMo": 33.71,
+     "fichierEntierCompresseMo": 33.71,
+     "ratioClairCsv": 0.77,
+     "ratioChiffreCsv": 0.77,
+     "ratioCompresseChiffreCsv": 0.33,
+     "blocs": 1212
+    },
+    "total": {
+     "clairMo": 348.39,
+     "chiffreMo": 348.54,
+     "compresseChiffreMo": 94.55,
+     "compresseChiffreDeflateMo": 94.58,
+     "compresseChiffreGzipMo": 94.65,
+     "compresseChiffreBrotliMo": 79.19,
+     "blocs16kCompresseChiffreMo": 104.61,
+     "blocs256kCompresseChiffreMo": 91.03,
+     "fichierEntierCompresseMo": 89.8,
+     "ratioClairCsv": 3.37,
+     "ratioChiffreCsv": 3.37,
+     "ratioCompresseChiffreCsv": 0.92,
+     "blocs": 5334
+    }
+   },
+   "compressionStreamEqualsZlib6": true,
+   "write": {
+    "bulkLoadAddMsClair": 4984,
+    "commitMsClair": 2,
+    "commitMsChiffre": 1,
+    "aesSealAllFilesMs": 728,
+    "compressionStreamDeflateRawAllFilesMs": 6677,
+    "zlibDeflateRaw6SyncAllFilesMs": 4357,
+    "compressionStreamBrotliAllFilesMs": 267921,
+    "note": "Fichiers du segment scellés un bloc après l’autre (comme StreamWriter) : AES-GCM seul, ou compression CompressionStream deflate-raw seule (à ajouter au scellement)."
+   },
+   "readPerBlock": {
+    "corps": {
+     "blocks": 1702,
+     "avgPlainBytes": 65497,
+     "avgCompressedBytes": 13462,
+     "avgBrotliBytes": 10992,
+     "aes": {
+      "sequential": {
+       "n": 1702,
+       "meanUs": 186,
+       "medianUs": 148.5,
+       "p95Us": 347.1
+      },
+      "batch16PerBlockUs": 124.1
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 1702,
+       "meanUs": 650.8,
+       "medianUs": 632,
+       "p95Us": 1177.3
+      },
+      "batch16PerBlockUs": 252.8
+     },
+     "inflate": {
+      "sequential": {
+       "n": 1702,
+       "meanUs": 491.2,
+       "medianUs": 412.3,
+       "p95Us": 850
+      },
+      "batch16PerBlockUs": 222.2
+     },
+     "crc": {
+      "sequential": {
+       "n": 1702,
+       "meanUs": 58,
+       "medianUs": 51.4,
+       "p95Us": 78.8
+      },
+      "batch16PerBlockUs": 64.7
+     },
+     "crc+inflate": {
+      "sequential": {
+       "n": 1702,
+       "meanUs": 494.6,
+       "medianUs": 478.3,
+       "p95Us": 813.2
+      },
+      "batch16PerBlockUs": 276.5
+     },
+     "zlibInflateSync": {
+      "sequential": {
+       "n": 1702,
+       "meanUs": 181.2,
+       "medianUs": 165.7,
+       "p95Us": 286.4
+      },
+      "batch16PerBlockUs": 187.9
+     },
+     "brotliDecompress": {
+      "sequential": {
+       "n": 1702,
+       "meanUs": 610.7,
+       "medianUs": 604.8,
+       "p95Us": 990.5
+      },
+      "batch16PerBlockUs": 256.7
+     }
+    },
+    "structure": {
+     "blocks": 337,
+     "avgPlainBytes": 65282,
+     "avgCompressedBytes": 30909,
+     "avgBrotliBytes": 27661,
+     "aes": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 119.1,
+       "medianUs": 105.3,
+       "p95Us": 235.4
+      },
+      "batch16PerBlockUs": 69.4
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 875.2,
+       "medianUs": 955.7,
+       "p95Us": 1260
+      },
+      "batch16PerBlockUs": 295.2
+     },
+     "inflate": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 753.1,
+       "medianUs": 709.6,
+       "p95Us": 1127.5
+      },
+      "batch16PerBlockUs": 366.8
+     },
+     "crc": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 50.2,
+       "medianUs": 46.4,
+       "p95Us": 81.8
+      },
+      "batch16PerBlockUs": 50
+     },
+     "crc+inflate": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 814.1,
+       "medianUs": 831.7,
+       "p95Us": 1309
+      },
+      "batch16PerBlockUs": 309.2
+     },
+     "zlibInflateSync": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 410.3,
+       "medianUs": 414.3,
+       "p95Us": 588.7
+      },
+      "batch16PerBlockUs": 259.7
+     },
+     "brotliDecompress": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 1025.3,
+       "medianUs": 1011.2,
+       "p95Us": 1369.1
+      },
+      "batch16PerBlockUs": 303.1
+     }
+    }
+   },
+   "getMany": {
+    "clair": [
+     {
+      "coldMs": 155.95,
+      "warmMs": 101.76,
+      "blocksRead": 2039,
+      "hits": 132,
+      "decryptMs": 114.67
+     },
+     {
+      "coldMs": 146.79,
+      "warmMs": 102.18,
+      "blocksRead": 2013,
+      "hits": 142,
+      "decryptMs": 107.78
+     },
+     {
+      "coldMs": 161.93,
+      "warmMs": 99.69,
+      "blocksRead": 2033,
+      "hits": 136,
+      "decryptMs": 124.42
+     }
+    ],
+    "chiffre": [
+     {
+      "coldMs": 260.03,
+      "warmMs": 200.73,
+      "blocksRead": 2039,
+      "hits": 132,
+      "decryptMs": 163.55
+     },
+     {
+      "coldMs": 254.79,
+      "warmMs": 199.48,
+      "blocksRead": 2013,
+      "hits": 142,
+      "decryptMs": 160.04
+     },
+     {
+      "coldMs": 323.84,
+      "warmMs": 180,
+      "blocksRead": 2033,
+      "hits": 136,
+      "decryptMs": 184.69
+     }
+    ],
+    "replay": [
+     {
+      "blocks": 2039,
+      "parts": 129,
+      "byBucket": {
+       "structure": 337,
+       "corps": 1702
+      },
+      "aes": 192,
+      "aes+inflate": 592.09,
+      "crc": 131.02,
+      "crc+inflate": 605.9
+     },
+     {
+      "blocks": 2013,
+      "parts": 127,
+      "byBucket": {
+       "structure": 337,
+       "corps": 1676
+      },
+      "aes": 171.98,
+      "aes+inflate": 656.34,
+      "crc": 129.61,
+      "crc+inflate": 670.96
+     },
+     {
+      "blocks": 2033,
+      "parts": 129,
+      "byBucket": {
+       "structure": 336,
+       "corps": 1697
+      },
+      "aes": 271.9,
+      "aes+inflate": 755.93,
+      "crc": 153.94,
+      "crc+inflate": 683.14
+     }
+    ]
+   },
+   "files": [
+    {
+     "bucket": "structure",
+     "role": "dictBytes",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "dictOffsets",
+     "plainBytes": 8,
+     "blocks": 1,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 5,
+      "deflate": 8,
+      "gzip": 8,
+      "brotli": 8
+     },
+     "zlibDeflateRaw6": 5,
+     "zlibWholeFile6": 5,
+     "zlibBlocks16k": 5,
+     "zlibBlocks256k": 5
+    },
+    {
+     "bucket": "structure",
+     "role": "sortedBytes",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "sortedOffsets",
+     "plainBytes": 8,
+     "blocks": 1,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 5,
+      "deflate": 8,
+      "gzip": 8,
+      "brotli": 8
+     },
+     "zlibDeflateRaw6": 5,
+     "zlibWholeFile6": 5,
+     "zlibBlocks16k": 5,
+     "zlibBlocks256k": 5
+    },
+    {
+     "bucket": "structure",
+     "role": "sortedIds",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "fence",
+     "plainBytes": 2,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 2,
+      "deflate": 2,
+      "gzip": 2,
+      "brotli": 2
+     },
+     "zlibDeflateRaw6": 2,
+     "zlibWholeFile6": 4,
+     "zlibBlocks16k": 2,
+     "zlibBlocks256k": 2
+    },
+    {
+     "bucket": "structure",
+     "role": "offsets",
+     "plainBytes": 4,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 4,
+      "deflate": 4,
+      "gzip": 4,
+      "brotli": 4
+     },
+     "zlibDeflateRaw6": 4,
+     "zlibWholeFile6": 6,
+     "zlibBlocks16k": 4,
+     "zlibBlocks256k": 4
+    },
+    {
+     "bucket": "structure",
+     "role": "nbr",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "t",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "docBytes",
+     "plainBytes": 18000000,
+     "blocks": 275,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 9592885,
+      "deflate": 9594535,
+      "gzip": 9597835,
+      "brotli": 8914200
+     },
+     "zlibDeflateRaw6": 9592885,
+     "zlibWholeFile6": 9567411,
+     "zlibBlocks16k": 9483532,
+     "zlibBlocks256k": 9572844
+    },
+    {
+     "bucket": "structure",
+     "role": "docOffsets",
+     "plainBytes": 4000008,
+     "blocks": 62,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 823310,
+      "deflate": 823682,
+      "gzip": 824426,
+      "brotli": 407404
+     },
+     "zlibDeflateRaw6": 823310,
+     "zlibWholeFile6": 818841,
+     "zlibBlocks16k": 829312,
+     "zlibBlocks256k": 820083
+    },
+    {
+     "bucket": "structure",
+     "role": "docFence",
+     "plainBytes": 304708,
+     "blocks": 5,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 159352,
+      "deflate": 159382,
+      "gzip": 159442,
+      "brotli": 139019
+     },
+     "zlibDeflateRaw6": 159352,
+     "zlibWholeFile6": 159235,
+     "zlibBlocks16k": 157154,
+     "zlibBlocks256k": 159253
+    },
+    {
+     "bucket": "structure",
+     "role": "docPos",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "masks",
+     "plainBytes": 2,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 2,
+      "deflate": 2,
+      "gzip": 2,
+      "brotli": 2
+     },
+     "zlibDeflateRaw6": 2,
+     "zlibWholeFile6": 4,
+     "zlibBlocks16k": 2,
+     "zlibBlocks256k": 2
+    },
+    {
+     "bucket": "structure",
+     "role": "bloom",
+     "plainBytes": 12,
+     "blocks": 1,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 5,
+      "deflate": 11,
+      "gzip": 12,
+      "brotli": 12
+     },
+     "zlibDeflateRaw6": 5,
+     "zlibWholeFile6": 5,
+     "zlibBlocks16k": 5,
+     "zlibBlocks256k": 5
+    },
+    {
+     "bucket": "corps",
+     "role": "bodyBytes",
+     "plainBytes": 242874099,
+     "blocks": 3706,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 48788869,
+      "deflate": 48811105,
+      "gzip": 48855577,
+      "brotli": 40051557
+     },
+     "zlibDeflateRaw6": 48788869,
+     "zlibWholeFile6": 44230437,
+     "zlibBlocks16k": 58846946,
+     "zlibBlocks256k": 45411467
+    },
+    {
+     "bucket": "corps",
+     "role": "bodyOffsets",
+     "plainBytes": 4000008,
+     "blocks": 62,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 1319764,
+      "deflate": 1320136,
+      "gzip": 1320880,
+      "brotli": 982248
+     },
+     "zlibDeflateRaw6": 1319764,
+     "zlibWholeFile6": 1316754,
+     "zlibBlocks16k": 1329562,
+     "zlibBlocks256k": 1317437
+    },
+    {
+     "bucket": "index",
+     "role": "point:canvas/pts",
+     "plainBytes": 8000000,
+     "blocks": 123,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 973719,
+      "deflate": 974457,
+      "gzip": 975933,
+      "brotli": 724194
+     },
+     "zlibDeflateRaw6": 973719,
+     "zlibWholeFile6": 986002,
+     "zlibBlocks16k": 968482,
+     "zlibBlocks256k": 984164
+    },
+    {
+     "bucket": "index",
+     "role": "point:canvas/pos",
+     "plainBytes": 2000000,
+     "blocks": 31,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 1513504,
+      "deflate": 1513690,
+      "gzip": 1514062,
+      "brotli": 1257197
+     },
+     "zlibDeflateRaw6": 1513504,
+     "zlibWholeFile6": 1513032,
+     "zlibBlocks16k": 1513776,
+     "zlibBlocks256k": 1513162
+    },
+    {
+     "bucket": "index",
+     "role": "point:canvas/bounds",
+     "plainBytes": 125024,
+     "blocks": 2,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 18515,
+      "deflate": 18527,
+      "gzip": 18551,
+      "brotli": 13671
+     },
+     "zlibDeflateRaw6": 18515,
+     "zlibWholeFile6": 18130,
+     "zlibBlocks16k": 20188,
+     "zlibBlocks256k": 18130
+    },
+    {
+     "bucket": "index",
+     "role": "text:text/bytes",
+     "plainBytes": 57715262,
+     "blocks": 881,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 27861744,
+      "deflate": 27867030,
+      "gzip": 27877602,
+      "brotli": 23976337
+     },
+     "zlibDeflateRaw6": 27861744,
+     "zlibWholeFile6": 27892967,
+     "zlibBlocks16k": 27385947,
+     "zlibBlocks256k": 27884467
+    },
+    {
+     "bucket": "index",
+     "role": "text:text/offsets",
+     "plainBytes": 10304040,
+     "blocks": 158,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 2823142,
+      "deflate": 2824090,
+      "gzip": 2825986,
+      "brotli": 2111213
+     },
+     "zlibDeflateRaw6": 2823142,
+     "zlibWholeFile6": 2813898,
+     "zlibBlocks16k": 2835231,
+     "zlibBlocks256k": 2814504
+    },
+    {
+     "bucket": "index",
+     "role": "text:text/fence",
+     "plainBytes": 1062935,
+     "blocks": 17,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 483059,
+      "deflate": 483161,
+      "gzip": 483365,
+      "brotli": 419622
+     },
+     "zlibDeflateRaw6": 483059,
+     "zlibWholeFile6": 482515,
+     "zlibBlocks16k": 477204,
+     "zlibBlocks256k": 482644
+    }
+   ]
+  },
+  "appels-aretes": {
+   "note": "500000 appels de data/medium (générateur du dépôt), collection d'arêtes (from, to, at) comme bench/engines/neuronedb.ts ; corps = type, duration, cell, imei ; CSV équivalent avec la date en texte (AAAA-MM-JJ hh:mm:ss)",
+   "csv": {
+    "bytes": 49383029,
+    "mo": 49.38,
+    "lines": 500000,
+    "bytesPerLine": 98.8
+   },
+   "jsonDocsMo": 79.88,
+   "base": {
+    "clairMo": 67.51,
+    "chiffreMo": 67.54,
+    "ratioClairCsv": 1.37,
+    "ratioChiffreCsv": 1.37,
+    "horsSegmentsOctets": 1212
+   },
+   "buckets": {
+    "corps": {
+     "clairMo": 43.88,
+     "chiffreMo": 43.9,
+     "compresseChiffreMo": 7.28,
+     "compresseChiffreDeflateMo": 7.28,
+     "compresseChiffreGzipMo": 7.29,
+     "compresseChiffreBrotliMo": 5.56,
+     "blocs16kCompresseChiffreMo": 7.78,
+     "blocs256kCompresseChiffreMo": 7.04,
+     "fichierEntierCompresseMo": 6.96,
+     "ratioClairCsv": 0.89,
+     "ratioChiffreCsv": 0.89,
+     "ratioCompresseChiffreCsv": 0.15,
+     "blocs": 671
+    },
+    "structure": {
+     "clairMo": 23.62,
+     "chiffreMo": 23.63,
+     "compresseChiffreMo": 10.75,
+     "compresseChiffreDeflateMo": 10.76,
+     "compresseChiffreGzipMo": 10.76,
+     "compresseChiffreBrotliMo": 7.94,
+     "blocs16kCompresseChiffreMo": 10.8,
+     "blocs256kCompresseChiffreMo": 10.7,
+     "fichierEntierCompresseMo": 10.69,
+     "ratioClairCsv": 0.48,
+     "ratioChiffreCsv": 0.48,
+     "ratioCompresseChiffreCsv": 0.22,
+     "blocs": 370
+    },
+    "total": {
+     "clairMo": 67.51,
+     "chiffreMo": 67.54,
+     "compresseChiffreMo": 18.03,
+     "compresseChiffreDeflateMo": 18.04,
+     "compresseChiffreGzipMo": 18.05,
+     "compresseChiffreBrotliMo": 13.5,
+     "blocs16kCompresseChiffreMo": 18.57,
+     "blocs256kCompresseChiffreMo": 17.74,
+     "fichierEntierCompresseMo": 17.65,
+     "ratioClairCsv": 1.37,
+     "ratioChiffreCsv": 1.37,
+     "ratioCompresseChiffreCsv": 0.37,
+     "blocs": 1041
+    }
+   },
+   "compressionStreamEqualsZlib6": true,
+   "write": {
+    "bulkLoadAddMsClair": 1089,
+    "commitMsClair": 1,
+    "commitMsChiffre": 1,
+    "aesSealAllFilesMs": 115,
+    "compressionStreamDeflateRawAllFilesMs": 1428,
+    "zlibDeflateRaw6SyncAllFilesMs": 910,
+    "compressionStreamBrotliAllFilesMs": 58361,
+    "note": "Fichiers du segment scellés un bloc après l’autre (comme StreamWriter) : AES-GCM seul, ou compression CompressionStream deflate-raw seule (à ajouter au scellement)."
+   },
+   "readPerBlock": {
+    "corps": {
+     "blocks": 650,
+     "avgPlainBytes": 65395,
+     "avgCompressedBytes": 10834,
+     "avgBrotliBytes": 8274,
+     "aes": {
+      "sequential": {
+       "n": 650,
+       "meanUs": 170.5,
+       "medianUs": 149.2,
+       "p95Us": 338.9
+      },
+      "batch16PerBlockUs": 77.3
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 650,
+       "meanUs": 640.9,
+       "medianUs": 462.7,
+       "p95Us": 1161.2
+      },
+      "batch16PerBlockUs": 244.8
+     },
+     "inflate": {
+      "sequential": {
+       "n": 650,
+       "meanUs": 429.3,
+       "medianUs": 241.5,
+       "p95Us": 911.9
+      },
+      "batch16PerBlockUs": 239.2
+     },
+     "crc": {
+      "sequential": {
+       "n": 650,
+       "meanUs": 64.3,
+       "medianUs": 50.1,
+       "p95Us": 89.7
+      },
+      "batch16PerBlockUs": 82.7
+     },
+     "crc+inflate": {
+      "sequential": {
+       "n": 650,
+       "meanUs": 530.2,
+       "medianUs": 290.9,
+       "p95Us": 1043.9
+      },
+      "batch16PerBlockUs": 235.1
+     },
+     "zlibInflateSync": {
+      "sequential": {
+       "n": 650,
+       "meanUs": 132.2,
+       "medianUs": 97.2,
+       "p95Us": 236.5
+      },
+      "batch16PerBlockUs": 174.5
+     },
+     "brotliDecompress": {
+      "sequential": {
+       "n": 650,
+       "meanUs": 596.6,
+       "medianUs": 443,
+       "p95Us": 1084.2
+      },
+      "batch16PerBlockUs": 296.4
+     }
+    },
+    "structure": {
+     "blocks": 352,
+     "avgPlainBytes": 65094,
+     "avgCompressedBytes": 29727,
+     "avgBrotliBytes": 21989,
+     "aes": {
+      "sequential": {
+       "n": 352,
+       "meanUs": 263.3,
+       "medianUs": 175.6,
+       "p95Us": 388.7
+      },
+      "batch16PerBlockUs": 57.8
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 352,
+       "meanUs": 987.3,
+       "medianUs": 808.2,
+       "p95Us": 1493.4
+      },
+      "batch16PerBlockUs": 279.7
+     },
+     "inflate": {
+      "sequential": {
+       "n": 352,
+       "meanUs": 685.8,
+       "medianUs": 606.1,
+       "p95Us": 997.6
+      },
+      "batch16PerBlockUs": 235.7
+     },
+     "crc": {
+      "sequential": {
+       "n": 352,
+       "meanUs": 69.7,
+       "medianUs": 83,
+       "p95Us": 88.7
+      },
+      "batch16PerBlockUs": 73.4
+     },
+     "crc+inflate": {
+      "sequential": {
+       "n": 352,
+       "meanUs": 789.2,
+       "medianUs": 679.1,
+       "p95Us": 1114.8
+      },
+      "batch16PerBlockUs": 306.7
+     },
+     "zlibInflateSync": {
+      "sequential": {
+       "n": 352,
+       "meanUs": 258.7,
+       "medianUs": 232.9,
+       "p95Us": 462.6
+      },
+      "batch16PerBlockUs": 274.2
+     },
+     "brotliDecompress": {
+      "sequential": {
+       "n": 352,
+       "meanUs": 934.4,
+       "medianUs": 740,
+       "p95Us": 1369
+      },
+      "batch16PerBlockUs": 333.8
+     }
+    }
+   },
+   "getMany": {
+    "clair": [
+     {
+      "coldMs": 77.56,
+      "warmMs": 32.58,
+      "blocksRead": 1002,
+      "hits": 0,
+      "decryptMs": 43.39
+     },
+     {
+      "coldMs": 65.85,
+      "warmMs": 46.57,
+      "blocksRead": 995,
+      "hits": 0,
+      "decryptMs": 35.83
+     },
+     {
+      "coldMs": 63.46,
+      "warmMs": 44.7,
+      "blocksRead": 999,
+      "hits": 0,
+      "decryptMs": 38.1
+     }
+    ],
+    "chiffre": [
+     {
+      "coldMs": 130.84,
+      "warmMs": 13.82,
+      "blocksRead": 1002,
+      "hits": 0,
+      "decryptMs": 94.75
+     },
+     {
+      "coldMs": 130.18,
+      "warmMs": 17.63,
+      "blocksRead": 995,
+      "hits": 0,
+      "decryptMs": 96.14
+     },
+     {
+      "coldMs": 199.92,
+      "warmMs": 21.92,
+      "blocksRead": 999,
+      "hits": 0,
+      "decryptMs": 127.2
+     }
+    ],
+    "replay": [
+     {
+      "blocks": 1002,
+      "parts": 66,
+      "byBucket": {
+       "structure": 352,
+       "corps": 650
+      },
+      "aes": 89.48,
+      "aes+inflate": 185.98,
+      "crc": 76.02,
+      "crc+inflate": 295.8
+     },
+     {
+      "blocks": 995,
+      "parts": 66,
+      "byBucket": {
+       "structure": 354,
+       "corps": 641
+      },
+      "aes": 108.24,
+      "aes+inflate": 332.54,
+      "crc": 104.9,
+      "crc+inflate": 322.68
+     },
+     {
+      "blocks": 999,
+      "parts": 66,
+      "byBucket": {
+       "structure": 354,
+       "corps": 645
+      },
+      "aes": 110.18,
+      "aes+inflate": 342.58,
+      "crc": 92.08,
+      "crc+inflate": 287.43
+     }
+    ]
+   },
+   "files": [
+    {
+     "bucket": "structure",
+     "role": "dictBytes",
+     "plainBytes": 260000,
+     "blocks": 4,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 97281,
+      "deflate": 97305,
+      "gzip": 97353,
+      "brotli": 73856
+     },
+     "zlibDeflateRaw6": 97281,
+     "zlibWholeFile6": 95747,
+     "zlibBlocks16k": 96137,
+     "zlibBlocks256k": 95747
+    },
+    {
+     "bucket": "structure",
+     "role": "dictOffsets",
+     "plainBytes": 160008,
+     "blocks": 3,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 37667,
+      "deflate": 37685,
+      "gzip": 37721,
+      "brotli": 25975
+     },
+     "zlibDeflateRaw6": 37667,
+     "zlibWholeFile6": 37482,
+     "zlibBlocks16k": 36631,
+     "zlibBlocks256k": 37482
+    },
+    {
+     "bucket": "structure",
+     "role": "sortedBytes",
+     "plainBytes": 260000,
+     "blocks": 4,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 79961,
+      "deflate": 79985,
+      "gzip": 80033,
+      "brotli": 45893
+     },
+     "zlibDeflateRaw6": 79961,
+     "zlibWholeFile6": 80102,
+     "zlibBlocks16k": 75875,
+     "zlibBlocks256k": 80102
+    },
+    {
+     "bucket": "structure",
+     "role": "sortedOffsets",
+     "plainBytes": 160008,
+     "blocks": 3,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 37667,
+      "deflate": 37685,
+      "gzip": 37721,
+      "brotli": 25975
+     },
+     "zlibDeflateRaw6": 37667,
+     "zlibWholeFile6": 37482,
+     "zlibBlocks16k": 36631,
+     "zlibBlocks256k": 37482
+    },
+    {
+     "bucket": "structure",
+     "role": "sortedIds",
+     "plainBytes": 80000,
+     "blocks": 2,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 49833,
+      "deflate": 49845,
+      "gzip": 49869,
+      "brotli": 36290
+     },
+     "zlibDeflateRaw6": 49833,
+     "zlibWholeFile6": 49842,
+     "zlibBlocks16k": 49622,
+     "zlibBlocks256k": 49842
+    },
+    {
+     "bucket": "structure",
+     "role": "fence",
+     "plainBytes": 5009,
+     "blocks": 1,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 1415,
+      "deflate": 1421,
+      "gzip": 1433,
+      "brotli": 1024
+     },
+     "zlibDeflateRaw6": 1415,
+     "zlibWholeFile6": 1415,
+     "zlibBlocks16k": 1415,
+     "zlibBlocks256k": 1415
+    },
+    {
+     "bucket": "structure",
+     "role": "offsets",
+     "plainBytes": 80004,
+     "blocks": 2,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 59138,
+      "deflate": 59150,
+      "gzip": 59174,
+      "brotli": 39552
+     },
+     "zlibDeflateRaw6": 59138,
+     "zlibWholeFile6": 59127,
+     "zlibBlocks16k": 59138,
+     "zlibBlocks256k": 59127
+    },
+    {
+     "bucket": "structure",
+     "role": "nbr",
+     "plainBytes": 4000000,
+     "blocks": 62,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 1521691,
+      "deflate": 1522063,
+      "gzip": 1522807,
+      "brotli": 1215689
+     },
+     "zlibDeflateRaw6": 1521691,
+     "zlibWholeFile6": 1513267,
+     "zlibBlocks16k": 1534076,
+     "zlibBlocks256k": 1514696
+    },
+    {
+     "bucket": "structure",
+     "role": "t",
+     "plainBytes": 8000000,
+     "blocks": 123,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 5335346,
+      "deflate": 5336084,
+      "gzip": 5337560,
+      "brotli": 4362956
+     },
+     "zlibDeflateRaw6": 5335346,
+     "zlibWholeFile6": 5269831,
+     "zlibBlocks16k": 5418209,
+     "zlibBlocks256k": 5285746
+    },
+    {
+     "bucket": "structure",
+     "role": "docBytes",
+     "plainBytes": 4500000,
+     "blocks": 69,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 1082247,
+      "deflate": 1082661,
+      "gzip": 1083489,
+      "brotli": 341633
+     },
+     "zlibDeflateRaw6": 1082247,
+     "zlibWholeFile6": 1112217,
+     "zlibBlocks16k": 989942,
+     "zlibBlocks256k": 1099771
+    },
+    {
+     "bucket": "structure",
+     "role": "docOffsets",
+     "plainBytes": 4000008,
+     "blocks": 62,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 823262,
+      "deflate": 823634,
+      "gzip": 824378,
+      "brotli": 407772
+     },
+     "zlibDeflateRaw6": 823262,
+     "zlibWholeFile6": 818816,
+     "zlibBlocks16k": 829277,
+     "zlibBlocks256k": 820039
+    },
+    {
+     "bucket": "structure",
+     "role": "docFence",
+     "plainBytes": 93757,
+     "blocks": 2,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 19845,
+      "deflate": 19857,
+      "gzip": 19881,
+      "brotli": 5847
+     },
+     "zlibDeflateRaw6": 19845,
+     "zlibWholeFile6": 19719,
+     "zlibBlocks16k": 20175,
+     "zlibBlocks256k": 19719
+    },
+    {
+     "bucket": "structure",
+     "role": "docPos",
+     "plainBytes": 2000000,
+     "blocks": 31,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 1570675,
+      "deflate": 1570861,
+      "gzip": 1571233,
+      "brotli": 1315704
+     },
+     "zlibDeflateRaw6": 1570675,
+     "zlibWholeFile6": 1570323,
+     "zlibBlocks16k": 1570902,
+     "zlibBlocks256k": 1570462
+    },
+    {
+     "bucket": "structure",
+     "role": "masks",
+     "plainBytes": 2,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 2,
+      "deflate": 2,
+      "gzip": 2,
+      "brotli": 2
+     },
+     "zlibDeflateRaw6": 2,
+     "zlibWholeFile6": 4,
+     "zlibBlocks16k": 2,
+     "zlibBlocks256k": 2
+    },
+    {
+     "bucket": "structure",
+     "role": "bloom",
+     "plainBytes": 25004,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 25004,
+      "deflate": 25004,
+      "gzip": 25004,
+      "brotli": 25004
+     },
+     "zlibDeflateRaw6": 25004,
+     "zlibWholeFile6": 25014,
+     "zlibBlocks16k": 25004,
+     "zlibBlocks256k": 25004
+    },
+    {
+     "bucket": "corps",
+     "role": "bodyBytes",
+     "plainBytes": 39882983,
+     "blocks": 609,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 6060403,
+      "deflate": 6064057,
+      "gzip": 6071365,
+      "brotli": 4690926
+     },
+     "zlibDeflateRaw6": 6060403,
+     "zlibWholeFile6": 5771266,
+     "zlibBlocks16k": 6478721,
+     "zlibBlocks256k": 5851691
+    },
+    {
+     "bucket": "corps",
+     "role": "bodyOffsets",
+     "plainBytes": 4000008,
+     "blocks": 62,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 1190861,
+      "deflate": 1191233,
+      "gzip": 1191977,
+      "brotli": 848682
+     },
+     "zlibDeflateRaw6": 1190861,
+     "zlibWholeFile6": 1186423,
+     "zlibBlocks16k": 1200490,
+     "zlibBlocks256k": 1186841
+    }
+   ]
+  },
+  "appels-elements": {
+   "note": "500000 appels de data/medium importés comme éléments de l'hôte (massImport.ts : UUID, propriétés texte = colonnes du CSV, libellé « appelant appelé », index de points et plein texte)",
+   "csv": {
+    "bytes": 49383029,
+    "mo": 49.38,
+    "lines": 500000,
+    "bytesPerLine": 98.8
+   },
+   "jsonDocsMo": 162.12,
+   "base": {
+    "clairMo": 234.45,
+    "chiffreMo": 234.54,
+    "ratioClairCsv": 4.75,
+    "ratioChiffreCsv": 4.75,
+    "horsSegmentsOctets": 1599
+   },
+   "buckets": {
+    "corps": {
+     "clairMo": 144.12,
+     "chiffreMo": 144.18,
+     "compresseChiffreMo": 28.24,
+     "compresseChiffreDeflateMo": 28.25,
+     "compresseChiffreGzipMo": 28.28,
+     "compresseChiffreBrotliMo": 21.04,
+     "blocs16kCompresseChiffreMo": 30.18,
+     "blocs256kCompresseChiffreMo": 27.43,
+     "fichierEntierCompresseMo": 27.12,
+     "ratioClairCsv": 2.92,
+     "ratioChiffreCsv": 2.92,
+     "ratioCompresseChiffreCsv": 0.57,
+     "blocs": 2201
+    },
+    "structure": {
+     "clairMo": 22.3,
+     "chiffreMo": 22.31,
+     "compresseChiffreMo": 10.59,
+     "compresseChiffreDeflateMo": 10.59,
+     "compresseChiffreGzipMo": 10.59,
+     "compresseChiffreBrotliMo": 9.46,
+     "blocs16kCompresseChiffreMo": 10.52,
+     "blocs256kCompresseChiffreMo": 10.56,
+     "fichierEntierCompresseMo": 10.54,
+     "ratioClairCsv": 0.45,
+     "ratioChiffreCsv": 0.45,
+     "ratioCompresseChiffreCsv": 0.21,
+     "blocs": 354
+    },
+    "index": {
+     "clairMo": 68.02,
+     "chiffreMo": 68.04,
+     "compresseChiffreMo": 27.01,
+     "compresseChiffreDeflateMo": 27.01,
+     "compresseChiffreGzipMo": 27.03,
+     "compresseChiffreBrotliMo": 23.11,
+     "blocs16kCompresseChiffreMo": 26.62,
+     "blocs256kCompresseChiffreMo": 27.03,
+     "fichierEntierCompresseMo": 27.04,
+     "ratioClairCsv": 1.38,
+     "ratioChiffreCsv": 1.38,
+     "ratioCompresseChiffreCsv": 0.55,
+     "blocs": 1041
+    },
+    "total": {
+     "clairMo": 234.44,
+     "chiffreMo": 234.54,
+     "compresseChiffreMo": 65.83,
+     "compresseChiffreDeflateMo": 65.85,
+     "compresseChiffreGzipMo": 65.9,
+     "compresseChiffreBrotliMo": 53.61,
+     "blocs16kCompresseChiffreMo": 67.32,
+     "blocs256kCompresseChiffreMo": 65.01,
+     "fichierEntierCompresseMo": 64.7,
+     "ratioClairCsv": 4.75,
+     "ratioChiffreCsv": 4.75,
+     "ratioCompresseChiffreCsv": 1.33,
+     "blocs": 3596
+    }
+   },
+   "compressionStreamEqualsZlib6": true,
+   "write": {
+    "bulkLoadAddMsClair": 4862,
+    "commitMsClair": 2,
+    "commitMsChiffre": 1,
+    "aesSealAllFilesMs": 676,
+    "compressionStreamDeflateRawAllFilesMs": 5507,
+    "zlibDeflateRaw6SyncAllFilesMs": 3347,
+    "compressionStreamBrotliAllFilesMs": 223327,
+    "note": "Fichiers du segment scellés un bloc après l’autre (comme StreamWriter) : AES-GCM seul, ou compression CompressionStream deflate-raw seule (à ajouter au scellement)."
+   },
+   "readPerBlock": {
+    "corps": {
+     "blocks": 1422,
+     "avgPlainBytes": 65492,
+     "avgCompressedBytes": 12930,
+     "avgBrotliBytes": 9617,
+     "aes": {
+      "sequential": {
+       "n": 1422,
+       "meanUs": 155,
+       "medianUs": 132.2,
+       "p95Us": 274.2
+      },
+      "batch16PerBlockUs": 126.7
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 1422,
+       "meanUs": 623.7,
+       "medianUs": 610.3,
+       "p95Us": 980.1
+      },
+      "batch16PerBlockUs": 323.6
+     },
+     "inflate": {
+      "sequential": {
+       "n": 1422,
+       "meanUs": 473.9,
+       "medianUs": 380.5,
+       "p95Us": 773
+      },
+      "batch16PerBlockUs": 262.2
+     },
+     "crc": {
+      "sequential": {
+       "n": 1422,
+       "meanUs": 70.9,
+       "medianUs": 55.4,
+       "p95Us": 107.4
+      },
+      "batch16PerBlockUs": 75.9
+     },
+     "crc+inflate": {
+      "sequential": {
+       "n": 1422,
+       "meanUs": 555.7,
+       "medianUs": 552.7,
+       "p95Us": 845.2
+      },
+      "batch16PerBlockUs": 308.1
+     },
+     "zlibInflateSync": {
+      "sequential": {
+       "n": 1422,
+       "meanUs": 213.6,
+       "medianUs": 188.4,
+       "p95Us": 308.1
+      },
+      "batch16PerBlockUs": 209.9
+     },
+     "brotliDecompress": {
+      "sequential": {
+       "n": 1422,
+       "meanUs": 692.9,
+       "medianUs": 656.9,
+       "p95Us": 999.6
+      },
+      "batch16PerBlockUs": 270.9
+     }
+    },
+    "structure": {
+     "blocks": 337,
+     "avgPlainBytes": 65282,
+     "avgCompressedBytes": 30908,
+     "avgBrotliBytes": 27628,
+     "aes": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 225.7,
+       "medianUs": 223.6,
+       "p95Us": 293.7
+      },
+      "batch16PerBlockUs": 190.2
+     },
+     "aes+inflate": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 946.8,
+       "medianUs": 999.7,
+       "p95Us": 1385.2
+      },
+      "batch16PerBlockUs": 292.9
+     },
+     "inflate": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 736,
+       "medianUs": 693.2,
+       "p95Us": 1162.4
+      },
+      "batch16PerBlockUs": 350
+     },
+     "crc": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 51.4,
+       "medianUs": 50.8,
+       "p95Us": 58.4
+      },
+      "batch16PerBlockUs": 48.5
+     },
+     "crc+inflate": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 793.9,
+       "medianUs": 781.5,
+       "p95Us": 1246.4
+      },
+      "batch16PerBlockUs": 308.5
+     },
+     "zlibInflateSync": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 347.7,
+       "medianUs": 276.4,
+       "p95Us": 412.9
+      },
+      "batch16PerBlockUs": 279.8
+     },
+     "brotliDecompress": {
+      "sequential": {
+       "n": 337,
+       "meanUs": 1063.3,
+       "medianUs": 1029.3,
+       "p95Us": 1326.6
+      },
+      "batch16PerBlockUs": 404.6
+     }
+    }
+   },
+   "getMany": {
+    "clair": [
+     {
+      "coldMs": 156.51,
+      "warmMs": 130.75,
+      "blocksRead": 1759,
+      "hits": 193,
+      "decryptMs": 114.48
+     },
+     {
+      "coldMs": 201.55,
+      "warmMs": 146.27,
+      "blocksRead": 1777,
+      "hits": 215,
+      "decryptMs": 159.25
+     },
+     {
+      "coldMs": 231.7,
+      "warmMs": 157.17,
+      "blocksRead": 1758,
+      "hits": 205,
+      "decryptMs": 181.64
+     }
+    ],
+    "chiffre": [
+     {
+      "coldMs": 296.18,
+      "warmMs": 278.4,
+      "blocksRead": 1759,
+      "hits": 193,
+      "decryptMs": 178.29
+     },
+     {
+      "coldMs": 329.07,
+      "warmMs": 258.02,
+      "blocksRead": 1777,
+      "hits": 215,
+      "decryptMs": 252.26
+     },
+     {
+      "coldMs": 288.41,
+      "warmMs": 235.95,
+      "blocksRead": 1758,
+      "hits": 205,
+      "decryptMs": 161.18
+     }
+    ],
+    "replay": [
+     {
+      "blocks": 1759,
+      "parts": 111,
+      "byBucket": {
+       "structure": 337,
+       "corps": 1422
+      },
+      "aes": 183.65,
+      "aes+inflate": 618.82,
+      "crc": 119.8,
+      "crc+inflate": 564.17
+     },
+     {
+      "blocks": 1777,
+      "parts": 113,
+      "byBucket": {
+       "structure": 336,
+       "corps": 1441
+      },
+      "aes": 189.07,
+      "aes+inflate": 680.81,
+      "crc": 144.63,
+      "crc+inflate": 628.6
+     },
+     {
+      "blocks": 1758,
+      "parts": 111,
+      "byBucket": {
+       "structure": 337,
+       "corps": 1421
+      },
+      "aes": 187.69,
+      "aes+inflate": 615.94,
+      "crc": 113.65,
+      "crc+inflate": 626.39
+     }
+    ]
+   },
+   "files": [
+    {
+     "bucket": "structure",
+     "role": "dictBytes",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "dictOffsets",
+     "plainBytes": 8,
+     "blocks": 1,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 5,
+      "deflate": 8,
+      "gzip": 8,
+      "brotli": 8
+     },
+     "zlibDeflateRaw6": 5,
+     "zlibWholeFile6": 5,
+     "zlibBlocks16k": 5,
+     "zlibBlocks256k": 5
+    },
+    {
+     "bucket": "structure",
+     "role": "sortedBytes",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "sortedOffsets",
+     "plainBytes": 8,
+     "blocks": 1,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 5,
+      "deflate": 8,
+      "gzip": 8,
+      "brotli": 8
+     },
+     "zlibDeflateRaw6": 5,
+     "zlibWholeFile6": 5,
+     "zlibBlocks16k": 5,
+     "zlibBlocks256k": 5
+    },
+    {
+     "bucket": "structure",
+     "role": "sortedIds",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "fence",
+     "plainBytes": 2,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 2,
+      "deflate": 2,
+      "gzip": 2,
+      "brotli": 2
+     },
+     "zlibDeflateRaw6": 2,
+     "zlibWholeFile6": 4,
+     "zlibBlocks16k": 2,
+     "zlibBlocks256k": 2
+    },
+    {
+     "bucket": "structure",
+     "role": "offsets",
+     "plainBytes": 4,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 4,
+      "deflate": 4,
+      "gzip": 4,
+      "brotli": 4
+     },
+     "zlibDeflateRaw6": 4,
+     "zlibWholeFile6": 6,
+     "zlibBlocks16k": 4,
+     "zlibBlocks256k": 4
+    },
+    {
+     "bucket": "structure",
+     "role": "nbr",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "t",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "docBytes",
+     "plainBytes": 18000000,
+     "blocks": 275,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 9592795,
+      "deflate": 9594445,
+      "gzip": 9597745,
+      "brotli": 8903335
+     },
+     "zlibDeflateRaw6": 9592795,
+     "zlibWholeFile6": 9566676,
+     "zlibBlocks16k": 9483393,
+     "zlibBlocks256k": 9572300
+    },
+    {
+     "bucket": "structure",
+     "role": "docOffsets",
+     "plainBytes": 4000008,
+     "blocks": 62,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 823310,
+      "deflate": 823682,
+      "gzip": 824426,
+      "brotli": 407404
+     },
+     "zlibDeflateRaw6": 823310,
+     "zlibWholeFile6": 818841,
+     "zlibBlocks16k": 829312,
+     "zlibBlocks256k": 820083
+    },
+    {
+     "bucket": "structure",
+     "role": "docFence",
+     "plainBytes": 304708,
+     "blocks": 5,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 159364,
+      "deflate": 159394,
+      "gzip": 159454,
+      "brotli": 138921
+     },
+     "zlibDeflateRaw6": 159364,
+     "zlibWholeFile6": 159283,
+     "zlibBlocks16k": 157162,
+     "zlibBlocks256k": 159292
+    },
+    {
+     "bucket": "structure",
+     "role": "docPos",
+     "plainBytes": 0,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 0,
+      "deflate": 0,
+      "gzip": 0,
+      "brotli": 0
+     },
+     "zlibDeflateRaw6": 0,
+     "zlibWholeFile6": 0,
+     "zlibBlocks16k": 0,
+     "zlibBlocks256k": 0
+    },
+    {
+     "bucket": "structure",
+     "role": "masks",
+     "plainBytes": 2,
+     "blocks": 1,
+     "rawFallbackBlocks": 1,
+     "compressed": {
+      "deflate-raw": 2,
+      "deflate": 2,
+      "gzip": 2,
+      "brotli": 2
+     },
+     "zlibDeflateRaw6": 2,
+     "zlibWholeFile6": 4,
+     "zlibBlocks16k": 2,
+     "zlibBlocks256k": 2
+    },
+    {
+     "bucket": "structure",
+     "role": "bloom",
+     "plainBytes": 12,
+     "blocks": 1,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 5,
+      "deflate": 11,
+      "gzip": 12,
+      "brotli": 12
+     },
+     "zlibDeflateRaw6": 5,
+     "zlibWholeFile6": 5,
+     "zlibBlocks16k": 5,
+     "zlibBlocks256k": 5
+    },
+    {
+     "bucket": "corps",
+     "role": "bodyBytes",
+     "plainBytes": 140118393,
+     "blocks": 2139,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 26855311,
+      "deflate": 26868145,
+      "gzip": 26893813,
+      "brotli": 20014361
+     },
+     "zlibDeflateRaw6": 26855311,
+     "zlibWholeFile6": 25820437,
+     "zlibBlocks16k": 28555177,
+     "zlibBlocks256k": 26105874
+    },
+    {
+     "bucket": "corps",
+     "role": "bodyOffsets",
+     "plainBytes": 4000008,
+     "blocks": 62,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 1302647,
+      "deflate": 1303019,
+      "gzip": 1303763,
+      "brotli": 944617
+     },
+     "zlibDeflateRaw6": 1302647,
+     "zlibWholeFile6": 1299476,
+     "zlibBlocks16k": 1311987,
+     "zlibBlocks256k": 1300558
+    },
+    {
+     "bucket": "index",
+     "role": "point:canvas/pts",
+     "plainBytes": 8000000,
+     "blocks": 123,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 973719,
+      "deflate": 974457,
+      "gzip": 975933,
+      "brotli": 724194
+     },
+     "zlibDeflateRaw6": 973719,
+     "zlibWholeFile6": 986002,
+     "zlibBlocks16k": 968482,
+     "zlibBlocks256k": 984164
+    },
+    {
+     "bucket": "index",
+     "role": "point:canvas/pos",
+     "plainBytes": 2000000,
+     "blocks": 31,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 1513645,
+      "deflate": 1513831,
+      "gzip": 1514203,
+      "brotli": 1257222
+     },
+     "zlibDeflateRaw6": 1513645,
+     "zlibWholeFile6": 1513193,
+     "zlibBlocks16k": 1513823,
+     "zlibBlocks256k": 1513371
+    },
+    {
+     "bucket": "index",
+     "role": "point:canvas/bounds",
+     "plainBytes": 125024,
+     "blocks": 2,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 18515,
+      "deflate": 18527,
+      "gzip": 18551,
+      "brotli": 13671
+     },
+     "zlibDeflateRaw6": 18515,
+     "zlibWholeFile6": 18130,
+     "zlibBlocks16k": 20188,
+     "zlibBlocks256k": 18130
+    },
+    {
+     "bucket": "index",
+     "role": "text:text/bytes",
+     "plainBytes": 49000000,
+     "blocks": 748,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 21864701,
+      "deflate": 21869189,
+      "gzip": 21878165,
+      "brotli": 18809868
+     },
+     "zlibDeflateRaw6": 21864701,
+     "zlibWholeFile6": 21928569,
+     "zlibBlocks16k": 21363941,
+     "zlibBlocks256k": 21913492
+    },
+    {
+     "bucket": "index",
+     "role": "text:text/offsets",
+     "plainBytes": 8000008,
+     "blocks": 123,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 2200030,
+      "deflate": 2200768,
+      "gzip": 2202244,
+      "brotli": 1928831
+     },
+     "zlibDeflateRaw6": 2200030,
+     "zlibWholeFile6": 2191320,
+     "zlibBlocks16k": 2212585,
+     "zlibBlocks256k": 2192064
+    },
+    {
+     "bucket": "index",
+     "role": "text:text/fence",
+     "plainBytes": 890626,
+     "blocks": 14,
+     "rawFallbackBlocks": 0,
+     "compressed": {
+      "deflate-raw": 398388,
+      "deflate": 398472,
+      "gzip": 398640,
+      "brotli": 335623
+     },
+     "zlibDeflateRaw6": 398388,
+     "zlibWholeFile6": 398259,
+     "zlibBlocks16k": 390870,
+     "zlibBlocks256k": 398355
+    }
+   ]
+  }
+ }
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { csvToRecords, detectCSVDelimiter, isNativeCSV } from '../csv';
+import { csvBytesToRecords, csvToRecords, detectCSVDelimiter, firstCSVRecord, isNativeCSV, splitCSVRecords } from '../csv';
 
 describe('csvToRecords', () => {
   it('reads rows as records keyed by header, with any delimiter', () => {
@@ -55,5 +55,62 @@ describe('isNativeCSV', () => {
     expect(isNativeCSV('Raison sociale,SIREN\nAcme,123')).toBe(false);
     expect(isNativeCSV('name,type\nAlice,Facebook\nBob,SIM')).toBe(false);
     expect(isNativeCSV('source,montant\nbanque,12')).toBe(false);
+  });
+});
+
+describe('firstCSVRecord', () => {
+  it('gives the first record of splitCSVRecords without splitting the rest', () => {
+    const cases = [
+      'a;b\nc;d',
+      '\n\n  \na,b\r\nc,d',
+      'a,b\r\n1,2\r\n',
+      '"x\ny",z\n1,2',
+      '"x\r\ny",z\r\n1,2',
+      'a,"b\nc\n',
+      '',
+      '\n\n',
+      'only',
+      '"",a\n"q""q",b',
+    ];
+    for (const c of cases) expect(firstCSVRecord(c), JSON.stringify(c)).toBe(splitCSVRecords(c)[0] ?? '');
+  });
+
+  it('decides a native CSV from its header, the rows read only for a type column', () => {
+    expect(isNativeCSV('nom;ville\nA;B')).toBe(true);
+    expect(isNativeCSV('﻿de,vers\nA,B')).toBe(true);
+    expect(isNativeCSV('id;operateur\n1;ORANGE')).toBe(false);
+    expect(isNativeCSV('type,label\nelement,A\nlien,B')).toBe(true);
+    expect(isNativeCSV('type,label\ncompte courant,A')).toBe(false);
+  });
+});
+
+describe('csvToRecords on many rows', () => {
+  it('gives every value as written, shared columns or not (a column of unique ids stops being shared)', () => {
+    const N = 120_000;
+    const rows = ['id;op;adresse longue du support;note'];
+    for (let i = 0; i < N; i++) rows.push(`${i};${['ORANGE', 'SFR'][i % 2]};${`${Math.floor(i / 7)} rue de la République prolongée`};"a; b ""${i % 3}"""`);
+    const { headers, records } = csvToRecords(rows.join('\r\n'));
+    expect(headers).toEqual(['id', 'op', 'adresse longue du support', 'note']);
+    expect(records.length).toBe(N);
+    for (const i of [0, 1, 6, 7, 49_999, 50_001, 119_999]) {
+      expect(records[i]).toEqual({ id: String(i), op: ['ORANGE', 'SFR'][i % 2], 'adresse longue du support': `${Math.floor(i / 7)} rue de la République prolongée`, note: `a; b "${i % 3}"` });
+    }
+  });
+});
+
+describe('csvBytesToRecords', () => {
+  it('reads the bytes of a file as csvToRecords reads its text', () => {
+    const cases = [
+      'a;b\nc;d',
+      '﻿nom,ville\r\nÉmile,Zoé\r\n\r\nŒuvre,"Lyon, 3e"\r\n',
+      'h1,h2\n"x\ny",z\n"q""q",w\n',
+      'h1\th2\n1\t2\n',
+      'only\n',
+      '',
+      '\n\n',
+      'a,a,\n1,2,3',
+    ];
+    const enc = new TextEncoder();
+    for (const c of cases) expect(csvBytesToRecords(enc.encode(c)), JSON.stringify(c)).toEqual(csvToRecords(c));
   });
 });

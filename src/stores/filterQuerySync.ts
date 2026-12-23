@@ -75,7 +75,9 @@ function hasBlankCondition(node: QueryNode | null): boolean {
     case 'and':
     case 'or': return node.children.some(hasBlankCondition);
     case 'not': return hasBlankCondition(node.child);
-    case 'within': return hasBlankCondition(node.target);
+    case 'within': return hasBlankCondition(node.target) || hasBlankCondition(node.via ?? null);
+    case 'path': return hasBlankCondition(node.from) || hasBlankCondition(node.to) || hasBlankCondition(node.via ?? null);
+    case 'shares': return hasBlankCondition(node.target);
   }
 }
 

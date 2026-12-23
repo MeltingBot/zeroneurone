@@ -190,7 +190,7 @@ function formatDocument({ entries, unresolved }) {
   out.push(`ZeroNeurone ${appManifest.version} — Licences des composants tiers`);
   out.push(rule);
   out.push('');
-  out.push('ZeroNeurone est distribué sous licence MIT (voir le fichier LICENSE).');
+  out.push('ZeroNeurone est distribué sous licence EUPL-1.2 (voir le fichier LICENSE).');
   out.push('');
   out.push('Ce document reproduit les avis de copyright et les licences des composants');
   out.push('tiers inclus dans la distribution, conformément à leurs termes respectifs.');

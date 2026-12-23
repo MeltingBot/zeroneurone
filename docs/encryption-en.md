@@ -9,7 +9,8 @@ ZeroNeurone stores potentially sensitive dossiers (people, organizations, locati
 At-rest encryption ensures data is unreadable without the password — even if someone has access to the browser profile on the machine.
 
 **What encryption protects:**
-- Dossier content (elements, links, assets, reports, views)
+- Dossier content (elements, links, assets, reports, views), in IndexedDB or in NeuroneDB bases
+- Each dossier's DataLake and the shared DataLakes (NeuroneDB bases)
 - Attached files (OPFS)
 - Collaboration Yjs documents (y-indexeddb)
 - Plugin-stored data (`pluginData`)
@@ -117,6 +118,35 @@ Tweetnacl is used for its **synchronous** nature — IndexedDB transactions do n
 
 ---
 
+## NeuroneDB Base Encryption
+
+Since version 3.0, the elements, links, views, reports, tabs, queries and comments of a dossier moved to NeuroneDB, and its DataLake, are kept in a NeuroneDB base stored in OPFS (one per dossier, one per shared DataLake). The code is in `packages/neuronedb/src/crypto/`.
+
+```
+ZeroNeurone DEK (32 bytes, see above)
+        │  = the base's master key
+        ▼ wraps (AES-256-GCM)
+  Base data key
+  256 bits, drawn at random when the base is created
+  stored wrapped in the manifest header
+        │
+        ▼ HKDF-SHA256 (info "neuronedb/subkey/v1/<file>")
+  One AES-256-GCM subkey per file
+        │
+        ▼
+  64 KiB blocks, compressed (deflate) then sealed
+  random 96-bit nonce per block
+```
+
+- **Every file of a base is sealed**: data segments, indexes, n-grams, positions, write journal and manifest body. Only the manifest header stays in plaintext: format version, generation, "encrypted" flag and the wrapped data key.
+- **Associated data** of each block: version, file ID, block index, plaintext length and compression flag. A sealed table at the end of the file authenticates the number and length of the blocks: a block moved, swapped between files, removed or truncated is refused.
+- **Non-extractable keys**: WebCrypto keys never leave the browser; raw copies are wiped right after import.
+- **Without encryption**, each block carries a CRC-32: this detects corruption, not deliberate tampering.
+- **Enabling or disabling encryption** copies every base under the new key (a new base, the old one deleted once the copy is done). An interrupted copy leaves every base readable, under the old or the new key, and the next run resumes with the ones left. It is refused while a dossier or a shared DataLake is open in another tab, or when free space is short.
+- **Changing the password** does not touch the bases: only the DEK is re-encrypted.
+
+---
+
 ## OPFS File Encryption
 
 Attached files (binary assets) stored in OPFS are encrypted separately using **AES-256-GCM** (Web Crypto API).
@@ -152,6 +182,7 @@ User sets a password
   → Migration: bulkPut of all existing records
     (middleware encrypts on write)
   → OPFS + y-indexeddb migration
+  → Copy of every NeuroneDB base under the DEK
   → window.location.reload()
 ```
 
@@ -201,6 +232,7 @@ Password verification
   → Rewrite via native IndexedDB (bypass middleware)
     (Dexie v4 has no unuse() — middleware cannot be removed)
   → OPFS + y-indexeddb migration to plaintext
+  → Copy of every NeuroneDB base without a key
   → Delete _encryptionMeta
   → window.location.reload()
 ```
@@ -213,6 +245,7 @@ Password verification
 |----------|-------|
 | Data algorithm | XSalsa20-Poly1305 (tweetnacl secretbox) |
 | File algorithm | AES-256-GCM |
+| NeuroneDB base algorithm | AES-256-GCM, one HKDF-SHA256 subkey per file |
 | Key derivation | PBKDF2-SHA256, 600,000 iterations |
 | DEK size | 256 bits |
 | PBKDF2 salt size | 128 bits |
@@ -229,7 +262,8 @@ Password verification
 ## What Encryption Does Not Do
 
 - **No protection against an attacker with an open session** — the DEK is in memory; content is readable in DevTools.
-- **No index protection** — UUIDs and timestamps are in plaintext to allow queries. An attacker knowing the DB schema can count elements, see dates.
+- **No IndexedDB index protection** — UUIDs and timestamps are in plaintext there to allow queries. An attacker knowing the DB schema can count elements, see dates. NeuroneDB base indexes, by contrast, are sealed.
+- **Sizes visible in NeuroneDB** — the names and sizes of a base's files stay readable, and the length of a compressed block tells how well its content compresses (a known, accepted leak).
 - **No `tagSets` encryption** — user-defined tag types are not considered sensitive.
 - **No forward secrecy** — if the password is compromised, all historical data can be decrypted (the DEK does not change).
 - **No protection against a malicious extension** — browser extensions of the same origin have access to IndexedDB.

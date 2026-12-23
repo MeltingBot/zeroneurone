@@ -8,26 +8,36 @@
     "about": "Acerca de",
     "documentation": "Documentación",
     "storage": "Almacenamiento",
+    "storageMove": "Migración NeuroneDB",
+    "referentials": "DataLakes compartidos",
+    "tabDossiers": "Expedientes",
+    "tabDataLakes": "DataLakes",
     "encryption": "Cifrado",
     "darkMode": "Modo oscuro",
     "lightMode": "Modo claro",
     "systemMode": "Tema del sistema",
     "noDossiers": "Sin expedientes",
     "createFirst": "Cree su primera expediente para comenzar",
+    "createFirstDataLake": "Cree su primer DataLake para grandes volúmenes",
     "loading": "Cargando...",
     "searchPlaceholder": "Buscar por nombre o descripción...",
+    "searchDataLakes": "Buscar por nombre...",
     "filterByTag": "Filtrar por tag",
     "sortUpdated": "Reciente",
     "sortCreated": "Creado",
     "sortName": "Nombre",
+    "sort": "Ordenar",
     "activeFilters": "Filtros activos",
     "clearFilters": "Borrar",
     "noResults": "No se encontraron expedientes",
+    "noDataLakeResults": "No se encontraron DataLakes",
     "resultsCount": "{{count}} / {{total}} expediente(s)",
     "card": {
       "modified": "Modificado {{time}}",
       "elementCount": "{{count}} elemento(s)",
+      "countsUnknown": "Recuento no disponible",
       "linkCount": "{{count}} enlace(s)",
+      "dataLakeExact": "{{n}} elemento(s) en el DataLake",
       "rename": "Renombrar",
       "exportZip": "Exportar ZIP",
       "delete": "Eliminar",
@@ -39,11 +49,17 @@
       "archive": "Archivar",
       "unarchive": "Desarchivar",
       "archived": "Archivado",
-      "closed": "Cerrado"
+      "closed": "Cerrado",
+      "oldStorage": "Almacenamiento anterior, sin DataLake",
+      "moveStorage": "Migrar a NeuroneDB",
+      "hideInDiscreet": "Ocultar en modo discreto",
+      "showInDiscreet": "Mostrar en modo discreto",
+      "hiddenInDiscreet": "Oculto en modo discreto",
+      "shared": "Compartido en colaboración"
     },
     "landing": {
       "subtitle": "Pizarra para analistas e investigadores",
-      "description": "Una herramienta Open Source de amplificación cognitiva que combina la simplicidad de una pizarra con el poder del análisis de grafos. Mapee sus ideas, geolocalice sus elementos, visualice los eventos, conecte las pistas y revele los patrones ocultos.",
+      "description": "Una herramienta Open Source de amplificación cognitiva que combina la simplicidad de una pizarra con el poder del análisis de grafos.",
       "startNew": "Nuevo expediente",
       "importExisting": "Importar",
       "viewExisting": "Ver mis {{count}} expediente(s)",
@@ -71,6 +87,14 @@
         "collab": {
           "title": "Colaboración segura en tiempo real",
           "description": "Trabaje con otros en la mismo expediente"
+        },
+        "datalakes": {
+          "title": "DataLakes",
+          "description": "Cientos de miles de filas, compartidas entre expedientes"
+        },
+        "queries": {
+          "title": "Consultas",
+          "description": "Consulte el grafo y los DataLakes"
         }
       },
       "extensions": "Extensiones",
@@ -78,7 +102,8 @@
       "enablePlugin": "Activar extensión",
       "disablePlugin": "Desactivar extensión",
       "verifiedPlugin": "Extensión verificada",
-      "requiredPlugin": "Obligatoria"
+      "requiredPlugin": "Obligatoria",
+      "resume": "Continuar"
     },
     "showArchived": "Archivados ({{count}})",
     "hideArchived": "Ocultar archivados",
@@ -105,7 +130,21 @@
         "signed": "firmó"
       }
     },
-    "cardActions": "Acciones del expediente"
+    "cardActions": "Acciones del expediente",
+    "groups": {
+      "favorites": "Favoritos",
+      "others": "Otros"
+    },
+    "discreet": {
+      "mode": "Modo discreto",
+      "hiddenDossier": "Expediente oculto",
+      "hiddenDataLake": "DataLake oculto"
+    },
+    "viewMode": "Vista",
+    "viewGrid": "Cuadrícula",
+    "viewList": "Lista",
+    "encryptionOn": "Almacenamiento cifrado (AES-256)",
+    "encryptionOff": "Almacenamiento comprimido, sin cifrado"
   },
   "dossier": {
     "loading": {
@@ -113,7 +152,19 @@
       "syncing": "Sincronizando",
       "files": "Archivos",
       "elements": "Cargando",
-      "elementsLinks": "{{elements}} elementos, {{links}} enlaces"
+      "elementsLinks": "{{elements}} elementos, {{links}} enlaces",
+      "steps": {
+        "closing": "Cierre anterior",
+        "base": "Base del expediente",
+        "upgrade": "Actualización de formato",
+        "adopt": "Copia desde almacenamiento antiguo",
+        "rows": "Reescritura de filas",
+        "indexes": "Índice {{done}} / {{total}}",
+        "ydoc": "Documento del expediente",
+        "server": "Esperando al servidor",
+        "migrate": "Recuperación de elementos",
+        "pending": "Escrituras pendientes"
+      }
     },
     "toolbar": {
       "select": "Selección",
@@ -196,6 +247,8 @@
       "selectAllLinks": "Seleccionar todos los enlaces",
       "suggestLinks": "Sugerir enlaces",
       "openDetail": "Abrir el detalle",
+      "importedInZone": "Datos importados en esta zona",
+      "locateInDataLake": "Localizar en el DataLake",
       "downloadMedia": "Descargar medios ({{count}})",
       "downloadingMedia": "Descargando {{count}} URL…",
       "downloadMediaResult": "Medios adjuntos: {{ok}} · no son medios: {{skipped}} · fallidos: {{failed}}"
@@ -293,6 +346,26 @@
       "assetLargeToShare": "Archivo grande ({{size}}): la sincronización puede ser lenta."
     },
     "notFound": "Investigación no encontrada",
+    "recovery": {
+      "lakeUnreadable": "Los datos del DataLake no se pueden leer en este dispositivo.",
+      "start": "Intentar recuperar el DataLake",
+      "running": "Recuperando…",
+      "progress": "Recuperando… {{done}} / {{total}}",
+      "long": "En un DataLake grande, puede tardar varios minutos.",
+      "nothing": "No se ha podido recuperar nada.",
+      "lake": "Elementos del DataLake recuperados: {{count}}",
+      "lakeOf": "Elementos del DataLake recuperados: {{count}} de {{known}}",
+      "lakeLinks": "Enlaces del DataLake recuperados: {{count}}",
+      "unreadable": "Filas ilegibles: {{count}}",
+      "renamed": "Filas conservadas con un nuevo identificador: {{count}}",
+      "queries": "Consultas guardadas recuperadas: {{count}}",
+      "masksLost": "Pueden haber vuelto filas eliminadas o sustituidas.",
+      "journalLost": "Las últimas escrituras se han perdido.",
+      "keep": "Conservar",
+      "cancel": "Cancelar",
+      "empty": "Empezar de nuevo con una base vacía",
+      "emptyLoses": "El grafo vuelve desde el documento del expediente; el DataLake, las consultas guardadas y las vistas se pierden."
+    },
     "header": {
       "generateReport": "Síntesis",
       "export": "Exportar",
@@ -327,7 +400,9 @@
       "uncombine": "Dejar de combinar",
       "list": "Todas las pestañas",
       "scrollLeft": "Pestañas anteriores",
-      "scrollRight": "Pestañas siguientes"
+      "scrollRight": "Pestañas siguientes",
+      "dataLake": "DataLake",
+      "dataLakeOfDossier": "DataLake del expediente"
     },
     "retentionExpiredBanner": "Retención vencida hace {{days}} día(s)",
     "retentionDeleteConfirm": "Esta expediente se eliminará permanentemente, sin posibilidad de anulación.",
@@ -335,6 +410,10 @@
     "retentionRedactConfirm": "La redacción eliminará permanentemente todo el contenido textual (nombres, notas, propiedades). Se conservará la estructura del grafo. Esta acción es irreversible.",
     "retentionRedactAction": "Redactar definitivamente",
     "opfsUnavailable": "Este navegador (o el modo privado) impide el almacenamiento local de medios: las imágenes no se mostrarán. Abre el expediente en una ventana normal.",
+    "openHere": "Abrir aquí",
+    "openedElsewhere": "Abierto en otra pestaña",
+    "noAnswer": "Sin respuesta",
+    "otherTabBusy": "La otra pestaña está ocupada",
     "urlCopied": "URL copiada",
     "urlCopyFailed": "Error al copiar la URL",
     "mermaidCopied": "Selección copiada como Mermaid",
@@ -343,6 +422,16 @@
     "closedBanner": "Cerrado el {{date}} — solo lectura",
     "undecryptableUpdates": "Cambios ilegibles: {{count}}. Se conservan; ver Almacenamiento > Mantenimiento.",
     "popupBlocked": "Ventana emergente bloqueada por el navegador",
+    "dataLakeLayout": "Disposición",
+    "dataLakeLayout_grid": "Cuadrícula",
+    "dataLakeLayout_geo": "Geográfica",
+    "dataLakeLayout_links": "Vínculos",
+    "dataLakeLayout_islands": "Islotes",
+    "linksLayoutComputing": "Disposición: {{percent}} %",
+    "linksLayoutCancel": "Cancelar",
+    "linksLayoutStale": "Disposición desfasada: el DataLake ha cambiado",
+    "linksLayoutRecompute": "Recalcular",
+    "linksLayoutFailed": "Disposición no calculada: {{message}}",
     "readOnlyLinkBanner": "Solo lectura",
     "legend": {
       "title": "Leyenda",
@@ -369,6 +458,7 @@
     "elementsLocatedFiltered": "{{kept}} / {{count}} elemento(s) localizado(s)",
     "density": "Densidad",
     "densityHint": "Densidad en lugar de marcadores",
+    "densityDataLakeHint": "Mapa de calor de las posiciones del DataLake, en lugar de puntos y celdas",
     "densityElements": "Elementos",
     "densityEvents": "Eventos",
     "densityElementsHint": "Un punto por elemento mostrado",
@@ -376,8 +466,13 @@
     "densityPoints": "{{count}} punto(s) de densidad",
     "densityLow": "Baja",
     "densityHigh": "Alta",
+    "densityRelative": "Relativo a la vista: la celda más densa cuenta {{formatted}} posiciones",
     "densityIntensity": "Intensidad",
     "densityIntensityHint": "Bájela si todo satura, súbala si todo está pálido",
+    "densityRamp": "Colores",
+    "densityRamp_violet": "Violeta → magenta",
+    "densityRamp_plasma": "Azul noche → amarillo",
+    "densityRamp_orange": "Naranja → marrón",
     "densityPerElement": "Ponderar por elemento",
     "densityPerElementHint": "Un elemento muy activo (miles de puntos GPS) ya no domina el mapa",
     "linksCount": "({{count}} enlace(s))",
@@ -427,7 +522,14 @@
     "exportError": "No se pudo exportar a SVG",
     "zonePolygon": "Polígono",
     "zoneCircle": "Círculo",
-    "zoneSquare": "Cuadrado"
+    "zoneSquare": "Cuadrado",
+    "dataLakeLocated": "{{formatted}} en el DataLake · {{carried}} en el grafo",
+    "selectionZoneDraw": "Seleccionar las filas del DataLake en una zona",
+    "selectionTool": "Selección",
+    "selectionZoneCount": "En la zona: {{formatted}}",
+    "selectionZoneCounting": "Zona: contando…",
+    "selectionZoneFailed": "Zona: recuento imposible",
+    "selectionZoneClose": "Cerrar la zona"
   },
   "timeline": {
     "noTemporalData": "Sin datos temporales",
@@ -495,6 +597,8 @@
     "exportSvgAll": "SVG — todo el periodo",
     "createdAt": "Añadidos",
     "createdAtHint": "Mostrar cuándo se añadieron los elementos y enlaces",
+    "positions": "Posiciones",
+    "positionsHint": "Puntos GPS de los dispositivos: ocultos aquí, siguen en el mapa",
     "modeScatter": "Dispersión",
     "modeSwimlanes": "Carriles",
     "groupBy": "Agrupar por",
@@ -554,7 +658,32 @@
     "export": "Exportar",
     "exportCsvShort": "CSV (esta tabla)",
     "exportXlsx": "Libro XLSX",
-    "exportOds": "Libro ODS"
+    "exportOds": "Libro ODS",
+    "dataLake": {
+      "total": "Elementos importados: {{total}}",
+      "rowsRange": "filas {{from}}–{{to}}",
+      "resultsRange": "resultados {{from}}–{{to}}",
+      "searchPlaceholder": "Buscar",
+      "add": "Añadir al grafo ({{count}})",
+      "addLimit": "Como máximo {{max}} elementos a la vez",
+      "checkAll": "Marcar todo ({{max}} como máximo)",
+      "carried": "En el grafo",
+      "open": "Abrir",
+      "kind": "Tipo",
+      "geo": "Posición",
+      "reading": "Leyendo…",
+      "empty": "Ningún elemento importado",
+      "readFailed": "Lectura imposible: {{message}}",
+      "filtering": "Buscando…",
+      "indexing": "Indexación: {{fields}}…",
+      "scanned": "Leídos: {{read}} / {{total}}",
+      "stop": "Detener",
+      "found": "Encontrados: {{found}}",
+      "kept": "los {{kept}} primeros",
+      "stopped": "detenido",
+      "searchOff": "No disponible con filtros",
+      "filterOff": "Sin filtro"
+    }
   },
   "report": {
     "title": "Informe",
@@ -707,5 +836,33 @@
         "body": "Ya conoce lo esencial. ¿Desea eliminar el expediente del tutorial o conservarlo para seguir experimentando?"
       }
     }
+  },
+  "dataLakeTimeline": {
+    "earlier": "Antes",
+    "later": "Después",
+    "widen": "Ampliar el periodo",
+    "all": "Todo el periodo",
+    "failed": "Lectura imposible: {{message}}",
+    "noDates": "Sin fechas",
+    "elements": "Elementos fechados: {{formatted}}",
+    "links": "Vínculos fechados: {{formatted}}",
+    "list": {
+      "elements": "Elementos",
+      "links": "Vínculos"
+    },
+    "narrow": "{{formatted}}: acote el periodo ({{limit}} como máximo)",
+    "carried": "en el grafo",
+    "dateWith": "Fechar con",
+    "date": "Fechar",
+    "dating": "Fechando: {{read}} / {{total}}",
+    "selectAll": "Marcar todo",
+    "add": "Añadir al grafo ({{count}})",
+    "addLinksHint": "Añade ambos extremos de cada enlace marcado y sus enlaces",
+    "addLimit": "{{max}} como máximo por adición"
+  },
+  "dataLakeMenu": {
+    "open": "Abrir",
+    "add": "Añadir al grafo",
+    "onlyTag": "Solo la etiqueta {{tag}}"
   }
 }

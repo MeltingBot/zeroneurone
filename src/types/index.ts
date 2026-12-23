@@ -297,6 +297,8 @@ export interface Dossier {
   isFavorite?: boolean;
   /** Whether this dossier is archived (hidden from main list) */
   isArchived?: boolean;
+  /** Local display preference: masked on the home page while the discreet mode is on. Never exported nor shared. */
+  hiddenInDiscreet?: boolean;
   /** Data retention duration in days (null = unlimited) */
   retentionDays?: number | null;
   /** Behavior when retention expires */
@@ -314,6 +316,11 @@ export interface Dossier {
    * export. Local only: it describes this device's imports.
    */
   importedFiles?: ImportedFile[];
+  /**
+   * When its DataLake last changed on this device (rows written, deleted, corrected...), as the event
+   * dossier:dataLakeChanged says it. Not updatedAt: the graph did not change. Local only.
+   */
+  lakeChangedAt?: Date;
   /** Every past closure and its reopening, oldest first (the current closure stays in closedAt) */
   closureHistory?: { closedAt: Date; reopenedAt: Date }[];
   /**
@@ -433,6 +440,8 @@ export interface DossierSettings {
    * or one line per direction (directed), as i2's connection multiplicity. Display only.
    */
   linkMultiplicity?: 'multiple' | 'single' | 'directed';
+  /** Colours given to tags in this dossier only (from the tag's dot): they win over the tag family's */
+  tagColors?: Record<string, string>;
 }
 
 // ============================================================================
@@ -555,6 +564,11 @@ export interface SavedQuery {
   defaultOutput: 'canvas' | 'table' | 'both';
   /** Custom table columns (null = auto) */
   tableColumns: string[] | null;
+  /**
+   * The referential the query was saved on (docs/datalake-commun-v1.md §5.4); absent, it runs where the
+   * query panel aims (the graph or the dossier's DataLake), as before
+   */
+  target?: { kind: 'referential'; id: string };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -609,6 +623,15 @@ export interface MapCamera {
   bearing: number;
 }
 
+/** Graph temporal navigator as a view keeps it: dates in ms, so it survives any storage */
+export interface ViewCanvasTemporal {
+  active: boolean;
+  dateMs: number | null;
+  /** End of the period; null = instant */
+  periodEndMs: number | null;
+  showUndated: boolean;
+}
+
 export interface View {
   id: ViewId;
   dossierId: DossierId;
@@ -631,6 +654,8 @@ export interface View {
   query?: { text: string; outputMode: 'canvas' | 'table' | 'both' | 'none' } | null;
   /** Map framing, for a view saved on the map */
   mapCamera?: MapCamera;
+  /** Graph temporal navigator (instant or period), in ms; absent in views saved before */
+  canvasTemporal?: ViewCanvasTemporal;
   createdAt: Date;
   updatedAt: Date;
 }

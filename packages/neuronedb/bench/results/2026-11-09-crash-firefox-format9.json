@@ -1,0 +1,150 @@
+{
+  "date": "2026-11-09",
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+    "cores": 12,
+    "memoryGiB": 31,
+    "os": "linux 7.0.0-42-generic",
+    "node": "v24.22.2"
+  },
+  "browser": {
+    "name": "firefox",
+    "version": "157.0"
+  },
+  "cle": [
+    {
+      "acked": 13,
+      "how": "sigkill",
+      "ms": 3757,
+      "pass": true,
+      "prefix": 14,
+      "ahead": 1,
+      "docs": 21760,
+      "segments": 2,
+      "openMs": 650
+    },
+    {
+      "acked": 28,
+      "how": "onglet",
+      "ms": 3062,
+      "pass": true,
+      "prefix": 29,
+      "ahead": 1,
+      "docs": 23460,
+      "segments": 2,
+      "openMs": 1210
+    },
+    {
+      "acked": 46,
+      "how": "sigkill",
+      "ms": 4848,
+      "pass": true,
+      "prefix": 47,
+      "ahead": 1,
+      "docs": 25300,
+      "segments": 2,
+      "openMs": 750
+    },
+    {
+      "acked": 51,
+      "how": "onglet",
+      "ms": 1390,
+      "pass": true,
+      "prefix": 53,
+      "ahead": 2,
+      "docs": 25980,
+      "segments": 2,
+      "openMs": 774
+    },
+    {
+      "acked": 69,
+      "how": "onglet",
+      "ms": 2720,
+      "pass": true,
+      "prefix": 70,
+      "ahead": 1,
+      "docs": 27820,
+      "segments": 2,
+      "openMs": 1135
+    },
+    {
+      "acked": 78,
+      "how": "onglet",
+      "ms": 1153,
+      "pass": true,
+      "prefix": 79,
+      "ahead": 1,
+      "docs": 28841,
+      "segments": 3,
+      "openMs": 1224
+    }
+  ],
+  "clair": [
+    {
+      "acked": 21,
+      "how": "sigkill",
+      "ms": 5184,
+      "pass": true,
+      "prefix": 22,
+      "ahead": 1,
+      "docs": 22580,
+      "segments": 4,
+      "openMs": 846
+    },
+    {
+      "acked": 46,
+      "how": "onglet",
+      "ms": 5910,
+      "pass": true,
+      "prefix": 47,
+      "ahead": 1,
+      "docs": 25300,
+      "segments": 1,
+      "openMs": 238
+    },
+    {
+      "acked": 69,
+      "how": "onglet",
+      "ms": 2645,
+      "pass": true,
+      "prefix": 70,
+      "ahead": 1,
+      "docs": 27820,
+      "segments": 2,
+      "openMs": 1020
+    },
+    {
+      "acked": 78,
+      "how": "sigkill",
+      "ms": 1651,
+      "pass": true,
+      "prefix": 79,
+      "ahead": 1,
+      "docs": 28841,
+      "segments": 4,
+      "openMs": 790
+    },
+    {
+      "acked": 84,
+      "how": "sigkill",
+      "ms": 1965,
+      "pass": true,
+      "prefix": 88,
+      "ahead": 4,
+      "docs": 29661,
+      "segments": 1,
+      "openMs": 711
+    },
+    {
+      "acked": 107,
+      "how": "sigkill",
+      "ms": 2385,
+      "pass": true,
+      "prefix": 111,
+      "ahead": 4,
+      "docs": 32182,
+      "segments": 2,
+      "openMs": 709
+    }
+  ]
+}

@@ -155,3 +155,23 @@ describe('exportAll and importAll, format 2.x', () => {
     expect((await db.savedQueries.where({ dossierId: d.id }).toArray()).map((q) => q.name)).toEqual(['Requête']);
   });
 });
+
+describe('exportAll, a dossier another tab holds', () => {
+  it('fails, naming the dossier', async () => {
+    const { storage, setStorage, TABLE_NAMES } = await import('../db/storage');
+    await db.dossiers.put({ id: 'held', name: 'Tenu ailleurs', createdAt: new Date(), updatedAt: new Date() } as never);
+    const busy = () => Promise.reject(Object.assign(new Error('BUSY'), { code: 'BUSY' }));
+    const real = storage();
+    const held = new Proxy({}, { get: () => busy });
+    setStorage({
+      ...real,
+      dossier: (id) => (id === 'held' ? new Proxy(real.dossier(id), { get: (t, k) => ((TABLE_NAMES as readonly PropertyKey[]).includes(k) ? held : Reflect.get(t, k)) }) : real.dossier(id)),
+    });
+    try {
+      await expect(backupService.exportAll()).rejects.toThrow(/^"Tenu ailleurs": /);
+    } finally {
+      setStorage(real);
+      await db.dossiers.delete('held');
+    }
+  });
+});

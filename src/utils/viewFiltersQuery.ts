@@ -151,7 +151,17 @@ export function sameQuery(a: QueryNode | null, b: QueryNode | null): boolean {
       return sameQuery(a.child, (b as typeof a).child);
     case 'within': {
       const w = b as typeof a;
-      return a.hops === w.hops && sameQuery(a.target, w.target);
+      return a.hops === w.hops && (a.minHops ?? 0) === (w.minHops ?? 0) && a.direction === w.direction
+        && sameQuery(a.via ?? null, w.via ?? null) && sameQuery(a.target, w.target);
+    }
+    case 'path': {
+      const p = b as typeof a;
+      return a.directed === p.directed && a.maxHops === p.maxHops && sameQuery(a.via ?? null, p.via ?? null)
+        && sameQuery(a.from, p.from) && sameQuery(a.to, p.to);
+    }
+    case 'shares': {
+      const x = b as typeof a;
+      return a.direction === x.direction && a.marginMs === x.marginMs && sameQuery(a.target, x.target);
     }
   }
 }

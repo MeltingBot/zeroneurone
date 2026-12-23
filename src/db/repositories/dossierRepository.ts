@@ -1,4 +1,6 @@
 import { db } from '../database';
+import { storage } from '../storage';
+import { storageDb } from '../storageDatabase';
 import { generateUUID } from '../../utils';
 import type { Dossier, DossierId, PropertyDefinition } from '../../types';
 
@@ -47,6 +49,7 @@ function rehydrateDossier(dossier: Dossier): Dossier {
     properties: dossier.properties ?? [],
     isFavorite: dossier.isFavorite ?? false,
     isArchived: dossier.isArchived ?? false,
+    hiddenInDiscreet: dossier.hiddenInDiscreet ?? false,
     closedAt: dossier.closedAt ?? null,
     settings: {
       ...dossier.settings,
@@ -167,6 +170,14 @@ export const dossierRepository = {
   },
 
   /**
+   * Mark a dossier hidden (or not) in discreet mode. A display preference of this device:
+   * `updatedAt` stays as it is, so the dossier does not move in the list.
+   */
+  async setHiddenInDiscreet(id: DossierId, hidden: boolean): Promise<void> {
+    await db.dossiers.update(id, { hiddenInDiscreet: hidden });
+  },
+
+  /**
    * Update dossier tags
    */
   async setTags(id: DossierId, tags: string[]): Promise<void> {
@@ -212,26 +223,24 @@ export const dossierRepository = {
     });
   },
 
-  // Every table holding rows scoped to a dossier must be listed here, otherwise
-  // deleting the dossier leaves rows behind that nothing will ever collect.
+  // Every table holding rows scoped to a dossier must be cleared here, otherwise
+  // deleting the dossier leaves rows behind that nothing will ever collect. The
+  // dossier's own tables (StorageAdapter, DOSSIER_TABLES) go first: interrupted
+  // in between, the dossier stays listed, empty, and can be deleted again.
   async delete(id: DossierId): Promise<void> {
+    // The dossier record first: from then on no base is made for it (a late
+    // read would otherwise make a new, empty one once its base is deleted)
     await db.transaction(
       'rw',
-      [db.dossiers, db.elements, db.links, db.assets, db.views, db.reports, db.canvasTabs,
-       db.pluginData, db.savedQueries, db.comments],
+      [db.dossiers, db.assets, db.pluginData],
       async () => {
-        await db.elements.where({ dossierId: id }).delete();
-        await db.links.where({ dossierId: id }).delete();
         await db.assets.where({ dossierId: id }).delete();
-        await db.views.where({ dossierId: id }).delete();
-        await db.reports.where({ dossierId: id }).delete();
-        await db.canvasTabs.where({ dossierId: id }).delete();
         await db.pluginData.where({ dossierId: id }).delete();
-        await db.savedQueries.where({ dossierId: id }).delete();
-        await db.comments.where({ dossierId: id }).delete();
         await db.dossiers.delete(id);
       }
     );
+    await storage().deleteDossier(id);
+    await storageDb.pendingRows.where({ dossierId: id }).delete();
   },
 
   async updateViewport(
@@ -336,12 +345,26 @@ export const dossierRepository = {
     elementCount: number;
     linkCount: number;
     assetCount: number;
+    /** Elements of its DataLake, counted when its base last closed (0: none, or not known yet) */
+    lakeCount: number;
   }> {
-    const [elementCount, linkCount, assetCount] = await Promise.all([
-      db.elements.where({ dossierId: id }).count(),
-      db.links.where({ dossierId: id }).count(),
-      db.assets.where({ dossierId: id }).count(),
-    ]);
-    return { elementCount, linkCount, assetCount };
+    // With one NeuroneDB base per dossier, a closed dossier answers from the
+    // counts kept at its closing: the home page opens no base
+    const assetCount = await db.assets.where({ dossierId: id }).count();
+    try {
+      const [elementCount, linkCount] = await Promise.all([
+        storage().dossier(id).elements.count(),
+        storage().dossier(id).links.count(),
+      ]);
+      const lakeCount = (await storageDb.storageBases.get(id))?.lake ?? 0;
+      return { elementCount, linkCount, assetCount, lakeCount };
+    } catch (err) {
+      // Its base not opened here (held by another tab, or an opening error the dossier itself will
+      // show): its counts when it last closed, never a made-up 0
+      const last = (await storageDb.storageBases.get(id))?.last;
+      if (!last) throw err;
+      if ((err as { code?: unknown } | null)?.code !== 'BUSY') console.warn('[ZN] Last counts shown, base not opened', id, err);
+      return { elementCount: last.elements, linkCount: last.links, assetCount, lakeCount: last.lake ?? 0 };
+    }
   },
 };

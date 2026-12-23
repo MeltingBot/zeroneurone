@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -24,7 +24,8 @@ const exposeImporter = (page: Page) =>
         .getEntriesByType('resource')
         .map((e) => e.name)
         .filter((name) => new URL(name).pathname === path);
-      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : path);
+      // Absolute: WebKit resolves a path imported from an init script against no page
+      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : new URL(path, location.href).href);
     };
   });
 
@@ -33,9 +34,7 @@ const exposeImporter = (page: Page) =>
  * without a script error: a smoke test over the modules they are built from.
  * Dev server only: reaches the stores through Vite's module URLs.
  */
-test('the map, timeline and matrix views open without errors', async ({ page, browserName }) => {
-  // MapLibre fails its WebGL setup in headless Firefox, before and after this change alike
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('the map, timeline and matrix views open without errors', async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));

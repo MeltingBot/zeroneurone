@@ -1,5 +1,184 @@
 # Changelog
 
+## 3.0.0
+
+Version majeure : les dossiers passent sur NeuroneDB, un moteur de stockage
+et de requêtes écrit pour ZeroNeurone (`packages/neuronedb/`), et chaque
+dossier reçoit un DataLake pour les gros volumes.
+
+### Licence
+
+- **EUPL-1.2** — ZeroNeurone, NeuroneDB et le relais passent sous licence
+  EUPL-1.2. Les versions 2.x et antérieures restent sous licence MIT.
+
+### Stockage NeuroneDB
+
+- **Une base par dossier** — les éléments, les liens, les vues, les
+  requêtes enregistrées et le DataLake d'un dossier sont rangés dans une
+  base NeuroneDB, dans le stockage de fichiers du navigateur (OPFS).
+- **Migration NeuroneDB** — le passage des anciens dossiers est proposé,
+  jamais imposé : il est annoncé, se fait dossier par dossier et vérifie
+  d'abord la place libre. Un dossier qui ne peut pas passer reste lisible
+  là où il était, et la fenêtre le nomme. Les anciennes lignes d'un
+  dossier passé sont effacées.
+- **Sans OPFS** (navigation privée de certains navigateurs) — les dossiers
+  restent sur l'ancien stockage ; un fichier joint est refusé, et c'est dit.
+- **Un dossier, un onglet** — un dossier ouvert dans un onglet est refusé
+  dans un second ; **Ouvrir ici** le reprend sur demande, sans perdre la
+  saisie en cours de l'autre onglet.
+- **Chiffrement au repos** — les bases NeuroneDB sont chiffrées
+  (AES-256-GCM) quand le chiffrement est activé ; il est refusé si un autre
+  onglet tient un dossier.
+- **Base illisible** — l'ouverture le dit et propose **Tenter de récupérer
+  le DataLake** (copie brute gardée, compte rendu, puis **Garder** ou
+  **Annuler**) ou **Repartir d'une base vide** depuis le document du
+  dossier.
+
+### DataLake
+
+- **Import en masse** — CSV, TSV, JSON, GeoJSON, XLSX, ODS et Parquet. Au-delà
+  de 20 000 lignes, le réglage **Destination** propose le canevas ou le
+  DataLake ; au-delà de 100 000, seul le DataLake reste possible. Les
+  lignes y sont gardées hors du graphe et lues par requêtes.
+- **Exploration** — le bouton **DataLake** de la barre d'onglets ouvre ses
+  lignes dans le panneau, le canevas, la carte, la chronologie et la
+  matrice ; une ligne s'ajoute au graphe à la demande.
+- **DataLakes partagés** — un onglet de l'accueil, communs à tous les
+  dossiers, créés depuis un fichier et réimportables. Chacun a sa page :
+  vues **Graphe** (lecture seule), **Carte** et **Table**, requêteur,
+  indicateur d'activité de la base ; un clic sur un point ou sur une ligne
+  du tableau (au clavier : flèches et Entrée) ouvre sa fiche dans l'onglet
+  **Détail**. Une ligne copiée dans un dossier garde son origine ; les
+  copies qui diffèrent sont signalées, à réaligner ou à ignorer. Export,
+  import, renommage et suppression depuis sa fenêtre.
+- **Archive du dossier** — le ZIP contient le DataLake (sauf en export
+  caviardé) ; le format **DataLake** l'exporte seul.
+- **Carte** — cadrée sur tous les points, le monde entier s'il le faut.
+- **Plusieurs tags à la fois** — les vues du DataLake d'un dossier
+  (canevas, carte et sa densité, matrice) et la page d'un DataLake partagé
+  se limitent aux tags cochés, 8 au plus.
+- **Couleur et renommage d'un tag** — depuis le sélecteur de tags. Un tag
+  renommé l'est sur toutes ses lignes, copies du graphe comprises, en une
+  étape d'annulation ; le renommage reste une règle : une ligne écrite
+  ensuite sous l'ancien nom prend le nouveau.
+- **Un lien seul au graphe** — un appel ou un message déplié dans le
+  panneau DataLake s'ajoute avec ses deux extrémités, sans leurs autres
+  liens ; une coche le marque dans le graphe. Un ajout entre dans l'onglet
+  d'où l'on vient et se place près du graphe.
+- **Liens qui durent** — une ligne de lien peut porter sa fin ; un bouton
+  ouvre l'autre extrémité sur sa période exacte.
+- **Onglet DataLake** — en bout de barre, à droite ; **Tous** redevient le
+  premier onglet.
+
+### Requêtes
+
+- **Servies par NeuroneDB** — les requêtes ZNQuery passent par les index du
+  dossier et du DataLake ; sur un DataLake, la durée s'affiche à côté du
+  nombre trouvé.
+- **`MATCHES` en temps linéaire** — un motif à retour arrière ne bloque plus
+  la page. Les références arrière et les assertions ne sont pas prises en
+  charge : un tel motif est une erreur d'analyse.
+- **Grouper par** — comptes des lignes par valeur d'une propriété.
+
+### Recherche
+
+- **Rechercher-remplacer** — ligne **Remplacer par** dans la recherche
+  (Ctrl+K) : libellés, notes et propriétés texte des éléments et des liens,
+  dans la sélection ou tout le dossier. Mot entier et casse, ou expression
+  régulière avec `$1`, `$&` et `$<nom>`. Le nombre d'occurrences s'affiche
+  avant d'écrire ; Ctrl+Z annule tout d'un coup. Les propriétés qui
+  renvoient au DataLake ne sont pas touchées.
+
+### Fichiers et aperçu
+
+- **Pièces jointes d'un mail** — l'aperçu d'un `.eml` les liste, ouvre
+  chacune par-dessus le mail sans rien ajouter au dossier, et en joint une
+  à l'élément qui porte le mail.
+- **Métadonnées de tout fichier** — le bouton « i » de l'aperçu donne nom,
+  taille, type et SHA-256, puis l'EXIF d'une image, ou ce que l'import lit
+  d'un PDF, d'un document Office ou d'un mail.
+- **HEIC et HEIF** — acceptés en pièce jointe : ZN garde l'original et
+  affiche la vignette fournie par le plugin qui l'ajoute. Une vignette
+  manquante se refait dans le dossier ouvert.
+
+### Rapport
+
+- **Supprimer le rapport** — nouveau bouton ; la confirmation propose
+  d'abord l'export Markdown. Le rapport disparaît aussi chez les autres
+  participants. Supprimer une section demande confirmation.
+- **Boutons collants** — Valider et Annuler suivent le défilement d'une
+  longue section.
+
+### Vues
+
+- **Positions sur la chronologie** — un bouton masque les points GPS des
+  appareils (`kind = gps`) ; ils restent sur la carte. Le choix est gardé.
+- **Couleurs de la densité** — trois rampes au choix dans la légende de la
+  carte, violet par défaut, mieux lisibles sur le fond OSM.
+- **Écran d'erreur** — détails techniques repliables et copiables
+  (version, message, piles), en production aussi.
+- **En-tête de l'export SVG et PDF** — titre, date, note et légende au
+  choix, au-dessus du graphe. Le titre (nom du dossier) n'est jamais écrit
+  dans un export anonymisé.
+
+### Plugins
+
+- **`api.datalake`** (contrat 12) — lecture, requêtes, sélection dans les
+  vues, comptes par valeur, référentiels, actions sur les lignes et fin
+  d'un lien (`end`). Voir la doc des plugins.
+- **`api.db`** — un plugin qui lit une table de dossier est averti : les
+  données d'un dossier passé sont dans NeuroneDB.
+- **`importDossier({ replace: true })`** — l'archive remplace aussi le
+  DataLake du dossier et la liste des fichiers importés. Rien n'est supprimé
+  avant le contrôle de l'archive (`dossier.json`, tailles, nombres,
+  manifeste du DataLake) : une archive refusée à ce stade laisse le dossier
+  intact. Une archive de DataLake seul est refusée. Les plugins le testent
+  avec `features.importReplacesDataLake`.
+- **Import d'une archive avec DataLake** — les vues du DataLake et
+  `api.datalake.onChange` sont prévenues des lignes chargées.
+- **`dossier:dataLakeChanged`** — nouvel événement : le DataLake du dossier
+  a changé dans cet onglet (`meta.change` : `rows` pour des lignes chargées,
+  écrites, supprimées ou vidées, `corrected` pour une correction sur place).
+  Pas pour un référentiel. La date est aussi notée sur le dossier
+  (`lakeChangedAt`, locale, jamais exportée), sans changer `updatedAt`.
+- **`importDossier`, option `askMove`** — une archive avec DataLake importée
+  par un plugin dans un dossier encore sur l'ancien stockage n'abandonne plus
+  son DataLake : ZN pose la question de sa fenêtre d'import, ou le plugin
+  répond lui-même avec `askMove`.
+- **`ui.showPdf`** — ouvre le lecteur PDF de ZN sur les octets d'un
+  fichier (une iframe sur une URL `blob:` est bloquée par la CSP).
+- **`ui.registerImageDecoder`** — un plugin prête un décodeur pour les
+  images que le navigateur ne dessine pas ; l'aperçu les montre en taille
+  réelle. `addAsset` accepte une vignette (`options.thumbnailDataUrl`).
+- **`api.history.recordCreation` et `recordUpdate`** — un ajout ou une
+  modification faits par un plugin s'annulent par Ctrl+Z et se refont par
+  Ctrl+Y.
+- **Crochets d'import et d'export** — `onImport` reçoit en troisième
+  argument la correspondance des identifiants (éléments, liens, fichiers) ;
+  `ExportHook.option` ajoute une case, décochée par défaut, à la fenêtre
+  d'export.
+- **Sources** — une clé nue `schéma:valeur` d'un schéma enregistré devient
+  un lien ouvert par son plugin.
+
+### Correctifs
+
+- Canevas : le double-clic crée de nouveau un élément ; le texte d'un
+  libellé en édition se sélectionne ; un élément créé dans un onglet
+  apparaît sans attendre l'écriture ; une annotation dans un groupe reste
+  dans son cadre ; un élément dont le groupe n'est pas affiché est dessiné
+  seul ; le dossier s'ouvre cadré au milieu.
+- DataLake : index de tag qu'une synchronisation dépassée supprimait ;
+  carte d'un DataLake sans éléments du graphe étrangers ; dates des champs
+  en heure locale ; dispositions **Liens** et **Îlots** complètes ; bouton
+  **Ajouter au graphe** visible dans la fiche d'un élément.
+- Aperçu des vidéos et des sons ; rapport HTML : tableaux avec
+  références, images à la taille du canevas, valeurs longues contenues.
+- Annuler un import ne reste plus bloqué sur « Annulation… » ; options du
+  ZIP en cases à cocher ; une liste déroulante se ferme d'un clic sur le
+  canevas ; le texte d'une note se replie dans l'export SVG et PDF.
+- Un onglet ouvert pendant une mise à jour du site recharge au lieu de
+  planter.
+
 ## 2.99.3
 
 ### Corrections
@@ -3303,8 +3482,8 @@ Mesures sur un dossier de 5 100 éléments et 4 570 liens.
   ou Anthropic et modèles HuggingFace pour OneNeurone, proxy RPUC pour
   SpotNeurone, serveur GoNeurone, stockage S3 ou WebDAV pour VaultNeurone — ces
   adresses étant choisies par l'utilisateur, aucune liste fermée ne peut les
-  énumérer. Elle bloquait aussi WebAssembly, dont dépendent ForeNeurone pour
-  lire les bases SQLite et OneNeurone pour les modèles locaux, ainsi que la
+  énumérer. Elle bloquait aussi WebAssembly, dont dépendent des plugins pour
+  lire des bases SQLite et OneNeurone pour les modèles locaux, ainsi que la
   lecture des vidéos jointes.
 
   Les destinations réseau, les images et les médias sont désormais ouverts. Ce
@@ -3415,7 +3594,7 @@ non-régression, validé en rétablissant le code d'origine pour vérifier qu'il
 - **maplibre-gl 5.24 → 6.9** — corrige le contournement du sanitizer XSS de `DOM.sanitize()` (GHSA-jrc7-96c5-q579, critique). Seule adaptation : la v6 supprime l'export par défaut, les imports passent en namespace. Dépendances d'outillage également corrigées via audit (vitest/mocker, browserslist, postcss, js-yaml, nanoid, fast-uri, brace-expansion).
 
 ### Features
-- **Navigateur temporel de la carte exposé aux plugins** — l'instant sélectionné par le curseur temporel de la vue Carte (`mapTemporal { active, dateMs }`) est publié dans `useViewStore`, avec écriture dédupliquée et remise à zéro en quittant la vue ou le dossier. Les autres vues et les plugins (ex. ForeNeurone) peuvent s'y abonner pour caler leurs propres filtres de période sur la position de l'appareil au fil du balayage.
+- **Navigateur temporel de la carte exposé aux plugins** — l'instant sélectionné par le curseur temporel de la vue Carte (`mapTemporal { active, dateMs }`) est publié dans `useViewStore`, avec écriture dédupliquée et remise à zéro en quittant la vue ou le dossier. Les autres vues et les plugins peuvent s'y abonner pour caler leurs propres filtres de période sur la position de l'appareil au fil du balayage.
 
 ## 2.52.0
 

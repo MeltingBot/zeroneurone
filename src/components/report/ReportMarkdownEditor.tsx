@@ -990,12 +990,15 @@ export function ReportMarkdownEditor({
 
   return (
     <div className="relative">
+      {/* The buttons follow the scroll: a long section is validated without going back up.
+          The strip keeps its height for the sticking (it stops at the editor's bottom) and takes no room nor clicks */}
+      <div className="sticky top-0 z-10 h-7 -mb-7 flex items-start justify-end gap-1 pr-1 pt-1 pointer-events-none [&>button]:pointer-events-auto" data-testid="report-editor-actions">
       {isWriteMode && (
         <button
           // Keep the focus: a blur would save the text being cancelled
           onMouseDown={(e) => e.preventDefault()}
           onClick={handleCancelWriteMode}
-          className="absolute top-1 right-7 z-10 p-1 rounded transition-colors bg-bg-tertiary text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+          className="p-1 rounded transition-colors bg-bg-tertiary text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
           title={t('report.cancelContent')}
           aria-label={t('report.cancelContent')}
         >
@@ -1005,7 +1008,7 @@ export function ReportMarkdownEditor({
       <button
         onClick={handleToggleWriteMode}
         disabled={isLockedByOther}
-        className={`absolute top-1 right-1 z-10 p-1 rounded transition-colors ${
+        className={`p-1 rounded transition-colors ${
           isLockedByOther
             ? 'bg-bg-tertiary text-text-tertiary cursor-not-allowed'
             : isWriteMode
@@ -1022,6 +1025,7 @@ export function ReportMarkdownEditor({
       >
         {isLockedByOther ? <Lock size={14} /> : isWriteMode ? <Check size={14} /> : <Pencil size={14} />}
       </button>
+      </div>
 
       {/* Editor (write mode) or Preview (read mode) */}
       {isWriteMode ? (

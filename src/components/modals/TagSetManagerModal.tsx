@@ -18,6 +18,8 @@ const parseCSVLine = (line: string): string[] => parseCSVRow(line, ',').map(unes
 interface TagSetManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Tags in use where the manager is opened (a dossier, a DataLake): those without a TagSet listed apart */
+  usedTags?: readonly string[];
 }
 
 const shapeIcons: Record<ElementShape, typeof Circle> = {
@@ -75,13 +77,15 @@ function isValidExportedTagSet(data: unknown): data is ExportedTagSet {
   return true;
 }
 
-export function TagSetManagerModal({ isOpen, onClose }: TagSetManagerModalProps) {
+export function TagSetManagerModal({ isOpen, onClose, usedTags }: TagSetManagerModalProps) {
   const { t } = useTranslation(['modals', 'common']);
   const { delete: deleteTagSet, resetToDefaults, create, nameExists } = useTagSetStore(useShallow((s) => ({ delete: s.delete, resetToDefaults: s.resetToDefaults, create: s.create, nameExists: s.nameExists })));
   const showToast = useUIStore((state) => state.showToast);
 
   const [editingTagSet, setEditingTagSet] = useState<TagSet | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  // The name a new TagSet starts with (a tag in use without one)
+  const [createName, setCreateName] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<TagSet | null>(null);
@@ -100,11 +104,22 @@ export function TagSetManagerModal({ isOpen, onClose }: TagSetManagerModalProps)
     return tagSets.filter((ts) => ts.name.toLowerCase().includes(q));
   }, [tagSets, query]);
 
+  // Tags in use without a TagSet, the search applied
+  const bareTags = useMemo(() => {
+    if (!usedTags?.length) return [];
+    const named = new Set(tagSets.map((ts) => ts.name.toLowerCase()));
+    const q = query.trim().toLowerCase();
+    return [...new Set(usedTags.map((tag) => tag.trim()).filter(Boolean))]
+      .filter((tag) => !named.has(tag.toLowerCase()) && (!q || tag.toLowerCase().includes(q)))
+      .sort((a, b) => a.localeCompare(b, 'fr'));
+  }, [usedTags, tagSets, query]);
+
   const handleEdit = useCallback((tagSet: TagSet) => {
     setEditingTagSet(tagSet);
   }, []);
 
-  const handleCreate = useCallback(() => {
+  const handleCreate = useCallback((name = '') => {
+    setCreateName(name);
     setIsCreating(true);
   }, []);
 
@@ -458,7 +473,7 @@ Adresse,Une adresse postale,#8b5cf6,rectangle,rue:text;ville:text;code_postal:te
                 className="w-full pl-7 pr-2 py-1.5 text-sm sketchy-border border border-border-default bg-bg-primary text-text-primary focus:outline-none focus:border-accent"
               />
             </div>
-            <Button variant="secondary" onClick={handleCreate} data-testid="tagset-new" className="shrink-0">
+            <Button variant="secondary" onClick={() => handleCreate()} data-testid="tagset-new" className="shrink-0">
               <Plus size={14} />
               {t('tagSets.newTag')}
             </Button>
@@ -473,7 +488,24 @@ Adresse,Une adresse postale,#8b5cf6,rectangle,rue:text;ville:text;code_postal:te
               onDelete={() => setPendingDelete(tagSet)}
             />
           ))}
-          {query.trim() && filteredTagSets.length === 0 && (
+          {bareTags.length > 0 && (
+            <div className="pt-2" data-testid="tagset-bare-list">
+              <p className="text-xs font-medium text-text-secondary mb-1">{t('tagSets.withoutLook')}</p>
+              {bareTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => handleCreate(tag)}
+                  data-testid="tagset-bare"
+                  className="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left text-text-primary hover:bg-bg-secondary rounded"
+                >
+                  <Circle size={14} className="text-text-tertiary shrink-0" />
+                  <span className="truncate">{tag}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {query.trim() && filteredTagSets.length === 0 && bareTags.length === 0 && (
             <p className="text-xs text-text-tertiary text-center py-3">
               {t('search.noResults', { query: query.trim() })}
             </p>
@@ -515,6 +547,7 @@ Adresse,Une adresse postale,#8b5cf6,rectangle,rue:text;ville:text;code_postal:te
         <TagSetEditorModal
           isOpen={true}
           onClose={handleCloseEditor}
+          initialName={createName}
         />
       )}
     </>

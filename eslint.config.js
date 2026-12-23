@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // NeuroneDB's benches and Rust module are not part of the app (packages/neuronedb/CLAUDE.md)
+  globalIgnores(['dist', 'packages/neuronedb/dist', 'packages/neuronedb/bench', 'packages/neuronedb/rust']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -27,6 +28,16 @@ export default defineConfig([
         varsIgnorePattern: '^_',
         caughtErrorsIgnorePattern: '^_',
         destructuredArrayIgnorePattern: '^_',
+      }],
+    },
+  },
+  {
+    // Specs take `test` from the fixture: under WebKit it gives the context OPFS needs
+    files: ['e2e/**/*.ts'],
+    ignores: ['e2e/fixtures/test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [{ name: '@playwright/test', importNames: ['test'], message: "Import test from './fixtures/test'." }],
       }],
     },
   },

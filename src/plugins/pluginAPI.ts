@@ -6,6 +6,7 @@ import { icons } from 'lucide-react';
 import { registerPlugin, registerPlugins, unregisterPlugin, isPluginDisabled } from './pluginRegistry';
 import { provideService, getService, subscribeToServices, getServicesVersion, useService, scopedPluginServices, type ServiceHandle } from './pluginServices';
 import { db } from '../db/database';
+import { storage, TABLE_NAMES } from '../db/storage';
 import i18n from '../i18n';
 
 // Expose React, ReactDOM, JSX runtime, and Dexie globally for pre-compiled
@@ -63,11 +64,13 @@ import { parseQueryText, evaluateQueryText, evaluateQueryTextAsync, queryVocabul
 import { getLocalUser, getRemoteUsers, isShared, getPresence, onPresenceChange } from './presence';
 import { useTagSetStore } from '../stores/tagSetStore';
 import { useTabStore } from '../stores/tabStore';
+import { useHistoryStore } from '../stores/historyStore';
 import { useUIStore } from '../stores/uiStore';
 
 // ─── Repositories ──────────────────────────────────────────────
-import { elementRepository } from '../db/repositories/elementRepository';
-import { linkRepository } from '../db/repositories/linkRepository';
+import { pluginElementRepository, pluginLinkRepository } from './legacyRepositories';
+import { pluginStorage } from './pluginStorage';
+import { pluginDataLake, DATALAKE_CONTRACT } from './pluginDataLake';
 import { dossierRepository } from '../db/repositories/dossierRepository';
 
 // ─── Services & utils ──────────────────────────────────────────
@@ -85,7 +88,8 @@ import { encryptOpfsBuffer, decryptOpfsBuffer } from '../services/encryption/opf
 // ─── Event bus ─────────────────────────────────────────────────
 import { onPluginEvent, onAnyPluginEvent, emitFromPlugin, emitImported } from './pluginEventBus';
 import { assertNoPluginLock, refuseWrite, setPluginWriteLock, getPluginWriteLock } from '../utils/dossierLock';
-import { openGeoPicker, showLocation } from './pluginUi';
+import { askImportMove, openGeoPicker, showLocation, showPdf } from './pluginUi';
+import { registerImageDecoder } from './imageDecoders';
 
 // ─── Shared plugin data (Y.js) ─────────────────────────────────
 import {
@@ -126,6 +130,45 @@ export async function runBeforeDisableHooks(dek: Uint8Array | null): Promise<voi
 // ─── Global pluginData sentinel ────────────────────────────────
 const GLOBAL_DOSSIER_ID = '__global__';
 
+// ─── Replacing a dossier's content (importDossier, replace) ───
+/**
+ * Empties a dossier but keeps its shell (same ID): graph, DataLake, media,
+ * plugin data and the files noted as imported. Its base first: held by
+ * another tab, this throws before anything is deleted.
+ */
+async function emptyDossierContent(dossierId: string): Promise<void> {
+  await storage().dossier(dossierId).clear();
+  // Its DataLake too: a replacing import restores the archive's, not a mix
+  // (restoreMassFromZip skips the collections already present)
+  const [{ dropDossierMass }, { forgetDossierLake }, { clearImportedFiles }] = await Promise.all([
+    import('../services/massArchive'), import('../services/dataLakeForget'), import('../services/importedFiles'),
+  ]);
+  if ((await dropDossierMass(dossierId)) > 0) forgetDossierLake(dossierId);
+  await fileService.deleteDossierAssets(dossierId);
+  await db.pluginData.where({ dossierId }).delete();
+  await clearImportedFiles(dossierId);
+}
+
+// ─── Dexie for plugins ─────────────────────────────────────────
+const dossierTables = new Set<string>(TABLE_NAMES);
+const warnedTables = new Set<string>();
+
+/**
+ * The Dexie instance plugins receive. A dossier moved to NeuroneDB keeps its
+ * own rows in its base: read here, its tables hold nothing of it, without
+ * error. The first read of each says so in the console. Everything else is
+ * Dexie's own (its methods called on the proxy reach the instance).
+ */
+const pluginDb: typeof db = new Proxy(db, {
+  get(target, prop, receiver) {
+    if (typeof prop === 'string' && dossierTables.has(prop) && !warnedTables.has(prop)) {
+      warnedTables.add(prop);
+      console.warn(`[ZN] api.db.${prop}: the rows of a dossier moved to NeuroneDB are in its base, not in this table; read them through api.storage`);
+    }
+    return Reflect.get(target, prop, receiver);
+  },
+});
+
 /**
  * API surface exposed to external plugins loaded from /plugins/.
  *
@@ -162,10 +205,16 @@ export const pluginAPI = {
     filterOutcome: true,
     /** query.parse / evaluate / vocabulary: ZNQuery without touching the query panel or the canvas */
     queryEngine: true,
-    /** query.evaluateAsync: MATCHES regexes tried off the page first, a too slow one refused */
+    /** query.evaluateAsync (ZN 2.97+); MATCHES runs in linear time: a pattern with back references or lookaround is a parse error */
     queryRegexGuard: true,
     /** collab.*: who is in the shared dossier, read-only */
     presence: true,
+    /** Slot `synthesis:parts`: a plugin adds its own parts to the synthesis */
+    synthesisParts: true,
+    /** api.datalake: rows written into and read from a dossier's DataLake; the number is the contract version */
+    datalake: DATALAKE_CONTRACT,
+    /** services.importDossier({ replace: true }) replaces the dossier's DataLake too, with the archive's (ZN 3.0+) */
+    importReplacesDataLake: true,
   },
 
   // ─── What the views show (filters + query) ──────────────────
@@ -193,10 +242,10 @@ export const pluginAPI = {
     parse: (text: string) => parseQueryText(text),
     /** `within`: keep those elements and the links between two of them */
     evaluate(text: string, options?: { within?: Iterable<string> }) {
-      const { elements, links, currentDossier } = _useDossierStore.getState();
-      return evaluateQueryText(text, elements, links, options, currentDossier?.id ?? '');
+      const { elements, links } = _useDossierStore.getState();
+      return evaluateQueryText(text, elements, links, options);
     },
-    /** As evaluate, MATCHES regexes tried first off the page: one too slow is an error, not a frozen page */
+    /** As evaluate (MATCHES in linear time; an unsupported pattern returns { error }) */
     evaluateAsync(text: string, options?: { within?: Iterable<string> }) {
       return evaluateQueryTextAsync(text, () => {
         const { elements, links, currentDossier } = _useDossierStore.getState();
@@ -262,15 +311,26 @@ export const pluginAPI = {
   },
 
   // ─── Database repositories ──────────────────────────────────
+  // Element and link methods as plugins know them (id without its dossier: the open one)
   repositories: {
-    elementRepository,
-    linkRepository,
+    elementRepository: pluginElementRepository,
+    linkRepository: pluginLinkRepository,
     dossierRepository,
     investigationRepository: dossierRepository, // legacy alias for plugins
   },
 
+  // ─── Dossier data (NeuroneDB, one base per dossier): read and queries ─
+  storage: pluginStorage,
+
+  // ─── DataLake (the mass of a dossier's base, read by query): rows written and read ─
+  datalake: pluginDataLake,
+
   // ─── Dexie database instance ────────────────────────────────
-  db,
+  // Shared tables (dossiers, tag sets, icons…), assets and pluginData. The
+  // dossiers' own tables (elements, links, views, reports, tabs, queries,
+  // comments) of a dossier moved to NeuroneDB are in its base: read them
+  // through `storage`; read here, they hold nothing of it (pluginDb warns).
+  db: pluginDb,
 
   // ─── File service (OPFS asset management) ───────────────────
   fileService,
@@ -310,6 +370,12 @@ export const pluginAPI = {
         positionOffset?: { x: number; y: number };
         suffix?: string;
         replace?: boolean;
+        /**
+         * The archive has a DataLake and the dossier is in the former storage: asked whether to move it
+         * first. Absent: ZN asks with the question of its import window. False: the DataLake is left out
+         * (warning archive.massNotMoved).
+         */
+        askMove?: () => Promise<boolean>;
       },
     ): Promise<{
       success: boolean;
@@ -329,18 +395,14 @@ export const pluginAPI = {
           `Import${options?.suffix ?? ''}`,
         );
         dossierId = newDossier.id;
-      } else if (options?.replace) {
-        // Clear existing content but keep the dossier shell (same ID)
-        await db.elements.where({ dossierId }).delete();
-        await db.links.where({ dossierId }).delete();
-        await fileService.deleteDossierAssets(dossierId);
-        await db.canvasTabs.where({ dossierId }).delete();
-        await db.reports.where({ dossierId }).delete();
-        await db.views.where({ dossierId }).delete();
-        await db.pluginData.where({ dossierId }).delete();
       }
+      const target = dossierId;
+      // Replacing: the content goes, the dossier shell (same ID) stays, once the archive is checked
+      const emptyFirst = options?.targetDossierId && options.replace ? () => emptyDossierContent(target) : undefined;
       const file = new File([blob], 'import.zip', { type: 'application/zip' });
-      const result = await importService.importFromZip(file, dossierId, options?.positionOffset);
+      // As an import from ZN's window: the move asked, unless the plugin asks itself
+      const askMove = options?.askMove ?? askImportMove;
+      const result = await importService.importFromZip(file, dossierId, options?.positionOffset, undefined, undefined, askMove, emptyFirst);
       if (result.success) {
         emitImported(dossierId, 'zip', !!options?.targetDossierId,
           { elements: result.elementsImported, links: result.linksImported, assets: result.assetsImported }, 'plugin');
@@ -439,6 +501,47 @@ export const pluginAPI = {
     },
   },
 
+  // ─── Undo history ───────────────────────────────────────────
+  history: {
+    /**
+     * Records as one undoable step what a plugin just created on the graph
+     * (elements with their files, links): Ctrl+Z removes them, Ctrl+Y puts
+     * them back, as for an element made on the canvas. Ids not found are
+     * left out; nothing found, nothing recorded.
+     */
+    recordCreation(elementIds: readonly string[], linkIds: readonly string[] = []): void {
+      const s = _useDossierStore.getState();
+      const wanted = new Set(elementIds);
+      const wantedLinks = new Set(linkIds);
+      const elements = s.elements.filter((e) => wanted.has(e.id));
+      const links = s.links.filter((l) => wantedLinks.has(l.id));
+      if (elements.length === 0 && links.length === 0) return;
+      useHistoryStore.getState().pushAction({
+        type: 'create-elements',
+        undo: {},
+        redo: {
+          elements,
+          links,
+          ...(elements.length > 0 ? { elementIds: elements.map((e) => e.id) } : {}),
+          linkIds: links.map((l) => l.id),
+        },
+      });
+    },
+    /**
+     * Records as one undoable step a change a plugin just made to an element
+     * (events, properties…): Ctrl+Z writes `before` back, Ctrl+Y `after`.
+     * Unknown element, nothing recorded.
+     */
+    recordUpdate(elementId: string, before: Record<string, unknown>, after: Record<string, unknown>): void {
+      if (!_useDossierStore.getState().elements.some((e) => e.id === elementId)) return;
+      useHistoryStore.getState().pushAction({
+        type: 'update-element',
+        undo: { elementId, changes: before as never },
+        redo: { elementId, changes: after as never },
+      });
+    },
+  },
+
   // ─── ZN components opened by plugins ────────────────────────
   ui: {
     /**
@@ -448,6 +551,10 @@ export const pluginAPI = {
     openGeoPicker,
     /** Shows one point on ZN's map, read only. Resolves when the dialog closes. */
     showLocation,
+    /** Shows a PDF in ZN's pdf.js viewer. Resolves when the dialog closes. */
+    showPdf,
+    /** Lends a decoder for images the browser cannot draw (HEIC…) to ZN's file preview. */
+    registerImageDecoder,
   },
 
   // ─── Chiffrement at-rest (partage de la DEK avec les plugins) ──

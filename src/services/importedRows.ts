@@ -1,4 +1,4 @@
-import { db } from '../db/database';
+import { storage } from '../db/storage';
 import type { Element, ElementId, Link } from '../types';
 
 /**
@@ -23,9 +23,6 @@ export class ImportedRows {
   }
 
   async write(): Promise<void> {
-    await db.transaction('rw', db.elements, db.links, async () => {
-      await db.elements.bulkAdd([...this.elements.values()]);
-      await db.links.bulkAdd(this.links);
-    });
+    await storage().insertByDossier({ elements: [...this.elements.values()], links: this.links });
   }
 }

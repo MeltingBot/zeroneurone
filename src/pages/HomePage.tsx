@@ -1,9 +1,19 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, FolderOpen, Download, Tags, Home, Info, HardDrive, BookOpen, Search, X, ChevronDown, Lock, Archive, GraduationCap, Check } from 'lucide-react';
+import { Plus, FolderOpen, Download, Tags, Home, Info, HardDrive, BookOpen, Search, X, ChevronDown, Lock, Archive, GraduationCap, Check, EyeOff, Eye, LayoutGrid, List } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Layout, Button, EmptyState, LanguageSwitcher, DropdownPortal } from '../components/common';
-import { DossierCard, LandingSection } from '../components/home';
+import { DossierCard, DossierRow, LandingSection } from '../components/home';
+import { HomeTabs } from '../components/home/HomeTabs';
+import { DataLakesTab } from '../components/home/DataLakesTab';
+import { DataLakeActions } from '../components/datalake/DataLakeActions';
+import { NewDataLakeModal } from '../components/datalake/NewDataLakeModal';
+import { useDataLakeActions } from '../hooks/useDataLakeActions';
+import { useHomeTab } from '../hooks/useHomeTab';
+import { useHomeView } from '../hooks/useHomeView';
+import { useReferentials } from '../hooks/useReferentials';
+import { useDiscreetMode } from '../hooks/useDiscreetMode';
+import { filterDossiers, isListedFavorite, isRedacted, sortDossiers, visibleTags } from '../utils/discreetRedaction';
 import {
   CreateDossierModal,
   ConfirmDeleteModal,
@@ -12,20 +22,29 @@ import {
   TagSetManagerModal,
   AboutModal,
   StorageModal,
+  StorageMoveModal,
+  StorageMoveButton,
   LocalStorageDisclaimerModal,
   hasAcknowledgedLocalStorage,
   DossierTagsModal,
   EncryptionModal,
 } from '../components/modals';
 import { useEncryptionStore } from '../stores/encryptionStore';
-import { useDossierStore, useViewStore, useTutorialStore, toast } from '../stores';
-import { dossierRepository } from '../db/repositories';
+import { EncryptionUnfinishedNotice } from '../components/modals/EncryptionUnfinishedNotice';
+import { useDossierStore, useViewStore, useTutorialStore, useSyncStore, toast } from '../stores';
+import { syncService } from '../services/syncService';
+import { storageErrorText } from '../utils/storageErrorText';
+import { dossiersInOldStorage } from '../db/storageSelect';
+import { useStorageMove } from '../stores/storageMoveStore';
+import type { DossierId } from '../types';
 import { usePlugins } from '../plugins/usePlugins';
 import { importService } from '../services/importService';
 import { buildSampleZipFile } from '../components/onboarding/sampleDossier';
 import { WriteLockBanner } from '../components/common/WriteLockBanner';
 import { useShallow } from 'zustand/react/shallow';
 import { useThemeToggle } from '../components/common/useThemeToggle';
+import { useDossierMass } from '../hooks/useDossierMass';
+import { exportDossierZip } from '../services/dossierZipExport';
 
 type ViewMode = 'landing' | 'list';
 type SortMode = 'updated' | 'created' | 'name';
@@ -44,7 +63,22 @@ export function HomePage() {
     createDossier,
     updateDossier,
     deleteDossier,
-  } = useDossierStore(useShallow((s) => ({ dossiers: s.dossiers, isLoading: s.isLoading, loadDossiers: s.loadDossiers, createDossier: s.createDossier, updateDossier: s.updateDossier, deleteDossier: s.deleteDossier })));
+    setDossierHiddenInDiscreet,
+  } = useDossierStore(useShallow((s) => ({ setDossierHiddenInDiscreet: s.setDossierHiddenInDiscreet, dossiers: s.dossiers, isLoading: s.isLoading, loadDossiers: s.loadDossiers, createDossier: s.createDossier, updateDossier: s.updateDossier, deleteDossier: s.deleteDossier })));
+
+  // Dossiers still in the former storage: a marker and a move on their cards
+  const storageVersion = useStorageMove((s) => s.version);
+  const askStorageMove = useStorageMove((s) => s.ask);
+  const [oldStorage, setOldStorage] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    let cancelled = false;
+    dossiersInOldStorage().then(
+      (ids) => { if (!cancelled) setOldStorage(new Set(ids)); },
+      (err) => console.warn('[HomePage] Former storage not read', err),
+    );
+    return () => { cancelled = true; };
+  }, [dossiers, storageVersion]);
+  const moveStorage = useCallback((id: string) => askStorageMove({ dossierId: id as DossierId }), [askStorageMove]);
 
   const { Icon: ThemeIcon, labelKey: themeLabelKey, toggle: toggleThemeMode } = useThemeToggle();
   const tutorialActive = useTutorialStore((s) => s.active);
@@ -58,6 +92,15 @@ export function HomePage() {
   const [isTagSetModalOpen, setIsTagSetModalOpen] = useState(false);
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
   const [isStorageModalOpen, setIsStorageModalOpen] = useState(false);
+  const [isNewDataLakeOpen, setIsNewDataLakeOpen] = useState(false);
+  const [askedTab, setTab] = useHomeTab();
+  // No NeuroneDB in this page (private browsing): no DataLake, the dossiers only
+  const lakesOff = useStorageMove((s) => s.state === 'unavailable');
+  const tab = lakesOff ? 'dossiers' : askedTab;
+  const [homeView, setHomeView] = useHomeView();
+  // Counted for the tab; the DataLakes tab reads its own list
+  const { rows: lakeRows } = useReferentials();
+  const lakeActions = useDataLakeActions();
   const [isEncryptionModalOpen, setIsEncryptionModalOpen] = useState(false);
   const { isEnabled: isEncryptionEnabled } = useEncryptionStore(useShallow((s) => ({ isEnabled: s.isEnabled })));
   const [isDisclaimerModalOpen, setIsDisclaimerModalOpen] = useState(false);
@@ -70,16 +113,23 @@ export function HomePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [sortMode, setSortMode] = useState<SortMode>('updated');
-  const [allTags, setAllTags] = useState<string[]>([]);
+  const [discreet, toggleDiscreet] = useDiscreetMode();
   const [isTagFilterOpen, setIsTagFilterOpen] = useState(false);
   const tagFilterButtonRef = useRef<HTMLButtonElement>(null);
   const closeTagFilter = useCallback(() => setIsTagFilterOpen(false), []);
   const [showArchived, setShowArchived] = useState(false);
 
-  // Load all tags used across dossiers
+  // Back from a dossier by the browser's history, not its Home button: its connection is still open, and
+  // its storage with it, which keeps the dossier from every other tab. Closed as the Home button does; a
+  // shared session is left to its own leave warning.
   useEffect(() => {
-    dossierRepository.getAllTags().then(setAllTags);
-  }, [dossiers]);
+    if (syncService.getDossierId() !== null && useSyncStore.getState().mode !== 'shared') void syncService.close();
+  }, []);
+
+  // Tags used across dossiers (in discreet mode, those of the hidden dossiers only are left out)
+  const allTags = useMemo(() => visibleTags(dossiers, discreet), [dossiers, discreet]);
+  // A selected tag no longer listed (discreet mode turned on) filters no more
+  const activeTags = useMemo(() => selectedTags.filter((tag) => allTags.includes(tag)), [selectedTags, allTags]);
 
   // Handle opening create modal with disclaimer check
   const handleOpenCreateModal = () => {
@@ -168,19 +218,51 @@ export function HomePage() {
   // Set initial view mode based on whether there are dossiers
   useEffect(() => {
     if (!isLoading && viewMode === null) {
-      setViewMode(dossiers.length > 0 ? 'list' : 'landing');
+      // A link to the DataLakes tab (/?tab=datalakes) opens the list even with no dossier
+      setViewMode(dossiers.length > 0 || tab === 'datalakes' ? 'list' : 'landing');
     }
-  }, [isLoading, dossiers.length, viewMode]);
+  }, [isLoading, dossiers.length, viewMode, tab]);
+
+  // "/" puts the cursor in the search of the tab shown (not while typing, nor over a window)
+  useEffect(() => {
+    if (viewMode !== 'list') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      if (el && (el.isContentEditable || el.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]'))) return;
+      const search = document.querySelector<HTMLInputElement>('[data-home-search]');
+      if (!search) return;
+      e.preventDefault();
+      search.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [viewMode]);
+
+  const openDataLakes = () => {
+    setTab('datalakes');
+    setViewMode('list');
+  };
 
   const handleCreate = async (name: string, description: string) => {
     const dossier = await createDossier(name, description);
     navigate(`/dossier/${dossier.id}`);
   };
 
+  // The DataLake of the dossier about to be deleted (null: none)
+  const deleteMass = useDossierMass(deleteTarget ?? undefined);
+  const openDelete = useCallback((id: string) => setDeleteTarget(id), []);
+
   const handleDelete = async () => {
     if (deleteTarget) {
-      const receipt = await deleteDossier(deleteTarget);
-      if (!receipt.ok) toast.warning(t('modals:confirmDelete.purgeIncomplete'), 8000);
+      try {
+        const receipt = await deleteDossier(deleteTarget);
+        if (!receipt.ok) toast.warning(t('modals:confirmDelete.purgeIncomplete'), 8000);
+      } catch (err) {
+        // Open in another tab (its storage held there): refused before anything was deleted
+        console.error('[HomePage] Delete:', err);
+        toast.error(storageErrorText(err), 8000);
+      }
     }
   };
 
@@ -196,6 +278,13 @@ export function HomePage() {
       await updateDossier(id, { isFavorite: !inv.isFavorite });
     }
   }, [dossiers, updateDossier]);
+
+  const handleToggleHidden = useCallback(async (id: string) => {
+    const inv = dossiers.find((i) => i.id === id);
+    if (inv) {
+      await setDossierHiddenInDiscreet(id, !inv.hiddenInDiscreet);
+    }
+  }, [dossiers, setDossierHiddenInDiscreet]);
 
   const handleToggleArchive = useCallback(async (id: string) => {
     const inv = dossiers.find((i) => i.id === id);
@@ -234,46 +323,38 @@ export function HomePage() {
       result = result.filter((inv) => !inv.isArchived);
     }
 
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      result = result.filter(
-        (inv) =>
-          inv.name.toLowerCase().includes(query) ||
-          inv.description?.toLowerCase().includes(query)
-      );
-    }
-
-    if (selectedTags.length > 0) {
-      result = result.filter((inv) =>
-        selectedTags.some((tag) => inv.tags?.includes(tag))
-      );
-    }
-
-    result.sort((a, b) => {
-      // Favorites always first
-      if (a.isFavorite && !b.isFavorite) return -1;
-      if (!a.isFavorite && b.isFavorite) return 1;
-
-      // Then by sort mode
-      switch (sortMode) {
-        case 'name':
-          return a.name.localeCompare(b.name);
-        case 'created':
-          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-        case 'updated':
-        default:
-          return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-      }
-    });
+    result = filterDossiers(result, discreet, searchQuery, activeTags);
+    result = sortDossiers(result, discreet, sortMode);
 
     return result;
-  }, [dossiers, searchQuery, selectedTags, sortMode, showArchived]);
+  }, [dossiers, searchQuery, activeTags, sortMode, showArchived, discreet]);
+
+  // Favourites in their own group, ahead of the others (already sorted first); one group without a title
+  // while the list holds only one kind
+  const dossierGroups = useMemo(() => {
+    const favorites = filteredDossiers.filter((d) => isListedFavorite(d, discreet));
+    const others = filteredDossiers.filter((d) => !isListedFavorite(d, discreet));
+    if (favorites.length === 0 || others.length === 0) return [{ key: 'all', label: null as string | null, items: filteredDossiers }];
+    return [
+      { key: 'favorites', label: t('home.groups.favorites') as string | null, items: favorites },
+      { key: 'others', label: t('home.groups.others') as string | null, items: others },
+    ];
+  }, [filteredDossiers, discreet, t]);
+
+  // The three dossiers touched last: not archived, not those hidden in discreet mode
+  const recentDossiers = useMemo(
+    () => dossiers
+      .filter((d) => !d.isArchived && !isRedacted(d, discreet))
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+      .slice(0, 3),
+    [dossiers, discreet],
+  );
 
   const targetDossier = dossiers.find(
     (inv) => inv.id === (deleteTarget || renameTarget || tagsTarget)
   );
 
-  const hasActiveFilters = searchQuery.trim() !== '' || selectedTags.length > 0;
+  const hasActiveFilters = searchQuery.trim() !== '' || activeTags.length > 0;
 
   return (
     <Layout>
@@ -285,7 +366,10 @@ export function HomePage() {
           <div className="flex items-center gap-3 shrink-0">
             <h1 className="text-sm font-semibold text-text-primary">{t('home.title')}</h1>
             <button
-              onClick={() => setViewMode('landing')}
+              onClick={() => {
+                setTab('dossiers');
+                setViewMode('landing');
+              }}
               className="p-1.5 hover:bg-bg-tertiary rounded transition-colors"
               title={t('home.backToHome')}
             >
@@ -293,27 +377,54 @@ export function HomePage() {
             </button>
           </div>
 
-          {/* Center — new dossier + import */}
+          {/* Center — new + import, of the tab shown */}
           <div className="flex-1 flex items-center justify-center gap-2">
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleOpenCreateModal}
-              data-testid="new-dossier"
-              data-tutorial="new-dossier"
-            >
-              <Plus size={16} />
-              {t('home.newDossier')}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setIsImportModalOpen(true)}
-              data-testid="import-button"
-            >
-              <Download size={16} />
-              {t('home.import')}
-            </Button>
+            {tab === 'datalakes' ? (
+              <>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setIsNewDataLakeOpen(true)}
+                  data-testid="new-datalake"
+                >
+                  <Plus size={16} />
+                  {t('modals:referentials.newTitle')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={lakeActions.pickArchive}
+                  disabled={lakeActions.busy !== null}
+                  title={t('modals:referentialArchive.importTitle')}
+                  data-testid="referential-import"
+                >
+                  <Download size={16} />
+                  {t('home.import')}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={handleOpenCreateModal}
+                  data-testid="new-dossier"
+                  data-tutorial="new-dossier"
+                >
+                  <Plus size={16} />
+                  {t('home.newDossier')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setIsImportModalOpen(true)}
+                  data-testid="import-button"
+                >
+                  <Download size={16} />
+                  {t('home.import')}
+                </Button>
+              </>
+            )}
           </div>
 
           {/* Right — utilities + plugins + language */}
@@ -354,6 +465,7 @@ export function HomePage() {
             >
               <BookOpen size={16} />
             </a>
+            <span className="w-px h-4 bg-border-default mx-1.5" aria-hidden="true" />
             <Button
               variant="ghost"
               size="sm"
@@ -363,6 +475,7 @@ export function HomePage() {
             >
               <Lock size={16} className={isEncryptionEnabled ? 'text-success' : undefined} />
             </Button>
+            <StorageMoveButton />
             <Button
               variant="ghost"
               size="sm"
@@ -378,6 +491,19 @@ export function HomePage() {
               title={t('home.manageTags')}
             >
               <Tags size={16} />
+            </Button>
+            <span className="w-px h-4 bg-border-default mx-1.5" aria-hidden="true" />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggleDiscreet}
+              title={t('home.discreet.mode')}
+              aria-label={t('home.discreet.mode')}
+              aria-pressed={discreet}
+              className={discreet ? 'bg-bg-tertiary text-text-primary' : undefined}
+              data-testid="discreet-mode-toggle"
+            >
+              {discreet ? <EyeOff size={16} /> : <Eye size={16} />}
             </Button>
             <LanguageSwitcher size="md" />
           </div>
@@ -396,11 +522,13 @@ export function HomePage() {
         <LandingSection
           onNewDossier={handleOpenCreateModal}
           onImport={() => setIsImportModalOpen(true)}
+          onReferentials={lakesOff ? undefined : openDataLakes}
           onAbout={() => setIsAboutModalOpen(true)}
           onStorage={() => setIsStorageModalOpen(true)}
           onEncryption={() => setIsEncryptionModalOpen(true)}
           isEncryptionEnabled={isEncryptionEnabled}
           dossierCount={dossiers.length}
+          recentDossiers={recentDossiers}
           onViewDossiers={() => setViewMode('list')}
           onTryExample={handleTryExample}
         />
@@ -410,8 +538,11 @@ export function HomePage() {
           {bannerPlugins.map((Banner, i) => (
             <Banner key={i} />
           ))}
-          <div className="p-6">
-          {dossiers.length === 0 ? (
+          <div className="p-6 max-w-[1600px] mx-auto">
+          <HomeTabs tab={tab} onChange={setTab} counts={{ dossiers: dossiers.length, datalakes: lakeRows?.length ?? null }} {...(lakesOff ? { tabs: ['dossiers' as const] } : {})} />
+          {tab === 'datalakes' ? (
+            <DataLakesTab actions={lakeActions} onCreate={() => setIsNewDataLakeOpen(true)} />
+          ) : dossiers.length === 0 ? (
             <EmptyState
               icon={FolderOpen}
               title={t('home.noDossiers')}
@@ -436,7 +567,7 @@ export function HomePage() {
               }
             />
           ) : (
-            <div className="max-w-3xl mx-auto">
+            <div>
               {/* Search and filter bar */}
               <div className="mb-4 space-y-2">
                 <div className="flex gap-2">
@@ -448,6 +579,8 @@ export function HomePage() {
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder={t('home.searchPlaceholder')}
+                      aria-label={t('home.searchPlaceholder')}
+                      data-home-search=""
                       className="w-full pl-9 pr-8 py-1.5 text-sm border border-border-default rounded bg-bg-primary text-text-primary placeholder:text-text-tertiary"
                     />
                     {searchQuery && (
@@ -467,14 +600,14 @@ export function HomePage() {
                         ref={tagFilterButtonRef}
                         onClick={() => setIsTagFilterOpen(!isTagFilterOpen)}
                         className={`flex items-center gap-1.5 px-3 py-1.5 text-sm border rounded transition-colors ${
-                          selectedTags.length > 0
+                          activeTags.length > 0
                             ? 'border-accent bg-accent/10 text-accent'
                             : 'border-border-default bg-bg-primary text-text-secondary hover:bg-bg-secondary'
                         }`}
                       >
                         <Tags size={14} />
-                        {selectedTags.length > 0 ? (
-                          <span>{selectedTags.length}</span>
+                        {activeTags.length > 0 ? (
+                          <span>{activeTags.length}</span>
                         ) : (
                           <span>{t('home.filterByTag')}</span>
                         )}
@@ -509,6 +642,26 @@ export function HomePage() {
                     <option value="name">{t('home.sortName')}</option>
                   </select>
 
+                  {/* Grid / list */}
+                  <div role="group" aria-label={t('home.viewMode')} className="flex border border-border-default rounded overflow-hidden bg-bg-primary">
+                    {([['grid', LayoutGrid, 'home.viewGrid'], ['list', List, 'home.viewList']] as const).map(([id, Icon, key], i) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setHomeView(id)}
+                        aria-pressed={homeView === id}
+                        aria-label={t(key)}
+                        title={t(key)}
+                        data-testid={`home-view-${id}`}
+                        className={`px-2.5 flex items-center justify-center transition-colors ${i > 0 ? 'border-l border-border-default' : ''} ${
+                          homeView === id ? 'bg-bg-tertiary text-text-primary' : 'text-text-secondary hover:bg-bg-secondary'
+                        }`}
+                      >
+                        <Icon size={16} />
+                      </button>
+                    ))}
+                  </div>
+
                   {/* Archive toggle */}
                   {archivedCount > 0 && (
                     <button
@@ -539,7 +692,7 @@ export function HomePage() {
                         </button>
                       </span>
                     )}
-                    {selectedTags.map((tag) => (
+                    {activeTags.map((tag) => (
                       <span
                         key={tag}
                         className="inline-flex items-center gap-1 px-2 py-0.5 text-xs bg-accent/10 text-accent rounded"
@@ -579,17 +732,35 @@ export function HomePage() {
                   </button>
                 </div>
               ) : (
-                <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-                  {filteredDossiers.map((dossier) => (
-                    <DossierCard
-                      key={dossier.id}
-                      dossier={dossier}
-                      onDelete={setDeleteTarget}
-                      onRename={setRenameTarget}
-                      onToggleFavorite={handleToggleFavorite}
-                      onEditTags={setTagsTarget}
-                      onToggleArchive={handleToggleArchive}
-                    />
+                <div className="flex flex-col gap-4">
+                  {dossierGroups.map((group) => (
+                    <section key={group.key} aria-label={group.label ?? undefined} data-testid={`dossier-group-${group.key}`}>
+                      {group.label && (
+                        <h2 className="text-xs font-semibold text-text-secondary mb-2">{group.label}</h2>
+                      )}
+                      {(() => {
+                        const rowProps = (dossier: typeof group.items[number]) => ({
+                          dossier,
+                          onDelete: openDelete,
+                          onRename: setRenameTarget,
+                          onToggleFavorite: handleToggleFavorite,
+                          onEditTags: setTagsTarget,
+                          onToggleArchive: handleToggleArchive,
+                          onToggleHidden: handleToggleHidden,
+                          inOldStorage: oldStorage.has(dossier.id),
+                          onMoveStorage: moveStorage,
+                        });
+                        return homeView === 'list' ? (
+                          <div className="border border-border-default rounded bg-bg-primary" data-testid="dossier-list-rows">
+                            {group.items.map((dossier) => <DossierRow key={dossier.id} {...rowProps(dossier)} />)}
+                          </div>
+                        ) : (
+                          <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
+                            {group.items.map((dossier) => <DossierCard key={dossier.id} {...rowProps(dossier)} />)}
+                          </div>
+                        );
+                      })()}
+                    </section>
                   ))}
                 </div>
               )}
@@ -613,6 +784,19 @@ export function HomePage() {
         onConfirm={handleDelete}
         title={t('modals:confirmDelete.deleteDossier')}
         message={t('modals:confirmDelete.deleteDossierMessage', { name: targetDossier?.name })}
+        // A DataLake: its export offered first (the only way back), its format chosen once asked
+        exportFirst={deleteMass && targetDossier ? {
+          encryptedFirst: isEncryptionEnabled,
+          onExport: async (password) => {
+            try {
+              await exportDossierZip(targetDossier, password);
+              toast.success(t('home.card.exportSuccess'));
+            } catch (error) {
+              console.error('[HomePage] Export before delete:', error);
+              toast.error(t('home.card.exportError'));
+            }
+          },
+        } : undefined}
       />
 
       <RenameModal
@@ -646,11 +830,20 @@ export function HomePage() {
         onClose={() => setIsAboutModalOpen(false)}
       />
 
+      {/* Dossiers of an installation from before: moved to the new storage only with the user's agreement */}
+      <StorageMoveModal />
+
+      {/* Encryption stopped before every dossier was encrypted (storage full) */}
+      <EncryptionUnfinishedNotice onOpen={() => setIsEncryptionModalOpen(true)} recheck={isEncryptionModalOpen} />
+
       <StorageModal
         isOpen={isStorageModalOpen}
         onClose={() => setIsStorageModalOpen(false)}
         onDataChanged={loadDossiers}
       />
+
+      <NewDataLakeModal isOpen={isNewDataLakeOpen} onClose={() => setIsNewDataLakeOpen(false)} actions={lakeActions} />
+      <DataLakeActions actions={lakeActions} />
 
       <EncryptionModal
         isOpen={isEncryptionModalOpen}

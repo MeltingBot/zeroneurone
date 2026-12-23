@@ -11,7 +11,7 @@ import type {
   LinkStyle,
   Property,
 } from '../types';
-import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { fileService } from './fileService';
 import type { ImportResult } from './importService';
 import { stripBom } from '../utils/csv';
@@ -461,12 +461,9 @@ export async function importDrawio(
       }));
     }
 
-    await db.elements.bulkAdd(elements);
+    await storage().insertByDossier({ elements: elements, links: links });
     result.elementsImported = elements.length;
-    if (links.length > 0) {
-      await db.links.bulkAdd(links);
-      result.linksImported = links.length;
-    }
+    if (links.length > 0) result.linksImported = links.length;
 
     result.success = true;
   } catch (error) {

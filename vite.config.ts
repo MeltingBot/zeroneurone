@@ -178,6 +178,16 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['maplibre-gl'],
   },
+  // NeuroneDB lives in packages/neuronedb and is served from its sources: Vite
+  // builds its Worker (new Worker(new URL(...))) like the app's own. TypeScript
+  // reads its declarations instead (paths in tsconfig.app.json).
+  resolve: {
+    alias: [
+      { find: /^neuronedb$/, replacement: resolve(import.meta.dirname, 'packages/neuronedb/src/index.ts') },
+      { find: /^neuronedb\/parquet$/, replacement: resolve(import.meta.dirname, 'packages/neuronedb/src/parquet/index.ts') },
+    ],
+  },
+  worker: { format: 'es' },
   server: {
     // Dev only: the local relay (node relay/index.js, port 4444) under
     // /relay, so a phone on the LAN reaches it as wss:// through the HTTPS
@@ -231,9 +241,19 @@ export default defineConfig({
     // Node 22.4+ (on by default from Node 25) has a global localStorage of its own that shadows jsdom's
     // and fails without a backing file: the suites that use localStorage break. Turned off in the workers.
     execArgv: ['--no-experimental-webstorage'],
-    include: ['src/**/*.test.{ts,tsx}', 'relay/**/*.test.js'],
     // Benchmarks are opt-in (npm run bench): they run for minutes.
     exclude: ['**/node_modules/**', '**/__benchmarks__/**'],
+    projects: [
+      {
+        extends: true,
+        test: { name: 'zn', include: ['src/**/*.test.{ts,tsx}', 'relay/**/*.test.js'] },
+      },
+      {
+        // The engine's own tests (Node): full engine lifecycles, a few seconds each
+        extends: true,
+        test: { name: 'neuronedb', include: ['packages/neuronedb/tests/unit/**/*.test.ts'], testTimeout: 30_000 },
+      },
+    ],
     coverage: {
       provider: 'v8',
       include: ['src/services/**', 'src/db/**', 'src/stores/**', 'src/utils/**'],

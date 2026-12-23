@@ -4,7 +4,7 @@ import { useDossierStore, useSelectionStore, useUIStore, useViewStore, useInsigh
 import { useEvaluationModel } from '../../hooks/useEvaluationModel';
 import { getDimmedElementIds } from '../../utils/filterUtils';
 import { useHiddenElementIds } from '../../hooks/useHiddenElementIds';
-import { Calendar, ArrowUpDown, ZoomIn, ZoomOut, GitBranch, Filter, BarChart3, ChartColumnBig, Upload, Clock } from 'lucide-react';
+import { Calendar, ArrowUpDown, ZoomIn, ZoomOut, GitBranch, Filter, BarChart3, ChartColumnBig, Upload, Clock, MapPin } from 'lucide-react';
 import { fileService } from '../../services/fileService';
 import { ViewToolbar } from '../common/ViewToolbar';
 
@@ -29,6 +29,7 @@ import { DropdownMenu, DropdownItem } from '../common/DropdownMenu';
 import { useTimelineNavigation } from './useTimelineNavigation';
 import { ROW_HEIGHT, ROW_GAP, fitZoom, clipSpan } from './timelineConstants';
 import { computeAxisLabels } from './timelineAxis';
+import { DataLakeTimeline } from './DataLakeTimeline';
 import { useShallow } from 'zustand/react/shallow';
 
 // Scatter mode: a bar too short for its content shows it just after the bar
@@ -55,7 +56,13 @@ const ZOOM_PRESETS = [
   { labelKey: 'timeline.zoomPreset1min', zoom: 60000 },     // ~20 minutes visible, 1 min labels
 ] as const;
 
+/** The timeline: the working graph's, or in the DataLake the imported mass's (read from the base) */
 export function TimelineView() {
+  const dataLake = useTabStore((s) => s.dataLake);
+  return dataLake ? <DataLakeTimeline /> : <WorkTimeline />;
+}
+
+function WorkTimeline() {
   const { t, i18n } = useTranslation('pages');
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -80,7 +87,6 @@ export function TimelineView() {
   const queryMatchLinkIds = useQueryStore((s) => s.matchingLinkIds);
   const activeTabId = useTabStore((s) => s.activeTabId);
   const tabMemberSet = useTabStore((s) => s.memberSet);
-  const tabGhostIds = useTabStore((s) => s.ghostIds);
 
   // Calculate dimmed element IDs based on filters, focus, insights, and query
   const tabFilterIds = useTabFilterIds();
@@ -179,6 +185,11 @@ export function TimelineView() {
   const setShowCreatedAt = useCallback((v: boolean) => {
     setTimeline({ showCreatedAt: v });
   }, [setTimeline]);
+  // Settings saved before this one lack it: shown
+  const showPositions = tl.showPositions !== false;
+  const setShowPositions = useCallback((v: boolean) => {
+    setTimeline({ showPositions: v });
+  }, [setTimeline]);
 
   // Collapsed lanes (local, resets on remount)
   const [collapsedLanes, setCollapsedLanes] = useState<Set<string>>(new Set());
@@ -196,9 +207,9 @@ export function TimelineView() {
   const [filterStartDate, setFilterStartDate] = useState<Date | null>(null);
   const [filterEndDate, setFilterEndDate] = useState<Date | null>(null);
 
-  const { items, timeBounds } = useMemo(
-    () => buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, tabGhostIds, queryFilterActive, queryMatchLinkIds, showCreatedAt, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t, language: i18n.language }),
-    [elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, tabGhostIds, queryFilterActive, queryMatchLinkIds, showCreatedAt, i18n.language, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t],
+  const { items, timeBounds, positionCount } = useMemo(
+    () => buildTimelineItems({ elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, queryFilterActive, queryMatchLinkIds, showCreatedAt, hidePositions: !showPositions, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t, language: i18n.language }),
+    [elements, links, comments, viewHiddenIds, dimmedElementIds, activeTabId, tabMemberSet, queryFilterActive, queryMatchLinkIds, showCreatedAt, showPositions, i18n.language, includedDateProperties, excludedDateProperties, dateRangeProperties, gradingFilters, evaluationModel, t],
   );
 
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
@@ -726,6 +737,22 @@ export function TimelineView() {
               </>
             )}
               </>
+            )}
+            {positionCount > 0 && (
+              <button
+                onClick={() => setShowPositions(!showPositions)}
+                aria-pressed={showPositions}
+                className={`px-2 h-6 text-[10px] rounded border flex items-center gap-1 ${
+                  showPositions
+                    ? 'bg-accent text-white border-accent'
+                    : 'text-text-secondary hover:bg-bg-tertiary border-border-default'
+                }`}
+                title={t('timeline.positionsHint')}
+              >
+                <MapPin size={10} />
+                {t('timeline.positions')}
+                <span className="tabular-nums">{positionCount}</span>
+              </button>
             )}
             <button
               onClick={() => setShowCreatedAt(!showCreatedAt)}

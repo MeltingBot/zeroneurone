@@ -113,7 +113,21 @@
     "importFailed": "Importfout",
     "exportFailed": "Exportfout",
     "persistFailed": "Sommige wijzigingen konden niet op dit apparaat worden opgeslagen.",
-    "storageFull": "De opslag is vol: wijzigingen kunnen niet meer worden opgeslagen. Maak ruimte vrij of exporteer uw dossier."
+    "storageFull": "De opslag is vol: wijzigingen kunnen niet meer worden opgeslagen. Maak ruimte vrij of exporteer uw dossier.",
+    "storageNoRoom": "Onvoldoende ruimte: ongeveer {{needed}} MB nodig, {{free}} MB vrij. Er is niets gewijzigd.",
+    "storage": {
+      "BUSY": "Dit dossier is geopend in een ander tabblad. Sluit het daar om het hier te openen.",
+      "WRONG_KEY": "Versleutelingssleutel geweigerd. Ontgrendel ZeroNeurone met het juiste wachtwoord.",
+      "CORRUPT": "De gegevens van het dossier zijn op dit apparaat onleesbaar. Zet een back-up terug.",
+      "FORMAT": "Deze versie ondersteunt het formaat van het dossier niet. Werk ZeroNeurone bij.",
+      "CONFLICT": "De gegevens zijn tijdens de bewerking gewijzigd. Probeer het opnieuw.",
+      "CLOSED": "Het dossier is tijdens de bewerking gesloten. Open het opnieuw.",
+      "NO_BASE": "Dit dossier heeft nog geen DataLake.",
+      "NOT_MOVED": "Dit dossier staat in de vorige opslag. Migreer het naar NeuroneDB via zijn kaart op de startpagina.",
+      "NO_OPFS": "De browser weigert zijn bestandsopslag (privénavigatie): hier geen DataLake. Open ZeroNeurone in een normaal venster.",
+      "INTERNAL": "Interne opslagfout: {{message}}"
+    },
+    "storageUnavailable": "Opslag niet beschikbaar"
   },
   "confirm": {
     "delete": "Weet u zeker dat u wilt verwijderen?",
@@ -329,7 +343,9 @@
     "details": "Technische details",
     "retry": "Opnieuw proberen",
     "reload": "Pagina opnieuw laden",
-    "home": "Start"
+    "home": "Start",
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd"
   },
   "presence": {
     "moving": "{{name}} verplaatst"

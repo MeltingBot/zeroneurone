@@ -9,6 +9,7 @@ import type {
   AssetId,
 } from '../types';
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { fileService } from './fileService';
 import { dataUrlToFile } from '../utils/dataUrl';
 import type { ImportResult } from './importService';
@@ -129,7 +130,7 @@ export async function importOsintIndustries(
       position: centerPosition,
     });
 
-    await db.elements.add(queryElement);
+    await storage().insertByDossier({ elements: [queryElement] });
     result.elementsImported++;
 
     const foundModules = modules.filter(m => m.status === 'found');
@@ -275,7 +276,7 @@ export async function importOsintIndustries(
         assetIds: moduleAssetIds,
       });
 
-      await db.elements.add(moduleElement);
+      await storage().insertByDossier({ elements: [moduleElement] });
       result.elementsImported++;
 
       const link: Link = importedLink(targetDossierId, queryId, moduleId, {
@@ -283,7 +284,7 @@ export async function importOsintIndustries(
         direction: 'forward',
       });
 
-      await db.links.add(link);
+      await storage().insertByDossier({ links: [link] });
       result.linksImported++;
     }
 

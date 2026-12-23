@@ -1,7 +1,8 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { setupCleanEnvironment, createTestDossier, openImportedDossier } from './fixtures/test-utils';
+import { readStore } from './fixtures/stored-rows';
 
 /**
  * A workbook (XLSX, ODS) is imported as the CSV of the sheet the user picks:
@@ -13,19 +14,6 @@ const fixture = (name: string) => ({
   mimeType: 'application/octet-stream',
   buffer: readFileSync(fileURLToPath(new URL(`../src/utils/__fixtures__/spreadsheet/${name}`, import.meta.url))),
 });
-
-/** Rows of a store of the app's IndexedDB */
-async function readStore<T>(page: Page, store: string): Promise<T[]> {
-  return page.evaluate((name) => new Promise<T[]>((resolve, reject) => {
-    const req = indexedDB.open('zeroneurone');
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      const all = req.result.transaction(name, 'readonly').objectStore(name).getAll();
-      all.onsuccess = () => resolve(all.result as T[]);
-      all.onerror = () => reject(all.error);
-    };
-  }), store);
-}
 
 /** Import a workbook from the home page and pick a sheet; `mapping`: its columns are not native */
 async function importAndPick(page: Page, file: string, sheet: string, mapping: boolean) {

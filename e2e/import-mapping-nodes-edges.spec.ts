@@ -1,5 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { setupCleanEnvironment } from './fixtures/test-utils';
+import { readStore } from './fixtures/stored-rows';
 
 // A graph as many tools write it: the elements in one array, the links in
 // another naming their ends by id. Links outnumber elements (the links
@@ -18,19 +19,6 @@ const GRAPH = {
     { id: 4, source: 2, target: 99, type: 'inconnu' },
   ],
 };
-
-/** Rows of a store of the app's IndexedDB */
-async function readStore<T>(page: Page, store: string): Promise<T[]> {
-  return page.evaluate((name) => new Promise<T[]>((resolve, reject) => {
-    const req = indexedDB.open('zeroneurone');
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      const all = req.result.transaction(name, 'readonly').objectStore(name).getAll();
-      all.onsuccess = () => resolve(all.result as T[]);
-      all.onerror = () => reject(all.error);
-    };
-  }), store);
-}
 
 test('an array of elements and an array of links between them import together', async ({ page }) => {
   await setupCleanEnvironment(page);

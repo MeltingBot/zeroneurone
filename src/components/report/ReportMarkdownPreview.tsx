@@ -1,12 +1,15 @@
 import { useCallback, useMemo, isValidElement, Fragment, cloneElement } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { remarkBrTags } from '../../utils/remarkBrTags';
 import { useDossierStore, useSelectionStore, useViewStore } from '../../stores';
 import { useShallow } from 'zustand/react/shallow';
 import { canvasPosition } from '../../utils/revealElement';
 import { LEGACY_ELEMENT_LINK_SOURCE, REPORT_REF_SOURCE, reportRefRegex } from '../../utils/reportRefs';
 import { slugify } from '../../utils/slugify';
 import { getTextContent } from '../../utils/reactText';
+
+const REMARK_PLUGINS = [remarkGfm, remarkBrTags];
 
 interface ReportMarkdownPreviewProps {
   content: string;
@@ -226,7 +229,7 @@ export function ReportMarkdownPreview({ content, className = '' }: ReportMarkdow
   return (
     <div className={`markdown-preview ${className}`}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={REMARK_PLUGINS}
         components={{
           p: ({ children }) => (
             <p className="mb-2 last:mb-0 text-text-primary">

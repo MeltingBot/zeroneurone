@@ -1,0 +1,101 @@
+{
+  "date": "2026-12-08",
+  "machine": {
+    "cpu": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "cores": 16,
+    "memoryGiB": 29,
+    "os": "linux 7.0.0-44-generic",
+    "node": "v26.14.0"
+  },
+  "browser": {
+    "name": "firefox",
+    "version": "157.0"
+  },
+  "notes": [
+    "Base chiffrée chargée en masse, puis copie brute, et récupération d'une copie par cas, dans le Worker de NeuroneDB.",
+    "Un octet inversé à la position 40 du fichier visé de chaque segment (son premier bloc), comme bench/recover.ts."
+  ],
+  "result": {
+    "elements": 1000000,
+    "loadMs": 254294,
+    "bytes": 77890287,
+    "copyMs": 1584,
+    "copyFiles": 32,
+    "copyBytes": 77890287,
+    "cases": {
+      "base saine": {
+        "damage": "none",
+        "damagedSegments": 0,
+        "recoverMs": 276247,
+        "recovered": 1000000,
+        "lost": 0,
+        "renamed": 0,
+        "masksLost": false,
+        "docsPerSecond": 3620,
+        "progress": {
+          "ticks": 267,
+          "firstTickMs": 252,
+          "last": {
+            "done": 1000000,
+            "total": 1000000
+          }
+        }
+      },
+      "premier bloc des corps de chaque segment": {
+        "damage": "bodyBytes",
+        "damagedSegments": 1,
+        "recoverMs": 260687,
+        "recovered": 999824,
+        "lost": 176,
+        "renamed": 0,
+        "masksLost": false,
+        "docsPerSecond": 3835,
+        "progress": {
+          "ticks": 250,
+          "firstTickMs": 256,
+          "last": {
+            "done": 1000000,
+            "total": 1000000
+          }
+        }
+      },
+      "premier bloc des ids de chaque segment, renameLostIds": {
+        "damage": "docBytes",
+        "renameLostIds": true,
+        "damagedSegments": 1,
+        "recoverMs": 303777,
+        "recovered": 1000000,
+        "lost": 0,
+        "renamed": 3606,
+        "masksLost": false,
+        "docsPerSecond": 3292,
+        "progress": {
+          "ticks": 368,
+          "firstTickMs": 500,
+          "last": {
+            "done": 1000000,
+            "total": 1000000
+          }
+        }
+      },
+      "masques illisibles (putMany)": {
+        "damage": "masks",
+        "damagedSegments": 1,
+        "recoverMs": 334692,
+        "recovered": 1000000,
+        "lost": 0,
+        "renamed": 0,
+        "masksLost": true,
+        "docsPerSecond": 2988,
+        "progress": {
+          "ticks": 316,
+          "firstTickMs": 290,
+          "last": {
+            "done": 1000000,
+            "total": 1000000
+          }
+        }
+      }
+    }
+  }
+}

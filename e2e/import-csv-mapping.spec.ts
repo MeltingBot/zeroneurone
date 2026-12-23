@@ -1,10 +1,11 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { setupCleanEnvironment, createTestDossier, createElementOnCanvas, closeImportFingerprint } from './fixtures/test-utils';
+import { readStore } from './fixtures/stored-rows';
 
 // A phone bill: one row per call. Each row becomes an event of the caller
 // and of the called number (a pivot), linked once per pair; a number that
 // both calls and is called is one element.
-const FADETTE = [
+const CALLS = [
   'appelant;appele;date;duree;lat;lng',
   '0601010101;0602020202;14/03/2020 08:30;42;48.85;2.35',
   '0601010101;0602020202;14/03/2020 09:10;12;48.86;2.34',
@@ -13,26 +14,13 @@ const FADETTE = [
   '0602020202;0601010101;16/03/2020 11:00;60;48.85;2.35',
 ].join('\n');
 
-/** Rows of a store of the app's IndexedDB */
-async function readStore<T>(page: Page, store: string): Promise<T[]> {
-  return page.evaluate((name) => new Promise<T[]>((resolve, reject) => {
-    const req = indexedDB.open('zeroneurone');
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      const all = req.result.transaction(name, 'readonly').objectStore(name).getAll();
-      all.onsuccess = () => resolve(all.result as T[]);
-      all.onerror = () => reject(all.error);
-    };
-  }), store);
-}
-
 test('CSV without native columns opens the mapping; rows become events and pivots', async ({ page }) => {
   await setupCleanEnvironment(page);
 
   await page.click('[data-testid="import-button"]');
   await expect(page.locator('[data-testid="import-modal"]')).toBeVisible();
   await page.locator('[data-testid="import-file-input"]').setInputFiles({
-    name: 'fadette.csv', mimeType: 'text/csv', buffer: Buffer.from(FADETTE, 'utf-8'),
+    name: 'appels.csv', mimeType: 'text/csv', buffer: Buffer.from(CALLS, 'utf-8'),
   });
 
   // The dossier is created and opens on the mapping assistant
@@ -59,8 +47,8 @@ test('CSV without native columns opens the mapping; rows become events and pivot
 
   // The file name is the source of what the import created
   const els = await readStore<{ source: string; events?: { source?: string }[] }>(page, 'elements');
-  expect(els.every((e) => e.source === 'fadette.csv')).toBe(true);
-  expect(els.flatMap((e) => e.events ?? []).every((ev) => ev.source === 'fadette.csv')).toBe(true);
+  expect(els.every((e) => e.source === 'appels.csv')).toBe(true);
+  expect(els.flatMap((e) => e.events ?? []).every((ev) => ev.source === 'appels.csv')).toBe(true);
 });
 
 test('a CSV template applies to another file with the same columns', async ({ page }) => {
@@ -68,7 +56,7 @@ test('a CSV template applies to another file with the same columns', async ({ pa
   const openMapping = async (name: string) => {
     await page.click('[data-testid="import-button"]');
     await page.locator('[data-testid="import-file-input"]').setInputFiles({
-      name, mimeType: 'text/csv', buffer: Buffer.from(FADETTE, 'utf-8'),
+      name, mimeType: 'text/csv', buffer: Buffer.from(CALLS, 'utf-8'),
     });
     const modal = page.locator('[data-testid="json-mapping-modal"]');
     await expect(modal).toBeVisible({ timeout: 15000 });
@@ -76,22 +64,22 @@ test('a CSV template applies to another file with the same columns', async ({ pa
   };
 
   // Set up and save a template on a first file
-  let modal = await openMapping('fadette-mars.csv');
+  let modal = await openMapping('appels-mars.csv');
   await modal.locator('[data-testid="json-mapping-record-as"]').selectOption('event');
   await modal.locator('[data-testid="json-mapping-hostField"]').selectOption('appele');
   await modal.locator('[data-testid="json-mapping-target-duree"]').selectOption('notes');
   await modal.locator('[data-testid="json-mapping-save-template"]').click();
-  await modal.locator('[data-testid="json-mapping-template-name"]').fill('Fadette');
+  await modal.locator('[data-testid="json-mapping-template-name"]').fill('Appels');
   await modal.locator('[data-testid="json-mapping-template-name"]').press('Enter');
-  await expect(modal.locator('[data-testid="json-mapping-template"] option', { hasText: 'Fadette' })).toHaveCount(1);
+  await expect(modal.locator('[data-testid="json-mapping-template"] option', { hasText: 'Appels' })).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(modal).toBeHidden();
   // Nothing imported: back to the home page, the empty dossier deleted
   await expect(page.locator('[data-testid="landing-section"]')).toBeVisible({ timeout: 10000 });
 
   // A file with another name: the template restores every setting
-  modal = await openMapping('fadette-avril.csv');
-  const tplId = await modal.locator('[data-testid="json-mapping-template"] option', { hasText: 'Fadette' }).getAttribute('value');
+  modal = await openMapping('appels-avril.csv');
+  const tplId = await modal.locator('[data-testid="json-mapping-template"] option', { hasText: 'Appels' }).getAttribute('value');
   await modal.locator('[data-testid="json-mapping-template"]').selectOption(tplId!);
   await expect(modal.locator('[data-testid="json-mapping-record-as"]')).toHaveValue('event');
   await expect(modal.locator('[data-testid="json-mapping-hostField"]')).toHaveValue('appele');
@@ -118,7 +106,7 @@ test('a CSV import cancelled at placement leaves no dossier', async ({ page }) =
   await setupCleanEnvironment(page);
   await page.click('[data-testid="import-button"]');
   await page.locator('[data-testid="import-file-input"]').setInputFiles({
-    name: 'fadette.csv', mimeType: 'text/csv', buffer: Buffer.from(FADETTE, 'utf-8'),
+    name: 'appels.csv', mimeType: 'text/csv', buffer: Buffer.from(CALLS, 'utf-8'),
   });
   const modal = page.locator('[data-testid="json-mapping-modal"]');
   await expect(modal).toBeVisible({ timeout: 15000 });
@@ -158,7 +146,7 @@ test('a second file adds to the numbers already in the dossier; one undo takes i
   await setupCleanEnvironment(page);
   await page.click('[data-testid="import-button"]');
   await page.locator('[data-testid="import-file-input"]').setInputFiles({
-    name: 'fadette.csv', mimeType: 'text/csv', buffer: Buffer.from(FADETTE, 'utf-8'),
+    name: 'appels.csv', mimeType: 'text/csv', buffer: Buffer.from(CALLS, 'utf-8'),
   });
   let modal = page.locator('[data-testid="json-mapping-modal"]');
   const asEvents = async () => {
@@ -255,4 +243,51 @@ test('CSV delimiter: a pipe is detected, any other character can be chosen', asy
   await modal.locator('[data-testid="json-mapping-delimiter-custom"]').fill('#');
   await expect(modal.locator('[data-testid="json-mapping-target-appele"]')).toBeVisible();
   await expect(modal.locator('[data-testid="json-mapping-target-appelant"]')).toBeVisible();
+});
+
+test('the Sample column browses the records one by one, the filter applied', async ({ page }) => {
+  await setupCleanEnvironment(page);
+  await page.click('[data-testid="import-button"]');
+  await page.locator('[data-testid="import-file-input"]').setInputFiles({
+    name: 'appels.csv', mimeType: 'text/csv', buffer: Buffer.from(CALLS, 'utf-8'),
+  });
+  const modal = page.locator('[data-testid="json-mapping-modal"]');
+  await expect(modal).toBeVisible({ timeout: 15000 });
+
+  const at = modal.getByTestId('json-mapping-sample-at');
+  const date = modal.getByTestId('json-mapping-sample-date');
+  await expect(at).toHaveText('1/5');
+  await expect(date).toHaveText('14/03/2020 08:30');
+  await expect(modal.getByTestId('json-mapping-sample-prev')).toBeDisabled();
+  await modal.getByTestId('json-mapping-sample-next').click();
+  await modal.getByTestId('json-mapping-sample-next').click();
+  await modal.getByTestId('json-mapping-sample-next').click();
+  await expect(at).toHaveText('4/5');
+  await expect(date).toHaveText('pas de date');
+  await expect(modal.getByTestId('json-mapping-sample-appele').first()).toHaveText('0603030303');
+});
+
+test('coordinates in Web Mercator metres: x/y mapped as longitude/latitude with their projection, the places in degrees', async ({ page }) => {
+  await setupCleanEnvironment(page);
+  const csv = [
+    'site_code;coord_x;coord_y;commune',
+    'S-61391-00QO;-63457.490106547186;6234556.336672695;Saint-Georges-des-Groseillers',
+    'S-61391-00SW;-64251.786493132546;6234179.697614059;Saint-Georges-des-Groseillers',
+  ].join('\n');
+  await page.click('[data-testid="import-button"]');
+  await page.locator('[data-testid="import-file-input"]').setInputFiles({ name: 'sites-mercator.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf-8') });
+  const modal = page.locator('[data-testid="json-mapping-modal"]');
+  await expect(modal).toBeVisible({ timeout: 15000 });
+  // Named x/y and placed in France by Web Mercator: mapped as such when the import opens
+  await expect(modal.locator('[data-testid="json-mapping-target-coord_x"]')).toHaveValue('lng');
+  await expect(modal.locator('[data-testid="json-mapping-target-coord_y"]')).toHaveValue('lat');
+  await expect(modal.getByTestId('json-mapping-crs-coord_y')).toHaveValue('webmercator');
+  await expect(modal.getByTestId('json-mapping-crs-coord_x')).toHaveValue('webmercator');
+  await modal.locator('[data-testid="json-mapping-import"]').click();
+  await expect(modal).toBeHidden();
+  await page.locator('.react-flow__pane').click({ position: { x: 400, y: 300 } });
+  await expect.poll(async () => {
+    const els = await readStore<{ geo?: { lat: number; lng: number } | null }>(page, 'elements');
+    return els.map((e) => (e.geo ? `${e.geo.lat.toFixed(2)} ${e.geo.lng.toFixed(2)}` : null)).sort();
+  }, { timeout: 10000 }).toEqual(['48.76 -0.57', '48.76 -0.58']);
 });

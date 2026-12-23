@@ -47,6 +47,8 @@ tag = "Société"
 | Expression régulière | Entre barres obliques, avec `MATCHES` ; `i` après la seconde pour ignorer la casse | `/^[0-9]{9}$/`, `/delmas/i` |
 | Liste | Entre parenthèses, séparée par des virgules, avec `IN` | `("FR", "DE")` |
 
+Une date peut aussi s'écrire comme l'affiche la langue de l'interface : `15/01/1982` en français (jour/mois/année), `01/15/1982` en anglais américain. Les séparateurs `/`, `.` et `-` sont acceptés. Entre guillemets, c'est du texte.
+
 Une valeur texte sans guillemets est une erreur : `tag = Personne` ne fonctionne pas, `tag = "Personne"` oui.
 
 ### Exemples
@@ -97,9 +99,55 @@ WITHIN 2 HOPS OF tag = "suspect"
 
 - La cible est une requête entre parenthèses pour les conditions composées : `WITHIN 1 HOPS OF (tag = "suspect" AND ville = "Paris")`.
 - `n` est un entier positif ou nul. `HOP` au singulier est accepté. `WITHIN 0 HOPS OF …` correspond exactement à l'ensemble cible.
-- Le parcours est **non orienté** (le sens des liens est ignoré). Un lien est retenu quand ses deux extrémités sont dans le rayon.
+- Avec `OF`, le parcours est **non orienté** (le sens des liens est ignoré). Un lien est retenu quand ses deux extrémités sont dans le rayon.
 - Se combine avec les autres opérateurs : `type = "element" AND WITHIN 2 HOPS OF tag = "suspect"`, ou `NOT WITHIN 1 HOPS OF tag = "suspect"`.
-- S'écrit en **mode texte** (le constructeur visuel l'affiche en lecture seule).
+- S'écrit en **mode texte** (le constructeur visuel l'affiche en lecture seule), comme `PATH` et `SHARES CONTACT` ci-dessous.
+
+#### Sens, nombre de sauts, liens suivis
+
+```
+WITHIN 2 HOPS FROM tag = "suspect"
+WITHIN 2 HOPS TO tag = "suspect"
+WITHIN 2..3 HOPS OF tag = "suspect"
+WITHIN 2 HOPS OF tag = "suspect" VIA (label = "appel")
+WITHIN 1 HOPS FROM label = "A" VIA (date >= 2024-03-01 AND date < 2024-04-01)
+```
+
+- `FROM` suit le sens des liens depuis la cible (cible → … → élément) ; `TO` le remonte (élément → … → cible). Un lien dans les deux sens, ou sans sens, se parcourt dans les deux sens.
+- `2..3` : les éléments dont le **plus court** chemin vers la cible fait 2 ou 3 liens. Un voisin direct n'est pas « à 2 sauts », même par un détour.
+- `VIA` : seuls les liens qui remplissent la condition sont suivis (libellé, tags, date, propriétés). Une condition composée se met entre parenthèses. Un lien n'est retenu que s'il la remplit.
+
+### Chemin le plus court : `PATH`
+
+```
+PATH BETWEEN label = "A" AND label = "B"
+PATH FROM label = "A" TO label = "B"
+PATH BETWEEN tag = "suspect" AND tag = "banque" MAX 6 HOPS
+PATH FROM label = "A" TO label = "B" VIA (date >= 2024-03-01)
+```
+
+- Trouve les éléments et les liens de **tous les plus courts chemins** entre chaque élément de la première condition et chaque élément de la seconde : quand deux intermédiaires relient A à B avec le même nombre de liens, les deux sont trouvés.
+- `BETWEEN … AND` ignore le sens des liens ; `FROM … TO` le suit.
+- `MAX` : longueur maximale, 4 liens par défaut, 20 au plus. Une paire sans chemin assez court ne trouve rien.
+- Au plus 1 000 paires de départ et d'arrivée ; au-delà, rien n'est trouvé et un message le dit.
+- `VIA` comme pour `WITHIN`.
+
+### Contact commun dans le temps : `SHARES CONTACT`
+
+```
+SHARES CONTACT WITH label = "+33600000001" WITHIN 1h
+SHARES CONTACT FROM label = "+33600000001" WITHIN 1h
+SHARES CONTACT TO tag = "suspect" WITHIN 30min
+tag = "Personne" AND SHARES CONTACT WITH tag = "suspect" WITHIN 2d
+```
+
+- Trouve les éléments qui ont un contact en commun avec un élément de la condition, à moins de l'écart donné : par exemple, ceux qui ont appelé le même numéro que A dans l'heure.
+- `FROM` : les deux liens partent d'eux vers le contact (ils l'ont appelé) ; `TO` : ils arrivent du contact ; `WITH` : peu importe le sens.
+- Écart en `min`, `h` ou `d`. La date d'un lien est sa date, à défaut le début de sa période ; un lien sans date ne compte pas.
+- Il faut **un lien daté par appel**. Un relevé d'appels importé avec le numéro appelé en *pivot* donne un seul lien par paire de numéros, sans date : `SHARES CONTACT` n'y trouve rien, et un `VIA` sur une date n'y suit aucun lien. Importez-la avec **Chaque ligne crée** = *un lien* (De, Vers, Date début).
+- Sous chaque élément trouvé, la liste du DataLake et la table des résultats disent pourquoi : le contact commun, les deux dates et leur écart (`via +33600000021 : +33600000001 12/03 18:00, +33600000023 12/03 18:20, écart 20 min`), les trois correspondances les plus serrées au plus.
+- Les liens des correspondances sont trouvés aussi. Ni le contact commun, ni l'élément de départ ne le sont ; le filtre du canevas, qui garde en évidence les deux extrémités des liens trouvés, les montre pourtant.
+- Au plus 1 000 éléments de départ sur le DataLake.
 
 ---
 
@@ -237,6 +285,7 @@ country IN ("FR", "DE", "ES")
 | Opérateur | Syntaxe | Description |
 |-----------|---------|-------------|
 | `NEAR` | `geo NEAR lat,lng rayon` | Proximité (distance de Haversine) |
+| `INSIDE` | `geo INSIDE (lat lng, lat lng, …)` | Dans une zone (au moins 3 sommets) |
 
 Le rayon s'exprime en **km** ou **m** :
 
@@ -244,7 +293,39 @@ Le rayon s'exprime en **km** ou **m** :
 geo NEAR 43.3,5.4 200km
 geo NEAR 48.85,2.35 500m
 event.geo NEAR 43.3,5.4 50km
+geo INSIDE (48.85 2.35, 48.86 2.35, 48.86 2.36)
 ```
+
+## Requêtes sur le DataLake
+
+Quand la requête vise le DataLake (bouton **DataLake** du panneau), elle porte sur ses éléments, ou sur ses
+liens avec `type = "link"`. Une requête de liens contient une période (`date`) ou un lieu (`NEAR`, `INSIDE`).
+
+- `label` lit le libellé ou le type du lien (`label = "message"`).
+- Un lien est près d'un lieu par sa position propre quand il en a une ; sinon par une position GPS de son
+  appareil dans le lieu, à moins de la **marge** de temps, écrite après le rayon ou la zone (10 min par défaut) :
+
+```
+type = "link" AND label = "message" AND from.label = "Téléphone A" AND geo NEAR 48.8566,2.3522 500m 10min AND date >= 2024-03-12 AND date < 2024-03-13
+type = "link" AND geo INSIDE (48.85 2.35, 48.86 2.35, 48.86 2.36) 30min
+```
+
+Le mode **Guidé** (Quoi, Qui, Où, Quand) construit ces requêtes sans les écrire ; la requête produite s'affiche
+et se copie.
+
+**Grouper par** (bouton en forme d'histogramme, à côté du crayon, une fois la requête finie) : choisissez un champ (`tag`, `label`, `source` ou une propriété) ; la liste donne ses valeurs parmi les éléments trouvés, les plus fréquentes d'abord (50 au plus), avec le nombre d'éléments de chacune et le nombre de valeurs différentes. C'est un `GROUP BY … COUNT` : compté par l'index du champ, sans relire les éléments ; l'index est créé la première fois, comme pour une requête. Les valeurs sont regroupées comme la requête les compare : sans tenir compte des majuscules (« Lyon » et « LYON »), et un nombre avec son écriture en texte (30007 et « 30007 ») ; le nombre d'un groupe est donc celui que trouve le clic sur sa valeur. Un élément qui porte une liste compte pour chacune de ses valeurs. Un clic sur une valeur ajoute `AND champ = "valeur"` à la requête. Au-delà de 200 000 valeurs différentes (un identifiant), rien n'est regroupé. Pour des sommes ou des moyennes, exportez le DataLake en Parquet et utilisez DuckDB.
+
+
+Les prédicats de graphe (`WITHIN`, `PATH`, `SHARES CONTACT`) suivent les liens du DataLake, de l'appelant vers l'appelé. Sur le DataLake :
+
+- `VIA` n'accepte que des dates de liens (`date >= …`, `date < …`, jointes par `AND`) ; une autre condition est refusée ;
+- `PATH` et `SHARES CONTACT` ne trouvent que des éléments, pas de liens ;
+- `PATH` accepte 1 000 paires de départ et d'arrivée au plus, `SHARES CONTACT` 1 000 éléments de départ.
+
+{{< hint info >}}
+La marge, `INSIDE` et la recherche par la trace GPS sont propres au DataLake : un ZN qui ne les connaît pas
+refuse la requête. Sur le graphe, une requête de liens par lieu trouve peu de chose, car ses liens n'ont pas de position.
+{{< /hint >}}
 
 ---
 
@@ -292,7 +373,7 @@ Les tags, `in_group`, `country` et les propriétés qui apparaissent plusieurs f
 | `LIKE` | Ignorée | Ignorés, avec tolérance aux fautes de frappe |
 | `MATCHES` | **Respectée**, ignorée avec `/i` | Comptent |
 
-`MATCHES` utilise les expressions régulières de JavaScript. Une seule option : `i`, collé après la barre oblique finale, ignore la casse (`/delmas/i` trouve `Delmas` et `DELMAS`). Pour mettre une barre oblique dans le motif, faites-la précéder d'une barre inverse : `/a\/b/`. Une expression invalide ne trouve rien et n'affiche pas d'erreur. Avant d'appliquer la requête, chaque expression est essayée à part sur le texte du dossier : si elle met plus de 2 secondes (par exemple `/(a+)+$/` sur un long texte), la requête n'est pas appliquée et le panneau l'indique, plutôt que de figer l'application.
+`MATCHES` utilise les expressions régulières de JavaScript. Une seule option : `i`, collé après la barre oblique finale, ignore la casse (`/delmas/i` trouve `Delmas` et `DELMAS`). Pour mettre une barre oblique dans le motif, faites-la précéder d'une barre inverse : `/a\/b/`. Son temps reste proportionnel à la longueur du texte : aucun motif ne peut bloquer la page. Ne sont pas pris en charge les **références arrière** (`(a)\1`, `\k<nom>`) et les **assertions avant ou arrière** (`(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`) : un tel motif, comme une expression invalide, affiche une erreur sous la requête, qui n'est pas lancée. Même règle sur le graphe et sur le DataLake.
 
 ### Dates
 
@@ -336,7 +417,6 @@ ZNQuery sélectionne, il ne calcule pas :
 
 - **pas de tri ni de comptage** : « les éléments qui ont plus de cinq liens » relève des [Insights]({{< relref "graph-analysis" >}}) ;
 - **pas de comparaison entre deux champs** : `date.end > date.start` n'existe pas, une valeur est toujours une constante ;
-- **un seul niveau de graphe** : `WITHIN` suit les liens sans condition sur leur nature. Pour restreindre aux liens d'un certain libellé, utilisez un [onglet]({{< relref "canvas-tabs" >}}) ou les filtres.
 
 ---
 

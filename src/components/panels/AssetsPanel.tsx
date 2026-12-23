@@ -1,11 +1,11 @@
 import { useCallback, useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { File, Image, ImageOff, FileText, FileX2, X, Download, Eye, GripVertical, ScanText, ChevronDown, ChevronUp, Info } from 'lucide-react';
+import { File, Image, ImageOff, FileText, FileX2, Film, Music, X, Download, Eye, GripVertical, ScanText, ChevronDown, ChevronUp, Info, ArrowUpRight } from 'lucide-react';
 import { useDossierStore, useHistoryStore } from '../../stores';
 import { toast } from '../../stores';
 import { useUIStore, type MetadataImportBatch } from '../../stores/uiStore';
 import type { Element, Link, Asset } from '../../types';
-import { fileService } from '../../services/fileService';
+import { fileService, isFileStorageRefused } from '../../services/fileService';
 import { metadataService } from '../../services/metadataService';
 import { generateUUID } from '../../utils';
 import { formatBytes } from '../../utils/formatBytes';
@@ -13,8 +13,9 @@ import { downloadBlob } from '../../utils/download';
 import { ConfirmDeleteModal } from '../modals/ConfirmDeleteModal';
 import { AssetPreviewModal } from '../modals/AssetPreviewModal';
 import { emitExport } from '../../plugins/pluginEventBus';
-import { isEmlFile } from '../../utils/fileTypes';
+import { isEmlFile, hasFilePreview } from '../../utils/fileTypes';
 import { useShallow } from 'zustand/react/shallow';
+import { extractFileToElement } from './assetActions';
 
 /** The files of an element, or of a link (no metadata import nor canvas thumbnail there) */
 type AssetsPanelProps = { element: Element; link?: never } | { link: Link; element?: never };
@@ -133,11 +134,12 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
         }
       } catch (error) {
         console.error('Error pasting files:', error);
+        if (isFileStorageRefused(error)) toast.error(t('common:errors.storageUnavailable'));
       } finally {
         setIsUploading(false);
       }
     },
-    [addAssetWithHistory, extractAndQueueMetadata]
+    [addAssetWithHistory, extractAndQueueMetadata, t]
   );
 
   // Listen for paste events when this element is selected
@@ -163,11 +165,12 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
         }
       } catch (error) {
         console.error('Error uploading files:', error);
+        if (isFileStorageRefused(error)) toast.error(t('common:errors.storageUnavailable'));
       } finally {
         setIsUploading(false);
       }
     },
-    [addAssetWithHistory, extractAndQueueMetadata]
+    [addAssetWithHistory, extractAndQueueMetadata, t]
   );
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -194,6 +197,7 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
         }
       } catch (error) {
         console.error('Error uploading files:', error);
+        if (isFileStorageRefused(error)) toast.error(t('common:errors.storageUnavailable'));
       } finally {
         setIsUploading(false);
       }
@@ -201,7 +205,7 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
       // Reset input
       e.target.value = '';
     },
-    [addAssetWithHistory, extractAndQueueMetadata]
+    [addAssetWithHistory, extractAndQueueMetadata, t]
   );
 
   const handleRemove = useCallback(
@@ -384,6 +388,7 @@ export function AssetsPanel({ element, link }: AssetsPanelProps) {
               onExtractMetadata={element ? () => handleExtractMetadata(asset) : undefined}
               isExtractingMetadata={extractingMetadataId === asset.id}
               onDownload={() => handleDownload(asset)}
+              onExtractToElement={element ? () => { void extractFileToElement(element, asset).catch((err) => console.error('Extract file failed:', err)); } : undefined}
               onPreview={() => setPreviewAsset(asset)}
               isDragging={draggingAssetId === asset.id}
               isDragOver={dragOverAssetId === asset.id}
@@ -451,6 +456,8 @@ interface AssetItemProps {
   onExtractMetadata?: () => void;
   isExtractingMetadata: boolean;
   onDownload: () => void;
+  /** Take the file out into an element of its own (elements only) */
+  onExtractToElement?: () => void;
   onPreview: () => void;
   isDragging: boolean;
   isDragOver: boolean;
@@ -472,6 +479,7 @@ function AssetItem({
   onExtractMetadata,
   isExtractingMetadata,
   onDownload,
+  onExtractToElement,
   onPreview,
   isDragging,
   isDragOver,
@@ -486,12 +494,12 @@ function AssetItem({
   const [showText, setShowText] = useState(false);
   const isImage = asset.mimeType.startsWith('image/');
   const isPdf = asset.mimeType === 'application/pdf';
-  const isText = asset.mimeType.startsWith('text/') || /\.(md|mdx|json|xml|csv|yaml|yml|toml|ini|conf|log)$/i.test(asset.filename);
   const isDoc = /\.(docx|odt)$/i.test(asset.filename);
-  const isEml = isEmlFile(asset.filename, asset.mimeType);
+  const isVideo = asset.mimeType.startsWith('video/');
+  const isAudio = asset.mimeType.startsWith('audio/');
   const hasText = !!asset.extractedText;
 
-  const Icon = isImage ? Image : (isPdf || isDoc) ? FileText : File;
+  const Icon = isImage ? Image : (isPdf || isDoc) ? FileText : isVideo ? Film : isAudio ? Music : File;
 
   return (
     <div>
@@ -572,7 +580,7 @@ function AssetItem({
 
         {/* Actions */}
         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-          {(isImage || isPdf || isText || isDoc || isEml) && (
+          {hasFilePreview(asset.filename, asset.mimeType) && (
             <button
               onClick={onPreview}
               data-testid="preview-asset"
@@ -600,6 +608,17 @@ function AssetItem({
           >
             <Download size={14} />
           </button>
+          {onExtractToElement && (
+            <button
+              onClick={onExtractToElement}
+              data-testid="extract-file-to-element"
+              className="p-1 text-text-tertiary hover:text-accent"
+              title={tPanels('detail.files.extractToElement')}
+              aria-label={tPanels('detail.files.extractToElement')}
+            >
+              <ArrowUpRight size={14} />
+            </button>
+          )}
           {onExtractText && !isExtracting && (
             <button
               onClick={onExtractText}

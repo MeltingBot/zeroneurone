@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { Loader2 } from 'lucide-react';
 import type { LatLng } from './MapPicker';
 
 // MapLibre loads with the picker, not with the companion
-const MapPicker = lazy(() => import('./MapPicker'));
+const MapPicker = lazyWithRetry(() => import('./MapPicker'));
 
 /** The map picker, loaded on first use */
 export function PositionPicker(props: {

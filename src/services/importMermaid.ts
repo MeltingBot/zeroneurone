@@ -685,9 +685,8 @@ export async function importMermaid(content: string, dossierId: DossierId): Prom
     const parsed = parseMermaid(content);
     if (parsed.nodes.length === 0) throw new MermaidParseError('empty');
     const { elements, links } = buildMermaidGraph(parsed, dossierId);
-    const { db } = await import('../db/database');
-    await db.elements.bulkAdd(elements);
-    if (links.length > 0) await db.links.bulkAdd(links);
+    const { storage } = await import('../db/storage');
+    await storage().insertByDossier({ elements: elements, links: links });
     result.elementsImported = elements.length;
     result.linksImported = links.length;
     const skipped = parsed.ignoredLines + parsed.droppedEdges;

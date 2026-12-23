@@ -6,6 +6,7 @@
  */
 
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { generateUUID } from '../utils';
 import { getBaseSize } from '../utils/elementDimensions';
 import type {
@@ -243,7 +244,7 @@ export async function importGEXF(
     spreadGephiPositions(parsedNodes);
     const dayMonthKeys = typeTextProperties(parsedNodes.map((n) => n.element), ['gephi_id']);
     for (let i = 0; i < parsedNodes.length; i++) {
-      await db.elements.add(parsedNodes[i].element);
+      await storage().insertByDossier({ elements: [parsedNodes[i].element] });
       result.elementsImported++;
     }
 
@@ -354,7 +355,7 @@ export async function importGEXF(
     const dayMonth = dayMonthWarning([...dayMonthKeys, ...typeTextProperties(links)]);
     if (dayMonth) result.warnings.push(dayMonth);
     for (const link of links) {
-      await db.links.add(link);
+      await storage().insertByDossier({ links: [link] });
       result.linksImported++;
     }
     if (reciprocalMerged > 0) {
@@ -625,7 +626,7 @@ export async function importGephiLiteJSON(
     spreadGephiPositions(parsedLiteNodes);
     const liteDayMonthKeys = typeTextProperties(parsedLiteNodes.map((n) => n.element), ['gephi_id']);
     for (let i = 0; i < parsedLiteNodes.length; i++) {
-      await db.elements.add(parsedLiteNodes[i].element);
+      await storage().insertByDossier({ elements: [parsedLiteNodes[i].element] });
       result.elementsImported++;
     }
 
@@ -746,7 +747,7 @@ export async function importGephiLiteJSON(
     const liteDayMonth = dayMonthWarning([...liteDayMonthKeys, ...typeTextProperties(parsedLiteEdges.map((e) => e.link))]);
     if (liteDayMonth) result.warnings.push(liteDayMonth);
     for (const parsed of parsedLiteEdges) {
-      await db.links.add(parsed.link);
+      await storage().insertByDossier({ links: [parsed.link] });
       result.linksImported++;
     }
 

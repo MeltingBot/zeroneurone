@@ -9,6 +9,7 @@ import type {
   AssetId,
 } from '../types';
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { fileService } from './fileService';
 import { dataUrlToFile } from '../utils/dataUrl';
 import type { ImportResult } from './importService';
@@ -206,7 +207,7 @@ export async function importOIPalette(
             };
 
             nodeIdMap.set(child.id, element.id);
-            await db.elements.add(element);
+            await storage().insertByDossier({ elements: [element] });
             result.elementsImported++;
           }
           // Also map the group ID to the first child for edge resolution
@@ -229,7 +230,7 @@ export async function importOIPalette(
       if (!element) continue;
 
       nodeIdMap.set(node.id, element.id);
-      await db.elements.add(element);
+      await storage().insertByDossier({ elements: [element] });
       result.elementsImported++;
     }
 
@@ -254,7 +255,7 @@ export async function importOIPalette(
           direction: 'forward',
         });
 
-        await db.links.add(link);
+        await storage().insertByDossier({ links: [link] });
         result.linksImported++;
       }
     }

@@ -29,12 +29,12 @@ export function useSourceLinkRenderer() {
 
   const renderSegment = (seg: SourceSegment, i: number) => {
     if (seg.kind === 'text') return <span key={i}>{seg.text}</span>;
-    const missing = (title: string) => (
+    const missing = (title: string, text = seg.label) => (
       <span key={i} className="text-text-tertiary" title={title}>
-        {seg.label}
+        {text}
       </span>
     );
-    const linkButton = (title: string, onOpen: () => void) => (
+    const linkButton = (title: string, onOpen: () => void, text = seg.label) => (
       <button
         key={i}
         type="button"
@@ -47,7 +47,7 @@ export function useSourceLinkRenderer() {
         title={title}
         className="text-accent hover:underline"
       >
-        {seg.label}
+        {text}
       </button>
     );
     if (seg.scheme === 'asset') {
@@ -65,12 +65,21 @@ export function useSourceLinkRenderer() {
       } catch (err) {
         console.warn(`[SourceLinks] resolve failed for scheme "${seg.scheme}"`, err);
       }
-      if (!ext || !found) return missing(t('detail.labels.sourceTargetMissing'));
+      // A bare key (written without a label): the plugin's label, if it gives one
+      let text = seg.label;
+      if (ext && seg.raw === seg.target && typeof ext.label === 'function') {
+        try {
+          text = ext.label(linkValue, ctx) || seg.label;
+        } catch (err) {
+          console.warn(`[SourceLinks] label failed for scheme "${seg.scheme}"`, err);
+        }
+      }
+      if (!ext || !found) return missing(t('detail.labels.sourceTargetMissing'), text);
       return linkButton(seg.target, () => {
         Promise.resolve()
           .then(() => ext.open(linkValue, ctx))
           .catch((err) => console.warn(`[SourceLinks] open failed for scheme "${seg.scheme}"`, err));
-      });
+      }, text);
     }
     return (
       <a

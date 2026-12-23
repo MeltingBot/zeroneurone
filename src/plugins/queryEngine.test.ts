@@ -4,7 +4,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as Y from 'yjs';
 import type { Element, Link } from '../types';
 import { parseQueryText, evaluateQueryText, evaluateQueryTextAsync, queryVocabulary } from './queryEngine';
-import { searchService } from '../services/searchService';
 
 /**
  * api.query: same results as the query panel, nothing outside `within`,
@@ -179,26 +178,16 @@ describe('api.query against the query panel', () => {
   });
 });
 
-describe('MATCHES regexes too slow to apply', () => {
-  afterEach(() => vi.restoreAllMocks());
+describe('MATCHES in linear time (NeuroneDB): no regex refused for its speed', () => {
   const data = (dossierId: string) => () => ({ elements, links, dossierId });
 
-  it('evaluateAsync tries the regex first: a safe one runs, a slow one is an error', async () => {
-    const probe = vi.spyOn(searchService, 'probeRegex').mockResolvedValue('safe');
+  it('evaluateAsync answers as evaluate, flags included', async () => {
     expect(await evaluateQueryTextAsync('label MATCHES /dupont$/i', data('g1'))).toEqual({ elementIds: ['a', 'b', 'e'], linkIds: [] });
-    expect(probe).toHaveBeenCalledTimes(1);
-
-    probe.mockResolvedValue('slow');
-    const r = await evaluateQueryTextAsync('label MATCHES /(a+)+$/', data('g1'));
-    expect(r).toEqual({ error: { message: 'Regular expression too slow: /(a+)+$/', position: 0 } });
+    expect(evaluateQueryText('label MATCHES /dupont$/i', elements, links)).toEqual({ elementIds: ['a', 'b', 'e'], linkIds: [] });
   });
 
-  it('evaluate refuses a regex already found too slow on the dossier, runs one not tried', async () => {
-    vi.spyOn(searchService, 'probeRegex').mockResolvedValue('slow');
-    await evaluateQueryTextAsync('label MATCHES /(b+)+$/', data('g2'));
-    expect(evaluateQueryText('label MATCHES /(b+)+$/', elements, links, undefined, 'g2')).toHaveProperty('error');
-    // Another dossier: not tried there
-    expect(evaluateQueryText('label MATCHES /(b+)+$/', elements, links, undefined, 'g3')).toEqual({ elementIds: [], linkIds: [] });
-    expect(evaluateQueryText('label MATCHES /^Dan$/', elements, links, undefined, 'g2')).toEqual({ elementIds: ['d'], linkIds: [] });
+  it('a regex that would backtrack without end runs, and is not an error', async () => {
+    expect(await evaluateQueryTextAsync('label MATCHES /(a+)+$/', data('g1'))).not.toHaveProperty('error');
+    expect(evaluateQueryText('label MATCHES /^Dan$/', elements, links)).toEqual({ elementIds: ['d'], linkIds: [] });
   });
 });

@@ -6,10 +6,14 @@ import {
   type ReportFormat,
   type ReportOptions,
   type ReportSection,
+  type SynthesisPartKey,
   DEFAULT_REPORT_OPTIONS,
+  isReportSection,
   normalizeSectionOrder,
   REPORT_SECTIONS,
 } from '../../services/reportService';
+import { buildPluginParts, pluginPartKey } from '../../services/synthesisParts';
+import { usePlugins } from '../../plugins/usePlugins';
 import { useDossierStore, useViewStore, useUIStore, useTabStore, useSelectionStore, toast } from '../../stores';
 import { scopeReportData, type ReportScope } from '../../services/reportScope';
 import { useShallow } from 'zustand/react/shallow';
@@ -29,7 +33,7 @@ interface SynthesisModalProps {
 /** Where the chosen order of the parts is kept between syntheses */
 const SECTION_ORDER_KEY = 'zn:synthesis:sectionOrder';
 
-function loadSectionOrder(): ReportSection[] {
+function loadSectionOrder(): SynthesisPartKey[] {
   try {
     const raw = localStorage.getItem(SECTION_ORDER_KEY);
     return normalizeSectionOrder(raw ? JSON.parse(raw) : null);
@@ -38,7 +42,7 @@ function loadSectionOrder(): ReportSection[] {
   }
 }
 
-function saveSectionOrder(order: ReportSection[]): void {
+function saveSectionOrder(order: SynthesisPartKey[]): void {
   try {
     localStorage.setItem(SECTION_ORDER_KEY, JSON.stringify(order));
   } catch {
@@ -139,15 +143,31 @@ export function SynthesisModal({ isOpen, onClose }: SynthesisModalProps) {
     setOptions((prev) => ({ ...prev, [key]: value }));
   }, []);
 
+  // Parts plugins add, listed with ZN's own; a stored plugin part whose plugin
+  // is not loaded keeps its place but is not shown
+  const partExtensions = usePlugins('synthesis:parts');
+  const extensionByKey = useMemo(() => new Map(partExtensions.map((ext) => [pluginPartKey(ext), ext])), [partExtensions]);
+  const shownOrder = useMemo(() => {
+    const order = options.sectionOrder.filter((key) => isReportSection(key) || extensionByKey.has(key));
+    for (const key of extensionByKey.keys()) if (!order.includes(key)) order.push(key);
+    return order;
+  }, [options.sectionOrder, extensionByKey]);
+
   /** Whether a part is to be written */
-  const isIncluded = (section: ReportSection): boolean => {
+  const isIncluded = (section: SynthesisPartKey): boolean => {
+    if (!isReportSection(section)) return !options.excludedPluginParts.includes(section);
     const view = CAPTURE_OF[section];
     if (view) return captures[view];
     const option = OPTION_OF[section];
     return option ? options[option] : false;
   };
 
-  const setIncluded = (section: ReportSection, value: boolean) => {
+  const setIncluded = (section: SynthesisPartKey, value: boolean) => {
+    if (!isReportSection(section)) {
+      const others = options.excludedPluginParts.filter((key) => key !== section);
+      updateOption('excludedPluginParts', value ? others : [...others, section]);
+      return;
+    }
     const view = CAPTURE_OF[section];
     if (view) {
       setCaptures((prev) => ({ ...prev, [view]: value }));
@@ -162,12 +182,14 @@ export function SynthesisModal({ isOpen, onClose }: SynthesisModalProps) {
 
   /** Move a part one place up (-1) or down (+1), and keep the order for next time */
   const moveSection = (index: number, delta: -1 | 1) => {
-    const order = [...options.sectionOrder];
+    const order = [...shownOrder];
     const target = index + delta;
     if (target < 0 || target >= order.length) return;
     [order[index], order[target]] = [order[target], order[index]];
-    saveSectionOrder(order);
-    updateOption('sectionOrder', order);
+    // Parts of plugins not loaded now keep coming after
+    const stored = [...order, ...options.sectionOrder.filter((key) => !order.includes(key))];
+    saveSectionOrder(stored);
+    updateOption('sectionOrder', stored);
     // The row moves in the page and its button may now be disabled: focus the one still usable
     const atEnd = target === 0 || target === order.length - 1;
     const key = `${order[target]}:${atEnd ? -delta : delta}`;
@@ -199,18 +221,23 @@ export function SynthesisModal({ isOpen, onClose }: SynthesisModalProps) {
     setCaptures(noCaptures);
   };
 
-  const isDefaultOrder = options.sectionOrder.every((s, i) => s === REPORT_SECTIONS[i]);
+  // ZN's parts in their default order, plugin parts after them
+  const isDefaultOrder = shownOrder.every((s, i) => (i < REPORT_SECTIONS.length ? s === REPORT_SECTIONS[i] : !isReportSection(s)));
+
+  /** Name of a part in the list */
+  const labelOf = (section: SynthesisPartKey): string =>
+    isReportSection(section) ? t(`synthesis.${LABEL_OF[section]}`) : extensionByKey.get(section)?.label ?? section;
 
   /** Count shown next to a part in the list */
-  const countOf = (section: ReportSection): number | null =>
+  const countOf = (section: SynthesisPartKey): number | null =>
     section === 'elements' ? elements.length : section === 'links' ? links.length : section === 'files' ? assets.length : null;
 
   const handleGenerate = useCallback(async (format: ReportFormat | 'docx', action: 'download' | 'print') => {
     if (!currentDossier) return;
 
     // Captures, in the order of their parts
-    const wanted = options.sectionOrder
-      .map((section) => CAPTURE_OF[section])
+    const wanted = shownOrder
+      .map((section) => (isReportSection(section) ? CAPTURE_OF[section] : undefined))
       .filter((view): view is CaptureView => view !== undefined && captures[view]);
     const hasScreenshots = wanted.length > 0;
     const originalState = { ...originalStateRef.current };
@@ -272,6 +299,15 @@ export function SynthesisModal({ isOpen, onClose }: SynthesisModalProps) {
       setProgress({ done: wanted.length, total });
       setCaptureStatus(t('synthesis.capture.generating'));
 
+      // Plugin parts, written for what the synthesis covers
+      finalOptions.sectionOrder = shownOrder;
+      finalOptions.pluginParts = await buildPluginParts(shownOrder, partExtensions, {
+        dossierId: currentDossier.id,
+        elementIds: elements.map((el) => el.id),
+        wholeDossier: scopeKey === 'all',
+        language: i18n.language,
+      }, options.excludedPluginParts);
+
       const timestamp = new Date().toISOString().slice(0, 10);
       const filename = `${(options.title || currentDossier.name).replace(/[^a-z0-9]/gi, '_')}_${timestamp}`;
 
@@ -302,7 +338,7 @@ export function SynthesisModal({ isOpen, onClose }: SynthesisModalProps) {
       setShowCaptureOverlay(false);
       setCaptureStatus('');
     }
-  }, [currentDossier, elements, links, assets, allElements, primaryElementIds, scopeKey, options, captures, setDisplayMode, themeMode, setThemeMode, t, i18n]);
+  }, [currentDossier, elements, links, assets, allElements, primaryElementIds, scopeKey, options, captures, shownOrder, partExtensions, setDisplayMode, themeMode, setThemeMode, t, i18n]);
 
   const titleId = useId();
   // Frozen while generating: the views are being switched behind it
@@ -398,8 +434,8 @@ export function SynthesisModal({ isOpen, onClose }: SynthesisModalProps) {
                 )}
               </div>
               <ul aria-labelledby={`${titleId}-parts`} className="space-y-0.5">
-                {options.sectionOrder.map((section, index) => {
-                  const label = t(`synthesis.${LABEL_OF[section]}`);
+                {shownOrder.map((section, index) => {
+                  const label = labelOf(section);
                   const count = countOf(section);
                   return (
                     <li key={section} className="flex items-center gap-2 text-sm rounded hover:bg-bg-secondary pr-1">
@@ -430,7 +466,7 @@ export function SynthesisModal({ isOpen, onClose }: SynthesisModalProps) {
                         type="button"
                         ref={(node) => { if (node) moveButtons.current.set(`${section}:1`, node); else moveButtons.current.delete(`${section}:1`); }}
                         onClick={() => moveSection(index, 1)}
-                        disabled={isGenerating || index === options.sectionOrder.length - 1}
+                        disabled={isGenerating || index === shownOrder.length - 1}
                         aria-label={t('synthesis.moveDown', { part: label })}
                         title={t('synthesis.moveDown', { part: label })}
                         className="p-0.5 text-text-tertiary hover:text-text-primary rounded disabled:opacity-30"

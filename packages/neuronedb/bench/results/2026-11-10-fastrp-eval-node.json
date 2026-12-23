@@ -1,0 +1,148 @@
+{
+ "date": "2026-11-10",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.2"
+ },
+ "params": {
+  "size": "medium",
+  "numbers": 20200,
+  "calls": 500462,
+  "pairs": 200,
+  "afterShare": "10 à 70 %, au hasard"
+ },
+ "notes": [
+  "Rang du nouveau numéro parmi tous les numéros, pour chaque ancien (1 : en tête). ms : calcul des plongements (FastRP) ; Adamic-Adar se calcule par numéro de départ, à la demande.",
+  "generatorPhoneChangeRank : rang du changement de numéro injecté par le générateur."
+ ],
+ "results": {
+  "Adamic-Adar (correspondants communs)": {
+   "ms": 0,
+   "all": {
+    "recallAt1": 0.735,
+    "recallAt10": 0.955,
+    "recallAt100": 1,
+    "mrr": 0.809,
+    "medianRank": 1
+   },
+   "nouveauMoinsDe30pc": {
+    "recallAt1": 0.485,
+    "recallAt10": 0.912,
+    "recallAt100": 1,
+    "mrr": 0.615,
+    "medianRank": 2
+   },
+   "nouveau30pcEtPlus": {
+    "recallAt1": 0.864,
+    "recallAt10": 0.977,
+    "recallAt100": 1,
+    "mrr": 0.909,
+    "medianRank": 1
+   },
+   "generatorPhoneChangeRank": 1
+  },
+  "FastRP 128 dimensions, poids 1/1/1, degré^-0.5": {
+   "ms": 263,
+   "all": {
+    "recallAt1": 0.725,
+    "recallAt10": 0.955,
+    "recallAt100": 1,
+    "mrr": 0.804,
+    "medianRank": 1
+   },
+   "nouveauMoinsDe30pc": {
+    "recallAt1": 0.544,
+    "recallAt10": 0.926,
+    "recallAt100": 1,
+    "mrr": 0.663,
+    "medianRank": 1
+   },
+   "nouveau30pcEtPlus": {
+    "recallAt1": 0.818,
+    "recallAt10": 0.97,
+    "recallAt100": 1,
+    "mrr": 0.877,
+    "medianRank": 1
+   },
+   "generatorPhoneChangeRank": 1
+  },
+  "FastRP 128 dimensions, poids 0/1/1, degré^-0.5": {
+   "ms": 255,
+   "all": {
+    "recallAt1": 0.565,
+    "recallAt10": 0.955,
+    "recallAt100": 1,
+    "mrr": 0.709,
+    "medianRank": 1
+   },
+   "nouveauMoinsDe30pc": {
+    "recallAt1": 0.353,
+    "recallAt10": 0.912,
+    "recallAt100": 1,
+    "mrr": 0.535,
+    "medianRank": 2
+   },
+   "nouveau30pcEtPlus": {
+    "recallAt1": 0.674,
+    "recallAt10": 0.977,
+    "recallAt100": 1,
+    "mrr": 0.798,
+    "medianRank": 1
+   },
+   "generatorPhoneChangeRank": 1
+  },
+  "FastRP 256 dimensions, poids 1/1/1, degré^-0.5": {
+   "ms": 520,
+   "all": {
+    "recallAt1": 0.75,
+    "recallAt10": 0.975,
+    "recallAt100": 1,
+    "mrr": 0.823,
+    "medianRank": 1
+   },
+   "nouveauMoinsDe30pc": {
+    "recallAt1": 0.559,
+    "recallAt10": 0.956,
+    "recallAt100": 1,
+    "mrr": 0.684,
+    "medianRank": 1
+   },
+   "nouveau30pcEtPlus": {
+    "recallAt1": 0.848,
+    "recallAt10": 0.985,
+    "recallAt100": 1,
+    "mrr": 0.895,
+    "medianRank": 1
+   },
+   "generatorPhoneChangeRank": 1
+  },
+  "FastRP 128 dimensions, poids 1/1/1, degré^0": {
+   "ms": 260,
+   "all": {
+    "recallAt1": 0.695,
+    "recallAt10": 0.955,
+    "recallAt100": 1,
+    "mrr": 0.791,
+    "medianRank": 1
+   },
+   "nouveauMoinsDe30pc": {
+    "recallAt1": 0.5,
+    "recallAt10": 0.912,
+    "recallAt100": 1,
+    "mrr": 0.641,
+    "medianRank": 2
+   },
+   "nouveau30pcEtPlus": {
+    "recallAt1": 0.795,
+    "recallAt10": 0.977,
+    "recallAt100": 1,
+    "mrr": 0.868,
+    "medianRank": 1
+   },
+   "generatorPhoneChangeRank": 1
+  }
+ }
+}

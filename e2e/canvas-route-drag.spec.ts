@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { setupCleanEnvironment, createTestDossier } from './fixtures/test-utils';
 
 declare global {
@@ -16,7 +16,8 @@ const exposeImporter = (page: Page) =>
         .getEntriesByType('resource')
         .map((e) => e.name)
         .filter((name) => new URL(name).pathname === path);
-      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : path);
+      // Absolute: WebKit resolves a path imported from an init script against no page
+      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : new URL(path, location.href).href);
     };
   });
 

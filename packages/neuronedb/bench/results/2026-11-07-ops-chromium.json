@@ -1,0 +1,286 @@
+{
+  "date": "2026-11-07",
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+    "cores": 12,
+    "memoryGiB": 31,
+    "os": "linux 7.0.0-42-generic",
+    "node": "v24.22.2"
+  },
+  "browser": {
+    "name": "chromium",
+    "version": "156.0.8078.4"
+  },
+  "engines": {
+    "neuronedb": {
+      "engine": "neuronedb",
+      "put1": {
+        "calls": 200,
+        "p50": 0.6,
+        "p95": 1,
+        "max": 3.9,
+        "docsPerSecond": 1534
+      },
+      "put10": {
+        "calls": 100,
+        "p50": 0.6,
+        "p95": 1.1,
+        "max": 4.1,
+        "docsPerSecond": 13369
+      },
+      "put100": {
+        "calls": 50,
+        "p50": 1.4,
+        "p95": 2.6,
+        "max": 4.8,
+        "docsPerSecond": 61275
+      },
+      "put1000": {
+        "calls": 10,
+        "p50": 7,
+        "p95": 9.5,
+        "max": 9.5,
+        "docsPerSecond": 141044
+      },
+      "update": {
+        "batch": 100,
+        "p50": 1.4,
+        "p95": 2
+      },
+      "delete": {
+        "batch": 100,
+        "p50": 0.6,
+        "p95": 1
+      },
+      "reopen": {
+        "docs": 16200,
+        "ms": 86.6,
+        "firstGetMs": 0.2,
+        "found": true
+      },
+      "flushPhase": {
+        "batch": 1000,
+        "calls": 59,
+        "p50": 7.3,
+        "max": 211.5
+      },
+      "storageBytes": 21561575
+    },
+    "neuronedb-key": {
+      "engine": "neuronedb-key",
+      "put1": {
+        "calls": 200,
+        "p50": 0.6,
+        "p95": 0.8,
+        "max": 1.5,
+        "docsPerSecond": 1704
+      },
+      "put10": {
+        "calls": 100,
+        "p50": 0.7,
+        "p95": 1.1,
+        "max": 4.2,
+        "docsPerSecond": 13106
+      },
+      "put100": {
+        "calls": 50,
+        "p50": 1.4,
+        "p95": 1.9,
+        "max": 2.9,
+        "docsPerSecond": 70323
+      },
+      "put1000": {
+        "calls": 10,
+        "p50": 8.5,
+        "p95": 9.4,
+        "max": 9.4,
+        "docsPerSecond": 132450
+      },
+      "update": {
+        "batch": 100,
+        "p50": 1.4,
+        "p95": 1.9
+      },
+      "delete": {
+        "batch": 100,
+        "p50": 0.7,
+        "p95": 2.8
+      },
+      "reopen": {
+        "docs": 16200,
+        "ms": 96.8,
+        "firstGetMs": 0.4,
+        "found": true
+      },
+      "flushPhase": {
+        "batch": 1000,
+        "calls": 59,
+        "p50": 7.3,
+        "max": 215.3
+      },
+      "storageBytes": 21576564
+    },
+    "dexie": {
+      "engine": "dexie",
+      "put1": {
+        "calls": 200,
+        "p50": 0.3,
+        "p95": 0.6,
+        "max": 3.8,
+        "docsPerSecond": 2632
+      },
+      "put10": {
+        "calls": 100,
+        "p50": 0.6,
+        "p95": 1,
+        "max": 4,
+        "docsPerSecond": 15601
+      },
+      "put100": {
+        "calls": 50,
+        "p50": 3,
+        "p95": 5.1,
+        "max": 5.5,
+        "docsPerSecond": 30193
+      },
+      "put1000": {
+        "calls": 10,
+        "p50": 46.8,
+        "p95": 48.7,
+        "max": 48.7,
+        "docsPerSecond": 22989
+      },
+      "update": {
+        "batch": 100,
+        "p50": 3.8,
+        "p95": 7
+      },
+      "delete": {
+        "batch": 100,
+        "p50": 8.9,
+        "p95": 9.5
+      },
+      "reopen": {
+        "docs": 16200,
+        "ms": 1.2,
+        "firstGetMs": 2.7,
+        "found": true
+      },
+      "flushPhase": {
+        "batch": 1000,
+        "calls": 59,
+        "p50": 41.7,
+        "max": 59.3
+      },
+      "storageBytes": 17809808
+    },
+    "dexie-aes": {
+      "engine": "dexie-aes",
+      "put1": {
+        "calls": 200,
+        "p50": 0.3,
+        "p95": 0.6,
+        "max": 4.7,
+        "docsPerSecond": 2614
+      },
+      "put10": {
+        "calls": 100,
+        "p50": 0.9,
+        "p95": 1.2,
+        "max": 3.5,
+        "docsPerSecond": 11086
+      },
+      "put100": {
+        "calls": 50,
+        "p50": 6,
+        "p95": 7,
+        "max": 7.4,
+        "docsPerSecond": 17271
+      },
+      "put1000": {
+        "calls": 10,
+        "p50": 58.9,
+        "p95": 62.6,
+        "max": 62.6,
+        "docsPerSecond": 18382
+      },
+      "update": {
+        "batch": 100,
+        "p50": 5.4,
+        "p95": 6.3
+      },
+      "delete": {
+        "batch": 100,
+        "p50": 7.1,
+        "p95": 17.3
+      },
+      "reopen": {
+        "docs": 16200,
+        "ms": 1.2,
+        "firstGetMs": 0.7,
+        "found": true
+      },
+      "flushPhase": {
+        "batch": 1000,
+        "calls": 59,
+        "p50": 39.6,
+        "max": 67.3
+      },
+      "storageBytes": 30727462
+    },
+    "dexie-aes-strict": {
+      "engine": "dexie-aes-strict",
+      "put1": {
+        "calls": 200,
+        "p50": 0.9,
+        "p95": 13,
+        "max": 15.8,
+        "docsPerSecond": 357
+      },
+      "put10": {
+        "calls": 100,
+        "p50": 1.6,
+        "p95": 12.9,
+        "max": 13.8,
+        "docsPerSecond": 3176
+      },
+      "put100": {
+        "calls": 50,
+        "p50": 7.3,
+        "p95": 18.7,
+        "max": 65.8,
+        "docsPerSecond": 9258
+      },
+      "put1000": {
+        "calls": 10,
+        "p50": 39.3,
+        "p95": 44,
+        "max": 44,
+        "docsPerSecond": 25913
+      },
+      "update": {
+        "batch": 100,
+        "p50": 5.8,
+        "p95": 9.2
+      },
+      "delete": {
+        "batch": 100,
+        "p50": 6.1,
+        "p95": 11.8
+      },
+      "reopen": {
+        "docs": 16200,
+        "ms": 0.8,
+        "firstGetMs": 0.5,
+        "found": true
+      },
+      "flushPhase": {
+        "batch": 1000,
+        "calls": 59,
+        "p50": 49,
+        "max": 78.6
+      },
+      "storageBytes": 36898930
+    }
+  }
+}

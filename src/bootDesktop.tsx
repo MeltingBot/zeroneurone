@@ -5,6 +5,13 @@ import { loadExternalPlugins, type PluginLoadProgress } from './services/pluginL
 import { getRequiredPluginFailures } from './plugins/requiredPlugins'
 import { RequiredPluginsBlocked } from './components/common/RequiredPluginsBlocked'
 import { db } from './db/database'
+import { selectStorage } from './db/storageSelect'
+import { refreshStorageAvailability } from './stores/storageMoveStore'
+
+// Where elements and links live (Dexie, or NeuroneDB when asked for): before any read
+selectStorage()
+// Without OPFS (private browsing): every dossier in Dexie, no DataLake, said to the pages
+void refreshStorageAvailability()
 
 // In a fresh Chromium profile, a database created before ours slows every
 // write to ours about 2.5 times, for good. Plugins create theirs while

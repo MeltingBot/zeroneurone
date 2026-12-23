@@ -175,6 +175,6 @@ export function toUrl(str: string): string {
  * anyone holding the file could otherwise join that session.
  */
 export function stripLocalOnlyDossierFields(dossier: Dossier): Dossier {
-  const { lastSharedKey: _key, lastSharedAsync: _async, lastSharedWriteKey: _wkey, lastSharedWriteSeed: _wseed, origin: _origin, importedFiles: _importedFiles, ...rest } = dossier;
+  const { lastSharedKey: _key, lastSharedAsync: _async, lastSharedWriteKey: _wkey, lastSharedWriteSeed: _wseed, origin: _origin, hiddenInDiscreet: _hidden, importedFiles: _importedFiles, lakeChangedAt: _lakeChangedAt, ...rest } = dossier;
   return rest;
 }

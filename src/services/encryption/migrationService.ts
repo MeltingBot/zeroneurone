@@ -102,6 +102,18 @@ import { encryptOpfsBuffer, decryptOpfsBuffer, isOpfsEncrypted } from './opfsEnc
 import { syncService } from '../syncService';
 import { runBeforeDisableHooks } from '../../plugins/pluginAPI';
 import { filesDatabaseName, ydocDatabaseName } from '../yjs/ydocName';
+import { checkBasesFree, reencryptStorage } from '../../db/storageSelect';
+import { DossierBusyError, ReferentialBusyError } from '../../db/neuronedbPool';
+
+/**
+ * What the NeuroneDB bases' failure is said as, with its cause: a base taken by another tab after the
+ * check made before the migration (D7), or the error itself.
+ */
+function neuronedbFailure(err: unknown): string {
+  if (err instanceof ReferentialBusyError) return 'éléments et liens (NeuroneDB) : référentiel ouvert dans un autre onglet, fermer les autres onglets de ZeroNeurone';
+  if (err instanceof DossierBusyError) return 'éléments et liens (NeuroneDB) : dossier ouvert dans un autre onglet, fermer les autres onglets de ZeroNeurone';
+  return `éléments et liens (NeuroneDB) : ${err instanceof Error ? err.message : String(err)}`;
+}
 
 /** Whether a database exists (migrating a missing one would create it) */
 async function databaseExists(name: string): Promise<boolean> {
@@ -292,6 +304,9 @@ export async function enableEncryption(
   password: string,
   onProgress: ProgressCallback = () => {}
 ): Promise<Uint8Array> {
+  // A referential or a dossier held by another tab cannot change key: refused before anything is migrated (D7)
+  await checkBasesFree(null, true);
+
   onProgress({ phase: 'Génération des clés', current: 0, total: 5 });
 
   // 1. Generate DEK + store _encryptionMeta
@@ -340,6 +355,17 @@ export async function enableEncryption(
   failures.push(...await migrateOpfsToEncrypted(dek, (p) =>
     onProgress({ phase: p.phase, current: 4, total: 5 })
   ));
+
+  // Elements and links kept in NeuroneDB: a new base under the DEK
+  onProgress({ phase: 'Chiffrement bases NeuroneDB', current: 4, total: 5 });
+  try {
+    await reencryptStorage(null, dek, (done, total) =>
+      onProgress({ phase: `Chiffrement bases NeuroneDB ${done}/${total}`, current: 4, total: 5 })
+    );
+  } catch (err) {
+    console.warn('[migrationService] Erreur base NeuroneDB:', err);
+    failures.push(neuronedbFailure(err));
+  }
 
   // 6. Configure syncService
   syncService.setAtRestDek(dek);
@@ -420,6 +446,9 @@ export async function disableEncryption(
   onProgress: ProgressCallback = () => {},
   options: { acceptDataLoss?: boolean } = {}
 ): Promise<void> {
+  // A referential or a dossier held by another tab cannot change key: refused before anything is migrated (D7)
+  await checkBasesFree(dek, false);
+
   onProgress({ phase: 'Lecture des données déchiffrées', current: 0, total: 5 });
 
   // 1. Read all the data in plaintext (the middleware decrypts on read)
@@ -476,6 +505,21 @@ export async function disableEncryption(
   failures.push(...await migrateOpfsToPlaintext(dek, (p) =>
     onProgress({ phase: p.phase, current: 3, total: 5 })
   ));
+
+  // Elements and links kept in NeuroneDB: a new base without key, only if
+  // everything else is now in plaintext (otherwise encryption stays on, and
+  // so does the base's key)
+  if (failures.length === 0) {
+    onProgress({ phase: 'Déchiffrement bases NeuroneDB', current: 3, total: 5 });
+    try {
+      await reencryptStorage(dek, null, (done, total) =>
+        onProgress({ phase: `Déchiffrement bases NeuroneDB ${done}/${total}`, current: 3, total: 5 })
+      );
+    } catch (err) {
+      console.warn('[migrationService] Erreur base NeuroneDB:', err);
+      failures.push(neuronedbFailure(err));
+    }
+  }
 
   // Point of no return. `_encryptionMeta` holds the only copy of the encrypted
   // DEK: deleting it while some data is still encrypted would make that

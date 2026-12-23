@@ -113,7 +113,21 @@
     "importFailed": "Erro na importação",
     "exportFailed": "Erro na exportação",
     "persistFailed": "Algumas alterações não puderam ser guardadas neste dispositivo.",
-    "storageFull": "O armazenamento está cheio: as alterações já não podem ser guardadas. Liberte espaço ou exporte o seu processo."
+    "storageFull": "O armazenamento está cheio: as alterações já não podem ser guardadas. Liberte espaço ou exporte o seu processo.",
+    "storageNoRoom": "Espaço insuficiente: são precisos cerca de {{needed}} MB, {{free}} MB livres. Nada foi alterado.",
+    "storage": {
+      "BUSY": "Este dossiê está aberto noutro separador. Feche-o lá para o abrir aqui.",
+      "WRONG_KEY": "Chave de cifragem recusada. Desbloqueie o ZeroNeurone com a palavra-passe correta.",
+      "CORRUPT": "Os dados do dossiê não podem ser lidos neste dispositivo. Restaure uma cópia de segurança.",
+      "FORMAT": "Esta versão não suporta o formato do dossiê. Atualize o ZeroNeurone.",
+      "CONFLICT": "Os dados mudaram durante a operação. Tente novamente.",
+      "CLOSED": "O dossiê foi fechado durante a operação. Abra-o novamente.",
+      "NO_BASE": "Este dossiê ainda não tem DataLake.",
+      "NOT_MOVED": "Este dossiê está no armazenamento anterior. Migre-o para o NeuroneDB a partir do seu cartão na página inicial.",
+      "NO_OPFS": "O navegador recusa o seu armazenamento de ficheiros (navegação privada): sem DataLake aqui. Abra o ZeroNeurone numa janela normal.",
+      "INTERNAL": "Erro interno do armazenamento: {{message}}"
+    },
+    "storageUnavailable": "Armazenamento indisponível"
   },
   "confirm": {
     "delete": "Tem a certeza de que deseja eliminar?",
@@ -329,7 +343,9 @@
     "details": "Detalhes técnicos",
     "retry": "Tentar novamente",
     "reload": "Recarregar a página",
-    "home": "Início"
+    "home": "Início",
+    "copy": "Copiar",
+    "copied": "Copiado"
   },
   "presence": {
     "moving": "{{name}} está a mover"

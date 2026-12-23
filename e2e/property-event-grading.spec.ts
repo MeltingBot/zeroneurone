@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -24,7 +24,8 @@ async function openDossier(page: Page, evaluationModel?: string) {
     window.__znImport = (path: string) => {
       const loaded = performance.getEntriesByType('resource').map((e) => e.name)
         .filter((name) => new URL(name).pathname === path);
-      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : path);
+      // Absolute: WebKit resolves a path imported from an init script against no page
+      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : new URL(path, location.href).href);
     };
   });
   await setupCleanEnvironment(page);
@@ -109,7 +110,9 @@ test('a confidence graded through the badge survives a reload, the synthesis and
     const now = new Date();
     await db.dossiers.add({ id, name: 'copy', description: '', createdAt: now, updatedAt: now });
     await importService.importFromZip(new File([blob], 'grading.zip'), id);
-    const [el] = await db.elements.where({ dossierId: id }).toArray();
+    // The elements of a dossier are in its NeuroneDB base, not in Dexie's elements table
+    const { storage } = await window.__znImport('/src/db/storage.ts');
+    const [el] = await storage().dossier(id).elements.all();
     return { property: el?.properties[0]?.confidence, event: el?.events[0]?.confidence };
   });
   expect(reimported).toEqual({ property: 70, event: 40 });

@@ -452,7 +452,7 @@ export function useCanvasSelectionActions({
       return;
     }
     useQueryStore.getState().setText(text);
-    useQueryStore.getState().execute();
+    useQueryStore.getState().execute({ run: true });
     useUIStore.getState().setSidePanelTab('query');
   }, [contextMenu, elements, getSelectedElementIds]);
 
@@ -477,7 +477,7 @@ export function useCanvasSelectionActions({
     if (!text) return;
 
     useQueryStore.getState().setText(text);
-    useQueryStore.getState().execute();
+    useQueryStore.getState().execute({ run: true });
     useUIStore.getState().setSidePanelTab('query');
   }, [getSelectedElementIds, elements]);
 
@@ -521,7 +521,7 @@ export function useCanvasSelectionActions({
   const focusOn = useCallback((ids: string[], depth: number) => {
     const text = neighbourhoodQueryText(ids, elements, depth);
     if (!text) return;
-    useQueryStore.getState().setText(text);
+    useQueryStore.getState().setText(text, { run: true });
     useUIStore.getState().setSidePanelTab('query');
   }, [elements]);
 

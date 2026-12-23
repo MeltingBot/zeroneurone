@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, ty
 import type { Edge, Node } from '@xyflow/react';
 
 import type { EvaluationModel, Link, OrthogonalRoute, Position } from '../../types';
+import { linksInView } from './canvasMembership';
 import type { RouteHandles } from './CustomEdge';
 import type { Point } from '../../utils/freeBends';
 import { propertiesOf, VALUES_SEPARATOR } from '../../utils/propertyRows';
@@ -182,19 +183,7 @@ export function useCanvasEdges({
     const vRight = (-cv.x + (wrapperSize.width + bufferPx)) / cv.zoom;
     const vBottom = (-cv.y + (wrapperSize.height + bufferPx)) / cv.zoom;
 
-    const visibleLinks = links.filter(link => {
-      if (temporalHiddenLinkIds.has(link.id)) return false;
-      if (viewHiddenIds.has(link.fromId) || viewHiddenIds.has(link.toId)) return false;
-      const fromPos = nodePositions.get(link.fromId);
-      const toPos = nodePositions.get(link.toId);
-      // An endpoint with no position is not displayed (outside the active
-      // tab, filtered, hidden): the edge cannot be drawn. Letting it through
-      // would also take a place under MAX_RENDERED_EDGES from a drawable one.
-      if (!fromPos || !toPos) return false;
-      const fromVisible = fromPos.x >= vLeft && fromPos.x <= vRight && fromPos.y >= vTop && fromPos.y <= vBottom;
-      const toVisible = toPos.x >= vLeft && toPos.x <= vRight && toPos.y >= vTop && toPos.y <= vBottom;
-      return fromVisible || toVisible;
-    });
+    const visibleLinks = linksInView(links, nodePositions, { temporalHiddenLinkIds, viewHiddenIds }, { left: vLeft, top: vTop, right: vRight, bottom: vBottom });
 
     // Several links between two elements merged into one line (dossier option):
     // the line is drawn by the first link of its bundle
@@ -242,7 +231,7 @@ export function useCanvasEdges({
 
     const newCache = new Map<string, Edge>();
     const result = cappedLinks.map(lead => {
-      // A merged line: its lead without label, with the arrows of the bundle
+      // A merged line: its lead labelled with the link count, with the arrows of the bundle
       const bundle = bundles.get(lead.id);
       const link = bundle ? bundleLine(bundle) : lead;
       const visual = linkVisualState(link, linkVisualContext);
@@ -283,18 +272,21 @@ export function useCanvasEdges({
               }
             }
             if (!handlesStale) {
-              if (simplified) {
-                newCache.set(link.id, cached);
-                return cached;
-              }
-              // CustomEdge: also check editing, remote users, parallel layout
-              const sameEditing = cd?.isEditing === (editingLinkId === link.id);
-              const sameRemote = remoteUsersByLink.get(link.id) === cd?.remoteLinkSelectors;
+              // Both edges follow the parallel layout and the lanes
               const parallel = parallelLookup.get(link.id);
               const sameParallel = cd?._parallelIndex === parallel?.index && cd?._parallelCount === parallel?.count;
               const slots = handleSlots.get(link.id);
-              const sameSlots = cd?.sourceSlot === (slots?.source ?? 0) && cd?.targetSlot === (slots?.target ?? 0);
-              if (sameEditing && sameRemote && sameParallel && sameSlots) {
+              const sameSlots = cd?.sourceSlot === (slots?.source ?? 0) && cd?.targetSlot === (slots?.target ?? 0)
+                && cd?.sourceLane === slots?.sourceLane && cd?.targetLane === slots?.targetLane
+                && cd?.laneSpacing === slots?.laneSpacing;
+              if (simplified && sameParallel && sameSlots) {
+                newCache.set(link.id, cached);
+                return cached;
+              }
+              // CustomEdge: also check editing, remote users
+              const sameEditing = cd?.isEditing === (editingLinkId === link.id);
+              const sameRemote = remoteUsersByLink.get(link.id) === cd?.remoteLinkSelectors;
+              if (!simplified && sameEditing && sameRemote && sameParallel && sameSlots) {
                 newCache.set(link.id, cached);
                 return cached;
               }
@@ -305,12 +297,14 @@ export function useCanvasEdges({
 
       let edge: Edge;
       if (simplified) {
+        const parallel = parallelLookup.get(link.id);
         edge = linkToEdge(
           link, isSelected, isLinkDimmed, nodePositions,
           linkAnchorMode, linkCurveMode,
           undefined, undefined, undefined,
-          undefined, undefined, undefined, undefined, undefined, undefined,
-          true
+          parallel?.index, parallel?.count, undefined, undefined, undefined, undefined,
+          true,
+          handleSlots.get(link.id)
         );
       } else {
         const edgeCbs = getEdgeCallbacks(link.id);
@@ -328,7 +322,7 @@ export function useCanvasEdges({
         edge = linkToEdge(
           link, isSelected, isLinkDimmed, nodePositions,
           linkAnchorMode, linkCurveMode,
-          editingLinkId === link.id,
+          !bundle && editingLinkId === link.id,
           edgeCbs.onLabelChange, stopEditing,
           parallel.index, parallel.count,
           edgeCbs.onCurveOffsetChange,
@@ -361,11 +355,9 @@ export function useCanvasEdges({
       edgeData.bundle = bundle
         ? { ids: bundle.links.map((l) => l.id), items: bundle.links.map((l) => ({ id: l.id, label: l.label, color: l.visual.color })) }
         : undefined;
-      if (!simplified) {
-        const parallel = parallelLookup.get(link.id);
-        edgeData._parallelIndex = parallel?.index;
-        edgeData._parallelCount = parallel?.count;
-      }
+      const parallel = parallelLookup.get(link.id);
+      edgeData._parallelIndex = parallel?.index;
+      edgeData._parallelCount = parallel?.count;
       newCache.set(link.id, edge);
       return edge;
     });

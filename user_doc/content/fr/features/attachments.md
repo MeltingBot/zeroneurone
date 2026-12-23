@@ -91,6 +91,8 @@ Les images s'affichent en miniature sur le canvas. Lorsque vous zoomez ou redime
 
 **Métadonnées** — le bouton **i** de l'en-tête ouvre, à droite de l'image, tout ce que le fichier dit de lui-même : EXIF, GPS, IPTC, XMP, profil couleur, en-tête PNG. En tête figurent l'appareil, la date de prise de vue et la position ; l'icône de copie copie l'ensemble en texte. Le volet suit le passage d'une image à l'autre. Rien n'est écrit dans l'élément : pour en faire des propriétés, utilisez **Extraire les métadonnées** dans le panneau **Fichiers**. Une date EXIF n'a pas de fuseau : elle s'affiche telle qu'écrite par l'appareil. Les photos publiées sur les réseaux sociaux (Instagram, Facebook…) sont en général dépouillées de leurs métadonnées par la plateforme.
 
+Le bouton **i** existe dans l'aperçu de tout fichier : une rubrique **Fichier** (nom, taille, type, SHA-256), puis pour un PDF, un document Office ou un mail ce que l'import des métadonnées en lit (auteur, dates, expéditeur, IP d'origine…). Une vidéo ou un son n'a que la rubrique Fichier.
+
 
 ### PDF
 
@@ -100,6 +102,10 @@ Les PDF s'ouvrent dans une visionneuse intégrée. Les pages défilent en contin
 - **Rechercher** — la loupe à côté de la pagination, ou Ctrl+F dans l'aperçu. La recherche ignore la casse et les accents ; les résultats sont surlignés, Entrée passe au suivant, Maj+Entrée au précédent, Échap ferme la recherche.
 - **Sélectionner** — le texte se sélectionne et se copie comme dans un document ; relâcher la souris dans une zone vide arrête la sélection à cet endroit.
 
+
+### Emails
+
+L'aperçu d'un mail (.eml) montre ses en-têtes et son texte ; ses pièces jointes sont listées au-dessus. L'œil ouvre l'aperçu d'une pièce jointe (image, PDF, texte, mail…) par-dessus le mail. **Ajouter à l'élément** (icône fichier +) joint une pièce jointe à l'élément ou au lien qui porte le mail, comme un fichier déposé ; une coche marque celles qu'il a déjà.
 
 ### Autres fichiers
 
@@ -115,6 +121,7 @@ Les autres formats affichent une icône et permettent le téléchargement.
 |--------|-------------|
 | **Prévisualiser** | Ouvrir dans la visionneuse |
 | **Télécharger** | Sauvegarder sur votre machine |
+| **Extraire en élément** | Créer un élément à côté, relié à celui-ci, qui prend le fichier et reprend sa source (Ctrl+Z annule) |
 | **Extraire le texte** | Lancer ou relancer l'extraction du contenu textuel |
 | **Effacer le texte** | Supprimer le texte extrait de l'index |
 | **Supprimer** | Retirer le fichier de l'élément ou du lien |
@@ -163,6 +170,8 @@ ZeroNeurone utilise le hash SHA-256 pour éviter les doublons :
 |--------|--------|
 | **Taille max par fichier** | Dépend du navigateur (~2 Go) |
 | **Espace total** | Quota navigateur |
+
+En navigation privée, Safari et Firefox refusent le stockage de fichiers (OPFS) : aucun fichier ne peut être joint (voir [Stockage des données]({{< relref "../reference/data-storage" >}})).
 
 ---
 

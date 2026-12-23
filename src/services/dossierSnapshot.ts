@@ -1,7 +1,7 @@
 /** Everything a dossier ZIP carries, for an open or a closed dossier */
 
 import * as Y from 'yjs';
-import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { elementRepository } from '../db/repositories/elementRepository';
 import { linkRepository } from '../db/repositories/linkRepository';
 import { reportRepository } from '../db/repositories/reportRepository';
@@ -33,7 +33,7 @@ export interface DossierSnapshot {
   comments: Comment[];
 }
 
-interface GraphPart {
+export interface GraphPart {
   elements: Element[];
   links: Link[];
   comments: Comment[];
@@ -46,7 +46,7 @@ interface GraphPart {
  * Null when the Y.Doc holds no element: a dossier never opened since it was
  * imported, whose data still sits in the IndexedDB tables only.
  */
-async function readClosedDossierYDoc(dossierId: DossierId): Promise<GraphPart | null> {
+export async function readClosedDossierYDoc(dossierId: DossierId): Promise<GraphPart | null> {
   const ydoc = new Y.Doc();
   const provider = new EncryptedIndexeddbPersistence(ydocDatabaseName(dossierId), ydoc);
   try {
@@ -92,7 +92,7 @@ export async function loadDossierSnapshot(dossierId: DossierId): Promise<Dossier
     graph = {
       elements: await elementRepository.getByDossier(dossierId),
       links: await linkRepository.getByDossier(dossierId),
-      comments: await db.comments.where({ dossierId }).toArray(),
+      comments: await storage().dossier(dossierId).comments.all(),
       tabs: await tabRepository.getByDossier(dossierId),
       report: await reportRepository.getByDossierWithYDoc(dossierId),
     };
@@ -102,8 +102,8 @@ export async function loadDossierSnapshot(dossierId: DossierId): Promise<Dossier
   return {
     ...graph,
     assets: await fileService.getAssetsByDossier(dossierId),
-    views: await db.views.where({ dossierId }).toArray(),
-    queries: await db.savedQueries.where({ dossierId }).toArray(),
+    views: await storage().dossier(dossierId).views.all(),
+    queries: await storage().dossier(dossierId).savedQueries.all(),
     queryHistory: isOpen ? queryState.recentQueries : queryState.recentByDossier[dossierId] ?? [],
   };
 }

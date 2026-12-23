@@ -767,12 +767,9 @@ export async function importDOT(content: string, targetDossierId: DossierId): Pr
   }
 
   try {
-    const { db } = await import('../db/database');
-    await db.transaction('rw', db.elements, db.links, db.dossiers, async () => {
-      await db.elements.bulkAdd(graph.elements);
-      if (graph.links.length > 0) await db.links.bulkAdd(graph.links);
-      await db.dossiers.update(targetDossierId, { updatedAt: new Date() });
-    });
+    const [{ db }, { storage }] = await Promise.all([import('../db/database'), import('../db/storage')]);
+    await storage().insertByDossier({ elements: graph.elements, links: graph.links });
+    await db.dossiers.update(targetDossierId, { updatedAt: new Date() });
     result.elementsImported = graph.elements.length;
     result.linksImported = graph.links.length;
     result.warnings = graph.warnings;

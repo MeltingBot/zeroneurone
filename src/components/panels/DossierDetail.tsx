@@ -1,6 +1,6 @@
 import { useCallback, useState, useEffect, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileText, Settings, Calendar, Timer, Gauge, Eye, File as FileIcon, Image as ImageIcon, ArchiveRestore, Trash2, Copy, Check } from 'lucide-react';
+import { FileText, Settings, Calendar, Timer, Gauge, Eye, File as FileIcon, Image as ImageIcon, Film, Music, ArchiveRestore, Trash2, Copy, Check } from 'lucide-react';
 import { useDossierStore, useHistoryStore, useViewStore } from '../../stores';
 import type { Asset, Dossier, EvaluationModel, Property, PropertyDefinition } from '../../types';
 import { TagsEditor } from './TagsEditor';
@@ -701,7 +701,8 @@ function UnusedFiles() {
         <ul className="max-h-48 overflow-y-auto py-0.5">
           {unused.map((asset) => {
             const thumb = asset.thumbnailDataUrl;
-            const Icon = asset.mimeType.startsWith('image/') ? ImageIcon : asset.mimeType === 'application/pdf' ? FileText : FileIcon;
+            const Icon = asset.mimeType.startsWith('image/') ? ImageIcon : asset.mimeType === 'application/pdf' ? FileText
+              : asset.mimeType.startsWith('video/') ? Film : asset.mimeType.startsWith('audio/') ? Music : FileIcon;
             return (
               <li key={asset.id} className="group flex items-center gap-1.5 px-2 py-0.5 text-xs text-text-primary hover:bg-bg-secondary">
                 <label className="flex-1 min-w-0 flex items-center gap-1.5">

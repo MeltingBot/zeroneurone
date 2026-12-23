@@ -5,6 +5,9 @@ import { editQuery } from '../../stores/filterQuerySync';
 import { useDossierStore } from '../../stores/dossierStore';
 import { getAutocompleteSuggestions, type AutocompleteSuggestion } from '../../services/query';
 import { AlertCircle } from 'lucide-react';
+import { useMassSample } from '../../services/massQuery';
+import { applySuggestion as replaceToken } from '../../utils/applySuggestion';
+import { useQueryOnMass } from '../../hooks/useQueryOnMass';
 
 export function QueryBuilderText() {
   const { t } = useTranslation('panels');
@@ -14,6 +17,8 @@ export function QueryBuilderText() {
   const setText = useCallback((text: string) => editQuery(() => useQueryStore.getState().setText(text)), []);
   const elements = useDossierStore((s) => s.elements);
   const links = useDossierStore((s) => s.links);
+  const { onMass, lake } = useQueryOnMass();
+  const massSample = useMassSample(onMass ? lake : undefined);
 
   const [suggestions, setSuggestions] = useState<AutocompleteSuggestion[]>([]);
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -27,13 +32,14 @@ export function QueryBuilderText() {
       setShowSuggestions(false);
       return;
     }
-    const elArr = [...elements.values()];
-    const lkArr = [...links.values()];
+    // On the imported mass: its keys and values, from a sample of it
+    const elArr = onMass ? massSample?.elements ?? [] : [...elements.values()];
+    const lkArr = onMass ? [] : [...links.values()];
     const s = getAutocompleteSuggestions(text, pos, elArr, lkArr);
     setSuggestions(s);
     setSelectedIdx(0);
     setShowSuggestions(s.length > 0);
-  }, [elements, links]);
+  }, [elements, links, onMass, massSample]);
 
   const handleChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const text = e.target.value;
@@ -54,21 +60,7 @@ export function QueryBuilderText() {
     const pos = textarea.selectionStart;
     const text = currentText;
 
-    // Find the start of the current token to replace
-    let tokenStart = pos;
-    // Walk back to find the start of the partial token
-    // Stop at whitespace, parens, and operator characters
-    while (tokenStart > 0 && !/[\s(=<>!]/.test(text[tokenStart - 1])) {
-      tokenStart--;
-    }
-    // Special case: if the partial starts with a quote, include it
-    if (text[tokenStart] === '"') {
-      // Already included
-    }
-
-    const before = text.slice(0, tokenStart);
-    const after = text.slice(pos);
-    const newText = before + suggestion.text + ' ' + after.trimStart();
+    const { text: newText, caret } = replaceToken(text, pos, suggestion.text);
 
     setText(newText);
     setShowSuggestions(false);
@@ -76,14 +68,20 @@ export function QueryBuilderText() {
     // Focus and set cursor position
     requestAnimationFrame(() => {
       if (textareaRef.current) {
-        const newPos = before.length + suggestion.text.length + 1;
-        textareaRef.current.setSelectionRange(newPos, newPos);
+        textareaRef.current.setSelectionRange(caret, caret);
         textareaRef.current.focus();
       }
     });
   }, [currentText, setText]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    // On a DataLake: Ctrl + Enter runs the query (QueryRunButton), it does not run while typed
+    if (onMass && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      setShowSuggestions(false);
+      useQueryStore.getState().execute({ run: true });
+      return;
+    }
     if (!showSuggestions || suggestions.length === 0) return;
 
     if (e.key === 'ArrowDown') {
@@ -100,7 +98,7 @@ export function QueryBuilderText() {
     } else if (e.key === 'Escape') {
       setShowSuggestions(false);
     }
-  }, [showSuggestions, suggestions, selectedIdx, applySuggestion]);
+  }, [onMass, showSuggestions, suggestions, selectedIdx, applySuggestion]);
 
   // Close suggestions on blur (with delay for click)
   const handleBlur = useCallback(() => {

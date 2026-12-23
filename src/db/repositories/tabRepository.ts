@@ -1,6 +1,5 @@
-import { db } from '../database';
+import { byDossier, storage } from '../storage';
 import { generateUUID } from '../../utils';
-import { rehydrateTimestamps } from './repositoryHelpers';
 import type { CanvasTab, TabId, DossierId } from '../../types';
 
 /**
@@ -8,18 +7,30 @@ import type { CanvasTab, TabId, DossierId } from '../../types';
  */
 function rehydrateTab(tab: CanvasTab): CanvasTab {
   return {
-    ...rehydrateTimestamps(tab),
+    ...tab,
     excludedElementIds: tab.excludedElementIds ?? [],
+    createdAt: new Date(tab.createdAt),
+    updatedAt: new Date(tab.updatedAt),
   };
 }
+
+const store = (dossierId: DossierId) => storage().dossier(dossierId).canvasTabs;
 
 export const tabRepository = {
   /**
    * Get all tabs for a dossier, sorted by order
    */
   async getByDossier(dossierId: DossierId): Promise<CanvasTab[]> {
-    const tabs = await db.canvasTabs.where({ dossierId }).sortBy('order');
-    return tabs.map(rehydrateTab);
+    const tabs = await store(dossierId).all();
+    return tabs.sort((a, b) => a.order - b.order).map(rehydrateTab);
+  },
+
+  /**
+   * Get a tab by ID
+   */
+  async getById(dossierId: DossierId, id: TabId): Promise<CanvasTab | undefined> {
+    const tab = await store(dossierId).get(id);
+    return tab ? rehydrateTab(tab) : undefined;
   },
 
   /**
@@ -42,7 +53,7 @@ export const tabRepository = {
       createdAt: now,
       updatedAt: now,
     };
-    await db.canvasTabs.add(tab);
+    await store(dossierId).insert([tab]);
     return tab;
   },
 
@@ -50,27 +61,43 @@ export const tabRepository = {
    * Update a tab
    */
   async update(
+    dossierId: DossierId,
     id: TabId,
     changes: Partial<Omit<CanvasTab, 'id' | 'dossierId' | 'createdAt'>>,
   ): Promise<void> {
-    await db.canvasTabs.update(id, {
-      ...changes,
-      updatedAt: new Date(),
-    });
+    await store(dossierId).patch([{ id, changes: { ...changes, updatedAt: new Date() } }]);
   },
 
   /**
    * Delete a tab
    */
-  async delete(id: TabId): Promise<void> {
-    await db.canvasTabs.delete(id);
+  async delete(dossierId: DossierId, id: TabId): Promise<void> {
+    await store(dossierId).delete([id]);
+  },
+
+  /**
+   * Delete all tabs for a dossier
+   */
+  async deleteByDossier(dossierId: DossierId): Promise<void> {
+    await store(dossierId).delete(await store(dossierId).ids());
   },
 
   /**
    * Bulk upsert tabs (for Y.js sync — insert or update)
    */
   async bulkUpsert(tabs: CanvasTab[]): Promise<void> {
-    await db.canvasTabs.bulkPut(tabs);
+    for (const [dossierId, rows] of byDossier(tabs)) await store(dossierId).put(rows);
+  },
+
+  /**
+   * Remove an element from all tabs of a dossier
+   * (called when an element is deleted)
+   */
+  async removeElementFromAllTabs(
+    dossierId: DossierId,
+    elementId: string,
+  ): Promise<void> {
+    return this.removeElementsFromAllTabs(dossierId, [elementId]);
   },
 
   /** One read and one write per affected tab, whatever the number of ids */
@@ -80,11 +107,11 @@ export const tabRepository = {
   ): Promise<void> {
     if (elementIds.length === 0) return;
     const gone = new Set(elementIds);
-    const tabs = await db.canvasTabs.where({ dossierId }).toArray();
+    const tabs = await store(dossierId).all();
     const updates = tabs
       .filter(tab => tab.memberElementIds.some(id => gone.has(id)) || (tab.excludedElementIds ?? []).some(id => gone.has(id)))
       .map(tab => ({
-        key: tab.id,
+        id: tab.id,
         changes: {
           memberElementIds: tab.memberElementIds.filter(id => !gone.has(id)),
           excludedElementIds: (tab.excludedElementIds ?? []).filter(id => !gone.has(id)),
@@ -92,10 +119,6 @@ export const tabRepository = {
         },
       }));
 
-    if (updates.length > 0) {
-      await Promise.all(
-        updates.map(u => db.canvasTabs.update(u.key, u.changes)),
-      );
-    }
+    await store(dossierId).patch(updates);
   },
 };

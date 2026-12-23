@@ -2,7 +2,6 @@
 // query panel, the canvas, the query history or the event bus.
 import { parseQuery } from '../services/query/parser';
 import { evaluateQuery } from '../services/query/evaluator';
-import { checkQueryRegexes, knownSlowRegex } from '../services/query/regexGuard';
 import { OPERATOR_KEYWORDS, RESERVED_FIELDS } from '../services/query/types';
 import type { Element, Link } from '../types';
 import type { QueryNode } from '../services/query/types';
@@ -38,38 +37,27 @@ export function parseQueryText(text: string): QueryParseOutcome {
   return error ? { ok: false, error } : { ok: true };
 }
 
-/** A regex the query cannot apply, too slow: refused as an error on the whole text */
-function slowRegexError(pattern: string): { error: QueryEngineError } {
-  return { error: { message: `Regular expression too slow: ${pattern}`, position: 0 } };
-}
-
 /**
  * Evaluate on the whole dossier, as the query panel does, then keep what lies
  * inside `within`: those elements and the links between two of them. Conditions
  * that follow links (WITHIN, from.*, to.*) still see the elements outside it.
- * A MATCHES regex already found too slow on this dossier (`dossierId`) is
- * refused; one not tried yet runs as is (evaluateQueryTextAsync tries it first).
+ * MATCHES runs in linear time (NeuroneDB's engine): no regex can freeze the
+ * page, none is refused for its speed.
  */
 export function evaluateQueryText(
   text: string,
   elements: Element[],
   links: Link[],
   options?: { within?: Iterable<string> },
-  dossierId?: string,
 ): QueryEvaluateOutcome {
   const { ast, error } = parseText(text);
   if (error) return { error };
-  if (dossierId !== undefined) {
-    const slow = knownSlowRegex(ast, dossierId);
-    if (slow) return slowRegexError(slow);
-  }
   return evaluateParsed(ast, elements, links, options);
 }
 
 /**
- * As evaluateQueryText, the query's regexes tried first off the page, within
- * a delay: one too slow is refused instead of freezing the page. The data is
- * read once the tries end (`data`), so the answer is about the dossier as it is then.
+ * ZN's evaluateAsync (2.97+): in ZN, the query's regexes tried first off the
+ * page. Here MATCHES runs in linear time: the same answer as evaluateQueryText.
  */
 export async function evaluateQueryTextAsync(
   text: string,
@@ -78,9 +66,6 @@ export async function evaluateQueryTextAsync(
 ): Promise<QueryEvaluateOutcome> {
   const { ast, error } = parseText(text);
   if (error) return { error };
-  const slow = await checkQueryRegexes(ast, data().dossierId);
-  if (slow === 'cancelled') return { error: { message: 'Dossier closed', position: 0 } };
-  if (slow) return slowRegexError(slow);
   const { elements, links } = data();
   return evaluateParsed(ast, elements, links, options);
 }

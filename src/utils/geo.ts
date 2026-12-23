@@ -197,3 +197,38 @@ export function normalizeGeo(raw: unknown): GeoData | null {
   }
   return null;
 }
+
+/** A circle of `radiusM` metres around a point, as a closed ring of [lng, lat] (64 sides). */
+export function circleRing(lat: number, lng: number, radiusM: number): [number, number][] {
+  const R = 6_371_000;
+  const d = radiusM / R;
+  const la = (lat * Math.PI) / 180;
+  const lo = (lng * Math.PI) / 180;
+  const ring: [number, number][] = [];
+  for (let i = 0; i <= 64; i++) {
+    const b = (2 * Math.PI * i) / 64;
+    const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(b));
+    const lo2 = lo + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2));
+    ring.push([(lo2 * 180) / Math.PI, (la2 * 180) / Math.PI]);
+  }
+  return ring;
+}
+
+/** The convex hull of points [lng, lat] (monotone chain), counter-clockwise, not closed. */
+export function convexHull(points: readonly [number, number][]): [number, number][] {
+  const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (pts.length <= 2) return pts;
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower: [number, number][] = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2]!, lower[lower.length - 1]!, p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper: [number, number][] = [];
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i]!;
+    while (upper.length >= 2 && cross(upper[upper.length - 2]!, upper[upper.length - 1]!, p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+}

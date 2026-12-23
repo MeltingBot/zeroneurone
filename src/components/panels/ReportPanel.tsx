@@ -1,9 +1,11 @@
 import { useEffect, useCallback, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileText, Plus, Loader2, Upload, Link2, Link2Off, Globe } from 'lucide-react';
+import { FileText, Plus, Loader2, Upload, Link2, Link2Off, Globe, Trash2 } from 'lucide-react';
 import { useDossierStore, useReportStore, useHistoryStore } from '../../stores';
 import { usePlugins } from '../../plugins/usePlugins';
 import { ReportSectionEditor } from '../report/ReportSectionEditor';
+import { ConfirmDeleteModal } from '../modals/ConfirmDeleteModal';
+import type { ReportSection } from '../../types';
 import { Input, IconButton } from '../common';
 import { exportInteractiveReport } from '../../services/exportInteractiveReportService';
 import { emitExport } from '../../plugins/pluginEventBus';
@@ -12,7 +14,7 @@ import { downloadBlob } from '../../utils/download';
 import { useShallow } from 'zustand/react/shallow';
 
 export function ReportPanel() {
-  const { t } = useTranslation('panels');
+  const { t } = useTranslation(['panels', 'modals', 'common']);
   const { currentDossier, elements, links, assets } = useDossierStore(useShallow((s) => ({ currentDossier: s.currentDossier, elements: s.elements, links: s.links, assets: s.assets })));
   const {
     currentReport,
@@ -21,6 +23,7 @@ export function ReportPanel() {
     loadReport,
     createReport,
     updateReportTitle,
+    deleteReport,
     addSection,
     updateSection,
     removeSection,
@@ -34,6 +37,7 @@ export function ReportPanel() {
       loadReport: s.loadReport,
       createReport: s.createReport,
       updateReportTitle: s.updateReportTitle,
+      deleteReport: s.deleteReport,
       addSection: s.addSection,
       updateSection: s.updateSection,
       removeSection: s.removeSection,
@@ -48,6 +52,10 @@ export function ReportPanel() {
   const dragCounter = useRef(0);
 
   const reportToolbarPlugins = usePlugins('report:toolbar');
+
+  // Deletions waiting for their confirmation
+  const [sectionToDelete, setSectionToDelete] = useState<ReportSection | null>(null);
+  const [confirmReportDelete, setConfirmReportDelete] = useState(false);
 
   // Export options
   const [exportWithLinks, setExportWithLinks] = useState(true);
@@ -120,6 +128,16 @@ export function ReportPanel() {
   const handleAddSection = useCallback(async () => {
     await addSection(t('report.defaultSectionTitle'));
   }, [addSection, t]);
+
+  const handleConfirmSectionDelete = useCallback(async () => {
+    if (!sectionToDelete) return;
+    useHistoryStore.getState().pushAction({
+      type: 'delete-section',
+      undo: { snapshot: { ...sectionToDelete } },
+      redo: { snapshot: sectionToDelete.id },
+    });
+    await removeSection(sectionToDelete.id);
+  }, [sectionToDelete, removeSection]);
 
   const handleTitleChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -240,13 +258,21 @@ export function ReportPanel() {
       </div>
 
       {/* Report title */}
-      <div className="px-3 py-2 border-b border-border-default">
+      <div className="px-3 py-2 border-b border-border-default flex items-center gap-1">
         <Input
           value={currentReport.title}
           onChange={handleTitleChange}
           placeholder={t('report.titlePlaceholder')}
-          className="font-medium"
+          className="font-medium flex-1"
         />
+        <IconButton
+          onClick={() => setConfirmReportDelete(true)}
+          title={t('report.deleteReport')}
+          className="text-text-tertiary hover:text-error"
+          data-testid="report-delete"
+        >
+          <Trash2 size={14} />
+        </IconButton>
       </div>
 
       {/* Sections list */}
@@ -264,14 +290,7 @@ export function ReportPanel() {
                 isActive={activeSectionId === section.id}
                 onActivate={() => setActiveSection(section.id)}
                 onUpdate={(changes) => updateSection(section.id, changes)}
-                onDelete={() => {
-                  useHistoryStore.getState().pushAction({
-                    type: 'delete-section',
-                    undo: { snapshot: { ...section } },
-                    redo: { snapshot: section.id },
-                  });
-                  removeSection(section.id);
-                }}
+                onDelete={() => setSectionToDelete(section)}
                 isDragging={draggingSectionId === section.id}
                 isDragOver={dragOverSectionId === section.id}
                 onDragStart={() => handleDragStart(section.id)}
@@ -295,6 +314,22 @@ export function ReportPanel() {
           {t('report.addSection')}
         </button>
       </div>
+
+      <ConfirmDeleteModal
+        isOpen={sectionToDelete !== null}
+        onClose={() => setSectionToDelete(null)}
+        onConfirm={handleConfirmSectionDelete}
+        title={t('report.deleteSection')}
+        message={t('report.deleteSectionConfirm', { title: sectionToDelete?.title || t('report.defaultSectionTitle') })}
+      />
+      <ConfirmDeleteModal
+        isOpen={confirmReportDelete}
+        onClose={() => setConfirmReportDelete(false)}
+        onConfirm={deleteReport}
+        title={t('report.deleteReport')}
+        message={t('report.deleteReportConfirm', { title: currentReport.title || t('report.defaultTitle') })}
+        secondaryAction={{ label: t('common:actions.export'), title: t('report.exportMd'), onClick: () => handleExportMarkdown(exportWithLinks), testId: 'report-delete-export' }}
+      />
     </div>
   );
 }

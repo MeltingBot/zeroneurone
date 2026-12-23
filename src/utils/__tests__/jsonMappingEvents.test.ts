@@ -67,7 +67,7 @@ describe('guessEventFields', () => {
   const kinds = ['Appel entrant', 'Appel sortant', 'SMS entrant'];
   const recs = Array.from({ length: 60 }, (_, i) => ({
     id_enreg: `R${i}`,
-    origine: i % 2 ? 'BORNAGE' : 'FADETTE',
+    origine: i % 2 ? 'BORNAGE' : 'APPELS',
     date_heure_debut: `2026-09-01 06:${String(i).padStart(2, '0')}:00`,
     type_evenement: kinds[i % 3],
     ligne: `06399833${String(i % 25).padStart(2, '0')}`,

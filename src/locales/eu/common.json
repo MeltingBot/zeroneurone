@@ -113,7 +113,21 @@
     "importFailed": "Errorea inportatzean",
     "exportFailed": "Errorea esportatzean",
     "persistFailed": "Aldaketa batzuk ezin izan dira gailu honetan gorde.",
-    "storageFull": "Biltegiratzea beteta dago: aldaketak ezin dira gehiago gorde. Egin lekua edo esportatu zure espedientea."
+    "storageFull": "Biltegiratzea beteta dago: aldaketak ezin dira gehiago gorde. Egin lekua edo esportatu zure espedientea.",
+    "storageNoRoom": "Ez dago leku nahikorik: {{needed}} MB inguru behar dira, {{free}} MB libre. Ez da ezer aldatu.",
+    "storage": {
+      "BUSY": "Espediente hau beste fitxa batean irekita dago. Itxi han hemen irekitzeko.",
+      "WRONG_KEY": "Zifratze-gakoa baztertu da. Desblokeatu ZeroNeurone pasahitz zuzenarekin.",
+      "CORRUPT": "Espedientearen datuak ezin dira irakurri gailu honetan. Leheneratu babeskopia bat.",
+      "FORMAT": "Bertsio honek ez du espedientearen formatua onartzen. Eguneratu ZeroNeurone.",
+      "CONFLICT": "Datuak aldatu egin dira eragiketan zehar. Saiatu berriro.",
+      "CLOSED": "Espedientea itxi egin da eragiketan zehar. Ireki berriro.",
+      "NO_BASE": "Espediente honek ez du DataLake-rik oraindik.",
+      "NOT_MOVED": "Espediente hau biltegiratze zaharrean dago. Migratu NeuroneDB-ra hasierako orriko bere txarteletik.",
+      "NO_OPFS": "Nabigatzaileak bere fitxategi-biltegia ukatzen du (nabigatze pribatua): ez dago DataLakerik hemen. Ireki ZeroNeurone leiho arrunt batean.",
+      "INTERNAL": "Biltegiratzearen barne-errorea: {{message}}"
+    },
+    "storageUnavailable": "Biltegia ez dago erabilgarri"
   },
   "confirm": {
     "delete": "Ziur zaude ezabatu nahi duzula?",
@@ -329,7 +343,9 @@
     "details": "Xehetasun teknikoak",
     "retry": "Saiatu berriro",
     "reload": "Kargatu berriro orria",
-    "home": "Hasiera"
+    "home": "Hasiera",
+    "copy": "Kopiatu",
+    "copied": "Kopiatuta"
   },
   "presence": {
     "moving": "{{name}} mugitzen ari da"

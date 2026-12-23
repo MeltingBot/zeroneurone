@@ -17,7 +17,7 @@ An infinite whiteboard that understands relationships. Imagine Excalidraw that w
 
 ### Is it free?
 
-Yes. Open-source, free, no account, no tracking, no "14-day trial period". Actually free.
+Yes. Open-source (EUPL-1.2 licence), free, no account, no tracking, no "14-day trial period". Actually free.
 
 ### What does it run on?
 
@@ -52,8 +52,23 @@ Press **?** in a dossier. Everything shows up. The full list is also in [Keyboar
 Nowhere. It stays in your browser. No server, no cloud, no "we analyze your data to improve our services". Your dossiers are your business.
 
 Technically:
-- Metadata → IndexedDB (a database in your browser)
-- Attached files → OPFS (a local file system)
+- Dossiers → one NeuroneDB database per dossier, in OPFS (a local file system)
+- Attached files → OPFS
+- Dossier list and settings → IndexedDB (a database in your browser)
+
+Details in [Data storage]({{< relref "reference/data-storage" >}}).
+
+### What is the NeuroneDB migration?
+
+Since version 3, each dossier can have its own database, NeuroneDB. Only it can hold a DataLake (data imported in bulk). On first launch, ZeroNeurone offers to migrate your dossiers, after a ZIP backup. **Later** changes nothing. Details are in [Data storage]({{< relref "reference/data-storage" >}}).
+
+### My dossier is refused in a second tab?
+
+Expected: a migrated dossier opens in only one tab at a time. **Open here** takes it over: the other tab saves and goes back to the home page. In the middle of an import, an export or a shared session, it keeps the dossier.
+
+### And in private browsing?
+
+It works, but without DataLake or attachments: Safari and Firefox refuse file storage there. And everything is gone when the window closes: export first.
 
 ### How do I backup then?
 
@@ -75,7 +90,7 @@ Or use [collaboration]({{< relref "features/collaboration" >}}) to work together
 
 Since v2.17, yes. ZeroNeurone offers **at-rest encryption** for all your local data:
 
-- **AES-256-GCM** for metadata (IndexedDB)
+- **AES-256-GCM** for the dossiers' data (NeuroneDB databases, and IndexedDB for the former storage)
 - **XSalsa20-Poly1305** for attached files (OPFS)
 - **PBKDF2-SHA256** with 600,000 iterations to derive the key from your password
 
@@ -86,6 +101,14 @@ Enable it from the lock icon on the home page. Once activated, your data is unre
 ### What if I lose my encryption password?
 
 Your data is gone. No "forgot password", no backdoor, no "contact support". That's the price of real security. Make a ZIP export **before** enabling encryption, and keep it safe.
+
+### What about quantum computers?
+
+ZeroNeurone uses no "post-quantum" (PQC) algorithm, and your data doesn't need one:
+
+- **At-rest encryption and collaboration**: symmetric encryption only (AES-256-GCM, XSalsa20-Poly1305). A quantum computer can't break it: a 256-bit key keeps the equivalent of 128 bits of security, out of reach. The weak link is still your password: make it long.
+- **Collaboration key**: it lives in the share link, never sent to the server nor negotiated by a key exchange. The weak point is the channel that carries the link: messaging apps and email are usually not post-quantum. Someone who records that message today could one day extract the key from it and read the session. For a sensitive dossier, hand the link over in person or through a post-quantum channel (recent Signal, iMessage).
+- **Two uses are not post-quantum**: the signature (Ed25519) that keeps writing for holders of a write link, and the mobile companion's lock key (ECDH P-256). The first could at worst let someone forge a write right, not read your data. The second protects shares that never leave the phone.
 
 ### What's WebAuthn PRF?
 
@@ -403,7 +426,7 @@ ZeroNeurone is measured and tested, collaboration included, on dossiers of **10,
 
 For a larger dossier, **split it into tabs** (by theme, source or period): a tab only draws its elements and their direct neighbours, so navigation stays fast whatever the total size of the dossier. See [Canvas tabs]({{< relref "features/canvas-tabs" >}}).
 
-**Properties** weigh too: an open dossier is loaded whole in memory. Measurements (import, opening, search, matrix) by number of elements and properties are in [Limits and performance]({{< relref "reference/performance" >}}).
+**Properties** weigh too: an open dossier's graph is loaded whole in memory. Bulk data (hundreds of thousands of rows and more) goes into the dossier's DataLake, read through queries and never loaded whole. Measurements (import, opening, search, matrix) by number of elements and properties are in [Limits and performance]({{< relref "reference/performance" >}}).
 
 ### Can I work offline during a shared session?
 

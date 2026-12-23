@@ -1,0 +1,109 @@
+{
+ "date": "2026-11-10",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.2"
+ },
+ "versions": {
+  "neuronedb": "0.0.0"
+ },
+ "params": {
+  "cacheBudgetMiB": 64,
+  "delta": "20 000 éléments réécrits, 2 000 supprimés"
+ },
+ "notes": [
+  "retained* : tas + ArrayBuffer après ramasse-miettes, moins la même mesure avant l’ouverture (modules chargés compris dans la base de référence).",
+  "engineResidentMiB : estimation du moteur (stats().residentBytes), hors miroir du delta et caches de noms."
+ ],
+ "sizes": {
+  "1000000": {
+   "buildMs": 70307,
+   "openMs": 188,
+   "retainedOpenMiB": 32,
+   "retainedAfterReadsMiB": 92,
+   "engineResidentMiB": 7,
+   "cacheAllocatedMiB": 8,
+   "retainedOpenOutsideCacheMiB": 24,
+   "readsMs": 12087,
+   "lookupsMs": 11556,
+   "breakdownMiB": {
+    "elements.docFence (ids)": 0.5,
+    "elements.cache de noms (anneau)": 0.3,
+    "elements.index PointIndex point:canvas": 0.2,
+    "elements.index PointIndex point:geo": 0.2,
+    "elements.index PointIndex point:time": 0.2,
+    "elements.index SortedIndex text:text": 2.5,
+    "elements.index SortedIndex field:properties.operateur": 0.6,
+    "elements.index SortedIndex field:properties.statut": 0.6,
+    "elements.miroir du delta (JSON ×2)": 11.8,
+    "elements.masques": 2.5,
+    "links.offsets (CSR)": 1,
+    "links.fence (noms)": 0.1,
+    "links.docFence (ids)": 0.5,
+    "links.bloom": 0.6,
+    "links.cache de noms (anneau)": 0.3,
+    "links.index PointIndex point:time": 0.2
+   },
+   "collections": {
+    "elements": {
+     "segments": 1,
+     "docs": 998000,
+     "deltaDocs": 19846,
+     "masks": 21846
+    },
+    "links": {
+     "segments": 1,
+     "docs": 1000000,
+     "deltaDocs": 0,
+     "masks": 0
+    }
+   }
+  },
+  "5000000": {
+   "buildMs": 433863,
+   "openMs": 972,
+   "retainedOpenMiB": 97,
+   "retainedAfterReadsMiB": 131,
+   "engineResidentMiB": 39,
+   "cacheAllocatedMiB": 36,
+   "retainedOpenOutsideCacheMiB": 61,
+   "readsMs": 14315,
+   "lookupsMs": 11024,
+   "breakdownMiB": {
+    "elements.docFence (ids)": 2.4,
+    "elements.cache de noms (anneau)": 0.3,
+    "elements.index PointIndex point:canvas": 1.2,
+    "elements.index PointIndex point:geo": 1.2,
+    "elements.index PointIndex point:time": 1.2,
+    "elements.index SortedIndex text:text": 13,
+    "elements.index SortedIndex field:properties.operateur": 3.2,
+    "elements.index SortedIndex field:properties.statut": 3.2,
+    "elements.miroir du delta (JSON ×2)": 11.8,
+    "elements.masques": 2.5,
+    "links.offsets (CSR)": 4.8,
+    "links.fence (noms)": 0.6,
+    "links.docFence (ids)": 2.4,
+    "links.bloom": 9.5,
+    "links.cache de noms (anneau)": 0.3,
+    "links.index PointIndex point:time": 1.2
+   },
+   "collections": {
+    "elements": {
+     "segments": 1,
+     "docs": 4998000,
+     "deltaDocs": 19846,
+     "masks": 21846
+    },
+    "links": {
+     "segments": 1,
+     "docs": 5000000,
+     "deltaDocs": 0,
+     "masks": 0
+    }
+   }
+  }
+ }
+}

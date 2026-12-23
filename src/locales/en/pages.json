@@ -8,26 +8,36 @@
     "about": "About",
     "documentation": "Documentation",
     "storage": "Storage",
+    "storageMove": "NeuroneDB migration",
+    "referentials": "Shared DataLakes",
+    "tabDossiers": "Dossiers",
+    "tabDataLakes": "DataLakes",
     "encryption": "Encryption",
     "darkMode": "Dark mode",
     "lightMode": "Light mode",
     "systemMode": "System theme",
     "noDossiers": "No dossiers",
     "createFirst": "Create your first dossier to get started",
+    "createFirstDataLake": "Create your first DataLake for large volumes",
     "loading": "Loading...",
     "searchPlaceholder": "Search by name or description...",
+    "searchDataLakes": "Search by name...",
     "filterByTag": "Filter by tag",
     "sortUpdated": "Recent",
     "sortCreated": "Created",
     "sortName": "Name",
+    "sort": "Sort",
     "activeFilters": "Active filters",
     "clearFilters": "Clear",
     "noResults": "No dossiers found",
+    "noDataLakeResults": "No DataLakes found",
     "resultsCount": "{{count}} / {{total}} dossier(s)",
     "card": {
       "modified": "Modified {{time}}",
       "elementCount": "{{count}} element(s)",
+      "countsUnknown": "Counts unavailable",
       "linkCount": "{{count}} link(s)",
+      "dataLakeExact": "{{n}} element(s) in the DataLake",
       "rename": "Rename",
       "exportZip": "Export ZIP",
       "delete": "Delete",
@@ -39,11 +49,17 @@
       "archive": "Archive",
       "unarchive": "Unarchive",
       "archived": "Archived",
-      "closed": "Closed"
+      "closed": "Closed",
+      "oldStorage": "Former storage, no DataLake",
+      "moveStorage": "Migrate to NeuroneDB",
+      "hideInDiscreet": "Hide in discreet mode",
+      "showInDiscreet": "Show in discreet mode",
+      "hiddenInDiscreet": "Hidden in discreet mode",
+      "shared": "Shared in collaboration"
     },
     "landing": {
       "subtitle": "Whiteboard for analysts and investigators",
-      "description": "An Open Source cognitive amplification tool that combines the simplicity of a whiteboard with the power of graph analysis. Map your ideas, geolocate your elements, visualize events, connect clues and reveal hidden patterns.",
+      "description": "An Open Source cognitive amplification tool that combines the simplicity of a whiteboard with the power of graph analysis.",
       "startNew": "New dossier",
       "importExisting": "Import",
       "viewExisting": "View my {{count}} dossier(s)",
@@ -71,6 +87,14 @@
         "collab": {
           "title": "Secure real-time collaboration",
           "description": "Work together on the same dossier"
+        },
+        "datalakes": {
+          "title": "DataLakes",
+          "description": "Hundreds of thousands of rows, shared between dossiers"
+        },
+        "queries": {
+          "title": "Queries",
+          "description": "Query the graph and the DataLakes"
         }
       },
       "extensions": "Extensions",
@@ -78,7 +102,8 @@
       "enablePlugin": "Enable extension",
       "disablePlugin": "Disable extension",
       "verifiedPlugin": "Verified extension",
-      "requiredPlugin": "Required"
+      "requiredPlugin": "Required",
+      "resume": "Resume"
     },
     "showArchived": "Archived ({{count}})",
     "hideArchived": "Hide archived",
@@ -105,7 +130,21 @@
         "signed": "signed"
       }
     },
-    "cardActions": "Dossier actions"
+    "cardActions": "Dossier actions",
+    "groups": {
+      "favorites": "Favorites",
+      "others": "Others"
+    },
+    "discreet": {
+      "mode": "Discreet mode",
+      "hiddenDossier": "Hidden dossier",
+      "hiddenDataLake": "Hidden DataLake"
+    },
+    "viewMode": "Display",
+    "viewGrid": "Grid",
+    "viewList": "List",
+    "encryptionOn": "Storage encrypted (AES-256)",
+    "encryptionOff": "Storage compressed, not encrypted"
   },
   "dossier": {
     "loading": {
@@ -113,7 +152,19 @@
       "syncing": "Syncing",
       "files": "Files",
       "elements": "Loading",
-      "elementsLinks": "{{elements}} elements, {{links}} links"
+      "elementsLinks": "{{elements}} elements, {{links}} links",
+      "steps": {
+        "closing": "Previous closing",
+        "base": "Dossier base",
+        "upgrade": "Format upgrade",
+        "adopt": "Copy from old storage",
+        "rows": "Rewriting rows",
+        "indexes": "Index {{done}} / {{total}}",
+        "ydoc": "Dossier document",
+        "server": "Waiting for server",
+        "migrate": "Importing elements",
+        "pending": "Pending writes"
+      }
     },
     "toolbar": {
       "select": "Select",
@@ -196,6 +247,8 @@
       "selectAllLinks": "Select all links",
       "suggestLinks": "Suggest links",
       "openDetail": "Open details",
+      "importedInZone": "Imported data in this zone",
+      "locateInDataLake": "Locate in the DataLake",
       "downloadMedia": "Download media ({{count}})",
       "downloadingMedia": "Downloading {{count}} URLs…",
       "downloadMediaResult": "Media attached: {{ok}} · not media: {{skipped}} · failed: {{failed}}"
@@ -293,6 +346,26 @@
       "assetLargeToShare": "Large file ({{size}}): synchronization may be slow."
     },
     "notFound": "Dossier not found",
+    "recovery": {
+      "lakeUnreadable": "The DataLake's data cannot be read on this device.",
+      "start": "Try to recover the DataLake",
+      "running": "Recovering…",
+      "progress": "Recovering… {{done}} / {{total}}",
+      "long": "On a large DataLake, this can take several minutes.",
+      "nothing": "Nothing could be recovered.",
+      "lake": "DataLake elements recovered: {{count}}",
+      "lakeOf": "DataLake elements recovered: {{count}} of {{known}}",
+      "lakeLinks": "DataLake links recovered: {{count}}",
+      "unreadable": "Unreadable rows: {{count}}",
+      "renamed": "Rows kept under a new identifier: {{count}}",
+      "queries": "Saved queries recovered: {{count}}",
+      "masksLost": "Deleted or replaced rows may have come back.",
+      "journalLost": "The latest writes are lost.",
+      "keep": "Keep",
+      "cancel": "Cancel",
+      "empty": "Start again from an empty base",
+      "emptyLoses": "The graph comes back from the dossier's document; the DataLake, saved queries and views are lost."
+    },
     "header": {
       "generateReport": "Summary",
       "import": "Import",
@@ -327,7 +400,9 @@
       "uncombine": "Uncombine",
       "list": "All tabs",
       "scrollLeft": "Previous tabs",
-      "scrollRight": "Next tabs"
+      "scrollRight": "Next tabs",
+      "dataLake": "DataLake",
+      "dataLakeOfDossier": "Dossier's DataLake"
     },
     "retentionExpiredBanner": "Retention expired {{days}} day(s) ago",
     "retentionDeleteConfirm": "This dossier will be permanently deleted. This action cannot be undone.",
@@ -335,6 +410,10 @@
     "retentionRedactConfirm": "Redaction will permanently erase all text content (names, notes, properties). The graph structure will be preserved. This action is irreversible.",
     "retentionRedactAction": "Redact permanently",
     "opfsUnavailable": "This browser (or private mode) blocks local media storage: images won't display. Open the dossier in a normal window.",
+    "openHere": "Open here",
+    "openedElsewhere": "Opened in another tab",
+    "noAnswer": "No answer",
+    "otherTabBusy": "Other tab busy",
     "urlCopied": "URL copied",
     "urlCopyFailed": "Failed to copy URL",
     "mermaidCopied": "Selection copied as Mermaid",
@@ -343,6 +422,16 @@
     "closedBanner": "Closed on {{date}} — read-only",
     "undecryptableUpdates": "Unreadable changes: {{count}}. They are kept; see Storage > Maintenance.",
     "popupBlocked": "Popup blocked by the browser",
+    "dataLakeLayout": "Layout",
+    "dataLakeLayout_grid": "Grid",
+    "dataLakeLayout_geo": "Geographic",
+    "dataLakeLayout_links": "Links",
+    "dataLakeLayout_islands": "Islands",
+    "linksLayoutComputing": "Layout: {{percent}} %",
+    "linksLayoutCancel": "Cancel",
+    "linksLayoutStale": "Layout out of date: the DataLake changed",
+    "linksLayoutRecompute": "Compute again",
+    "linksLayoutFailed": "Layout not computed: {{message}}",
     "readOnlyLinkBanner": "Read-only",
     "legend": {
       "title": "Legend",
@@ -369,6 +458,7 @@
     "elementsLocatedFiltered": "{{kept}} / {{count}} element(s) located",
     "density": "Density",
     "densityHint": "Density instead of markers",
+    "densityDataLakeHint": "Heatmap of the DataLake's places, instead of points and cells",
     "densityElements": "Elements",
     "densityEvents": "Events",
     "densityElementsHint": "One point per element shown",
@@ -376,8 +466,13 @@
     "densityPoints": "{{count}} density point(s)",
     "densityLow": "Low",
     "densityHigh": "High",
+    "densityRelative": "Relative to the view: the densest cell holds {{formatted}} places",
     "densityIntensity": "Intensity",
     "densityIntensityHint": "Lower it if everything saturates, raise it if everything is pale",
+    "densityRamp": "Colours",
+    "densityRamp_violet": "Violet → magenta",
+    "densityRamp_plasma": "Night blue → yellow",
+    "densityRamp_orange": "Orange → brown",
     "densityPerElement": "Weigh per element",
     "densityPerElementHint": "A very active element (thousands of GPS points) no longer dominates the map",
     "linksCount": "({{count}} link(s))",
@@ -425,6 +520,13 @@
     "ofmFiord": "High contrast",
     "timeZoneHint": "Time zone",
     "exportCSV": "Export to CSV",
+    "dataLakeLocated": "{{formatted}} in the DataLake · {{carried}} in the graph",
+    "selectionZoneDraw": "Select the DataLake rows in a zone",
+    "selectionTool": "Selection",
+    "selectionZoneCount": "In the zone: {{formatted}}",
+    "selectionZoneCounting": "Zone: counting…",
+    "selectionZoneFailed": "Zone: count unavailable",
+    "selectionZoneClose": "Close the zone",
     "export": "Export",
     "exportSVG": "Export to SVG",
     "exportError": "SVG export failed"
@@ -495,6 +597,8 @@
     "exportSvgAll": "SVG — whole period",
     "createdAt": "Added",
     "createdAtHint": "Show when elements and links were added",
+    "positions": "Positions",
+    "positionsHint": "Device GPS fixes: hidden here, still on the map",
     "modeScatter": "Scatter",
     "modeSwimlanes": "Swimlanes",
     "groupBy": "Group by",
@@ -554,7 +658,32 @@
     "export": "Export",
     "exportCsvShort": "CSV (this table)",
     "exportXlsx": "XLSX workbook",
-    "exportOds": "ODS workbook"
+    "exportOds": "ODS workbook",
+    "dataLake": {
+      "total": "Imported elements: {{total}}",
+      "rowsRange": "rows {{from}}–{{to}}",
+      "resultsRange": "results {{from}}–{{to}}",
+      "searchPlaceholder": "Search",
+      "add": "Add to graph ({{count}})",
+      "addLimit": "At most {{max}} elements at once",
+      "checkAll": "Check all ({{max}} at most)",
+      "carried": "In the graph",
+      "open": "Open",
+      "kind": "Type",
+      "geo": "Position",
+      "reading": "Reading…",
+      "empty": "No imported element",
+      "readFailed": "Cannot read: {{message}}",
+      "filtering": "Searching…",
+      "indexing": "Indexing: {{fields}}…",
+      "scanned": "Read: {{read}} / {{total}}",
+      "stop": "Stop",
+      "found": "Found: {{found}}",
+      "kept": "first {{kept}}",
+      "stopped": "stopped",
+      "searchOff": "Unavailable with filters",
+      "filterOff": "No filter"
+    }
   },
   "report": {
     "title": "Report",
@@ -707,5 +836,33 @@
         "body": "You know the essentials. Would you like to delete the tutorial dossier, or keep it to keep experimenting?"
       }
     }
+  },
+  "dataLakeTimeline": {
+    "earlier": "Earlier",
+    "later": "Later",
+    "widen": "Widen the period",
+    "all": "Whole period",
+    "failed": "Cannot read: {{message}}",
+    "noDates": "No dates",
+    "elements": "Dated elements: {{formatted}}",
+    "links": "Dated links: {{formatted}}",
+    "list": {
+      "elements": "Elements",
+      "links": "Links"
+    },
+    "narrow": "{{formatted}}: narrow the period ({{limit}} at most)",
+    "carried": "in the graph",
+    "dateWith": "Date with",
+    "date": "Date",
+    "dating": "Dating: {{read}} / {{total}}",
+    "selectAll": "Select all",
+    "add": "Add to graph ({{count}})",
+    "addLinksHint": "Adds both ends of each checked link, and their links",
+    "addLimit": "{{max}} at most per addition"
+  },
+  "dataLakeMenu": {
+    "open": "Open",
+    "add": "Add to graph",
+    "onlyTag": "Only the tag {{tag}}"
   }
 }

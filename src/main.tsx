@@ -2,6 +2,9 @@ import './index.css'
 import { initI18n } from './i18n'
 import { appPath } from './utils/basePath'
 import { hasCompanionDossiers } from './companion/hasDossiers'
+import { installStaleChunkReload, reloadForStaleChunk } from './utils/lazyWithRetry'
+
+installStaleChunkReload()
 
 // Two entries share this page. Paths under /m/ are the mobile companion: a
 // light page that joins a shared dossier from a phone, without the canvas,
@@ -40,7 +43,7 @@ if (joinRedirect) {
 } else if (!isCompanion && path === appPath('') && installedCompanion()) {
   window.location.replace(appPath('m/'))
 } else if (isCompanion) {
-  void import('./companion/boot').then(({ bootCompanion }) => bootCompanion(i18nReady))
+  void import('./companion/boot').then(({ bootCompanion }) => bootCompanion(i18nReady), (err) => { if (!reloadForStaleChunk()) throw err })
 } else {
-  void import('./bootDesktop').then(({ bootDesktop }) => bootDesktop(i18nReady))
+  void import('./bootDesktop').then(({ bootDesktop }) => bootDesktop(i18nReady), (err) => { if (!reloadForStaleChunk()) throw err })
 }

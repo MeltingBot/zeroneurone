@@ -8,9 +8,10 @@ import type {
   Position,
   Element,
   MapCamera,
+  ViewCanvasTemporal,
 } from '../types';
 import { DEFAULT_FILTERS } from '../types';
-import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { generateUUID } from '../utils';
 import { onPersistFailure } from '../utils/persistError';
 import { setTabViewportBridge, useTabStore } from './tabStore';
@@ -39,6 +40,8 @@ interface TimelineState {
   showCausality: boolean;
   causalityMaxDays: number;
   showCreatedAt: boolean;
+  /** Position fixes (events with kind = gps) on the timeline */
+  showPositions: boolean;
 }
 
 const DEFAULT_TIMELINE: TimelineState = {
@@ -57,6 +60,7 @@ const DEFAULT_TIMELINE: TimelineState = {
   showCausality: false,
   causalityMaxDays: 365,
   showCreatedAt: false,
+  showPositions: true,
 };
 
 export interface CanvasTemporalState {
@@ -75,6 +79,30 @@ const DEFAULT_CANVAS_TEMPORAL: CanvasTemporalState = {
   periodEnd: null,
   showUndated: true,
 };
+
+/** Navigator state as a view stores it (ms, not Date) */
+export function toViewCanvasTemporal(t: CanvasTemporalState): ViewCanvasTemporal {
+  const active = t.active && t.date !== null;
+  return {
+    active,
+    dateMs: active ? t.date!.getTime() : null,
+    periodEndMs: active && t.periodEnd ? t.periodEnd.getTime() : null,
+    showUndated: t.showUndated,
+  };
+}
+
+/** Navigator state from a saved view; an unreadable date leaves it off */
+export function fromViewCanvasTemporal(v: ViewCanvasTemporal): CanvasTemporalState {
+  const date = typeof v.dateMs === 'number' && Number.isFinite(v.dateMs) ? new Date(v.dateMs) : null;
+  const end = date && typeof v.periodEndMs === 'number' && Number.isFinite(v.periodEndMs) && v.periodEndMs > v.dateMs!
+    ? new Date(v.periodEndMs) : null;
+  return {
+    active: Boolean(v.active) && date !== null,
+    date: v.active ? date : null,
+    periodEnd: v.active ? end : null,
+    showUndated: v.showUndated !== false,
+  };
+}
 
 interface ViewState {
   // Viewport
@@ -109,8 +137,10 @@ interface ViewState {
   // Map temporal navigator — mirror of MapView's scrubber, published
   // here so other views and plugins can follow the scrubbed instant
   // (e.g. sync a communications panel with the device's position).
-  // `dateMs` is the selected instant (epoch ms), null when inactive.
-  mapTemporal: { active: boolean; dateMs: number | null };
+  // `dateMs` is the selected instant (epoch ms), null when inactive: in
+  // period mode, the end of the period. `startMs` is the start of that
+  // period (null in instant mode), so a follower can take the same window.
+  mapTemporal: { active: boolean; dateMs: number | null; startMs?: number | null };
   /** Where the map last looked (kept by the map as it moves), saved with a view made on the map */
   mapCamera: MapCamera | null;
   /** Framing for the map to go to, from a view being opened; cleared once applied */
@@ -126,7 +156,7 @@ interface ViewState {
   setTimeline: (updates: Partial<TimelineState>) => void;
 
   // Actions - Map temporal navigator (written by MapView only)
-  setMapTemporal: (state: { active: boolean; dateMs: number | null }) => void;
+  setMapTemporal: (state: { active: boolean; dateMs: number | null; startMs?: number | null }) => void;
   setMapCamera: (camera: MapCamera) => void;
   clearPendingMapCamera: () => void;
 
@@ -136,8 +166,6 @@ interface ViewState {
   // Actions - Viewport
   setViewport: (viewport: { x: number; y: number; zoom: number }) => void;
   setZoom: (zoom: number) => void;
-  saveViewportForDossier: (dossierId: DossierId) => void;
-  loadViewportForDossier: (dossierId: DossierId) => boolean;
   requestViewportChange: (viewport: { x: number; y: number; zoom: number }) => void;
   clearPendingViewport: () => void;
   requestFitView: (nodeIds?: string[]) => void;
@@ -183,7 +211,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
   filters: { ...DEFAULT_FILTERS },
   hiddenElementIds: new Set(),
   timeline: { ...DEFAULT_TIMELINE },
-  mapTemporal: { active: false, dateMs: null },
+  mapTemporal: { active: false, dateMs: null, startMs: null },
   mapCamera: null,
   pendingMapCamera: null,
   canvasTemporal: { ...DEFAULT_CANVAS_TEMPORAL },
@@ -202,7 +230,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
 
   setMapTemporal: (next) => {
     const prev = get().mapTemporal;
-    if (prev.active === next.active && prev.dateMs === next.dateMs) return;
+    if (prev.active === next.active && prev.dateMs === next.dateMs && (prev.startMs ?? null) === (next.startMs ?? null)) return;
     set({ mapTemporal: next });
   },
 
@@ -214,31 +242,6 @@ export const useViewStore = create<ViewState>((set, get) => ({
   // Viewport
   setViewport: (viewport) => {
     set({ viewport });
-  },
-
-  saveViewportForDossier: (dossierId: DossierId) => {
-    const { viewport } = get();
-    try {
-      localStorage.setItem(`viewport_${dossierId}`, JSON.stringify(viewport));
-    } catch {
-      // Ignore localStorage errors
-    }
-  },
-
-  loadViewportForDossier: (dossierId: DossierId) => {
-    try {
-      const saved = localStorage.getItem(`viewport_${dossierId}`);
-      if (saved) {
-        const viewport = JSON.parse(saved);
-        if (viewport && typeof viewport.x === 'number' && typeof viewport.y === 'number' && typeof viewport.zoom === 'number') {
-          set({ viewport });
-          return true;
-        }
-      }
-    } catch {
-      // Ignore parse errors
-    }
-    return false;
   },
 
   setZoom: (zoom) => {
@@ -345,8 +348,9 @@ export const useViewStore = create<ViewState>((set, get) => ({
 
   // Saved views
   loadViews: async (dossierId) => {
-    const views = await db.views.where({ dossierId }).toArray();
-    set({ savedViews: views });
+    const views = await storage().dossier(dossierId).views.all();
+    // Dates come back as strings from some engines (NeuroneDB, encrypted Dexie)
+    set({ savedViews: views.map((v) => ({ ...v, createdAt: new Date(v.createdAt), updatedAt: new Date(v.updatedAt) })) });
   },
 
   saveView: async (dossierId, name, options) => {
@@ -377,6 +381,8 @@ export const useViewStore = create<ViewState>((set, get) => ({
       query,
       // On the map, the view keeps its framing
       ...(state.displayMode === 'map' && state.mapCamera ? { mapCamera: { ...state.mapCamera } } : {}),
+      // The graph's instant or period, so the view shows the same moment
+      canvasTemporal: toViewCanvasTemporal(state.canvasTemporal),
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -389,7 +395,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
       }));
     }
 
-    await db.views.add(view);
+    await storage().dossier(view.dossierId).views.insert([view]);
     set((s) => ({ savedViews: [...s.savedViews, view] }));
     return view;
   },
@@ -401,6 +407,8 @@ export const useViewStore = create<ViewState>((set, get) => ({
       hiddenElementIds: new Set(view.hiddenElementIds),
       displayMode: view.displayMode,
       pendingMapCamera: view.mapCamera ? { ...view.mapCamera } : null,
+      // Views saved before keep the navigator as it is
+      ...(view.canvasTemporal ? { canvasTemporal: fromViewCanvasTemporal(view.canvasTemporal) } : {}),
     });
 
     // Restore how the rest shows and the query (views saved before these
@@ -439,7 +447,8 @@ export const useViewStore = create<ViewState>((set, get) => ({
 
   deleteView: async (viewId) => {
     assertDossierWritable();
-    await db.views.delete(viewId);
+    const view = get().savedViews.find((v) => v.id === viewId);
+    if (view) await storage().dossier(view.dossierId).views.delete([viewId]);
     set((state) => ({
       savedViews: state.savedViews.filter((v) => v.id !== viewId),
     }));
@@ -447,7 +456,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
 
   restoreView: (view: View) => {
     assertDossierWritable();
-    db.views.put(view).catch((err) => onPersistFailure(err, 'view.restore'));
+    storage().dossier(view.dossierId).views.put([view]).catch((err) => onPersistFailure(err, 'view.restore'));
     set((state) => ({
       savedViews: [...state.savedViews, view].sort(
         (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
@@ -486,7 +495,7 @@ export const useViewStore = create<ViewState>((set, get) => ({
       savedViews: [],
       displayMode: 'canvas',
       timeline: { ...DEFAULT_TIMELINE },
-      mapTemporal: { active: false, dateMs: null },
+      mapTemporal: { active: false, dateMs: null, startMs: null },
       mapCamera: null,
       pendingMapCamera: null,
       canvasTemporal: { ...DEFAULT_CANVAS_TEMPORAL },

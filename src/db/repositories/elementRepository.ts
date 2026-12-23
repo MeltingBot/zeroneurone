@@ -1,5 +1,7 @@
 import { db } from '../database';
+import { byDossier, storage } from '../storage';
 import { generateUUID } from '../../utils';
+import { oneAtATime } from './oneAtATime';
 import type {
   Element,
   ElementId,
@@ -8,14 +10,17 @@ import type {
   Position,
 } from '../../types';
 import { DEFAULT_ELEMENT_VISUAL as defaultVisual } from '../../types';
-import { deleteDossierRowsNotIn, rehydrateDateRange, touchDossier } from './repositoryHelpers';
 
 // Helper to rehydrate dates from IndexedDB (they come back as strings)
-function rehydrateElement(element: Element): Element {
+export function rehydrateElement(element: Element): Element {
   return {
     ...element,
     date: element.date ? new Date(element.date) : null,
-    dateRange: rehydrateDateRange(element.dateRange),
+    dateRange: element.dateRange ? {
+      ...element.dateRange, // keeps precision / approximate
+      start: element.dateRange.start ? new Date(element.dateRange.start) : null,
+      end: element.dateRange.end ? new Date(element.dateRange.end) : null,
+    } : null,
     events: (element.events || []).map(event => ({
       ...event,
       date: new Date(event.date),
@@ -57,6 +62,8 @@ function createDefaultElement(
   };
 }
 
+const store = (dossierId: DossierId) => storage().dossier(dossierId).elements;
+
 export const elementRepository = {
   async create(
     dossierId: DossierId,
@@ -67,115 +74,104 @@ export const elementRepository = {
     const element = createDefaultElement(dossierId, label, position);
     Object.assign(element, options);
 
-    await db.elements.add(element);
-    await touchDossier(dossierId);
+    await store(dossierId).insert([element]);
+    await db.dossiers.update(dossierId, { updatedAt: new Date() });
 
     return element;
   },
 
-  async getById(id: ElementId): Promise<Element | undefined> {
-    const element = await db.elements.get(id);
+  async getById(dossierId: DossierId, id: ElementId): Promise<Element | undefined> {
+    const element = await store(dossierId).get(id);
     return element ? rehydrateElement(element) : undefined;
   },
 
   async getByDossier(dossierId: DossierId): Promise<Element[]> {
-    const elements = await db.elements.where({ dossierId }).toArray();
+    const elements = await store(dossierId).all();
     return elements.map(rehydrateElement);
   },
 
-  async getByParentGroup(parentGroupId: ElementId): Promise<Element[]> {
-    const elements = await db.elements.where({ parentGroupId }).toArray();
+  async getByParentGroup(dossierId: DossierId, parentGroupId: ElementId): Promise<Element[]> {
+    const elements = await store(dossierId).byParentGroup(parentGroupId);
     return elements.map(rehydrateElement);
   },
 
   async update(
+    dossierId: DossierId,
     id: ElementId,
     changes: Omit<Partial<Element>, 'id' | 'dossierId' | 'createdAt' | 'visual'> & { visual?: Partial<ElementVisual> }
   ): Promise<void> {
-    const element = await db.elements.get(id);
+    const element = await store(dossierId).get(id);
     if (!element) return;
 
-    // Callers send only the visual fields they change: merge, since Dexie
+    // Callers send only the visual fields they change: merge, since the store
     // replaces a nested object as a whole
     const { visual, ...rest } = changes;
-    await db.elements.update(id, {
-      ...rest,
-      ...(visual ? { visual: { ...element.visual, ...visual } } : {}),
+    await store(dossierId).patch([{
+      id,
+      changes: {
+        ...rest,
+        ...(visual ? { visual: { ...element.visual, ...visual } } : {}),
+        updatedAt: new Date(),
+      },
+    }]);
+
+    await db.dossiers.update(dossierId, {
       updatedAt: new Date(),
     });
-
-    await touchDossier(element.dossierId);
   },
 
-  async delete(id: ElementId): Promise<void> {
-    const element = await db.elements.get(id);
+  async delete(dossierId: DossierId, id: ElementId): Promise<void> {
+    const element = await store(dossierId).get(id);
     if (!element) return;
 
-    await db.transaction('rw', [db.elements, db.links, db.dossiers], async () => {
-      await db.links
-        .where('fromId')
-        .equals(id)
-        .or('toId')
-        .equals(id)
-        .delete();
+    // A group takes its children with it (their own links stay, as before)
+    const children = element.isGroup ? (await store(dossierId).byParentGroup(id)).map((c) => c.id) : [];
+    await storage().dossier(dossierId).write({
+      links: { deleteTouching: [id] },
+      elements: { delete: [id, ...children] },
+    });
 
-      // If it's a group, delete children
-      if (element.isGroup) {
-        await db.elements.where({ parentGroupId: id }).delete();
-      }
-
-      await db.elements.delete(id);
-
-      await touchDossier(element.dossierId);
+    await db.dossiers.update(dossierId, {
+      updatedAt: new Date(),
     });
   },
 
-  async deleteMany(ids: ElementId[]): Promise<void> {
+  async deleteMany(dossierId: DossierId, ids: ElementId[]): Promise<void> {
     if (ids.length === 0) return;
 
-    // Read and delete in one transaction: a write landing in between (an undo
-    // restoring these very rows) would otherwise be deleted right after.
-    await db.transaction('rw', [db.elements, db.links, db.dossiers], async () => {
-      const first = await db.elements.where('id').anyOf(ids).first();
-      if (!first) return;
-      const dossierId = first.dossierId;
+    // Links touching them go too, in the same write
+    await storage().dossier(dossierId).write({ links: { deleteTouching: ids }, elements: { delete: ids } });
 
-      // Delete associated links: two indexed queries, not two per id
-      await db.links.where('fromId').anyOf(ids).delete();
-      await db.links.where('toId').anyOf(ids).delete();
-
-      await db.elements.where('id').anyOf(ids).delete();
-
-      await touchDossier(dossierId);
+    await db.dossiers.update(dossierId, {
+      updatedAt: new Date(),
     });
   },
 
-  async addToGroup(elementId: ElementId, groupId: ElementId): Promise<void> {
-    const group = await db.elements.get(groupId);
+  async addToGroup(dossierId: DossierId, elementId: ElementId, groupId: ElementId): Promise<void> {
+    const group = await store(dossierId).get(groupId);
     if (!group || !group.isGroup) {
       throw new Error('Target is not a group');
     }
 
-    await db.elements.update(elementId, { parentGroupId: groupId });
-    await db.elements.update(groupId, {
-      childIds: [...group.childIds, elementId],
-      updatedAt: new Date(),
-    });
+    await store(dossierId).patch([
+      { id: elementId, changes: { parentGroupId: groupId } },
+      { id: groupId, changes: { childIds: [...group.childIds, elementId], updatedAt: new Date() } },
+    ]);
   },
 
-  async removeFromGroup(elementId: ElementId): Promise<void> {
-    const element = await db.elements.get(elementId);
+  async removeFromGroup(dossierId: DossierId, elementId: ElementId): Promise<void> {
+    const element = await store(dossierId).get(elementId);
     if (!element || !element.parentGroupId) return;
 
-    const group = await db.elements.get(element.parentGroupId);
+    const group = await store(dossierId).get(element.parentGroupId);
     if (group) {
-      await db.elements.update(group.id, {
-        childIds: group.childIds.filter((id) => id !== elementId),
-        updatedAt: new Date(),
-      });
+      await store(dossierId).patch([{
+        id: group.id,
+        changes: { childIds: group.childIds.filter((id) => id !== elementId), updatedAt: new Date() },
+      }]);
     }
 
-    await db.elements.update(elementId, { parentGroupId: null });
+    await store(dossierId).patch([{ id: elementId, changes: { parentGroupId: null } }]);
   },
 
   async createGroup(
@@ -189,80 +185,113 @@ export const elementRepository = {
       childIds: elementIds,
     });
 
-    await db.elements.where('id').anyOf(elementIds).modify({ parentGroupId: group.id });
+    await store(dossierId).patch(elementIds.map((id) => ({ id, changes: { parentGroupId: group.id } })));
 
     return group;
   },
 
-  async updatePosition(id: ElementId, position: Position): Promise<void> {
-    await db.elements.update(id, {
-      position,
-      updatedAt: new Date(),
-    });
+  async updatePosition(dossierId: DossierId, id: ElementId, position: Position): Promise<void> {
+    await store(dossierId).patch([{ id, changes: { position, updatedAt: new Date() } }]);
   },
 
-  async updatePositions(updates: { id: ElementId; position: Position }[]): Promise<void> {
-    // One read and one write for the whole batch (a layout moves thousands);
-    // ids no longer stored are skipped, as update() does.
+  /**
+   * The same changes on many elements, in one write (update() does one read
+   * and one write each). The elements are read only when `visual` must be
+   * merged into each one's; ids no longer stored are skipped.
+   */
+  async updateMany(
+    dossierId: DossierId,
+    ids: ElementId[],
+    changes: Omit<Partial<Element>, 'id' | 'dossierId' | 'createdAt' | 'visual'> & { visual?: Partial<ElementVisual> }
+  ): Promise<void> {
+    if (ids.length === 0) return;
+    const { visual, ...rest } = changes;
     const updatedAt = new Date();
-    await db.elements.bulkUpdate(updates.map(({ id, position }) => ({ key: id, changes: { position, updatedAt } })));
+    if (visual) {
+      const current = await store(dossierId).getMany(ids);
+      await store(dossierId).patch(current.flatMap((el) => (el ? [{ id: el.id, changes: { ...rest, visual: { ...el.visual, ...visual }, updatedAt } }] : [])));
+    } else {
+      await store(dossierId).patch(ids.map((id) => ({ id, changes: { ...rest, updatedAt } })));
+    }
+    await db.dossiers.update(dossierId, { updatedAt });
   },
 
-  async addTag(id: ElementId, tag: string): Promise<void> {
-    const element = await db.elements.get(id);
+  /**
+   * Different changes per element, in one write; ids no longer stored are skipped.
+   * A visual change is merged into each one's, as update() does.
+   */
+  async updateEach(
+    dossierId: DossierId,
+    updates: { id: ElementId; changes: Omit<Partial<Element>, 'id' | 'dossierId' | 'createdAt' | 'visual'> & { visual?: Partial<ElementVisual> } }[]
+  ): Promise<void> {
+    if (updates.length === 0) return;
+    const updatedAt = new Date();
+    const withVisual = updates.filter((u) => u.changes.visual);
+    const current = withVisual.length > 0 ? await store(dossierId).getMany(withVisual.map((u) => u.id)) : [];
+    const visualOf = new Map(current.flatMap((x) => (x ? [[x.id, x.visual] as const] : [])));
+    await store(dossierId).patch(updates.flatMap(({ id, changes }) => {
+      const { visual, ...rest } = changes;
+      if (!visual) return [{ id, changes: { ...rest, updatedAt } }];
+      const before = visualOf.get(id);
+      return before ? [{ id, changes: { ...rest, visual: { ...before, ...visual }, updatedAt } }] : [];
+    }));
+    await db.dossiers.update(dossierId, { updatedAt });
+  },
+
+  async updatePositions(dossierId: DossierId, updates: { id: ElementId; position: Position }[]): Promise<void> {
+    // One write for the whole batch (a layout moves thousands); ids no longer
+    // stored are skipped, as update() does.
+    const updatedAt = new Date();
+    await store(dossierId).patch(updates.map(({ id, position }) => ({ id, changes: { position, updatedAt } })));
+  },
+
+  async addTag(dossierId: DossierId, id: ElementId, tag: string): Promise<void> {
+    const element = await store(dossierId).get(id);
     if (!element) return;
 
     if (!element.tags.includes(tag)) {
-      await db.elements.update(id, {
-        tags: [...element.tags, tag],
-        updatedAt: new Date(),
-      });
+      await store(dossierId).patch([{ id, changes: { tags: [...element.tags, tag], updatedAt: new Date() } }]);
     }
   },
 
-  async removeTag(id: ElementId, tag: string): Promise<void> {
-    const element = await db.elements.get(id);
+  async removeTag(dossierId: DossierId, id: ElementId, tag: string): Promise<void> {
+    const element = await store(dossierId).get(id);
     if (!element) return;
 
-    await db.elements.update(id, {
-      tags: element.tags.filter((t) => t !== tag),
-      updatedAt: new Date(),
-    });
+    await store(dossierId).patch([{ id, changes: { tags: element.tags.filter((t) => t !== tag), updatedAt: new Date() } }]);
   },
 
-  async addAsset(id: ElementId, assetId: string): Promise<void> {
-    // One write transaction: files attached at the same time to one element all stay
-    await db.transaction('rw', db.elements, async () => {
-      const element = await db.elements.get(id);
+  async addAsset(dossierId: DossierId, id: ElementId, assetId: string): Promise<void> {
+    // One at a time per element: files attached at the same time to one element all stay
+    await oneAtATime(`element:${dossierId}:${id}`, async () => {
+      const element = await store(dossierId).get(id);
       if (!element || element.assetIds.includes(assetId)) return;
-      await db.elements.update(id, { assetIds: [...element.assetIds, assetId], updatedAt: new Date() });
+      await store(dossierId).patch([{ id, changes: { assetIds: [...element.assetIds, assetId], updatedAt: new Date() } }]);
     });
   },
 
-  async removeAsset(id: ElementId, assetId: string): Promise<void> {
-    const element = await db.elements.get(id);
+  async removeAsset(dossierId: DossierId, id: ElementId, assetId: string): Promise<void> {
+    const element = await store(dossierId).get(id);
     if (!element) return;
 
-    await db.elements.update(id, {
-      assetIds: element.assetIds.filter((a) => a !== assetId),
-      updatedAt: new Date(),
-    });
+    await store(dossierId).patch([{ id, changes: { assetIds: element.assetIds.filter((a) => a !== assetId), updatedAt: new Date() } }]);
   },
 
   /**
    * Bulk upsert elements (insert or update)
-   * Used for syncing from Y.Doc to IndexedDB
+   * Used for syncing from Y.Doc to the store
    */
   async bulkUpsert(elements: Element[]): Promise<void> {
-    if (elements.length === 0) return;
-    await db.elements.bulkPut(elements);
+    for (const [dossierId, rows] of byDossier(elements)) await store(dossierId).put(rows);
   },
 
   /**
    * Delete elements not in the given list of IDs
-   * Used for syncing deletions from Y.Doc to IndexedDB
+   * Used for syncing deletions from Y.Doc to the store
    */
   async deleteNotIn(dossierId: DossierId, keepIds: ElementId[]): Promise<void> {
-    await deleteDossierRowsNotIn(db.elements, dossierId, keepIds);
+    const keepSet = new Set<string>(keepIds);
+    const toDelete = (await store(dossierId).ids()).filter((id) => !keepSet.has(id));
+    await store(dossierId).delete(toDelete);
   },
 };

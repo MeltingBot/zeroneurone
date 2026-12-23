@@ -333,6 +333,21 @@ describe('parser — errors', () => {
     const err = parseError('tag = "a" "extra"');
     expect(err).toBeDefined();
   });
+
+  it('MATCHES: a pattern the linear engine refuses is an error on the pattern', () => {
+    const err = parseError('tag = "a" AND txt MATCHES /(a)\\1/');
+    expect(err.message).toContain('back references');
+    expect(err.position).toBe('tag = "a" AND txt MATCHES '.length);
+    expect(parseError('txt MATCHES /(?<!x)a/i').message).toContain('lookaround');
+  });
+
+  it('MATCHES: an invalid pattern is an error', () => {
+    expect(parseError('txt MATCHES /a(/').message).toContain('Invalid regular expression');
+  });
+
+  it('MATCHES: a supported pattern parses', () => {
+    expect(parseQuery('txt MATCHES /^[0-9]{9}$/i').error).toBeNull();
+  });
 });
 
 // ── NEAR operator ──
@@ -429,5 +444,62 @@ describe('WITHIN n HOPS OF', () => {
 
   it('rejects a missing OF', () => {
     parseError('WITHIN 2 HOPS tag = "x"');
+  });
+});
+
+// ── A date written as the interface language shows it ──
+
+describe('local dates', () => {
+  const day = (v: unknown) => {
+    const d = v as Date;
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours()];
+  };
+  const withLang = (input: string, lang: string) => parseQuery(input, lang);
+
+  it('reads day/month/year in French', () => {
+    const r = withLang('"Date de naissance" = 15/01/1982', 'fr');
+    expect(r.error).toBeNull();
+    expect(day((r.ast as QueryCondition).value)).toEqual([1982, 1, 15, 0]);
+  });
+  it('reads month/day/year in English (US)', () => {
+    const r = withLang('born = 01/15/1982', 'en-US');
+    expect(day((r.ast as QueryCondition).value)).toEqual([1982, 1, 15, 0]);
+  });
+  it('accepts the separators / . - and short days and months', () => {
+    for (const t of ['5/1/1982', '05.01.1982', '05-01-1982']) {
+      expect(day((withLang(`d >= ${t}`, 'fr').ast as QueryCondition).value)).toEqual([1982, 1, 5, 0]);
+    }
+  });
+  it('is the same value as the ISO date', () => {
+    const a = withLang('d = 15/01/1982', 'fr').ast as QueryCondition;
+    const b = withLang('d = 1982-01-15', 'fr').ast as QueryCondition;
+    expect((a.value as Date).getTime()).toBe((b.value as Date).getTime());
+  });
+  it('works after other clauses, in a group', () => {
+    const r = withLang('a = 1 AND (d >= 15/01/1982 AND d < 16/01/1982)', 'fr').ast as QueryAnd;
+    const inner = r.children[1] as QueryAnd;
+    expect(inner.children.map((c) => ((c as QueryCondition).value as Date).getDate())).toEqual([15, 16]);
+  });
+  it('leaves a quoted one as text', () => {
+    expect((withLang('d = "15/01/1982"', 'fr').ast as QueryCondition).value).toBe('15/01/1982');
+  });
+  it('gives a clear error for a day that does not exist', () => {
+    const r = withLang('d = 32/13/1982', 'fr');
+    expect(r.ast).toBeNull();
+    expect(r.error!.message).toContain("Invalid date: '32/13/1982'");
+    expect(r.error!.expected).toBe('DD/MM/YYYY');
+    expect(withLang('d = 15/01/1982', 'en-US').error?.message).toContain('Invalid date');
+  });
+  it('does not change numbers, regexes or ISO dates', () => {
+    expect((withLang('x = 3.5', 'fr').ast as QueryCondition).value).toBe(3.5);
+    expect((withLang('x = 12', 'fr').ast as QueryCondition).value).toBe(12);
+    expect((withLang('x MATCHES /a+/', 'fr').ast as QueryCondition).operator).toBe('matches');
+    expect(day((withLang('d = 2024-01-15', 'fr').ast as QueryCondition).value)).toEqual([2024, 1, 15, 0]);
+  });
+  it('the serializer writes the ISO day, so text and visual agree', async () => {
+    const { serializeQuery } = await import('../serializer');
+    const ast = withLang('d = 15/01/1982', 'fr').ast!;
+    expect(serializeQuery(ast)).toBe('d = 1982-01-15');
+    expect(parseQuery(serializeQuery(ast), 'en-US').ast).toEqual(ast);
   });
 });

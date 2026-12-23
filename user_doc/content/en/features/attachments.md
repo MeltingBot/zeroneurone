@@ -92,6 +92,8 @@ Images display as thumbnails on the canvas. When you zoom in or resize a node be
 
 **Metadata** — the **i** button in the header opens, beside the image, everything the file says about itself: EXIF, GPS, IPTC, XMP, colour profile, PNG header. Camera, shooting date and position come first; the copy icon copies it all as text. The pane follows from one image to the next. Nothing is written to the element: to turn them into properties, use **Extract metadata** in the **Files** panel. An EXIF date has no time zone: it shows as the camera wrote it. Photos posted on social media (Instagram, Facebook…) are usually stripped of their metadata by the platform.
 
+The **i** button is in the preview of every file: a **File** block (name, size, type, SHA-256), then for a PDF, an Office document or a mail what the metadata import reads from it (author, dates, sender, originating IP…). A video or a sound has the File block only.
+
 
 ### PDF
 
@@ -101,6 +103,10 @@ PDFs open in an integrated viewer. Pages scroll continuously; the counter follow
 - **Search** — the magnifier next to the page counter, or Ctrl+F in the preview. Search ignores case and accents; matches are highlighted, Enter goes to the next one, Shift+Enter to the previous one, Escape closes the search.
 - **Select** — text can be selected and copied as in a document; releasing the mouse over an empty area stops the selection there.
 
+
+### Emails
+
+The preview of a mail (.eml) shows its headers and text; its attachments are listed above. The eye opens the preview of an attachment (image, PDF, text, mail…) over the mail. **Add to the element** (file + icon) joins an attachment to the element or link holding the mail, as a dropped file; a check mark shows the ones it already has.
 
 ### Other Files
 
@@ -116,6 +122,7 @@ Other formats display an icon and allow download.
 |--------|-------------|
 | **Preview** | Open in viewer |
 | **Download** | Save to your machine |
+| **Extract to element** | Create an element beside this one, linked to it, which takes the file and keeps its source (Ctrl+Z undoes) |
 | **Extract text** | Run or re-run text content extraction |
 | **Clear text** | Remove extracted text from the index |
 | **Delete** | Remove file from element or link |
@@ -164,6 +171,8 @@ ZeroNeurone uses SHA-256 hash to avoid duplicates:
 |-------|-------|
 | **Max size per file** | Depends on browser (~2 GB) |
 | **Total space** | Browser quota |
+
+In private browsing, Safari and Firefox refuse file storage (OPFS): no file can be attached (see [Data storage]({{< relref "../reference/data-storage" >}})).
 
 ---
 

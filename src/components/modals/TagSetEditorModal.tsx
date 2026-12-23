@@ -12,6 +12,8 @@ interface TagSetEditorModalProps {
   isOpen: boolean;
   onClose: () => void;
   tagSet?: TagSet; // If provided, editing; otherwise creating
+  /** The name a new tag starts with (creating only) */
+  initialName?: string;
 }
 
 const SHAPE_OPTIONS: { value: ElementShape; labelKey: string }[] = [
@@ -46,14 +48,14 @@ function suggestsLinkType(key: string): boolean {
 }
 
 
-export function TagSetEditorModal({ isOpen, onClose, tagSet }: TagSetEditorModalProps) {
+export function TagSetEditorModal({ isOpen, onClose, tagSet, initialName = '' }: TagSetEditorModalProps) {
   const { t } = useTranslation(['modals', 'common']);
   const { create, update, nameExists } = useTagSetStore(useShallow((s) => ({ create: s.create, update: s.update, nameExists: s.nameExists })));
   const showToast = useUIStore((state) => state.showToast);
 
   const isEditing = !!tagSet;
 
-  const [name, setName] = useState(tagSet?.name || '');
+  const [name, setName] = useState(tagSet?.name || initialName);
   const [description, setDescription] = useState(tagSet?.description || '');
   const [color, setColor] = useState(tagSet?.defaultVisual.color || null);
   const [shape, setShape] = useState<ElementShape | null>(tagSet?.defaultVisual.shape || null);

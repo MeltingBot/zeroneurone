@@ -1,0 +1,70 @@
+{
+ "date": "2026-11-10",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.2"
+ },
+ "versions": {
+  "neuronedb": "0.0.0"
+ },
+ "params": {
+  "runs": 5,
+  "k": 10,
+  "decimals": 4
+ },
+ "notes": [
+  "Base chiffrée sur disque (blocs compressés). vectorColumnMiB : taille théorique de la colonne int8 ((dims + 1) × N). Depuis le format 12 (décision 29), le vecteur n’est plus dans le corps du document : la colonne en garde la seule copie.",
+  "coldMs : base rouverte, première requête ; warmMedianMs : médiane des suivantes. retainedAfterMiB : tas + ArrayBuffer retenus après les requêtes, cache de blocs compris (64 Mio au plus)."
+ ],
+ "cases": {
+  "200000x256": {
+   "buildMs": 11922,
+   "buildWithoutVectorsMs": 783,
+   "baseMiB": 33,
+   "baseWithoutVectorsMiB": 2,
+   "vectorColumnMiB": 49,
+   "complet": {
+    "coldMs": 428,
+    "warmMedianMs": 125,
+    "first": "d00196871"
+   },
+   "among 1 000": {
+    "coldMs": 262,
+    "warmMedianMs": 12,
+    "first": "d00165575"
+   },
+   "among 100 000": {
+    "coldMs": 760,
+    "warmMedianMs": 404,
+    "first": "d00196871"
+   },
+   "retainedAfterMiB": 61
+  },
+  "200000x384": {
+   "buildMs": 13081,
+   "buildWithoutVectorsMs": 1136,
+   "baseMiB": 47,
+   "baseWithoutVectorsMiB": 2,
+   "vectorColumnMiB": 73,
+   "complet": {
+    "coldMs": 1117,
+    "warmMedianMs": 767,
+    "first": "d00196871"
+   },
+   "among 1 000": {
+    "coldMs": 279,
+    "warmMedianMs": 252,
+    "first": "d00165575"
+   },
+   "among 100 000": {
+    "coldMs": 828,
+    "warmMedianMs": 674,
+    "first": "d00196871"
+   },
+   "retainedAfterMiB": 81
+  }
+ }
+}

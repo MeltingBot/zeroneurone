@@ -27,8 +27,8 @@ const repo = vi.hoisted(() => ({
   linkDeleteMany: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('../db/repositories', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../db/repositories')>();
+vi.mock('../db/repositories/elementRepository', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../db/repositories/elementRepository')>();
   return {
     ...actual,
     elementRepository: {
@@ -36,6 +36,13 @@ vi.mock('../db/repositories', async (importOriginal) => {
       bulkUpsert: repo.elementBulkUpsert,
       deleteMany: repo.elementDeleteMany,
     },
+  };
+});
+
+vi.mock('../db/repositories/linkRepository', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../db/repositories/linkRepository')>();
+  return {
+    ...actual,
     linkRepository: {
       ...actual.linkRepository,
       bulkUpsert: repo.linkBulkUpsert,
@@ -176,8 +183,10 @@ describe('incremental sync on adds and deletes', () => {
     const after = dossierStore.useDossierStore.getState().elements;
     expect(after).toHaveLength(COUNT + 1);
     expect(upsertedElementIds()).toEqual(['new']);
-    // Untouched elements are the very same objects: Canvas caches by identity.
-    for (let i = 0; i < COUNT; i++) expect(after[i]).toBe(before[i]);
+    // Untouched elements are the very same objects: Canvas caches by identity
+    // (the array itself is in canonical order: creation date, then id).
+    const afterById = new Map(after.map((el) => [el.id, el]));
+    for (const el of before) expect(afterById.get(el.id)).toBe(el);
   });
 
   it('a remote delete removes the element from state and from Dexie', async () => {
@@ -189,8 +198,27 @@ describe('incremental sync on adds and deletes', () => {
     const ids = dossierStore.useDossierStore.getState().elements.map((e) => e.id);
     expect(ids).not.toContain('e5');
     expect(ids).toHaveLength(COUNT - 1);
-    expect(repo.elementDeleteMany).toHaveBeenCalledWith(['e5']);
+    expect(repo.elementDeleteMany).toHaveBeenCalledWith(expect.any(String), ['e5']);
     expect(repo.elementBulkUpsert).not.toHaveBeenCalled();
+  });
+
+  it('a remote delete takes the element and its links out of the selection, the rest kept', async () => {
+    const { useSelectionStore } = await import('./selectionStore');
+    useSelectionStore.getState().selectBoth(['e4', 'e5'], ['l5', 'l9']);
+    useSelectionStore.setState({ editingElementId: 'e5', lastClickedElementId: 'e5' });
+
+    ydoc.transact(() => {
+      ydoc.getMap('elements').delete('e5');
+      ydoc.getMap('links').delete('l5');
+    });
+    await settle();
+
+    const s = useSelectionStore.getState();
+    expect([...s.selectedElementIds]).toEqual(['e4']);
+    expect([...s.selectedLinkIds]).toEqual(['l9']);
+    expect(s.editingElementId).toBeNull();
+    expect(s.lastClickedElementId).toBeNull();
+    useSelectionStore.getState().clearSelection();
   });
 
   it('a local delete of 500 elements never rewrites the whole dossier', async () => {
@@ -205,9 +233,9 @@ describe('incremental sync on adds and deletes', () => {
     expect(state.links).toHaveLength(COUNT - 1 - 500);
     expect(repo.elementBulkUpsert).not.toHaveBeenCalled();
     expect(repo.linkBulkUpsert).not.toHaveBeenCalled();
-    const syncDeleted = repo.elementDeleteMany.mock.calls.map(([d]) => (d as string[]).length);
+    const syncDeleted = repo.elementDeleteMany.mock.calls.map(([, d]) => (d as string[]).length);
     expect(syncDeleted).toContain(500);
-    expect(repo.linkDeleteMany.mock.calls.flatMap(([d]) => d as string[])).toHaveLength(500);
+    expect(repo.linkDeleteMany.mock.calls.flatMap(([, d]) => d as string[])).toHaveLength(500);
   });
 
   it('rebuilds once from the Y.Doc when state has drifted from it', async () => {

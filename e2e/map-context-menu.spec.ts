@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { setupCleanEnvironment, waitForAppLoad, createTestDossier } from './fixtures/test-utils';
 
 declare global {
@@ -16,7 +16,8 @@ const exposeImporter = (page: Page) =>
         .getEntriesByType('resource')
         .map((e) => e.name)
         .filter((name) => new URL(name).pathname === path);
-      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : path);
+      // Absolute: WebKit resolves a path imported from an init script against no page
+      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : new URL(path, location.href).href);
     };
   });
 
@@ -27,8 +28,7 @@ const element = (page: Page, id: string) =>
     return { locked: !!el?.isPositionLocked };
   }, id);
 
-test('a right-click on a map marker opens the element menu', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('a right-click on a map marker opens the element menu', async ({ page }) => {
   test.setTimeout(120_000);
   await exposeImporter(page);
   await setupCleanEnvironment(page);
@@ -85,8 +85,7 @@ test('a right-click on a map marker opens the element menu', async ({ page, brow
   })).toBe(2);
 });
 
-test('an element selected before opening the map is zoomed on, once', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'no WebGL map in headless Firefox');
+test('an element selected before opening the map is zoomed on, once', async ({ page }) => {
   test.setTimeout(120_000);
   await exposeImporter(page);
   await setupCleanEnvironment(page);

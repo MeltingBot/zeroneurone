@@ -1,5 +1,7 @@
 import { useState, useCallback, useRef, useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { storage } from '../../db/storage';
+import type { DossierId } from '../../types';
 import { X, AlertCircle, CheckCircle, Eye, EyeOff, Loader2, Copy, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { importService, isEncryptedZipFile, decryptZipFile, type ImportResult } from '../../services/importService';
@@ -17,11 +19,13 @@ import { ImportProgressLine } from './ImportProgressLine';
 import { ImportDropZone, ImportMappingEntry, CsvTemplateCard } from './ImportSections';
 import { withImportProgress } from '../../services/importProgress';
 import { isNativeCSV } from '../../utils/csv';
+import { isMassGeoJSON } from '../../services/geoJSONRecords';
 import { exportService } from '../../services/exportService';
 import { useDossierStore, useUIStore, useViewStore, toast } from '../../stores';
 import { DialogFrame } from '../common/DialogFrame';
 import { emitImported, importFormatOf } from '../../plugins/pluginEventBus';
 import { useShallow } from 'zustand/react/shallow';
+import { isParquetName } from '../../services/parquetTable';
 
 interface ImportModalProps {
   isOpen: boolean;
@@ -32,6 +36,15 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
   const { t, i18n } = useTranslation('modals');
   const navigate = useNavigate();
   const [isProcessing, setIsProcessing] = useState(false);
+  // The archive has a DataLake and the new dossier is in the former storage: answered here
+  const moveAnswer = useRef<((yes: boolean) => void) | null>(null);
+  const [moveAsking, setMoveAsking] = useState(false);
+  const answerMove = useCallback((yes: boolean) => {
+    const answer = moveAnswer.current;
+    moveAnswer.current = null;
+    setMoveAsking(false);
+    answer?.(yes);
+  }, []);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   /** Dossier just imported, opened by the user once the result is read */
   const [importedDossierId, setImportedDossierId] = useState<string | null>(null);
@@ -89,19 +102,28 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
     let createdNewDossier = false;
     const controller = new AbortController();
     abortRef.current = controller;
+    // The new dossier's storage stays open for the whole import (one base per
+    // dossier: otherwise opened and closed at each write); released before any
+    // deletion of the dossier, which waits for its storage to be free
+    let releaseStorage: () => Promise<void> = async () => {};
 
     try {
       // Create new dossier with file name (without extension)
-      const name = file.name.replace(/\.(zip|json|csv|osintracker|graphml|gexf|gml|dot|gv|xml|drawio|anx|anb|ged|gw|mmd|mermaid|md|markdown)$/i, '');
+      const name = file.name.replace(/\.(zip|geojson|json|csv|osintracker|graphml|gexf|gml|dot|gv|xml|drawio|anx|anb|ged|gw|mmd|mermaid|md|markdown|parquet)$/i, '');
       const dossier = await createDossier(name, '');
       dossierId = dossier.id;
       createdNewDossier = true;
+      releaseStorage = await storage().hold(dossierId as DossierId);
 
-      // CSV without the native columns, JSON of no known format: the dossier
-      // opens on the field mapping
-      if (/\.(csv|tsv|json)$/i.test(file.name)) {
-        const content = await importService.readFileAsText(file);
-        if (/\.json$/i.test(file.name) ? importService.isUnknownJson(content) : !isNativeCSV(content)) {
+      // CSV without the native columns, JSON of no known format, GeoJSON
+      // offered in mass: the dossier opens on the field mapping
+      if (/\.(csv|tsv|json|geojson|parquet)$/i.test(file.name)) {
+        // A Parquet file: always mapped, read by the mapping itself
+        const content = isParquetName(file.name) ? '' : await importService.readFileAsText(file);
+        const toMapping = isParquetName(file.name) || (/\.(geo)?json$/i.test(file.name)
+          ? isMassGeoJSON(content) || (/\.json$/i.test(file.name) && importService.isUnknownJson(content))
+          : !isNativeCSV(content));
+        if (toMapping) {
           useUIStore.getState().setProvisionalDossierId(dossierId);
           setPendingDossierImport({ dossierId, file });
           onClose();
@@ -113,7 +135,11 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
       let result: ImportResult;
 
       if (file.name.endsWith('.zip')) {
-        result = await importService.importFromZip(file, dossierId, undefined, undefined, controller.signal);
+        const askMove = () => new Promise<boolean>((resolve) => {
+          moveAnswer.current = resolve;
+          setMoveAsking(true);
+        });
+        result = await importService.importFromZip(file, dossierId, undefined, undefined, controller.signal, askMove);
       } else if (file.name.endsWith('.osintracker')) {
         const content = await importService.readFileAsText(file);
         result = await importService.importFromOsintracker(content, dossierId);
@@ -182,8 +208,10 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
         }
       }
 
-      // Cancelled: nothing remains, even if the import finished in the meantime
+      // Cancelled: nothing remains, even if the import finished in the meantime.
+      // The storage released first: the deletion waits for it to be free
       if (controller.signal.aborted) {
+        await releaseStorage();
         await deleteDossier(dossierId).catch(() => {});
         toast.info(t('import.cancelled'));
         return;
@@ -204,11 +232,13 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
         setImportedDossierId(dossierId);
       } else if (createdNewDossier) {
         // Import failed — delete the empty dossier we just created
+        await releaseStorage();
         await deleteDossier(dossierId);
       }
     } catch (error) {
       // Delete the empty dossier if we created one before the error
       if (createdNewDossier) {
+        await releaseStorage();
         await deleteDossier(dossierId).catch(() => {});
       }
       if (controller.signal.aborted) {
@@ -225,6 +255,7 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
         warnings: [],
       });
     } finally {
+      await releaseStorage();
       abortRef.current = null;
       setIsCancelling(false);
       setIsProcessing(false);
@@ -290,7 +321,8 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
     // cancelled step leaves nothing behind.
     if (/\.(txt|fec|json|geojson)$/i.test(file.name)) {
       const content = await importService.readFileAsText(file);
-      if (openOptionStep(file, content)) {
+      // A GeoJSON offered in mass goes to the field mapping (processFile)
+      if (!isMassGeoJSON(content) && openOptionStep(file, content)) {
         setImportResult(null);
         setImportedDossierId(null);
         setImportedFile(null);
@@ -320,12 +352,15 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
     setIsProcessing(true);
     let dossierId = targetDossierId;
     let createdNewDossier = false;
+    // The target's storage open for the whole import, released before any deletion (see processFile)
+    let releaseStorage: () => Promise<void> = async () => {};
     try {
       if (targetDossierId === 'new') {
         const dossier = await createDossier(dossierName, '');
         dossierId = dossier.id;
         createdNewDossier = true;
       }
+      releaseStorage = await storage().hold(dossierId as DossierId);
       const result = await withImportProgress(() => run(dossierId));
       setImportResult(result);
       if (result.success) {
@@ -339,10 +374,12 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
           navigate(`/dossier/${dossierId}`);
         }, 1500);
       } else if (createdNewDossier) {
+        await releaseStorage();
         await deleteDossier(dossierId).catch(() => {});
       }
     } catch (error) {
       if (createdNewDossier) {
+        await releaseStorage();
         await deleteDossier(dossierId).catch(() => {});
       }
       setImportResult({
@@ -355,6 +392,7 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
         warnings: [],
       });
     } finally {
+      await releaseStorage();
       setIsProcessing(false);
     }
   }, [targetDossierId, createDossier, deleteDossier, navigate, onClose, requestFitView, t]);
@@ -401,7 +439,8 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
   const handleCancelImport = useCallback(() => {
     abortRef.current?.abort();
     setIsCancelling(true);
-  }, []);
+    answerMove(false);
+  }, [answerMove]);
 
   const handleClose = useCallback(() => {
     // While importing, only Cancel can close the modal
@@ -477,11 +516,34 @@ export function ImportModal({ isOpen, onClose }: ImportModalProps) {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".zip,.znzip,.json,.csv,.tsv,.xlsx,.xlsm,.ods,.osintracker,.graphml,.gexf,.gml,.dot,.gv,.xml,.drawio,.anx,.anb,.excalidraw,.ged,.gw,.geojson,.txt,.fec,.mmd,.mermaid,.md,*/*"
+            accept=".zip,.znzip,.json,.csv,.tsv,.parquet,.xlsx,.xlsm,.ods,.osintracker,.graphml,.gexf,.gml,.dot,.gv,.xml,.drawio,.anx,.anb,.excalidraw,.ged,.gw,.geojson,.txt,.fec,.mmd,.mermaid,.md,*/*"
             onChange={handleFileSelect}
             className="hidden"
             data-testid="import-file-input"
           />
+
+          {/* An archive with a DataLake, the new dossier in the former storage */}
+          {moveAsking && (
+            <div className="space-y-2" data-testid="import-move-ask">
+              <p className="text-xs text-text-primary">{t('import.moveAsk')}</p>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => answerMove(false)}
+                  data-testid="import-move-no"
+                  className="flex-1 text-xs text-text-secondary border border-border-default rounded py-1.5 hover:bg-bg-tertiary"
+                >
+                  {t('import.moveNo')}
+                </button>
+                <button
+                  onClick={() => answerMove(true)}
+                  data-testid="import-move-yes"
+                  className="flex-1 text-xs font-medium bg-accent text-white rounded py-1.5 hover:bg-accent-hover"
+                >
+                  {t('import.moveYes')}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* FEC options step */}
           {pendingFEC && (

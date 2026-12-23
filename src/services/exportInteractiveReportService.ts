@@ -11,9 +11,10 @@
 import type { Element, Link, Asset, Dossier, Report, Evaluation, EvaluationModel } from '../types';
 import { getEvaluationModel, gradingCode } from '../utils/evaluation';
 import { fileService } from './fileService';
-import { computeLinkRoutes, computeNodeLayout, resolveExportColor } from './svgExportService';
+import { isDrawableImage } from '../utils/attachmentTypes';
+import { computeLinkRoutes, computeNodeLayout, firstFileDrawn, resolveExportColor } from './svgExportService';
 import { arrowPolygon } from '../utils/edgeRouting';
-import { escapeJsonForScript, escapeXml } from '../utils/escapeHtml';
+import { escapeJsonForScript, escapeXml, safeDataImageUrl } from '../utils/escapeHtml';
 import { markdownToSafeHtml } from '../utils/markdown';
 import i18next from 'i18next';
 import { dateLocale, formatPropertyValue } from '../utils/dates';
@@ -28,6 +29,8 @@ function parseElementReferences(html: string): string {
   return replaceReportRefs(
     html,
     (label: string, id: string) => {
+      // Read in HTML: a label holding a tag spans cells or blocks, not a reference
+      if (label.includes('<')) return `[[${label}|${id}]]`;
       const safeLabel = label.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       return `<a href="#" class="element-ref" data-element-id="${id}" title="${safeLabel}">${safeLabel}</a>`;
     }
@@ -82,8 +85,11 @@ function generateGraphSVG(
     return `<svg viewBox="0 0 100 100"><text x="50" y="50" text-anchor="middle" class="svg-text">${escapeXml(noElementsLabel)}</text></svg>`;
   }
 
-  // Absolute top-left corners (groups resolved) and drawn sizes
-  const layout = computeNodeLayout(elements);
+  // Absolute top-left corners (groups resolved) and drawn sizes; an element
+  // drawn as its first file's image is square, as on the canvas
+  const images = { has: (assetId: string) => !!thumbnails[assetId] };
+  const drawnAsImage = (el: Element) => firstFileDrawn(el, images);
+  const layout = computeNodeLayout(elements, drawnAsImage);
 
   // Bounds of the laid-out elements
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -165,12 +171,8 @@ function generateGraphSVG(
     const borderColor = resolveExportColor(el.visual?.borderColor, color);
     const shape = el.visual?.shape || 'rectangle';
 
-    let thumbDataUrl = '';
-    if (el.assetIds && el.assetIds.length > 0) {
-      for (const aid of el.assetIds) {
-        if (thumbnails[aid]) { thumbDataUrl = thumbnails[aid]; break; }
-      }
-    }
+    // The first file's image, as the canvas shows it
+    const thumbDataUrl = drawnAsImage(el) ? thumbnails[el.assetIds![0]] : '';
 
     const left = x - dims.width / 2;
     const top = y - dims.height / 2;
@@ -283,7 +285,13 @@ async function generateThumbnails(assets: Asset[]): Promise<Record<string, strin
   const thumbnails: Record<string, string> = {};
 
   for (const asset of assets) {
-    if (!asset.mimeType.startsWith('image/')) continue;
+    // Other files (PDF, video…) and HEIC/HEIF, which the browser cannot draw:
+    // the stored thumbnail, as the canvas shows it
+    if (!asset.mimeType.startsWith('image/') || !isDrawableImage(asset.mimeType, asset.filename)) {
+      const stored = safeDataImageUrl(asset.thumbnailDataUrl);
+      if (stored) thumbnails[asset.id] = stored;
+      continue;
+    }
 
     try {
       const file = await fileService.getAssetFile(asset);
@@ -352,8 +360,9 @@ function buildElementDetails(elements: Element[], thumbnails: Record<string, str
     if (link.notes) html += `<div class="notes">${markdownToSafeHtml(link.notes)}</div>`;
     const names: string[] = [];
     for (const assetId of link.assetIds) {
-      if (thumbnails[assetId]) html += `<img src="${thumbnails[assetId]}" class="thumbnail" alt="Asset" />`;
-      else if (assetById.has(assetId)) names.push(assetById.get(assetId)!.filename);
+      const asset = assetById.get(assetId);
+      if (thumbnails[assetId] && asset?.mimeType.startsWith('image/')) html += `<img src="${thumbnails[assetId]}" class="thumbnail" alt="Asset" />`;
+      else if (asset) names.push(asset.filename);
     }
     if (names.length > 0) html += `<ul class="files">${names.map((n) => `<li>${escapeXml(n)}</li>`).join('')}</ul>`;
     html += '</div>';
@@ -569,7 +578,7 @@ main{display:flex;flex:1;overflow:hidden}
 #report-panel code{font-family:"SF Mono",Consolas,monospace;font-size:13px;background:var(--bg-tertiary);padding:2px 4px;border-radius:2px}
 #report-panel pre code{background:none;padding:0}
 #report-panel table{border-collapse:collapse;margin:12px 0}
-#report-panel th,#report-panel td{border:1px solid var(--border-default);padding:4px 8px;text-align:left}
+#report-panel th,#report-panel td{border:1px solid var(--border-default);padding:4px 8px;text-align:left;overflow-wrap:anywhere}
 .element-ref{color:var(--accent);text-decoration:none;border-bottom:1px dashed var(--accent);cursor:pointer}
 .element-ref:hover{background:rgba(37,99,235,.1)}
 .element-ref.highlighted{background:rgba(37,99,235,.2);border-bottom-style:solid}
@@ -587,7 +596,7 @@ main{display:flex;flex:1;overflow:hidden}
 #graph-svg .group.highlighted rect{stroke:var(--accent);stroke-width:3}
 #graph-svg .link.highlighted path{stroke:var(--accent);stroke-width:4}#graph-svg .link.highlighted polygon{fill:var(--accent)}
 #graph-controls{position:absolute;bottom:16px;right:16px;display:flex;flex-direction:column;gap:4px}
-#element-tooltip{position:absolute;background:var(--bg-primary);border:1px solid var(--border-default);border-radius:4px;padding:12px;max-width:300px;box-shadow:0 4px 12px rgba(0,0,0,.1);display:none;z-index:100}
+#element-tooltip{position:absolute;background:var(--bg-primary);border:1px solid var(--border-default);border-radius:4px;padding:12px;max-width:300px;box-shadow:0 4px 12px rgba(0,0,0,.1);display:none;z-index:100;overflow-wrap:anywhere}
 #element-tooltip.visible{display:block}
 #element-tooltip h4{font-size:14px;font-weight:600;margin-bottom:8px}
 #element-tooltip .tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}

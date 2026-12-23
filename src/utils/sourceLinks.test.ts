@@ -163,6 +163,21 @@ describe('schémas de plugins', () => {
     }
   });
 
+  it('une source qui est une clé nue du schéma devient un lien, le reste du texte reste du texte', () => {
+    const fn = new Set(['forensic']);
+    const src = 'forensic:gps:snap:1793970326000 ; PV du 12/03 ; https://a.fr ; [x](forensic:call:1)';
+    const segs = parseSourceLinks(src, fn);
+    expect(segs[0]).toMatchObject({ kind: 'link', label: 'forensic:gps:snap:1793970326000', target: 'forensic:gps:snap:1793970326000', scheme: 'forensic' });
+    expect(roundTrip(segs)).toBe(src);
+    expect(splitSourceItems(segs).map(item => item.map(x => x.kind).join('+'))).toEqual(['link', 'text', 'link', 'link']);
+    // Sans le schéma, ou une phrase qui commence par le mot : du texte
+    expect(hasSourceLinks('forensic:gps:snap:1', mn)).toBe(false);
+    expect(hasSourceLinks('forensic: voir PV', fn)).toBe(false);
+    expect(hasSourceLinks('voir forensic:call:1', fn)).toBe(false);
+    // Exports : la clé telle quelle
+    expect(sourceToPlainText('forensic:call:1', fn)).toBe('forensic:call:1');
+  });
+
   it('conversions : libellé seul, jamais un lien web', () => {
     const src = '[PV p.3](mn:1a2b3c4d) ; [art](https://a.fr)';
     expect(sourceToPlainText(src, mn)).toBe('PV p.3 ; art');

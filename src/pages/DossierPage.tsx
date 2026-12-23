@@ -1,52 +1,44 @@
-import { useEffect, useState, lazy, Suspense, useCallback, useRef, type ComponentType, type LazyExoticComponent } from 'react';
+import { useEffect, useState, Suspense, useCallback, useRef } from 'react';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Search, Filter, LayoutGrid, Calendar, Map, Table, Download, Upload, FileText, Keyboard, BookOpen, Github, Coffee, MoreVertical, Tags, Lock } from 'lucide-react';
+import { ArrowLeft, Search, Filter, LayoutGrid, Calendar, Map, Table, Download, Upload, FileText, Tags, Lock } from 'lucide-react';
 import { useRetentionExpiredDays } from '../hooks/useRetentionExpiredDays';
 import { WriteLockBanner } from '../components/common/WriteLockBanner';
-import { Layout, IconButton, Modal, Button, LanguageSwitcher, ErrorBoundary } from '../components/common';
+import { Layout, IconButton, Modal, Button, ErrorBoundary } from '../components/common';
+import { HeaderUtilities } from '../components/common/HeaderUtilities';
 import { SidePanel } from '../components/panels';
 import { FingerprintDialog } from '../components/modals/FingerprintDialog';
 import { SearchModal, ExportModal, SynthesisModal, ShortcutsModal, MetadataImportModal, ImportIntoCurrentModal, JsonMappingImportModal, TagSetManagerModal } from '../components/modals';
 import { CollaborationInfo } from '../components/collaboration';
-
-// Lazy load with auto-reload on chunk load failure (stale cache after deploy)
-function lazyWithRetry<T extends ComponentType<object>>(
-  factory: () => Promise<{ default: T }>,
-): LazyExoticComponent<T> {
-  return lazy(() =>
-    factory().catch(() => {
-      const key = 'zn_chunk_retry';
-      const last = sessionStorage.getItem(key);
-      // Reload once per session to fetch fresh assets
-      if (!last || Date.now() - Number(last) > 10_000) {
-        sessionStorage.setItem(key, String(Date.now()));
-        window.location.reload();
-      }
-      // If we already retried, let the ErrorBoundary handle it
-      return factory();
-    }),
-  );
-}
 
 // Lazy load heavy components for better initial load
 const Canvas = lazyWithRetry(() => import('../components/canvas').then(m => ({ default: m.Canvas })));
 const TimelineView = lazyWithRetry(() => import('../components/timeline').then(m => ({ default: m.TimelineView })));
 const MapView = lazyWithRetry(() => import('../components/map').then(m => ({ default: m.MapView })));
 const MatrixView = lazyWithRetry(() => import('../components/matrix').then(m => ({ default: m.MatrixView })));
-import { db } from '../db/database';
+import { storage } from '../db/storage';
+import { withExistingDossierBase } from '../db/storageSelect';
+import { IMPORTED_ELEMENTS, IMPORTED_LINKS } from '../db/importedData';
 import { DossierTitle } from '../components/common/DossierTitle';
 import { useDossierStore, useUIStore, useViewStore, useSyncStore, useSelectionStore, useInsightsStore, useTabStore, toast } from '../stores';
 import { TabBar } from '../components/canvas/TabBar';
 import { searchService } from '../services/searchService';
 import { syncService } from '../services/syncService';
+import { answerReleaseRequests, askRelease } from '../services/dossierHandover';
+import { importRunning } from '../services/importProgress';
+import { massWriteRunning } from '../services/massImport';
+import { useProgressStore } from '../stores/progressStore';
 import { fileService } from '../services/fileService';
-import type { DisplayMode } from '../types';
+import type { DisplayMode, DossierId } from '../types';
 import { useEvaluationModel } from '../hooks/useEvaluationModel';
-import { usePlugins } from '../plugins/usePlugins';
 import { getPlugins } from '../plugins/pluginRegistry';
 import { useShallow } from 'zustand/react/shallow';
-import { useThemeToggle } from '../components/common/useThemeToggle';
+import { DossierRecovery } from '../components/common/DossierRecovery';
+import { reconcileCopies } from '../services/referentialCopies';
+import { findDrifts, ignoreDrifts, realign, type CopyDrift, type DriftReport } from '../services/referentialAlign';
+import { ReferentialAlignModal } from '../components/modals/ReferentialAlignModal';
+import { useToastStore } from '../stores/toastStore';
 
 const viewOptions: { mode: DisplayMode; icon: typeof LayoutGrid; labelKey: string; shortcut: string }[] = [
   { mode: 'canvas', icon: LayoutGrid, labelKey: 'canvas', shortcut: '1' },
@@ -81,12 +73,13 @@ export function DossierPage() {
     loadingDetail,
     loadingProgress,
     error,
+    errorCode,
+    recoveryAfter,
     loadDossier,
     unloadDossier,
-  } = useDossierStore(useShallow((s) => ({ currentDossier: s.currentDossier, elements: s.elements, links: s.links, assets: s.assets, comments: s.comments, isLoading: s.isLoading, loadingPhase: s.loadingPhase, loadingDetail: s.loadingDetail, loadingProgress: s.loadingProgress, error: s.error, loadDossier: s.loadDossier, unloadDossier: s.unloadDossier })));
+  } = useDossierStore(useShallow((s) => ({ currentDossier: s.currentDossier, elements: s.elements, links: s.links, assets: s.assets, comments: s.comments, isLoading: s.isLoading, loadingPhase: s.loadingPhase, loadingDetail: s.loadingDetail, loadingProgress: s.loadingProgress, error: s.error, errorCode: s.errorCode, recoveryAfter: s.recoveryAfter, loadDossier: s.loadDossier, unloadDossier: s.unloadDossier })));
 
   const { searchOpen, toggleSearch, closeSearch, resetDossierState: resetUIState, showToast, panelSide } = useUIStore(useShallow((s) => ({ searchOpen: s.searchOpen, toggleSearch: s.toggleSearch, closeSearch: s.closeSearch, resetDossierState: s.resetDossierState, showToast: s.showToast, panelSide: s.panelSide })));
-  const { Icon: ThemeIcon, labelKey: themeLabelKey, toggle: toggleThemeMode } = useThemeToggle();
   // One selector per field: the viewport changes on every frame of a pan, and
   // subscribing to the whole store would re-render the page each time
   const displayMode = useViewStore((s) => s.displayMode);
@@ -95,8 +88,6 @@ export function DossierPage() {
   const clearFilters = useViewStore((s) => s.clearFilters);
   const loadViews = useViewStore((s) => s.loadViews);
   const resetViewState = useViewStore((s) => s.resetDossierState);
-  const loadViewportForDossier = useViewStore((s) => s.loadViewportForDossier);
-  const saveViewportForDossier = useViewStore((s) => s.saveViewportForDossier);
   const requestFitView = useViewStore((s) => s.requestFitView);
 
   const syncMode = useSyncStore((state) => state.mode);
@@ -141,6 +132,8 @@ export function DossierPage() {
   const [jsonMappingInitial, setJsonMappingInitial] = useState<string | undefined>(undefined);
   const [jsonMappingName, setJsonMappingName] = useState<string | undefined>(undefined);
   const [jsonMappingFile, setJsonMappingFile] = useState<File | undefined>(undefined);
+  /** The file chosen, when not the one read (a workbook): its SHA-256 is kept with the dossier */
+  const [jsonMappingSource, setJsonMappingSource] = useState<File | undefined>(undefined);
   const importFingerprint = useUIStore((state) => state.importFingerprint);
 
   // A dossier created on the home page for an import that is given up
@@ -151,8 +144,14 @@ export function DossierPage() {
     if (!provisional || provisional !== id || ui.importPlacementMode) return;
     ui.setProvisionalDossierId(null);
     const inStore = useDossierStore.getState().elements.length;
-    const inDb = await db.elements.where('dossierId').equals(provisional).count();
+    const inDb = await storage().dossier(provisional).elements.count();
     if (inStore > 0 || inDb > 0) return;
+    // Data imported in bulk lives outside the working graph: not empty either
+    const inMass = await withExistingDossierBase(provisional, async (base) => {
+      const c = (await base.stats()).collections;
+      return (c[IMPORTED_ELEMENTS]?.docs ?? 0) + (c[IMPORTED_LINKS]?.docs ?? 0);
+    }).catch(() => null);
+    if (inMass !== 0 && inMass !== null) return;
     await deleteDossier(provisional).catch(() => { /* best-effort */ });
     navigate('/');
   }, [id, deleteDossier, navigate]);
@@ -184,23 +183,8 @@ export function DossierPage() {
   const [synthesisOpen, setSynthesisOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [tagManagerOpen, setTagManagerOpen] = useState(false);
-  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
-  const headerMenuRef = useRef<HTMLDivElement>(null);
-
-  // Close header overflow menu on click outside
-  useEffect(() => {
-    if (!headerMenuOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (headerMenuRef.current && !headerMenuRef.current.contains(e.target as Node)) {
-        setHeaderMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [headerMenuOpen]);
 
   const [collabLeaveWarning, setCollabLeaveWarning] = useState(false);
-  const headerPlugins = usePlugins('header:right');
 
   // Handle navigation back to home - show warning if in collab mode
   const handleGoHome = useCallback(() => {
@@ -212,6 +196,52 @@ export function DossierPage() {
     }
   }, [navigate, syncMode]);
 
+  // Asked by another tab, refused this dossier (BUSY, one tab per base): left here, its base closed. Kept
+  // while an import, an export or a long computation runs, or in a shared session (leaving asks first there)
+  const openId = currentDossier?.id;
+  useEffect(() => {
+    if (!id || openId !== id) return;
+    const busy = () => importRunning() || massWriteRunning() || Object.keys(useProgressStore.getState().tasks).length > 0
+      || useSyncStore.getState().mode === 'shared';
+    return answerReleaseRequests(id, busy, async () => {
+      // A field being typed in commits on blur: its text is kept
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      await new Promise((r) => setTimeout(r, 50));
+      toast.info(t('dossier.openedElsewhere'));
+      const closed = syncService.close();
+      navigate('/');
+      await closed;
+    });
+  }, [id, openId, navigate, t]);
+
+  // Refused here: the tab holding it lets it go, then it opens here
+  const [takingOver, setTakingOver] = useState(false);
+  const openHere = useCallback(async () => {
+    if (!id) return;
+    setTakingOver(true);
+    try {
+      const outcome = await askRelease(id);
+      if (outcome === 'busy') {
+        toast.warning(t('dossier.otherTabBusy'));
+        return;
+      }
+      // Released: its base just closed there, tried again a few times if this tab still finds it taken.
+      // No answer: tried once (the tab holding it may have gone meanwhile)
+      for (let attempt = 0; attempt < (outcome === 'released' ? 5 : 1); attempt++) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, 300));
+        await loadDossier(id);
+        if (useDossierStore.getState().errorCode !== 'BUSY') break;
+      }
+      if (useDossierStore.getState().errorCode === 'BUSY') {
+        toast.warning(t('dossier.noAnswer'));
+        return;
+      }
+      loadTabs(id).catch((err) => console.warn('[ZN] Tabs not loaded', id, err));
+    } finally {
+      setTakingOver(false);
+    }
+  }, [id, loadDossier, loadTabs, t]);
+
   const handleConfirmLeave = useCallback(() => {
     setCollabLeaveWarning(false);
     syncService.close();
@@ -221,20 +251,12 @@ export function DossierPage() {
   useEffect(() => {
     if (id) {
       loadDossier(id);
-      // Restore the saved viewport for this dossier; if none (first time the
-      // dossier is opened — e.g. a freshly imported one), fit the view to its
-      // content instead of landing on the default origin.
-      const hadViewport = loadViewportForDossier(id);
-      if (!hadViewport) {
-        requestFitView();
-      }
-      loadTabs(id);
+      // Opened or reloaded, the dossier shows its whole graph in the middle
+      requestFitView();
+      // A base that cannot be read fails the tabs too: loadDossier says why
+      loadTabs(id).catch((err) => console.warn('[ZN] Tabs not loaded', id, err));
     }
     return () => {
-      // Save viewport before unloading
-      if (id) {
-        saveViewportForDossier(id);
-      }
       unloadDossier();
       searchService.clear();
       // Reset dossier-specific state (selection, filters, insights, redaction, tabs)
@@ -244,7 +266,7 @@ export function DossierPage() {
       resetViewState();
       resetTabState();
     };
-  }, [id, loadDossier, unloadDossier, clearSelection, clearInsights, resetUIState, resetViewState, resetTabState, loadViewportForDossier, saveViewportForDossier, loadTabs, requestFitView]);
+  }, [id, loadDossier, unloadDossier, clearSelection, clearInsights, resetUIState, resetViewState, resetTabState, loadTabs, requestFitView]);
 
   // Option of the dossier: media blurred on opening, and as soon as the option
   // turns on while open (a joiner gets it from the sync after loading). Never
@@ -273,6 +295,46 @@ export function DossierPage() {
       if (!writable) toast.warning(t('dossier.opfsUnavailable'), 8000);
     });
   }, [id, isLoading, elements, t]);
+
+  // The copies of referentials' rows in the graph and their registry entries brought in line, once per
+  // opening, after the first render (docs/datalake-commun-v1.md §3.2): nothing waits on it
+  // Then its copies checked against their referentials' rows (§7): those that differ signalled, listed on demand
+  const copiesReconciledRef = useRef<string | null>(null);
+  const [drifts, setDrifts] = useState<DriftReport | null>(null);
+  const [driftsOpen, setDriftsOpen] = useState(false);
+  const driftsToastRef = useRef<string | null>(null);
+  // The signal goes with the dossier it was given for
+  useEffect(() => () => {
+    if (driftsToastRef.current) useToastStore.getState().removeToast(driftsToastRef.current);
+    driftsToastRef.current = null;
+  }, [id]);
+  useEffect(() => {
+    if (!id || isLoading || currentDossier?.id !== id || copiesReconciledRef.current === id) return;
+    copiesReconciledRef.current = id;
+    setDrifts(null);
+    setDriftsOpen(false);
+    const still = () => useDossierStore.getState().currentDossier?.id === id;
+    reconcileCopies(id, useDossierStore.getState().elements)
+      .then(() => (still() ? findDrifts(id, useDossierStore.getState().elements) : null))
+      .then((report) => {
+        if (!report || !still() || report.drifts.length === 0) return;
+        setDrifts(report);
+        const tm = i18n.getFixedT(null, 'modals');
+        driftsToastRef.current = useToastStore.getState().addToast('info', tm('referentialAlign.toast', { count: report.drifts.length }), 0, {
+          label: tm('referentialAlign.toastAction'),
+          run: () => setDriftsOpen(true),
+        });
+      })
+      .catch((err) => console.warn('[ZN] Referential copies not checked', err));
+  }, [id, isLoading, currentDossier?.id, i18n]);
+
+  /** The copies acted on gone from the list; the list closed once empty. */
+  const settleDrifts = (done: readonly CopyDrift[]) => {
+    const gone = new Set(done);
+    const left = (drifts?.drifts ?? []).filter((d) => !gone.has(d));
+    setDrifts(drifts ? { ...drifts, drifts: left } : null);
+    if (left.length === 0) setDriftsOpen(false);
+  };
 
   // Retention expiration check
   const retentionExpiredDays = useRetentionExpiredDays(currentDossier);
@@ -438,12 +500,28 @@ export function DossierPage() {
   }
 
   if (error || !currentDossier) {
+    const reopen = () => {
+      if (!id) return;
+      void loadDossier(id);
+      loadTabs(id).catch((err) => console.warn('[ZN] Tabs not loaded', id, err));
+    };
     return (
       <Layout>
         <div className="h-full flex flex-col items-center justify-center gap-4">
           <span className="text-sm text-error">
             {error || t('dossier.notFound')}
           </span>
+          {errorCode === 'BUSY' && id && (
+            <button
+              onClick={() => void openHere()}
+              disabled={takingOver}
+              data-testid="dossier-open-here"
+              className="px-3 py-1.5 text-sm font-medium rounded bg-accent text-white hover:bg-accent-hover disabled:opacity-40"
+            >
+              {t('dossier.openHere')}
+            </button>
+          )}
+          {errorCode === 'CORRUPT' && id && <DossierRecovery key={id} dossierId={id as DossierId} after={recoveryAfter} onKept={reopen} onBack={recoveryAfter ? reopen : undefined} />}
           <button
             onClick={handleGoHome}
             className="text-sm text-accent hover:underline"
@@ -671,116 +749,7 @@ export function DossierPage() {
             <Tags size={14} />
           </button>
 
-          {/* Secondary buttons — visible on large screens */}
-          <div className="hidden lg:flex items-center gap-1">
-            <div className="w-px h-4 bg-border-default mx-0.5" />
-            {/* Dark mode toggle */}
-            <button
-              onClick={toggleThemeMode}
-              className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary rounded transition-colors"
-              title={t(`dossier.viewToolbar.${themeLabelKey}`)}
-            >
-              <ThemeIcon size={14} />
-            </button>
-            <button
-              onClick={() => setShortcutsOpen(true)}
-              className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary rounded"
-              title={`${t('dossier.header.shortcuts')} (?)`}
-            >
-              <Keyboard size={14} />
-            </button>
-            <a
-              href="https://doc.zeroneurone.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary rounded"
-              title={t('dossier.header.documentation')}
-            >
-              <BookOpen size={14} />
-            </a>
-            <a
-              href="https://github.com/MeltingBot/zeroneurone"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary rounded"
-              title="GitHub"
-            >
-              <Github size={14} />
-            </a>
-            <a
-              href="https://ko-fi.com/yannpilpre"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary rounded"
-              title={t('dossier.header.supportKofi')}
-            >
-              <Coffee size={14} />
-            </a>
-          </div>
-
-          {/* Overflow menu — visible on small screens only */}
-          <div className="relative lg:hidden" ref={headerMenuRef}>
-            <button
-              onClick={() => setHeaderMenuOpen(v => !v)}
-              className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary rounded transition-colors"
-              title={t('dossier.header.more', 'Plus')}
-            >
-              <MoreVertical size={14} />
-            </button>
-            {headerMenuOpen && (
-              <div className="absolute right-0 top-full mt-1 bg-bg-primary border border-border-default rounded shadow-lg z-50 py-1 min-w-[180px]">
-                <button
-                  onClick={() => { toggleThemeMode(); setHeaderMenuOpen(false); }}
-                  className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-tertiary"
-                >
-                  <ThemeIcon size={14} />
-                  {t(`dossier.viewToolbar.${themeLabelKey}`)}
-                </button>
-                <div className="h-px bg-border-default my-1" />
-                <button
-                  onClick={() => { setShortcutsOpen(true); setHeaderMenuOpen(false); }}
-                  className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-tertiary"
-                >
-                  <Keyboard size={14} />
-                  {t('dossier.header.shortcuts')}
-                </button>
-                <a
-                  href="https://doc.zeroneurone.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-tertiary"
-                  onClick={() => setHeaderMenuOpen(false)}
-                >
-                  <BookOpen size={14} />
-                  {t('dossier.header.documentation')}
-                </a>
-                <a
-                  href="https://github.com/MeltingBot/zeroneurone"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-tertiary"
-                  onClick={() => setHeaderMenuOpen(false)}
-                >
-                  <Github size={14} />
-                  GitHub
-                </a>
-                <a
-                  href="https://ko-fi.com/yannpilpre"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-tertiary"
-                  onClick={() => setHeaderMenuOpen(false)}
-                >
-                  <Coffee size={14} />
-                  {t('dossier.header.supportKofi')}
-                </a>
-              </div>
-            )}
-          </div>
-
-          {headerPlugins.map((PluginComponent, i) => <PluginComponent key={`hp-${i}`} />)}
-
-          <LanguageSwitcher size="sm" />
+          <HeaderUtilities onShortcuts={() => setShortcutsOpen(true)} plugins />
         </div>
       </header>
 
@@ -822,6 +791,22 @@ export function DossierPage() {
 
       <SearchModal isOpen={searchOpen} onClose={closeSearch} />
 
+      {drifts && id ? (
+        <ReferentialAlignModal
+          isOpen={driftsOpen}
+          report={drifts}
+          onRealign={async (chosen) => {
+            await realign(id, chosen);
+            settleDrifts(chosen);
+          }}
+          onIgnore={async (chosen) => {
+            await ignoreDrifts(id, chosen);
+            settleDrifts(chosen);
+          }}
+          onClose={() => setDriftsOpen(false)}
+        />
+      ) : null}
+
       <ExportModal
         isOpen={exportOpen}
         onClose={() => setExportOpen(false)}
@@ -834,21 +819,25 @@ export function DossierPage() {
         initialFile={pendingImportFile}
         onOpenJsonMapping={(initial) => {
           setJsonMappingInitial(initial?.content);
-          setJsonMappingName(initial?.name);
           setJsonMappingFile(initial?.file);
+          setJsonMappingSource(initial?.source);
+          setJsonMappingName(initial?.name);
           setJsonMappingOpen(true);
         }}
       />
       <JsonMappingImportModal
         isOpen={jsonMappingOpen || mappingRequested}
         onClose={() => {
-          setJsonMappingOpen(false); setJsonMappingInitial(undefined); setJsonMappingName(undefined); setJsonMappingFile(undefined);
+          setJsonMappingOpen(false); setJsonMappingInitial(undefined); setJsonMappingFile(undefined); setJsonMappingSource(undefined); setJsonMappingName(undefined);
           useUIStore.getState().setPendingJsonMapping(null);
           discardIfProvisional();
         }}
         initialJson={jsonMappingInitial}
         initialName={jsonMappingName}
+        // Read once: the text of the file is let go (the form keeps the records read from it)
         initialFile={jsonMappingFile}
+        initialSource={jsonMappingSource}
+        onInitialTaken={() => { setJsonMappingInitial(undefined); setJsonMappingFile(undefined); }}
       />
       {importFingerprint && (
         <FingerprintDialog file={importFingerprint} onClose={() => useUIStore.getState().setImportFingerprint(null)} />
@@ -869,6 +858,8 @@ export function DossierPage() {
       <TagSetManagerModal
         isOpen={tagManagerOpen}
         onClose={() => setTagManagerOpen(false)}
+        // The tags of the dossier, read once opened
+        usedTags={tagManagerOpen ? (() => { const { elements, links } = useDossierStore.getState(); return [...elements, ...links].flatMap((x) => x.tags ?? []); })() : undefined}
       />
 
       {/* Warning when leaving a collaborative session */}

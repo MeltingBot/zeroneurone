@@ -42,6 +42,10 @@ Quand l'archive a des onglets, la fusion propose de choisir lesquels importer (t
 - Seuls les liens entre éléments importés et les pièces jointes de ces éléments sont repris.
 - **Rapport** (coché par défaut, affiché si l'archive en a un) : ajoute ses sections ; décochez-le pour un import partiel, ses références vers des éléments non importés ne mèneraient nulle part.
 
+#### Copies d'un DataLake partagé
+
+Le ZIP d'un dossier contient ses copies de lignes d'un [DataLake partagé]({{< relref "../features/referentials" >}}) et le nom de ces DataLakes partagés, pas les DataLakes partagés eux-mêmes. Si l'un d'eux manque dans ce navigateur, un avertissement le nomme : les copies sont gardées, importez l'archive du DataLake partagé depuis l'onglet **DataLakes** de l'accueil.
+
 
 #### Contrôle d'intégrité {#controle-integrite}
 
@@ -109,7 +113,7 @@ enquete.zip
 
 Pour du **JSON quelconque** (export d'API, sortie d'un autre outil…) ou un **CSV quelconque** qui ne suit pas le schéma natif, un assistant de **mapping** permet de relier ses champs aux éléments ZeroNeurone.
 
-**Ouvrir :** import → *Mapper un JSON ou un tableur* (coller le texte, ou des cellules copiées depuis Excel ou Calc, ou choisir un fichier `.json`, `.csv`, `.tsv`, `.xlsx` ou `.ods` ; d'un classeur on choisit la feuille, voir [Tableur](#tableur-xlsx-ods)) — depuis un dossier, ou depuis la page d'accueil, où l'entrée crée un nouveau dossier (ou ouvre celui choisi dans *Importer dans*) et y affiche l'assistant — ou **coller (Ctrl+V) du JSON brut directement sur le canvas**. Un format reconnu (ZeroNeurone, GeoJSON, STIX 2.1, Excalidraw, OSINT Industries, Gephi, PredicaGraph) est importé normalement ; un JSON générique ouvre le mapping. Une fois chargé ou collé, le contenu se replie en une ligne (nom et taille) pour laisser la place au mapping : **Afficher** le rouvre.
+**Ouvrir :** import → *Mapper un JSON ou un tableur* (coller le texte, ou des cellules copiées depuis Excel ou Calc, ou choisir un fichier `.json`, `.geojson`, `.csv`, `.tsv`, `.xlsx`, `.ods` ou `.parquet` ; d'un classeur on choisit la feuille, voir [Tableur](#tableur-xlsx-ods)) — depuis un dossier, ou depuis la page d'accueil, où l'entrée crée un nouveau dossier (ou ouvre celui choisi dans *Importer dans*) et y affiche l'assistant — ou **coller (Ctrl+V) du JSON brut directement sur le canvas**. Un format reconnu (ZeroNeurone, GeoJSON, STIX 2.1, Excalidraw, OSINT Industries, Gephi, PredicaGraph) est importé normalement ; un JSON générique ouvre le mapping. Une fois chargé ou collé, le contenu se replie en une ligne (nom et taille) pour laisser la place au mapping : **Afficher** le rouvre.
 
 Un CSV importé sans les colonnes du format natif (voir [CSV](#csv)), comme un fichier `.json` d'aucun format reconnu, ouvre aussi le mapping, y compris depuis la page d'accueil : le dossier est créé puis s'ouvre sur l'assistant. Si l'import est abandonné (assistant fermé ou placement annulé) alors que ce nouveau dossier est encore vide, il est supprimé et l'on revient à l'accueil ; un dossier existant n'est jamais touché. Le CSV devient un tableau nommé d'après le fichier : chaque ligne est un enregistrement, chaque colonne un champ. Le séparateur (`,`, `;`, tabulation ou `|`) est détecté ; s'il est mal reconnu, la liste **Séparateur**, sous le fichier, en impose un autre, ou n'importe quel caractère avec **Autre**. Toutes les valeurs sont lues comme du texte.
 
@@ -119,6 +123,7 @@ Un CSV importé sans les colonnes du format natif (voir [CSV](#csv)), comme un f
 - les champs **date**, **pays**, **latitude/longitude** (point géo, y compris des noms composés comme `borne_lat`, `cellLng`), et les **identifiants** ;
 - les colonnes **numériques** → propriété de type **nombre** (voir ci-dessous) ;
 - un champ unique **`lat, lng`** combiné → point géo ;
+- des coordonnées en **mètres** : une fois les champs latitude et longitude choisis, la **projection** à côté d'eux passe d'elle-même en **Lambert 93** (`EPSG:2154`) ou **Web Mercator** (`EPSG:3857`) si les valeurs ne sont pas des degrés. Elle retient celle qui place l'échantillon en France, et se change à la main. Deux colonnes nommées en x/y (`x` et `y`, `coord_x` et `coord_y`) dont les valeurs tombent en France sont reconnues d'office comme longitude et latitude. Les points sont convertis en degrés à l'import ;
 - les **URL** → propriété de type **lien** ;
 - les **références** : un champ contenant les id d'autres enregistrements crée les **liens** correspondants (orientés ; réciproques → bidirectionnels) ;
 - les **nœuds pivots** : un champ peut être transformé en **nœud partagé** — chaque valeur distincte devient un nœud unique auquel sont reliés tous les enregistrements qui la portent (ex. un email/téléphone partagé révèle les connexions), dédupliqué au sein du lot. La colonne **Rattaché à** relie le pivot à l'élément d'une autre colonne (l'autre extrémité d'un lien, un autre pivot) plutôt qu'à l'élément de la ligne : utile quand une ligne décrit deux personnes, chacune avec son téléphone ;
@@ -156,6 +161,8 @@ Les **gros fichiers JSON** sont gérés : le contenu n'est pas affiché dans la 
 
 **Source :** le champ **Source** (à côté du tag) donne la source de ce que l'import crée : éléments, événements et liens. Il reprend le nom du fichier, et se remplace par un texte libre (« Réponse opérateur du 12/09 »). Il ne s'applique qu'à ce qui n'a pas de source : une colonne mappée en *Source* garde la priorité, ligne par ligne. Il n'est pas enregistré dans les modèles.
 
+**Fuseau horaire** : un seul bouton de fuseau en haut du réglage (au-dessus des tables, visible quand une colonne est lue comme date), celui du navigateur par défaut, indique dans quel fuseau le fichier écrit les heures de ses colonnes de dates qui n'ont ni `Z` ni décalage. Il vaut pour l'import en masse (propriétés, date de la ligne, liens) comme pour le canvas, et il est enregistré avec le modèle de mapping (un ancien modèle se charge avec le fuseau du navigateur). Une date sans heure n'est jamais décalée : en masse, elle est enregistrée comme un jour (`1987-11-19`). Une date avec heure est enregistrée exactement comme le fichier la donne, même à minuit UTC pile : ce qui distingue un jour calendaire d'un instant est un repère enregistré à côté de la date de la ligne, pas sa valeur. Les boutons de fuseau d'un événement ou d'un lien l'emportent sur ce réglage pour leurs propres dates, y compris pour choisir le fuseau du navigateur.
+
 **Éléments existants :**
 - **Ajouter aux éléments existants** (décoché par défaut) : un élément porteur ou pivot dont le nom correspond à un élément du dossier n'est pas recréé ; ses événements et ses liens vont sur l'élément existant, sans doubler un lien qui existe déjà. Un seul **Ctrl+Z** retire les éléments créés et les événements ajoutés. Les valeurs sont comparées telles quelles : `06 39 98 33 17` et `0639983317` donnent deux éléments. **Analyses → Doublons potentiels** les rapproche (un même numéro quelle que soit son écriture) et propose de les fusionner.
 
@@ -168,14 +175,14 @@ Les **gros fichiers JSON** sont gérés : le contenu n'est pas affiché dans la 
 - les identifiants, références et médias ne s'appliquent pas aux lignes-événements ;
 - le plafond d'import ne s'applique pas : toutes les lignes (filtrées) deviennent des événements, puisqu'elles n'ajoutent pas d'élément au canvas.
 
-Exemple, une fadette (`appelant;appele;date;duree;lat;lng`) : *Élément* = `appelant`, *Date début* = `date`, `appele` en **pivot**, `lat`/`lng` en coordonnées. Chaque numéro devient un élément, chaque paire de numéros un lien, et chaque appel un événement sur la frise des deux numéros, placé sur la carte à la borne.
+Exemple, un relevé d'appels (`appelant;appele;date;duree;lat;lng`) : *Élément* = `appelant`, *Date début* = `date`, `appele` en **pivot**, `lat`/`lng` en coordonnées. Chaque numéro devient un élément, chaque paire de numéros un lien, et chaque appel un événement sur la frise des deux numéros, placé sur la carte à la borne.
 
 Exemple, un rapport financier xBRL-JSON (dépôts ESEF de filings.xbrl.org) : table `facts`, *Élément* = `dimensions.concept`, *Date début* = `dimensions.period`, `dimensions.entity` en **pivot**, `value` en **Propriété (nombre)**, filtre *`dimensions.unit` non vide* (écarte les blocs de texte), **Minuit pile = fin de la veille** coché. Chaque indicateur (chiffre d'affaires, capitaux propres…) devient un élément relié à la société, avec ses montants par exercice sur la frise, clôtures au 31/12.
 
 Les événements vont sur des éléments créés par l'import. Pour ajouter des événements à un élément déjà présent dans le dossier, utilisez le [CSV natif](#csv) avec `type` = `event` (la colonne `de` donne le libellé de l'élément), ou importez puis **fusionnez** l'élément créé avec l'existant.
 
 **Lignes en liens :** avec **Chaque ligne crée** = *un lien*, chaque ligne devient un lien orienté entre deux éléments (un virement, un transfert, un appel) :
-- **De** et **Vers** : les colonnes des deux extrémités. Un élément est créé par valeur distincte, et reçoit le tag. Les colonnes de nom sont proposées d'office ; vérifiez-les. Une ligne sans l'une des extrémités est ignorée et comptée dans un message. Une ligne avec la même valeur aux deux bouts (un virement à soi-même) devient un **événement** de cet élément, avec le libellé, la date et les propriétés de la ligne ; sans date valide, elle est ignorée et comptée ;
+- **De** et **Vers** : les colonnes des deux extrémités. Un élément est créé par valeur distincte, et reçoit le tag de son côté : **Tag De** ou **Tag Vers** (vide : sans tag). Dans un DataLake, un élément déjà présent sans tag reçoit aussi celui de son côté ; un tag qu'il a déjà est gardé. Les colonnes de nom sont proposées d'office ; vérifiez-les. Une ligne sans l'une des extrémités est ignorée et comptée dans un message. Une ligne avec la même valeur aux deux bouts (un virement à soi-même) devient un **événement** de cet élément, avec le libellé, la date et les propriétés de la ligne ; sans date valide, elle est ignorée et comptée ;
 - **Date début**, **Heure début**, **Date fin** et **Heure fin** (facultatives), et le fuseau des heures, comme pour les événements : la période du lien, visible sur la timeline. Sans fin, le lien est daté de son début ;
 - le **libellé du lien** vient du modèle de libellé (`{montant} {devise}`) ; vide, le lien prend le tag ;
 - les **propriétés**, **notes** et **source** vont sur le lien ; un lien n'a ni identifiant, ni référence, ni média, ni lieu ;
@@ -196,11 +203,21 @@ Le même menu, à côté de **De**, **Vers** ou de l'**Élément** d'un tableau 
 
 En JSON, un tableau d'objets d'un enregistrement (`appels: [...]`) peut devenir des **événements de l'élément** au lieu de sous-éléments liés : cochez *En événements de l'élément* sur ce tableau. Chaque objet est daté par son premier champ nommé comme une date (`date`, `timestamp`…), sinon par le premier qui en contient une.
 
-**Modèles réutilisables :** un mapping peut être **enregistré** comme modèle nommé (réutilisable entre tous les dossiers), puis **rechargé** ou géré (renommer / supprimer). Lorsqu'un JSON dont les champs correspondent à un modèle enregistré est collé, une bannière propose de **l'appliquer automatiquement**. Les modèles peuvent aussi être **exportés / importés** en fichier `.json` pour les **partager** entre postes ou utilisateurs. Un modèle CSV s'applique à tout fichier aux mêmes colonnes, quel que soit son nom (la fadette du mois suivant, par exemple). Un modèle enregistré sur un CSV n'est proposé que pour un CSV, un modèle enregistré sur du JSON que pour du JSON ; un modèle créé avant cette distinction compte comme un modèle JSON, et n'est proposé pour un CSV que si ses champs correspondent aux colonnes du fichier ; l'enregistrer à nouveau sur un CSV en fait un modèle CSV.
+**Modèles réutilisables :** un mapping peut être **enregistré** comme modèle nommé (réutilisable entre tous les dossiers), puis **rechargé** ou géré (renommer / supprimer). Lorsqu'un JSON dont les champs correspondent à un modèle enregistré est collé, une bannière propose de **l'appliquer automatiquement**. Les modèles peuvent aussi être **exportés / importés** en fichier `.json` pour les **partager** entre postes ou utilisateurs. Un modèle CSV s'applique à tout fichier aux mêmes colonnes, quel que soit son nom (le relevé du mois suivant, par exemple). Un modèle enregistré sur un CSV n'est proposé que pour un CSV, un modèle enregistré sur du JSON que pour du JSON ; un modèle créé avant cette distinction compte comme un modèle JSON, et n'est proposé pour un CSV que si ses champs correspondent aux colonnes du fichier ; l'enregistrer à nouveau sur un CSV en fait un modèle CSV.
 
 Un modèle enregistre chaque tableau coché (mapping, modèle de libellé, tag, sous-éléments, filtres, plafond) et la liste des tableaux cochés ; le charger les restaure. Avec un modèle sélectionné, **Enregistrer** le met à jour ; sans modèle sélectionné, un nom est demandé et un nouveau modèle est créé. Les anciens modèles à un seul tableau s'appliquent toujours au tableau ouvert.
 
 L'import se fait en un seul lot **annulable** (Ctrl+Z).
+
+#### Destination : canevas ou DataLake
+
+Au-delà de 20 000 enregistrements, le réglage **Destination** apparaît :
+- **Canevas** : des éléments du graphe de travail, comme décrit ci-dessus ;
+- **DataLake** : le DataLake du dossier, à part du graphe. Ses lignes se cherchent (recherche, requêtes, carte, chronologie), puis s'ajoutent au graphe à la demande. Le bouton devient **Importer en masse**.
+
+Le DataLake est conseillé au-delà de 20 000 enregistrements, et seul possible au-delà de 100 000. Il n'existe que pour un dossier migré vers NeuroneDB (voir [Stockage des données]({{< relref "../reference/data-storage" >}})) : pour un dossier de l'ancien stockage, ce choix est indisponible.
+
+Dans le DataLake, l'import n'est pas annulable par Ctrl+Z ni partagé avec les collaborateurs. Une barre montre l'écriture et le temps restant estimé ; **Annuler** l'arrête, sauf à la dernière étape. Les événements, sous-tableaux, pièces jointes, zones géographiques, regroupements et le rattachement aux éléments existants n'y sont pas pris en charge : l'assistant les signale. Si le stockage est plein, l'import s'arrête et garde la partie déjà écrite.
 
 ---
 

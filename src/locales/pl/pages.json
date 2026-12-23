@@ -8,26 +8,36 @@
     "about": "O aplikacji",
     "documentation": "Dokumentacja",
     "storage": "Przechowywanie",
+    "storageMove": "Migracja NeuroneDB",
+    "referentials": "Współdzielone DataLake'i",
+    "tabDossiers": "Teczki",
+    "tabDataLakes": "DataLake'i",
     "encryption": "Szyfrowanie",
     "darkMode": "Tryb ciemny",
     "lightMode": "Tryb jasny",
     "systemMode": "Motyw systemowy",
     "noDossiers": "Brak teczek",
     "createFirst": "Utwórz swoje pierwsze teczka, aby rozpocząć",
+    "createFirstDataLake": "Utwórz swój pierwszy DataLake dla dużych wolumenów",
     "loading": "Ładowanie...",
     "searchPlaceholder": "Szukaj po nazwie lub opisie...",
+    "searchDataLakes": "Szukaj po nazwie...",
     "filterByTag": "Filtruj według tagu",
     "sortUpdated": "Ostatnie",
     "sortCreated": "Utworzono",
     "sortName": "Nazwa",
+    "sort": "Sortuj",
     "activeFilters": "Aktywne filtry",
     "clearFilters": "Wyczyść",
     "noResults": "Nie znaleziono śledztw",
+    "noDataLakeResults": "Nie znaleziono DataLake'ów",
     "resultsCount": "{{count}} / {{total}} teczka/i",
     "card": {
       "modified": "Zmodyfikowano {{time}}",
       "elementCount": "{{count}} element(ów)",
+      "countsUnknown": "Liczby niedostępne",
       "linkCount": "{{count}} połączenie(ń)",
+      "dataLakeExact": "Elementy w DataLake: {{n}}",
       "rename": "Zmień nazwę",
       "exportZip": "Eksportuj ZIP",
       "delete": "Usuń",
@@ -39,11 +49,17 @@
       "archive": "Archiwizuj",
       "unarchive": "Przywróć",
       "archived": "Zarchiwizowane",
-      "closed": "Zamknięta"
+      "closed": "Zamknięta",
+      "oldStorage": "Poprzedni magazyn, bez DataLake",
+      "moveStorage": "Migruj do NeuroneDB",
+      "hideInDiscreet": "Ukryj w trybie dyskretnym",
+      "showInDiscreet": "Pokaż w trybie dyskretnym",
+      "hiddenInDiscreet": "Ukryty w trybie dyskretnym",
+      "shared": "Udostępniony we współpracy"
     },
     "landing": {
       "subtitle": "Tablica dla analityków i śledczych",
-      "description": "Narzędzie Open Source do wzmocnienia kognitywnego, łączące prostotę tablicy z mocą analizy grafów. Mapuj swoje pomysły, geolokalizuj elementy, wizualizuj zdarzenia, łącz wskazówki i odkrywaj ukryte wzorce.",
+      "description": "Narzędzie Open Source do wzmocnienia kognitywnego, łączące prostotę tablicy z mocą analizy grafów.",
       "startNew": "Nowa teczka",
       "importExisting": "Importuj",
       "viewExisting": "Zobacz moje {{count}} teczka/i",
@@ -71,6 +87,14 @@
         "collab": {
           "title": "Bezpieczna współpraca w czasie rzeczywistym",
           "description": "Pracuj z innymi nad tym samym śledztwem"
+        },
+        "datalakes": {
+          "title": "DataLakes",
+          "description": "Setki tysięcy wierszy, współdzielone między sprawami"
+        },
+        "queries": {
+          "title": "Zapytania",
+          "description": "Przeszukuj graf i DataLakes"
         }
       },
       "extensions": "Rozszerzenia",
@@ -78,7 +102,8 @@
       "enablePlugin": "Włącz rozszerzenie",
       "disablePlugin": "Wyłącz rozszerzenie",
       "verifiedPlugin": "Zweryfikowane rozszerzenie",
-      "requiredPlugin": "Wymagane"
+      "requiredPlugin": "Wymagane",
+      "resume": "Wznów"
     },
     "showArchived": "Zarchiwizowane ({{count}})",
     "hideArchived": "Ukryj zarchiwizowane",
@@ -105,7 +130,21 @@
         "signed": "podpisał"
       }
     },
-    "cardActions": "Akcje sprawy"
+    "cardActions": "Akcje sprawy",
+    "groups": {
+      "favorites": "Ulubione",
+      "others": "Pozostałe"
+    },
+    "discreet": {
+      "mode": "Tryb dyskretny",
+      "hiddenDossier": "Ukryta teczka",
+      "hiddenDataLake": "Ukryty DataLake"
+    },
+    "viewMode": "Widok",
+    "viewGrid": "Siatka",
+    "viewList": "Lista",
+    "encryptionOn": "Magazyn zaszyfrowany (AES-256)",
+    "encryptionOff": "Magazyn skompresowany, bez szyfrowania"
   },
   "dossier": {
     "loading": {
@@ -113,7 +152,19 @@
       "syncing": "Synchronizacja",
       "files": "Pliki",
       "elements": "Ładowanie",
-      "elementsLinks": "{{elements}} elementów, {{links}} połączeń"
+      "elementsLinks": "{{elements}} elementów, {{links}} połączeń",
+      "steps": {
+        "closing": "Poprzednie zamknięcie",
+        "base": "Baza teczki",
+        "upgrade": "Aktualizacja formatu",
+        "adopt": "Kopia ze starego magazynu",
+        "rows": "Przepisywanie wierszy",
+        "indexes": "Indeks {{done}} / {{total}}",
+        "ydoc": "Dokument teczki",
+        "server": "Oczekiwanie na serwer",
+        "migrate": "Przenoszenie elementów",
+        "pending": "Oczekujące zapisy"
+      }
     },
     "toolbar": {
       "select": "Zaznaczanie",
@@ -196,6 +247,8 @@
       "selectAllLinks": "Zaznacz wszystkie połączenia",
       "suggestLinks": "Zaproponuj połączenia",
       "openDetail": "Otwórz szczegóły",
+      "importedInZone": "Dane zaimportowane w tej strefie",
+      "locateInDataLake": "Pokaż w DataLake",
       "downloadMedia": "Pobierz multimedia ({{count}})",
       "downloadingMedia": "Pobieranie {{count}} URL…",
       "downloadMediaResult": "Dołączone multimedia: {{ok}} · nie multimedia: {{skipped}} · nieudane: {{failed}}"
@@ -295,6 +348,26 @@
       "assetLargeToShare": "Duży plik ({{size}}): synchronizacja może być wolna."
     },
     "notFound": "Nie znaleziono teczki",
+    "recovery": {
+      "lakeUnreadable": "Danych DataLake nie można odczytać na tym urządzeniu.",
+      "start": "Spróbuj odzyskać DataLake",
+      "running": "Odzyskiwanie…",
+      "progress": "Odzyskiwanie… {{done}} / {{total}}",
+      "long": "W przypadku dużego DataLake może to potrwać kilka minut.",
+      "nothing": "Nie udało się nic odzyskać.",
+      "lake": "Odzyskane elementy DataLake: {{count}}",
+      "lakeOf": "Odzyskane elementy DataLake: {{count}} z {{known}}",
+      "lakeLinks": "Odzyskane powiązania DataLake: {{count}}",
+      "unreadable": "Nieczytelne wiersze: {{count}}",
+      "renamed": "Wiersze zachowane pod nowym identyfikatorem: {{count}}",
+      "queries": "Odzyskane zapisane zapytania: {{count}}",
+      "masksLost": "Usunięte lub zastąpione wiersze mogły powrócić.",
+      "journalLost": "Ostatnie zapisy zostały utracone.",
+      "keep": "Zachowaj",
+      "cancel": "Anuluj",
+      "empty": "Zacznij od pustej bazy",
+      "emptyLoses": "Graf zostanie odtworzony z dokumentu sprawy; DataLake, zapisane zapytania i widoki zostaną utracone."
+    },
     "header": {
       "generateReport": "Synteza",
       "export": "Eksportuj",
@@ -329,7 +402,9 @@
       "uncombine": "Nie łącz",
       "list": "Wszystkie karty",
       "scrollLeft": "Poprzednie karty",
-      "scrollRight": "Następne karty"
+      "scrollRight": "Następne karty",
+      "dataLake": "DataLake",
+      "dataLakeOfDossier": "DataLake teczki"
     },
     "retentionExpiredBanner": "Retencja wygasła {{days}} dni temu",
     "retentionDeleteConfirm": "To dochodzenie zostanie trwale usunięte. Tej czynności nie można cofnąć.",
@@ -337,6 +412,10 @@
     "retentionRedactConfirm": "Redakcja trwale usunie całą zawartość tekstową (nazwy, notatki, właściwości). Struktura grafu zostanie zachowana. Ta akcja jest nieodwracalna.",
     "retentionRedactAction": "Zredagować na stałe",
     "opfsUnavailable": "Ta przeglądarka (lub tryb prywatny) blokuje lokalne przechowywanie multimediów: obrazy nie będą wyświetlane. Otwórz teczkę w zwykłym oknie.",
+    "openHere": "Otwórz tutaj",
+    "openedElsewhere": "Otwarte w innej karcie",
+    "noAnswer": "Brak odpowiedzi",
+    "otherTabBusy": "Inna karta zajęta",
     "urlCopied": "Skopiowano URL",
     "urlCopyFailed": "Nie udało się skopiować URL",
     "mermaidCopied": "Zaznaczenie skopiowane jako Mermaid",
@@ -345,6 +424,16 @@
     "closedBanner": "Zamknięta {{date}} — tylko do odczytu",
     "undecryptableUpdates": "Nieczytelne zmiany: {{count}}. Zostały zachowane; zobacz Pamięć > Konserwacja.",
     "popupBlocked": "Okno zablokowane przez przeglądarkę",
+    "dataLakeLayout": "Układ",
+    "dataLakeLayout_grid": "Siatka",
+    "dataLakeLayout_geo": "Geograficzny",
+    "dataLakeLayout_links": "Powiązania",
+    "dataLakeLayout_islands": "Wyspy",
+    "linksLayoutComputing": "Układ: {{percent}} %",
+    "linksLayoutCancel": "Anuluj",
+    "linksLayoutStale": "Układ nieaktualny: DataLake się zmienił",
+    "linksLayoutRecompute": "Przelicz",
+    "linksLayoutFailed": "Układ nie obliczony: {{message}}",
     "readOnlyLinkBanner": "Tylko odczyt",
     "legend": {
       "title": "Legenda",
@@ -371,6 +460,7 @@
     "elementsLocatedFiltered": "{{kept}} / {{count}} element(ów) zlokalizowanych",
     "density": "Gęstość",
     "densityHint": "Gęstość zamiast znaczników",
+    "densityDataLakeHint": "Mapa cieplna pozycji DataLake zamiast punktów i komórek",
     "densityElements": "Elementy",
     "densityEvents": "Zdarzenia",
     "densityElementsHint": "Jeden punkt na wyświetlony element",
@@ -378,8 +468,13 @@
     "densityPoints": "{{count}} punkt(ów) gęstości",
     "densityLow": "Niska",
     "densityHigh": "Wysoka",
+    "densityRelative": "Względem widoku: najgęstsza komórka liczy {{formatted}} pozycji",
     "densityIntensity": "Intensywność",
     "densityIntensityHint": "Zmniejsz, gdy wszystko się nasyca, zwiększ, gdy wszystko jest blade",
+    "densityRamp": "Kolory",
+    "densityRamp_violet": "Fiolet → magenta",
+    "densityRamp_plasma": "Granat → żółty",
+    "densityRamp_orange": "Pomarańcz → brąz",
     "densityPerElement": "Waż według elementu",
     "densityPerElementHint": "Bardzo aktywny element (tysiące punktów GPS) nie dominuje już mapy",
     "linksCount": "({{count}} połączenie(ń))",
@@ -431,7 +526,14 @@
     "exportError": "Eksport SVG nie powiódł się",
     "zonePolygon": "Wielokąt",
     "zoneCircle": "Okrąg",
-    "zoneSquare": "Kwadrat"
+    "zoneSquare": "Kwadrat",
+    "dataLakeLocated": "{{formatted}} w DataLake · {{carried}} w grafie",
+    "selectionZoneDraw": "Zaznacz wiersze DataLake w strefie",
+    "selectionTool": "Zaznaczenie",
+    "selectionZoneCount": "W strefie: {{formatted}}",
+    "selectionZoneCounting": "Strefa: liczenie…",
+    "selectionZoneFailed": "Strefa: nie można policzyć",
+    "selectionZoneClose": "Zamknij strefę"
   },
   "timeline": {
     "noTemporalData": "Brak danych czasowych",
@@ -499,6 +601,8 @@
     "exportSvgAll": "SVG — cały okres",
     "createdAt": "Dodane",
     "createdAtHint": "Pokaż kiedy elementy i powiązania zostały dodane",
+    "positions": "Pozycje",
+    "positionsHint": "Punkty GPS urządzeń: ukryte tutaj, nadal na mapie",
     "modeScatter": "Rozproszenie",
     "modeSwimlanes": "Tory",
     "groupBy": "Grupuj wg",
@@ -558,7 +662,32 @@
     "export": "Eksportuj",
     "exportCsvShort": "CSV (ta tabela)",
     "exportXlsx": "Skoroszyt XLSX",
-    "exportOds": "Skoroszyt ODS"
+    "exportOds": "Skoroszyt ODS",
+    "dataLake": {
+      "total": "Zaimportowane elementy: {{total}}",
+      "rowsRange": "wiersze {{from}}–{{to}}",
+      "resultsRange": "wyniki {{from}}–{{to}}",
+      "searchPlaceholder": "Szukaj",
+      "add": "Dodaj do grafu ({{count}})",
+      "addLimit": "Najwyżej {{max}} elementów naraz",
+      "checkAll": "Zaznacz wszystko (najwyżej {{max}})",
+      "carried": "W grafie",
+      "open": "Otwórz",
+      "kind": "Typ",
+      "geo": "Położenie",
+      "reading": "Odczyt…",
+      "empty": "Brak zaimportowanych elementów",
+      "readFailed": "Nie można odczytać: {{message}}",
+      "filtering": "Wyszukiwanie…",
+      "indexing": "Indeksowanie: {{fields}}…",
+      "scanned": "Przeczytane: {{read}} / {{total}}",
+      "stop": "Zatrzymaj",
+      "found": "Znalezione: {{found}}",
+      "kept": "pierwsze {{kept}}",
+      "stopped": "zatrzymano",
+      "searchOff": "Niedostępne z filtrami",
+      "filterOff": "Brak filtra"
+    }
   },
   "report": {
     "title": "Raport",
@@ -711,5 +840,33 @@
         "body": "Znasz już podstawy. Czy chcesz usunąć teczkę samouczka, czy zachować ją do dalszych eksperymentów?"
       }
     }
+  },
+  "dataLakeTimeline": {
+    "earlier": "Wcześniej",
+    "later": "Później",
+    "widen": "Poszerz okres",
+    "all": "Cały okres",
+    "failed": "Nie można odczytać: {{message}}",
+    "noDates": "Brak dat",
+    "elements": "Datowane elementy: {{formatted}}",
+    "links": "Datowane powiązania: {{formatted}}",
+    "list": {
+      "elements": "Elementy",
+      "links": "Powiązania"
+    },
+    "narrow": "{{formatted}}: zawęź okres (najwyżej {{limit}})",
+    "carried": "w grafie",
+    "dateWith": "Datuj według",
+    "date": "Datuj",
+    "dating": "Datowanie: {{read}} / {{total}}",
+    "selectAll": "Zaznacz wszystko",
+    "add": "Dodaj do grafu ({{count}})",
+    "addLinksHint": "Dodaje oba końce każdego zaznaczonego powiązania i ich powiązania",
+    "addLimit": "Najwyżej {{max}} na jedno dodanie"
+  },
+  "dataLakeMenu": {
+    "open": "Otwórz",
+    "add": "Dodaj do grafu",
+    "onlyTag": "Tylko tag {{tag}}"
   }
 }

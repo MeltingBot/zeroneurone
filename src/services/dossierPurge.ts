@@ -1,4 +1,6 @@
 import { db } from '../db/database';
+import { storageDb } from '../db/storageDatabase';
+import { baseNames } from '../db/neuronedbPool';
 import type { DossierId } from '../types';
 import { ydocDatabaseName, deleteYDocDatabase, filesDatabaseName } from './yjs/ydocName';
 
@@ -89,12 +91,47 @@ async function checkDexie(dossierId: string): Promise<PurgeCheck[]> {
   checks.push({ store: 'dexie:dossiers', remaining: dossierRow });
   for (const table of DOSSIER_SCOPED_TABLES) {
     try {
+      // Dexie rows only: going through the StorageAdapter would open, and so
+      // make again, the base of the deleted dossier. Its NeuroneDB base is
+      // checked apart (checkNeuroneDB: marker, pending rows, OPFS folders).
       const remaining = await db.table(table).where('dossierId').equals(dossierId).count();
       checks.push({ store: `dexie:${table}`, remaining });
     } catch (error) {
       checks.push({ store: `dexie:${table}`, remaining: null, error: String(error) });
     }
   }
+  return checks;
+}
+
+/** The new storage's records of the dossier (its referentials' attachments and copies included), and its NeuroneDB bases (both names) in OPFS. */
+async function checkNeuroneDB(dossierId: string): Promise<PurgeCheck[]> {
+  const checks: PurgeCheck[] = [];
+  try {
+    const [marker, pending, attached, copies] = await Promise.all([
+      storageDb.storageBases.get(dossierId as DossierId),
+      storageDb.pendingRows.where({ dossierId }).count(),
+      storageDb.dossierReferentials.where('dossierId').equals(dossierId).count(),
+      storageDb.referentialCopies.where('dossierId').equals(dossierId).count(),
+    ]);
+    checks.push(
+      { store: 'storage:base', remaining: marker ? 1 : 0 },
+      { store: 'storage:pendingRows', remaining: pending },
+      { store: 'storage:dossierReferentials', remaining: attached },
+      { store: 'storage:referentialCopies', remaining: copies },
+    );
+  } catch (error) {
+    checks.push({ store: 'storage:base', remaining: null, error: String(error) });
+  }
+  let remaining = 0;
+  try {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('neuronedb');
+    for (const name of baseNames(dossierId as DossierId)) {
+      remaining += await root.getDirectoryHandle(name).then(() => 1, () => 0);
+    }
+  } catch {
+    // No OPFS, or no NeuroneDB base at all
+  }
+  checks.push({ store: 'opfs:neuronedb', remaining });
   return checks;
 }
 
@@ -147,6 +184,7 @@ function checkLocalStorage(dossierId: string): PurgeCheck {
 export async function verifyDossierPurged(dossierId: string): Promise<PurgeReceipt> {
   const checks = [
     ...(await checkDexie(dossierId)),
+    ...(await checkNeuroneDB(dossierId)),
     ...(await checkOpfs(dossierId)),
     await checkYDoc(dossierId),
     checkLocalStorage(dossierId),

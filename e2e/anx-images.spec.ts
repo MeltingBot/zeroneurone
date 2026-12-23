@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { readFileSync } from 'node:fs';
 import { setupCleanEnvironment, openImportedDossier } from './fixtures/test-utils';
 
@@ -17,7 +17,8 @@ const exposeImporter = (page: Page) =>
         .getEntriesByType('resource')
         .map((e) => e.name)
         .filter((name) => new URL(name).pathname === path);
-      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : path);
+      // Absolute: WebKit resolves a path imported from an init script against no page
+      return import(/* @vite-ignore */ loaded.length > 0 ? loaded[loaded.length - 1] : new URL(path, location.href).href);
     };
   });
 
@@ -37,6 +38,8 @@ test('an element image goes into the .anx as an embedded icon and comes back as 
     const { buildANXExport } = await import('/src/services/exportANX.ts');
     const { importANX } = await import('/src/services/importANX.ts');
     const { db } = await import('/src/db/database.ts');
+    // Elements through the app's graph store (Dexie, or NeuroneDB)
+    const { storage } = await import('/src/db/storage.ts');
     const image = (await imageToAnxImage(png))!;
     const element = {
       id: 'e1', dossierId: 'src', label: 'Véhicule', notes: '', tags: ['Voiture'], properties: [], confidence: null,
@@ -48,7 +51,7 @@ test('an element image goes into the .anx as an embedded icon and comes back as 
 
     await db.dossiers.put({ id: 'dst', name: 'Cible', description: '', settings: {}, createdAt: new Date(), updatedAt: new Date() } as never);
     const imported = await importANX(anx, 'dst' as never);
-    const [el] = await db.elements.where({ dossierId: 'dst' }).toArray();
+    const [el] = await storage().dossier('dst' as never).elements.all();
     const asset = el ? await db.assets.get(el.assetIds[0]) : undefined;
     // The media read back: square, at most 128 px, red then blue
     let pixels: number[][] = [];

@@ -1,0 +1,86 @@
+{
+ "date": "2026-11-10",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.2"
+ },
+ "versions": {
+  "neuronedb": "0.0.0"
+ },
+ "defaults": {
+  "bulkChunkDocs": 500000,
+  "bulkChunkBytes": 33554432
+ },
+ "notes": [
+  "Base chiffrée (AES-GCM) sur disque. peakRssMiB : pointe du processus entier, ramasse-miettes en retard compris.",
+  "batchRetainedMiB : tas + ArrayBuffer après ramasse-miettes, relevé tous les 100 000 documents (le pic transitoire de l’écriture d’un segment n’y est pas).",
+  "mergeRetainedMiB : idem pendant la fusion des segments à la validation (cache de blocs de 64 Mio compris)."
+ ],
+ "cases": {
+  "éléments, lots de 500 000 documents ou 256 Mio (ancien défaut)": {
+   "kind": "elements",
+   "n": 1000000,
+   "docs": 500000,
+   "bytes": 268435456,
+   "addMs": 34009,
+   "totalMs": 72566,
+   "peakRssMiB": 1486,
+   "batchRetainedMiB": 442,
+   "mergeRetainedMiB": 197
+  },
+  "éléments, lots de 100 000 documents": {
+   "kind": "elements",
+   "n": 1000000,
+   "docs": 100000,
+   "bytes": 268435456,
+   "addMs": 29008,
+   "totalMs": 60585,
+   "peakRssMiB": 709,
+   "batchRetainedMiB": 107,
+   "mergeRetainedMiB": 255
+  },
+  "éléments, défaut actuel": {
+   "kind": "elements",
+   "n": 1000000,
+   "addMs": 24989,
+   "totalMs": 57872,
+   "peakRssMiB": 853,
+   "batchRetainedMiB": 125,
+   "mergeRetainedMiB": 271
+  },
+  "liens, lots de 500 000 documents ou 256 Mio (ancien défaut)": {
+   "kind": "links",
+   "n": 3000000,
+   "docs": 500000,
+   "bytes": 268435456,
+   "addMs": 18390,
+   "totalMs": 38116,
+   "peakRssMiB": 811,
+   "batchRetainedMiB": 104,
+   "mergeRetainedMiB": 221
+  },
+  "liens, lots de 100 000 documents": {
+   "kind": "links",
+   "n": 3000000,
+   "docs": 100000,
+   "bytes": 268435456,
+   "addMs": 25064,
+   "totalMs": 50140,
+   "peakRssMiB": 965,
+   "batchRetainedMiB": 132,
+   "mergeRetainedMiB": 247
+  },
+  "liens, défaut actuel": {
+   "kind": "links",
+   "n": 3000000,
+   "addMs": 18449,
+   "totalMs": 41203,
+   "peakRssMiB": 821,
+   "batchRetainedMiB": 108,
+   "mergeRetainedMiB": 221
+  }
+ }
+}

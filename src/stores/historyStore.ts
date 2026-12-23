@@ -29,7 +29,11 @@ interface HistoryAction {
         'create-elements' | 'delete-elements' | 'move-elements' |
         'extract-to-element' | 'dissolve-group' | 'remove-from-group' |
         'create-group' | 'delete-tab' | 'delete-view' | 'delete-section' | 'clear-filters' |
-        'add-asset' | 'merge-elements' | 'update-bulk' | 'dismiss-suggestions' | 'tab-membership';
+        'add-asset' | 'merge-elements' | 'update-bulk' | 'dismiss-suggestions' | 'tab-membership' |
+        // Different text changes for many items, written in one go (updateEach): a search-and-replace
+        'update-each' |
+        // A correction of the DataLake (dataLakeEditHistory.ts): undone and redone by its own steps
+        'datalake-edit';
   // Data for undoing the action
   undo: {
     elements?: Element[];
@@ -72,6 +76,9 @@ interface HistoryAction {
     snapshot?: any;
     // For create-elements: the tabs removed on undo, recreated on redo
     createdTabs?: CanvasTab[];
+    // For update-each: the new values, per item
+    bulkElements?: { id: string; changes: Partial<Element> }[];
+    bulkLinks?: { id: string; changes: Partial<Link> }[];
     // For update-bulk: the bulk updates to replay, in order
     bulkCalls?: { kind: 'elements' | 'links'; ids: string[]; changes: Partial<Element> | Partial<Link> }[];
   };
@@ -226,6 +233,10 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
         break;
       }
 
+      case 'datalake-edit':
+        await (action.undo.snapshot as { run: () => Promise<void> }).run();
+        break;
+
       case 'update-bulk':
         // Restore each item's previous values of the fields the bulk edit touched
         for (const { id, changes } of action.undo.bulkElements || []) {
@@ -234,6 +245,13 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
         for (const { id, changes } of action.undo.bulkLinks || []) {
           await store.updateLink(id, changes);
         }
+        break;
+
+      case 'update-each':
+        await store.updateEach(
+          (action.undo.bulkElements || []) as Parameters<typeof store.updateEach>[0],
+          (action.undo.bulkLinks || []) as Parameters<typeof store.updateEach>[1],
+        );
         break;
 
       case 'move-elements':
@@ -504,6 +522,10 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
         break;
       }
 
+      case 'datalake-edit':
+        await (action.redo.snapshot as { run: () => Promise<void> }).run();
+        break;
+
       case 'update-bulk':
         for (const call of action.redo.bulkCalls || []) {
           if (call.kind === 'elements') {
@@ -512,6 +534,13 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
             await store.updateLinks(call.ids, call.changes as Parameters<typeof store.updateLinks>[1]);
           }
         }
+        break;
+
+      case 'update-each':
+        await store.updateEach(
+          (action.redo.bulkElements || []) as Parameters<typeof store.updateEach>[0],
+          (action.redo.bulkLinks || []) as Parameters<typeof store.updateEach>[1],
+        );
         break;
 
       case 'move-elements':

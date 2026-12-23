@@ -74,11 +74,19 @@ enquete_2024-01-15.zip
     └── ...
 ```
 
+Si le dossier a un DataLake, l'archive le contient aussi, dans un dossier `imported/`. Un export caviardé le laisse de côté.
+
 {{< hint info >}}
 **Recommandé** pour la sauvegarde et le transfert entre machines.
 {{< /hint >}}
 
 Pendant la construction de l'archive (ZIP, ZIP chiffré, coffre Obsidian), depuis le dossier ou depuis la liste des dossiers, une fenêtre suit l'avancement : fichiers joints, données du dossier, compression, chiffrement.
+
+---
+
+### DataLake
+
+**Le DataLake seul**, sans le graphe, en `.zip` (`.znzip` si chiffré). Proposé dans **Sauvegarde** quand le dossier a un DataLake. L'archive se réimporte dans un dossier qui n'a pas encore de DataLake ; sinon, l'import est refusé (« Ce dossier a déjà un DataLake »).
 
 ---
 
@@ -324,6 +332,41 @@ Une propriété cotée est suivie d'un champ « prop_Téléphone (cotation) ». 
 Seuls les éléments et événements avec coordonnées sont exportés.
 {{< /hint >}}
 
+
+---
+
+### DataLake (Parquet)
+
+**Le DataLake en tables**, pour l'analyser hors de ZeroNeurone (DuckDB, pandas, Polars…). Proposé dans **Données** quand le dossier a un DataLake.
+
+| Propriété | Valeur |
+|-----------|--------|
+| Extension | `.zip` (ZIP standard, simple ou chiffré AES-256) |
+| Contenu | `elements.parquet`, `links.parquet` |
+| Fichiers joints | ❌ Non inclus |
+| Usage | Analyse en SQL ou en Python |
+
+Colonnes :
+
+- **Éléments** : `id`, `label`, `tag`, `lat`, `lng`, `date`, `source`, `notes`, `scope`, puis **une colonne par propriété** du DataLake (vide pour les lignes qui ne l'ont pas)
+- **Liens** : `id`, `from`, `to`, `type`, `date`, `lat`, `lng`, `source`, `notes`, `scope`, puis une colonne par propriété
+- Une propriété dont toutes les valeurs sont des nombres, des booléens ou des dates devient une colonne de ce type ; les autres sont du texte (un objet ou une liste en JSON)
+- Deux propriétés qui ne diffèrent que par les majuscules (`ville`, `Ville`) : la seconde devient `Ville (2)`, comme toute propriété qui porte le nom d'une colonne fixe
+- `date_only` vaut vrai quand `date` est un jour calendaire (son minuit UTC) et non un instant. À la réimportation (import en masse), une telle ligne garde son jour (AAAA-MM-JJ) et `date_only` n'est pas conservé comme propriété
+
+Exemple dans DuckDB, après extraction :
+
+```sql
+SELECT ville, count(*) FROM 'elements.parquet' GROUP BY ville;
+```
+
+Pendant l'export, la fenêtre de progression suit la lecture du DataLake (« DataLake : N % »). L'export caviardé ne s'applique pas au DataLake : l'export reste bloqué tant que **Caviarder** est coché.
+
+**Chiffré avec mot de passe** : un ZIP standard chiffré en AES-256, à ouvrir avec 7-Zip, Keka, The Unarchiver ou bsdtar (l'explorateur de Windows et l'utilitaire d'archive de macOS ne savent pas l'ouvrir). Ce choix est présélectionné quand le stockage de ZeroNeurone est chiffré.
+
+{{< hint warning >}}
+**Utilisez une phrase de passe longue et aléatoire.** Le format ZIP AES fixe la transformation du mot de passe en clé à 1 000 itérations (PBKDF2-SHA1), sans réglage possible, contre 200 000 (PBKDF2-SHA256) pour le `.znzip` et 600 000 pour le chiffrement de ZeroNeurone. Qui récupère le fichier peut donc essayer des mots de passe environ 200 fois plus vite que contre un `.znzip`. L'AES-256 reste solide : le point faible est le seul mot de passe.
+{{< /hint >}}
 
 ---
 

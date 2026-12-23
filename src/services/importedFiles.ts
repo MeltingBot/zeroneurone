@@ -29,3 +29,15 @@ export async function recordImportedFile(dossierId: DossierId, file: File): Prom
   }));
   return entry;
 }
+
+/** Forgets the imported files of the dossier: its content was replaced, they describe what is gone. */
+export async function clearImportedFiles(dossierId: DossierId): Promise<void> {
+  const stored = await db.dossiers.get(dossierId);
+  if (!stored?.importedFiles) return;
+  await db.dossiers.update(dossierId, { importedFiles: undefined });
+  // Local field, as recordImportedFile writes it
+  useDossierStore.setState((state) => ({
+    currentDossier: state.currentDossier?.id === dossierId ? { ...state.currentDossier, importedFiles: undefined } : state.currentDossier,
+    dossiers: state.dossiers.map((d) => (d.id === dossierId ? { ...d, importedFiles: undefined } : d)),
+  }));
+}

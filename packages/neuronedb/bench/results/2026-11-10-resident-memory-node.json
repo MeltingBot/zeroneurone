@@ -1,0 +1,89 @@
+{
+ "date": "2026-11-10",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.2"
+ },
+ "versions": {
+  "neuronedb": "0.0.0"
+ },
+ "params": {
+  "cacheBudgetMiB": 64,
+  "delta": "20 000 éléments réécrits, 2 000 supprimés"
+ },
+ "notes": [
+  "retained* : tas + ArrayBuffer après ramasse-miettes, moins la même mesure avant l’ouverture (modules chargés compris dans la base de référence).",
+  "engineResidentMiB : estimation du moteur (stats().residentBytes), hors miroir du delta et caches de noms."
+ ],
+ "sizes": {
+  "1000000": {
+   "buildMs": 49803,
+   "openMs": 185,
+   "retainedOpenMiB": 32,
+   "retainedAfterReadsMiB": 48,
+   "engineResidentMiB": 7,
+   "cacheAllocatedMiB": 8,
+   "collections": {
+    "elements": {
+     "segments": 1,
+     "docs": 998000,
+     "deltaDocs": 19846,
+     "masks": 21846
+    },
+    "links": {
+     "segments": 1,
+     "docs": 1000000,
+     "deltaDocs": 0,
+     "masks": 0
+    }
+   }
+  },
+  "3000000": {
+   "buildMs": 180101,
+   "openMs": 293,
+   "retainedOpenMiB": 65,
+   "retainedAfterReadsMiB": 103,
+   "engineResidentMiB": 23,
+   "cacheAllocatedMiB": 22,
+   "collections": {
+    "elements": {
+     "segments": 1,
+     "docs": 2998000,
+     "deltaDocs": 19846,
+     "masks": 21846
+    },
+    "links": {
+     "segments": 1,
+     "docs": 3000000,
+     "deltaDocs": 0,
+     "masks": 0
+    }
+   }
+  },
+  "5000000": {
+   "buildMs": 454971,
+   "openMs": 515,
+   "retainedOpenMiB": 98,
+   "retainedAfterReadsMiB": 131,
+   "engineResidentMiB": 39,
+   "cacheAllocatedMiB": 36,
+   "collections": {
+    "elements": {
+     "segments": 1,
+     "docs": 4998000,
+     "deltaDocs": 19846,
+     "masks": 21846
+    },
+    "links": {
+     "segments": 1,
+     "docs": 5000000,
+     "deltaDocs": 0,
+     "masks": 0
+    }
+   }
+  }
+ }
+}

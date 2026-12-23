@@ -1,0 +1,45 @@
+{
+ "date": "2026-11-29",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.3"
+ },
+ "versions": {
+  "neuronedb": "0.0.0"
+ },
+ "params": {
+  "docs": 400000,
+  "batch": 10000,
+  "deltaMaxRows": 50000,
+  "maxSegments": 8
+ },
+ "notes": [
+  "Base chiffrée sur disque. slowestWriteMs : le putMany le plus long (celui dont le vidage fusionne les segments).",
+  "worstWaitMs : plus long intervalle sans pause pendant ce putMany (attente d’une lecture arrivée au pire moment ; sans pause : toute l’écriture)."
+ ],
+ "cases": {
+  "sansCrochet": {
+   "writeMs": 20838,
+   "segmentsAfter": 1,
+   "slowestWriteMs": 10818,
+   "slowestAtDoc": 390000,
+   "pausesInSlowest": 0,
+   "worstWaitMs": 10818,
+   "readsServed": 0,
+   "readsMs": 0
+  },
+  "avecCrochet": {
+   "writeMs": 21008,
+   "segmentsAfter": 1,
+   "slowestWriteMs": 10723,
+   "slowestAtDoc": 390000,
+   "pausesInSlowest": 0,
+   "worstWaitMs": 10723,
+   "readsServed": 0,
+   "readsMs": 0
+  }
+ }
+}

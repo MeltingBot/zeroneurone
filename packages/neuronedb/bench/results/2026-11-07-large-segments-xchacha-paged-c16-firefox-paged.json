@@ -1,0 +1,3039 @@
+{
+  "date": "2026-11-07",
+  "browser": {
+    "name": "firefox",
+    "version": "157.0"
+  },
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+    "cores": 12,
+    "memoryGiB": 31,
+    "os": "linux 7.0.0-42-generic",
+    "node": "v24.22.2"
+  },
+  "cacheMiB": 16,
+  "engine": {
+    "name": "segments-xchacha-paged",
+    "version": "0.0.0-banc1",
+    "notes": {
+      "model": "segment unique immuable, en colonnes, chiffré, paginé (cache borné de blocs en clair), TypeScript",
+      "encrypted": true,
+      "cipher": "xchacha20-poly1305",
+      "cipherImpl": "Rust/WASM (chacha20poly1305 de RustCrypto, sans SIMD)",
+      "blockBytes": 262144,
+      "aad": "version du format, id du fichier, index du bloc, nombre de blocs",
+      "plaintextInMemory": "résident fixe ci-dessus + blocs du cache (budget dépassé seulement par les blocs épinglés d’une étape)",
+      "randomReadBlocksDecrypted": null,
+      "nodes": 200000,
+      "csrEntries": 10000904,
+      "csrBytes": null,
+      "traversal": "algorithme commun seulement (pas de noyau en mode paginé)",
+      "spatial": "Hilbert d'ordre 16, blocs de 128 points avec rectangle englobant exact, un seul niveau",
+      "text": "index inversé (termes triés, listes de lignes en u32), tokenisation identique à FTS5 unicode61",
+      "histogram": "parcours de la plage du numéro dans le CSR",
+      "lateMaterialization": "appels : colonnes lues sur disque à la demande ; texte, destinataire, application, précision et cellule jamais chargés",
+      "buildMs": 1440,
+      "persistMs": 6508,
+      "bytesOnDisk": {
+        "calls": 125030620,
+        "positions": 67401318,
+        "messages": 79126643,
+        "graph": 100824524,
+        "dictionaries": 6970557
+      },
+      "idStringFallbackBytes": {
+        "calls": 85007688,
+        "positions": 34046414,
+        "messages": 17008096
+      },
+      "codecs": {
+        "calls.type": "u8",
+        "calls.duration": "u16",
+        "positions.lat": "fixed6",
+        "positions.lon": "fixed6",
+        "positions.acc": "u16",
+        "positions.source": "u8",
+        "messages.app": "u8"
+      },
+      "openMs": 164,
+      "loadedBytes": 5303359,
+      "cacheBudgetBytes": 16777216,
+      "residentFixedBytes": 5303359,
+      "residentFixed": "en-tête, dictionnaire des numéros et sa table, offsets du CSR et de l'index (numéro, temps), rectangles de Hilbert, termes et offsets de l'index inversé ; dictionnaires des cellules et IMEI après la première lecture par id",
+      "peakResidentBytesSeen": 33554432
+    }
+  },
+  "suite": "read",
+  "dataset": {
+    "size": "large",
+    "seed": "neuronedb-p0",
+    "counts": {
+      "identifiers": 200000,
+      "cells": 9000,
+      "calls": 5000452,
+      "positions": 2002730,
+      "messages": 1000476
+    }
+  },
+  "runsPerQuery": 20,
+  "reused": false,
+  "initMs": 18,
+  "import": [
+    {
+      "kind": "calls",
+      "rows": 5000452,
+      "ms": 11677,
+      "rowsPerSecond": 428231
+    },
+    {
+      "kind": "positions",
+      "rows": 2002730,
+      "ms": 2821,
+      "rowsPerSecond": 709936
+    },
+    {
+      "kind": "messages",
+      "rows": 1000476,
+      "ms": 4147,
+      "rowsPerSecond": 241253
+    }
+  ],
+  "afterImportMs": 8122,
+  "storageBytes": 379845870,
+  "opfs": [
+    {
+      "path": "/segments-bench/csr.offsets.u32",
+      "bytes": 800164
+    },
+    {
+      "path": "/segments-bench/csr.nbr.u32",
+      "bytes": 40009736
+    },
+    {
+      "path": "/segments-bench/csr.sec.u32",
+      "bytes": 40009736
+    },
+    {
+      "path": "/segments-bench/csr.ms.u16",
+      "bytes": 20004888
+    },
+    {
+      "path": "/segments-bench/calls.caller.u32",
+      "bytes": 20004888
+    },
+    {
+      "path": "/segments-bench/calls.callee.u32",
+      "bytes": 20004888
+    },
+    {
+      "path": "/segments-bench/calls.sec.u32",
+      "bytes": 20004888
+    },
+    {
+      "path": "/segments-bench/calls.ms.u16",
+      "bytes": 10002464
+    },
+    {
+      "path": "/segments-bench/calls.type",
+      "bytes": 5001252
+    },
+    {
+      "path": "/segments-bench/calls.duration",
+      "bytes": 10002464
+    },
+    {
+      "path": "/segments-bench/calls.cell.u32",
+      "bytes": 20004888
+    },
+    {
+      "path": "/segments-bench/calls.imei.u32",
+      "bytes": 20004888
+    },
+    {
+      "path": "/segments-bench/positions.msisdn.u32",
+      "bytes": 8012160
+    },
+    {
+      "path": "/segments-bench/positions.sec.u32",
+      "bytes": 8012160
+    },
+    {
+      "path": "/segments-bench/positions.ms.u16",
+      "bytes": 4006100
+    },
+    {
+      "path": "/segments-bench/positions.lat",
+      "bytes": 8012160
+    },
+    {
+      "path": "/segments-bench/positions.lon",
+      "bytes": 8012160
+    },
+    {
+      "path": "/segments-bench/positions.acc",
+      "bytes": 4006100
+    },
+    {
+      "path": "/segments-bench/positions.source",
+      "bytes": 2003050
+    },
+    {
+      "path": "/segments-bench/positions.cell.u32",
+      "bytes": 8012160
+    },
+    {
+      "path": "/segments-bench/positions.hilbert.order.u32",
+      "bytes": 8012160
+    },
+    {
+      "path": "/segments-bench/positions.hilbert.bounds.f64",
+      "bytes": 500784
+    },
+    {
+      "path": "/segments-bench/positions.bymsisdn.offsets.u32",
+      "bytes": 800164
+    },
+    {
+      "path": "/segments-bench/positions.bymsisdn.rows.u32",
+      "bytes": 8012160
+    },
+    {
+      "path": "/segments-bench/messages.from.u32",
+      "bytes": 4002544
+    },
+    {
+      "path": "/segments-bench/messages.to.u32",
+      "bytes": 4002544
+    },
+    {
+      "path": "/segments-bench/messages.sec.u32",
+      "bytes": 4002544
+    },
+    {
+      "path": "/segments-bench/messages.ms.u16",
+      "bytes": 2001272
+    },
+    {
+      "path": "/segments-bench/messages.app",
+      "bytes": 1000636
+    },
+    {
+      "path": "/segments-bench/messages.text.bytes",
+      "bytes": 34107345
+    },
+    {
+      "path": "/segments-bench/messages.text.offsets.u32",
+      "bytes": 4002548
+    },
+    {
+      "path": "/segments-bench/messages.fts.terms.json",
+      "bytes": 1778
+    },
+    {
+      "path": "/segments-bench/messages.fts.offsets.u32",
+      "bytes": 948
+    },
+    {
+      "path": "/segments-bench/messages.fts.postings.u32",
+      "bytes": 26004484
+    },
+    {
+      "path": "/segments-bench/names.json",
+      "bytes": 3200521
+    },
+    {
+      "path": "/segments-bench/cells.json",
+      "bytes": 171041
+    },
+    {
+      "path": "/segments-bench/imeis.json",
+      "bytes": 3598995
+    },
+    {
+      "path": "/segments-bench/meta.json",
+      "bytes": 688
+    }
+  ],
+  "queries": [
+    {
+      "query": "Q1",
+      "label": "voisins communs (toute la période)",
+      "runs": 20,
+      "ms": [
+        0,
+        4,
+        3,
+        4,
+        3,
+        4,
+        3,
+        4,
+        3,
+        4,
+        3,
+        2,
+        2,
+        4,
+        4,
+        3,
+        3,
+        4,
+        5,
+        4
+      ],
+      "p50": 3,
+      "p95": 4,
+      "max": 5,
+      "counts": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "hashes": [
+        "02984a47",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5",
+        "811c9dc5"
+      ],
+      "correct": true,
+      "notes": [],
+      "stats": [
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 6,
+          "evictions": 0,
+          "peakResidentBytes": 1572864,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 2,
+          "readMs": 2,
+          "hits": 0,
+          "evictions": 0,
+          "peakResidentBytes": 3145728,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 2,
+          "readMs": 1,
+          "hits": 0,
+          "evictions": 0,
+          "peakResidentBytes": 4718592,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 2,
+          "readMs": 2,
+          "hits": 0,
+          "evictions": 0,
+          "peakResidentBytes": 6291456,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 2,
+          "readMs": 1,
+          "hits": 0,
+          "evictions": 0,
+          "peakResidentBytes": 7864320,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 4,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 0,
+          "peakResidentBytes": 9437184,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 3,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 0,
+          "peakResidentBytes": 11010048,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 2,
+          "readMs": 1,
+          "hits": 0,
+          "evictions": 0,
+          "peakResidentBytes": 12582912,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 2,
+          "readMs": 1,
+          "hits": 3,
+          "evictions": 0,
+          "peakResidentBytes": 13369344,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 4,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 0,
+          "peakResidentBytes": 14942208,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 3,
+          "evictions": 0,
+          "peakResidentBytes": 15728640,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 4,
+          "bytesRead": 1048576,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 2,
+          "evictions": 0,
+          "peakResidentBytes": 16777216,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 1,
+          "readMs": 1,
+          "hits": 3,
+          "evictions": 3,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 5,
+          "bytesRead": 1310720,
+          "decryptMs": 3,
+          "readMs": 1,
+          "hits": 1,
+          "evictions": 5,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 3,
+          "readMs": 1,
+          "hits": 0,
+          "evictions": 6,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 5,
+          "bytesRead": 1310720,
+          "decryptMs": 2,
+          "readMs": 1,
+          "hits": 1,
+          "evictions": 5,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 2,
+          "readMs": 1,
+          "hits": 3,
+          "evictions": 3,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 3,
+          "readMs": 1,
+          "hits": 0,
+          "evictions": 6,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 5,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 6,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 4,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 6,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        }
+      ]
+    },
+    {
+      "query": "Q2",
+      "label": "2 sauts, fenêtre de 30 jours",
+      "runs": 20,
+      "ms": [
+        0,
+        2,
+        4,
+        9,
+        5,
+        8,
+        2,
+        4,
+        2,
+        2,
+        6,
+        7,
+        2,
+        2,
+        5,
+        0,
+        5,
+        8,
+        2,
+        4
+      ],
+      "p50": 4,
+      "p95": 8,
+      "max": 9,
+      "counts": [
+        18,
+        2,
+        13,
+        1597,
+        18,
+        21,
+        13,
+        8,
+        11,
+        0,
+        500,
+        6,
+        0,
+        0,
+        13,
+        0,
+        16,
+        23,
+        0,
+        3
+      ],
+      "hashes": [
+        "43956689",
+        "0689fe1e",
+        "3e4881e3",
+        "befe4dd4",
+        "3f56f996",
+        "00e2e532",
+        "c5948c82",
+        "ce22678e",
+        "9a5b84d8",
+        "811c9dc5",
+        "c7198012",
+        "9227d6c9",
+        "811c9dc5",
+        "811c9dc5",
+        "cb3276b8",
+        "811c9dc5",
+        "02b3532a",
+        "f7574453",
+        "811c9dc5",
+        "a796ffc2"
+      ],
+      "correct": true,
+      "notes": [],
+      "stats": [
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 18,
+          "evictions": 0,
+          "peakResidentBytes": 16777216,
+          "peakPinnedBlocks": 15
+        },
+        {
+          "blocksRead": 5,
+          "bytesRead": 1310720,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 4,
+          "evictions": 5,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 6
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 3,
+          "readMs": 0,
+          "hits": 9,
+          "evictions": 6,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 12
+        },
+        {
+          "blocksRead": 11,
+          "bytesRead": 2883584,
+          "decryptMs": 5,
+          "readMs": 2,
+          "hits": 4,
+          "evictions": 11,
+          "peakResidentBytes": 19136512,
+          "peakPinnedBlocks": 12
+        },
+        {
+          "blocksRead": 5,
+          "bytesRead": 1310720,
+          "decryptMs": 4,
+          "readMs": 1,
+          "hits": 1,
+          "evictions": 5,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 12,
+          "bytesRead": 3145728,
+          "decryptMs": 7,
+          "readMs": 1,
+          "hits": 3,
+          "evictions": 12,
+          "peakResidentBytes": 19136512,
+          "peakPinnedBlocks": 12
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 3,
+          "evictions": 3,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 3,
+          "readMs": 0,
+          "hits": 3,
+          "evictions": 6,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 6
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 3,
+          "evictions": 3,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 3,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 8,
+          "bytesRead": 2097152,
+          "decryptMs": 4,
+          "readMs": 1,
+          "hits": 1,
+          "evictions": 8,
+          "peakResidentBytes": 18087936,
+          "peakPinnedBlocks": 6
+        },
+        {
+          "blocksRead": 9,
+          "bytesRead": 2359296,
+          "decryptMs": 5,
+          "readMs": 2,
+          "hits": 0,
+          "evictions": 9,
+          "peakResidentBytes": 18350080,
+          "peakPinnedBlocks": 6
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 1,
+          "readMs": 1,
+          "hits": 0,
+          "evictions": 3,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 1,
+          "readMs": 1,
+          "hits": 0,
+          "evictions": 3,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 3,
+          "readMs": 1,
+          "hits": 3,
+          "evictions": 6,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 6
+        },
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 3,
+          "evictions": 0,
+          "peakResidentBytes": 16777216,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 9,
+          "bytesRead": 2359296,
+          "decryptMs": 5,
+          "readMs": 0,
+          "hits": 3,
+          "evictions": 9,
+          "peakResidentBytes": 18350080,
+          "peakPinnedBlocks": 9
+        },
+        {
+          "blocksRead": 12,
+          "bytesRead": 3145728,
+          "decryptMs": 7,
+          "readMs": 1,
+          "hits": 3,
+          "evictions": 12,
+          "peakResidentBytes": 19136512,
+          "peakPinnedBlocks": 12
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 3,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 4,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 6,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        }
+      ]
+    },
+    {
+      "query": "Q2",
+      "label": "3 sauts, fenêtre de 30 jours",
+      "runs": 20,
+      "ms": [
+        0,
+        4,
+        23,
+        237,
+        28,
+        23,
+        12,
+        60,
+        16,
+        2,
+        196,
+        14,
+        2,
+        1,
+        15,
+        0,
+        21,
+        34,
+        2,
+        5
+      ],
+      "p50": 14,
+      "p95": 196,
+      "max": 237,
+      "counts": [
+        105,
+        2,
+        44,
+        12147,
+        93,
+        111,
+        93,
+        87,
+        162,
+        0,
+        5817,
+        94,
+        0,
+        0,
+        44,
+        0,
+        1701,
+        951,
+        0,
+        6
+      ],
+      "hashes": [
+        "61d3f76a",
+        "0689fe1e",
+        "b9457b17",
+        "7cbd16e5",
+        "58a583d5",
+        "d34c6474",
+        "612c0def",
+        "0e78970b",
+        "72a820b9",
+        "811c9dc5",
+        "68cc56bd",
+        "b7f69db9",
+        "811c9dc5",
+        "811c9dc5",
+        "f27b5fb0",
+        "811c9dc5",
+        "e483e609",
+        "326e8511",
+        "811c9dc5",
+        "88be6d71"
+      ],
+      "correct": true,
+      "notes": [],
+      "stats": [
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 57,
+          "evictions": 0,
+          "peakResidentBytes": 16777216,
+          "peakPinnedBlocks": 32
+        },
+        {
+          "blocksRead": 6,
+          "bytesRead": 1572864,
+          "decryptMs": 2,
+          "readMs": 2,
+          "hits": 3,
+          "evictions": 6,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 6
+        },
+        {
+          "blocksRead": 32,
+          "bytesRead": 8388608,
+          "decryptMs": 17,
+          "readMs": 6,
+          "hits": 10,
+          "evictions": 32,
+          "peakResidentBytes": 22282240,
+          "peakPinnedBlocks": 24
+        },
+        {
+          "blocksRead": 359,
+          "bytesRead": 94109696,
+          "decryptMs": 180,
+          "readMs": 41,
+          "hits": 4444,
+          "evictions": 359,
+          "peakResidentBytes": 33292288,
+          "peakPinnedBlocks": 63
+        },
+        {
+          "blocksRead": 45,
+          "bytesRead": 11796480,
+          "decryptMs": 21,
+          "readMs": 6,
+          "hits": 12,
+          "evictions": 45,
+          "peakResidentBytes": 27000832,
+          "peakPinnedBlocks": 45
+        },
+        {
+          "blocksRead": 38,
+          "bytesRead": 9961472,
+          "decryptMs": 17,
+          "readMs": 4,
+          "hits": 28,
+          "evictions": 38,
+          "peakResidentBytes": 24379392,
+          "peakPinnedBlocks": 45
+        },
+        {
+          "blocksRead": 18,
+          "bytesRead": 4718592,
+          "decryptMs": 9,
+          "readMs": 2,
+          "hits": 24,
+          "evictions": 18,
+          "peakResidentBytes": 20709376,
+          "peakPinnedBlocks": 29
+        },
+        {
+          "blocksRead": 18,
+          "bytesRead": 4718592,
+          "decryptMs": 8,
+          "readMs": 52,
+          "hits": 9,
+          "evictions": 18,
+          "peakResidentBytes": 19922944,
+          "peakPinnedBlocks": 15
+        },
+        {
+          "blocksRead": 26,
+          "bytesRead": 6815744,
+          "decryptMs": 11,
+          "readMs": 4,
+          "hits": 10,
+          "evictions": 26,
+          "peakResidentBytes": 22020096,
+          "peakPinnedBlocks": 26
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 3,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 352,
+          "bytesRead": 92274688,
+          "decryptMs": 165,
+          "readMs": 21,
+          "hits": 1154,
+          "evictions": 352,
+          "peakResidentBytes": 33292288,
+          "peakPinnedBlocks": 63
+        },
+        {
+          "blocksRead": 15,
+          "bytesRead": 3932160,
+          "decryptMs": 12,
+          "readMs": 2,
+          "hits": 6,
+          "evictions": 15,
+          "peakResidentBytes": 19136512,
+          "peakPinnedBlocks": 12
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 3,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 1,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 3,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 27,
+          "bytesRead": 7077888,
+          "decryptMs": 13,
+          "readMs": 2,
+          "hits": 15,
+          "evictions": 27,
+          "peakResidentBytes": 22282240,
+          "peakPinnedBlocks": 33
+        },
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 3,
+          "evictions": 0,
+          "peakResidentBytes": 16777216,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 35,
+          "bytesRead": 9175040,
+          "decryptMs": 17,
+          "readMs": 2,
+          "hits": 19,
+          "evictions": 35,
+          "peakResidentBytes": 23592960,
+          "peakPinnedBlocks": 39
+        },
+        {
+          "blocksRead": 58,
+          "bytesRead": 15204352,
+          "decryptMs": 30,
+          "readMs": 3,
+          "hits": 14,
+          "evictions": 58,
+          "peakResidentBytes": 28835840,
+          "peakPinnedBlocks": 53
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 1,
+          "readMs": 1,
+          "hits": 0,
+          "evictions": 3,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 3
+        },
+        {
+          "blocksRead": 9,
+          "bytesRead": 2359296,
+          "decryptMs": 5,
+          "readMs": 0,
+          "hits": 3,
+          "evictions": 9,
+          "peakResidentBytes": 17563648,
+          "peakPinnedBlocks": 6
+        }
+      ]
+    },
+    {
+      "query": "Q2",
+      "label": "2 sauts, toute la période",
+      "runs": 20,
+      "ms": [
+        2,
+        11,
+        30,
+        19,
+        10,
+        30,
+        13,
+        28,
+        20,
+        13,
+        13,
+        22,
+        13,
+        20,
+        26,
+        26,
+        25,
+        50,
+        16,
+        19
+      ],
+      "p50": 19,
+      "p95": 30,
+      "max": 50,
+      "counts": [
+        8847,
+        350,
+        12856,
+        8831,
+        132,
+        529,
+        6657,
+        6934,
+        125,
+        935,
+        2877,
+        915,
+        601,
+        6627,
+        10109,
+        7554,
+        6713,
+        8869,
+        186,
+        557
+      ],
+      "hashes": [
+        "f67179de",
+        "a883da46",
+        "2c92a09a",
+        "4438fb64",
+        "93572b5d",
+        "aca2205b",
+        "2eb5c663",
+        "207d3743",
+        "04019e18",
+        "81ef0a32",
+        "603e7466",
+        "b3d00a52",
+        "9e166110",
+        "7ccecadf",
+        "3aac339e",
+        "9ede501e",
+        "6c9c12ff",
+        "61344a6b",
+        "025a80ec",
+        "859025a2"
+      ],
+      "correct": true,
+      "notes": [],
+      "stats": [
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 54,
+          "evictions": 0,
+          "peakResidentBytes": 16777216,
+          "peakPinnedBlocks": 50
+        },
+        {
+          "blocksRead": 20,
+          "bytesRead": 4850768,
+          "decryptMs": 9,
+          "readMs": 1,
+          "hits": 16,
+          "evictions": 19,
+          "peakResidentBytes": 20841552,
+          "peakPinnedBlocks": 27
+        },
+        {
+          "blocksRead": 37,
+          "bytesRead": 9699328,
+          "decryptMs": 22,
+          "readMs": 2,
+          "hits": 11,
+          "evictions": 37,
+          "peakResidentBytes": 25560144,
+          "peakPinnedBlocks": 42
+        },
+        {
+          "blocksRead": 27,
+          "bytesRead": 7077888,
+          "decryptMs": 12,
+          "readMs": 3,
+          "hits": 18,
+          "evictions": 28,
+          "peakResidentBytes": 23200848,
+          "peakPinnedBlocks": 35
+        },
+        {
+          "blocksRead": 17,
+          "bytesRead": 4456448,
+          "decryptMs": 8,
+          "readMs": 2,
+          "hits": 4,
+          "evictions": 17,
+          "peakResidentBytes": 20709376,
+          "peakPinnedBlocks": 18
+        },
+        {
+          "blocksRead": 52,
+          "bytesRead": 13239376,
+          "decryptMs": 25,
+          "readMs": 4,
+          "hits": 17,
+          "evictions": 51,
+          "peakResidentBytes": 29230160,
+          "peakPinnedBlocks": 61
+        },
+        {
+          "blocksRead": 18,
+          "bytesRead": 4718592,
+          "decryptMs": 7,
+          "readMs": 1,
+          "hits": 9,
+          "evictions": 18,
+          "peakResidentBytes": 21365840,
+          "peakPinnedBlocks": 24
+        },
+        {
+          "blocksRead": 42,
+          "bytesRead": 11010048,
+          "decryptMs": 19,
+          "readMs": 4,
+          "hits": 21,
+          "evictions": 43,
+          "peakResidentBytes": 26870864,
+          "peakPinnedBlocks": 48
+        },
+        {
+          "blocksRead": 24,
+          "bytesRead": 6291456,
+          "decryptMs": 18,
+          "readMs": 2,
+          "hits": 0,
+          "evictions": 24,
+          "peakResidentBytes": 22282240,
+          "peakPinnedBlocks": 21
+        },
+        {
+          "blocksRead": 17,
+          "bytesRead": 4456448,
+          "decryptMs": 9,
+          "readMs": 3,
+          "hits": 10,
+          "evictions": 17,
+          "peakResidentBytes": 21233664,
+          "peakPinnedBlocks": 24
+        },
+        {
+          "blocksRead": 16,
+          "bytesRead": 4194304,
+          "decryptMs": 9,
+          "readMs": 3,
+          "hits": 20,
+          "evictions": 16,
+          "peakResidentBytes": 20447232,
+          "peakPinnedBlocks": 29
+        },
+        {
+          "blocksRead": 29,
+          "bytesRead": 7602176,
+          "decryptMs": 17,
+          "readMs": 4,
+          "hits": 13,
+          "evictions": 29,
+          "peakResidentBytes": 23855104,
+          "peakPinnedBlocks": 36
+        },
+        {
+          "blocksRead": 17,
+          "bytesRead": 4456448,
+          "decryptMs": 9,
+          "readMs": 3,
+          "hits": 7,
+          "evictions": 17,
+          "peakResidentBytes": 21233664,
+          "peakPinnedBlocks": 20
+        },
+        {
+          "blocksRead": 20,
+          "bytesRead": 5242880,
+          "decryptMs": 13,
+          "readMs": 4,
+          "hits": 7,
+          "evictions": 20,
+          "peakResidentBytes": 21233664,
+          "peakPinnedBlocks": 23
+        },
+        {
+          "blocksRead": 25,
+          "bytesRead": 6553600,
+          "decryptMs": 17,
+          "readMs": 4,
+          "hits": 7,
+          "evictions": 25,
+          "peakResidentBytes": 22544384,
+          "peakPinnedBlocks": 29
+        },
+        {
+          "blocksRead": 29,
+          "bytesRead": 7602176,
+          "decryptMs": 18,
+          "readMs": 4,
+          "hits": 15,
+          "evictions": 29,
+          "peakResidentBytes": 24379392,
+          "peakPinnedBlocks": 38
+        },
+        {
+          "blocksRead": 27,
+          "bytesRead": 7077888,
+          "decryptMs": 19,
+          "readMs": 3,
+          "hits": 3,
+          "evictions": 27,
+          "peakResidentBytes": 23068672,
+          "peakPinnedBlocks": 27
+        },
+        {
+          "blocksRead": 39,
+          "bytesRead": 10223616,
+          "decryptMs": 19,
+          "readMs": 24,
+          "hits": 9,
+          "evictions": 39,
+          "peakResidentBytes": 26214400,
+          "peakPinnedBlocks": 45
+        },
+        {
+          "blocksRead": 21,
+          "bytesRead": 5505024,
+          "decryptMs": 14,
+          "readMs": 1,
+          "hits": 6,
+          "evictions": 21,
+          "peakResidentBytes": 21495808,
+          "peakPinnedBlocks": 24
+        },
+        {
+          "blocksRead": 30,
+          "bytesRead": 7864320,
+          "decryptMs": 15,
+          "readMs": 3,
+          "hits": 15,
+          "evictions": 30,
+          "peakResidentBytes": 23855104,
+          "peakPinnedBlocks": 38
+        }
+      ]
+    },
+    {
+      "query": "Q3",
+      "label": "plus court chemin, 4 sauts au plus",
+      "runs": 5,
+      "ms": [
+        1,
+        124,
+        252,
+        377,
+        729
+      ],
+      "p50": 252,
+      "p95": 729,
+      "max": 729,
+      "counts": [
+        2,
+        3,
+        3,
+        4,
+        3
+      ],
+      "hashes": [
+        "2",
+        "3",
+        "3",
+        "4",
+        "3"
+      ],
+      "correct": true,
+      "notes": [],
+      "stats": [
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 54,
+          "evictions": 0,
+          "peakResidentBytes": 16777216,
+          "peakPinnedBlocks": 50
+        },
+        {
+          "blocksRead": 181,
+          "bytesRead": 47448064,
+          "decryptMs": 98,
+          "readMs": 12,
+          "hits": 82,
+          "evictions": 181,
+          "peakResidentBytes": 33554432,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 403,
+          "bytesRead": 105251920,
+          "decryptMs": 199,
+          "readMs": 27,
+          "hits": 938,
+          "evictions": 402,
+          "peakResidentBytes": 33292288,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 579,
+          "bytesRead": 151389264,
+          "decryptMs": 280,
+          "readMs": 53,
+          "hits": 5756,
+          "evictions": 579,
+          "peakResidentBytes": 33554432,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1175,
+          "bytesRead": 306842864,
+          "decryptMs": 560,
+          "readMs": 87,
+          "hits": 16886,
+          "evictions": 1175,
+          "peakResidentBytes": 33424464,
+          "peakPinnedBlocks": 64
+        }
+      ]
+    },
+    {
+      "query": "Q2",
+      "label": "2 sauts depuis un numéro de service, toute la période",
+      "runs": 20,
+      "ms": [
+        936,
+        885,
+        914,
+        905,
+        895,
+        940,
+        898,
+        889,
+        907,
+        911,
+        951,
+        961,
+        896,
+        913,
+        932,
+        888,
+        930,
+        913,
+        913,
+        910
+      ],
+      "p50": 911,
+      "p95": 951,
+      "max": 961,
+      "counts": [
+        66319,
+        68272,
+        67869,
+        67433,
+        68563,
+        67450,
+        67555,
+        68479,
+        67139,
+        66192,
+        67472,
+        67214,
+        66758,
+        69676,
+        68796,
+        67537,
+        66233,
+        70316,
+        69721,
+        67783
+      ],
+      "hashes": [
+        "279b7425",
+        "c2c6fe8a",
+        "2c939424",
+        "ec773064",
+        "ad88ce3c",
+        "430f12c9",
+        "edb0cb59",
+        "a667cb40",
+        "63da1acd",
+        "9a927376",
+        "5a9f59a5",
+        "18f505cb",
+        "586a70c2",
+        "d99a0724",
+        "3c1fa4b8",
+        "e935b443",
+        "a58d7d8d",
+        "8b46705a",
+        "054c5ade",
+        "dc52d39b"
+      ],
+      "correct": null,
+      "notes": [],
+      "stats": [
+        {
+          "blocksRead": 1477,
+          "bytesRead": 385618240,
+          "decryptMs": 741,
+          "readMs": 115,
+          "hits": 17648,
+          "evictions": 1477,
+          "peakResidentBytes": 33554432,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1471,
+          "bytesRead": 384045376,
+          "decryptMs": 689,
+          "readMs": 118,
+          "hits": 17756,
+          "evictions": 1471,
+          "peakResidentBytes": 33424464,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1491,
+          "bytesRead": 389288256,
+          "decryptMs": 727,
+          "readMs": 105,
+          "hits": 18023,
+          "evictions": 1491,
+          "peakResidentBytes": 33554432,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1492,
+          "bytesRead": 389550400,
+          "decryptMs": 706,
+          "readMs": 122,
+          "hits": 18014,
+          "evictions": 1492,
+          "peakResidentBytes": 33554432,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1505,
+          "bytesRead": 392958272,
+          "decryptMs": 709,
+          "readMs": 101,
+          "hits": 18155,
+          "evictions": 1505,
+          "peakResidentBytes": 33292288,
+          "peakPinnedBlocks": 63
+        },
+        {
+          "blocksRead": 1477,
+          "bytesRead": 385618240,
+          "decryptMs": 719,
+          "readMs": 132,
+          "hits": 17679,
+          "evictions": 1477,
+          "peakResidentBytes": 33528880,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1483,
+          "bytesRead": 387191104,
+          "decryptMs": 706,
+          "readMs": 107,
+          "hits": 17571,
+          "evictions": 1483,
+          "peakResidentBytes": 33528880,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1490,
+          "bytesRead": 389026112,
+          "decryptMs": 699,
+          "readMs": 107,
+          "hits": 17828,
+          "evictions": 1490,
+          "peakResidentBytes": 33554432,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1492,
+          "bytesRead": 389550400,
+          "decryptMs": 707,
+          "readMs": 119,
+          "hits": 17791,
+          "evictions": 1492,
+          "peakResidentBytes": 33554432,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1469,
+          "bytesRead": 383521088,
+          "decryptMs": 723,
+          "readMs": 104,
+          "hits": 17569,
+          "evictions": 1469,
+          "peakResidentBytes": 33554432,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1495,
+          "bytesRead": 390336832,
+          "decryptMs": 740,
+          "readMs": 128,
+          "hits": 17690,
+          "evictions": 1495,
+          "peakResidentBytes": 33292288,
+          "peakPinnedBlocks": 63
+        },
+        {
+          "blocksRead": 1502,
+          "bytesRead": 392171840,
+          "decryptMs": 754,
+          "readMs": 121,
+          "hits": 17863,
+          "evictions": 1502,
+          "peakResidentBytes": 33292288,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1456,
+          "bytesRead": 380113216,
+          "decryptMs": 705,
+          "readMs": 110,
+          "hits": 17414,
+          "evictions": 1456,
+          "peakResidentBytes": 33424464,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1500,
+          "bytesRead": 391647552,
+          "decryptMs": 724,
+          "readMs": 106,
+          "hits": 18068,
+          "evictions": 1500,
+          "peakResidentBytes": 33554432,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1490,
+          "bytesRead": 389026112,
+          "decryptMs": 728,
+          "readMs": 122,
+          "hits": 18110,
+          "evictions": 1490,
+          "peakResidentBytes": 33424464,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1466,
+          "bytesRead": 382734656,
+          "decryptMs": 713,
+          "readMs": 99,
+          "hits": 17663,
+          "evictions": 1466,
+          "peakResidentBytes": 33554432,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1487,
+          "bytesRead": 388239680,
+          "decryptMs": 737,
+          "readMs": 106,
+          "hits": 17878,
+          "evictions": 1487,
+          "peakResidentBytes": 33554432,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1509,
+          "bytesRead": 394006848,
+          "decryptMs": 720,
+          "readMs": 111,
+          "hits": 18331,
+          "evictions": 1509,
+          "peakResidentBytes": 33554432,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1489,
+          "bytesRead": 388763968,
+          "decryptMs": 731,
+          "readMs": 105,
+          "hits": 17817,
+          "evictions": 1489,
+          "peakResidentBytes": 33554432,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1475,
+          "bytesRead": 385093952,
+          "decryptMs": 721,
+          "readMs": 106,
+          "hits": 17684,
+          "evictions": 1475,
+          "peakResidentBytes": 33292288,
+          "peakPinnedBlocks": 63
+        }
+      ]
+    },
+    {
+      "query": "Q4",
+      "label": "co-présence 500 m, 22 h-23 h, contact avec B sur 7 jours",
+      "runs": 9,
+      "ms": [
+        9815,
+        12248,
+        9681,
+        12280,
+        9741,
+        9573,
+        9946,
+        12036,
+        11985
+      ],
+      "p50": 9946,
+      "p95": 12280,
+      "max": 12280,
+      "counts": [
+        7,
+        7,
+        7,
+        6,
+        5,
+        6,
+        7,
+        6,
+        7
+      ],
+      "hashes": [
+        "056e3e04",
+        "056e3e04",
+        "056e3e04",
+        "c5319e1f",
+        "cd209cfa",
+        "7a7f63ec",
+        "056e3e04",
+        "3bba9a50",
+        "056e3e04"
+      ],
+      "correct": true,
+      "notes": [
+        "budget de 120 s dépassé pendant un cas : 9 cas sur 20"
+      ],
+      "stats": [
+        {
+          "blocksRead": 16710,
+          "bytesRead": 4283651684,
+          "decryptMs": 8072,
+          "readMs": 1301,
+          "hits": 189000,
+          "evictions": 16710,
+          "peakResidentBytes": 29611084,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 20882,
+          "bytesRead": 5354595372,
+          "decryptMs": 10083,
+          "readMs": 1609,
+          "hits": 236368,
+          "evictions": 20882,
+          "peakResidentBytes": 30397516,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 16813,
+          "bytesRead": 4310117040,
+          "decryptMs": 8027,
+          "readMs": 1213,
+          "hits": 190436,
+          "evictions": 16813,
+          "peakResidentBytes": 29611084,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 21051,
+          "bytesRead": 5396220328,
+          "decryptMs": 10089,
+          "readMs": 1622,
+          "hits": 237708,
+          "evictions": 21053,
+          "peakResidentBytes": 30397516,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 16771,
+          "bytesRead": 4299106992,
+          "decryptMs": 8044,
+          "readMs": 1262,
+          "hits": 189242,
+          "evictions": 16769,
+          "peakResidentBytes": 30397516,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 16712,
+          "bytesRead": 4284175972,
+          "decryptMs": 7936,
+          "readMs": 1195,
+          "hits": 189046,
+          "evictions": 16712,
+          "peakResidentBytes": 29611084,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 16904,
+          "bytesRead": 4332901192,
+          "decryptMs": 8158,
+          "readMs": 1334,
+          "hits": 190906,
+          "evictions": 16904,
+          "peakResidentBytes": 30659660,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 20760,
+          "bytesRead": 5321007376,
+          "decryptMs": 9912,
+          "readMs": 1572,
+          "hits": 234432,
+          "evictions": 20760,
+          "peakResidentBytes": 30135372,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 20873,
+          "bytesRead": 5350629648,
+          "decryptMs": 9952,
+          "readMs": 1462,
+          "hits": 235882,
+          "evictions": 20875,
+          "peakResidentBytes": 30397516,
+          "peakPinnedBlocks": 109
+        }
+      ]
+    },
+    {
+      "query": "Q5",
+      "label": "hexagone de 1 km, créneau de 2 h 30",
+      "runs": 17,
+      "ms": [
+        6737,
+        6773,
+        7068,
+        6948,
+        6857,
+        6798,
+        6773,
+        6974,
+        6974,
+        6963,
+        6860,
+        6785,
+        6769,
+        6843,
+        6906,
+        6852,
+        7701
+      ],
+      "p50": 6857,
+      "p95": 7701,
+      "max": 7701,
+      "counts": [
+        68,
+        62,
+        70,
+        61,
+        55,
+        66,
+        71,
+        60,
+        65,
+        65,
+        66,
+        65,
+        75,
+        70,
+        74,
+        70,
+        72
+      ],
+      "hashes": [
+        "dcaae0e4",
+        "0f030867",
+        "4dd28056",
+        "5064a9df",
+        "bc3b33d1",
+        "a806a2e3",
+        "4c8daf52",
+        "34403113",
+        "143241e1",
+        "2bf32c13",
+        "e67b5b1e",
+        "1b5e6c19",
+        "2760652f",
+        "005a1caa",
+        "c788b623",
+        "3b76cee2",
+        "5775c94b"
+      ],
+      "correct": true,
+      "notes": [
+        "budget de 120 s dépassé : 17 cas sur 20"
+      ],
+      "stats": [
+        {
+          "blocksRead": 11604,
+          "bytesRead": 2963581692,
+          "decryptMs": 5536,
+          "readMs": 887,
+          "hits": 129909,
+          "evictions": 11604,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11604,
+          "bytesRead": 2963581692,
+          "decryptMs": 5554,
+          "readMs": 914,
+          "hits": 129849,
+          "evictions": 11604,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11604,
+          "bytesRead": 2963581692,
+          "decryptMs": 5813,
+          "readMs": 945,
+          "hits": 129909,
+          "evictions": 11604,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11607,
+          "bytesRead": 2964368124,
+          "decryptMs": 5716,
+          "readMs": 927,
+          "hits": 129852,
+          "evictions": 11607,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11607,
+          "bytesRead": 2964368124,
+          "decryptMs": 5655,
+          "readMs": 897,
+          "hits": 129810,
+          "evictions": 11607,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11607,
+          "bytesRead": 2964368124,
+          "decryptMs": 5601,
+          "readMs": 871,
+          "hits": 129876,
+          "evictions": 11607,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11604,
+          "bytesRead": 2963581692,
+          "decryptMs": 5602,
+          "readMs": 865,
+          "hits": 129915,
+          "evictions": 11604,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11604,
+          "bytesRead": 2963581692,
+          "decryptMs": 5761,
+          "readMs": 900,
+          "hits": 129849,
+          "evictions": 11604,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11604,
+          "bytesRead": 2963581692,
+          "decryptMs": 5767,
+          "readMs": 893,
+          "hits": 129873,
+          "evictions": 11604,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11604,
+          "bytesRead": 2963581692,
+          "decryptMs": 5770,
+          "readMs": 874,
+          "hits": 129861,
+          "evictions": 11604,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11604,
+          "bytesRead": 2963581692,
+          "decryptMs": 5693,
+          "readMs": 859,
+          "hits": 129897,
+          "evictions": 11604,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11607,
+          "bytesRead": 2964368124,
+          "decryptMs": 5608,
+          "readMs": 865,
+          "hits": 129888,
+          "evictions": 11607,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11607,
+          "bytesRead": 2964368124,
+          "decryptMs": 5636,
+          "readMs": 829,
+          "hits": 129936,
+          "evictions": 11607,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11607,
+          "bytesRead": 2964368124,
+          "decryptMs": 5671,
+          "readMs": 863,
+          "hits": 129894,
+          "evictions": 11607,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11607,
+          "bytesRead": 2964368124,
+          "decryptMs": 5711,
+          "readMs": 882,
+          "hits": 129954,
+          "evictions": 11607,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11604,
+          "bytesRead": 2963581692,
+          "decryptMs": 5666,
+          "readMs": 876,
+          "hits": 129915,
+          "evictions": 11604,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        },
+        {
+          "blocksRead": 11604,
+          "bytesRead": 2963581692,
+          "decryptMs": 6336,
+          "readMs": 1015,
+          "hits": 129909,
+          "evictions": 11604,
+          "peakResidentBytes": 28300364,
+          "peakPinnedBlocks": 109
+        }
+      ]
+    },
+    {
+      "query": "Q6",
+      "label": "histogramme par heure et par jour",
+      "runs": 20,
+      "ms": [
+        0,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        2,
+        1,
+        4,
+        1,
+        0,
+        3,
+        3,
+        3,
+        2,
+        2,
+        3,
+        2
+      ],
+      "p50": 2,
+      "p95": 3,
+      "max": 4,
+      "counts": [
+        98,
+        218,
+        33,
+        35,
+        32,
+        112,
+        64,
+        40,
+        33,
+        66,
+        118,
+        34,
+        11,
+        13,
+        34,
+        30,
+        154,
+        36,
+        25,
+        35
+      ],
+      "hashes": [
+        "23bd058b",
+        "e045c847",
+        "cad96bd3",
+        "90245af3",
+        "8817db41",
+        "263f0d80",
+        "67369961",
+        "b7574943",
+        "68c5f3fb",
+        "bde5cc98",
+        "f998e135",
+        "cfc1c451",
+        "485ee897",
+        "986dac3d",
+        "335a5c37",
+        "64691ff9",
+        "f60efab3",
+        "fe19f96f",
+        "2e74a185",
+        "72494da7"
+      ],
+      "correct": true,
+      "notes": [],
+      "stats": [
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 2,
+          "evictions": 0,
+          "peakResidentBytes": 16777216,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 1,
+          "readMs": 1,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 1,
+          "bytesRead": 262144,
+          "decryptMs": 1,
+          "readMs": 0,
+          "hits": 1,
+          "evictions": 1,
+          "peakResidentBytes": 17039360,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 3,
+          "readMs": 1,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 1,
+          "bytesRead": 262144,
+          "decryptMs": 1,
+          "readMs": 0,
+          "hits": 1,
+          "evictions": 1,
+          "peakResidentBytes": 17039360,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 2,
+          "evictions": 0,
+          "peakResidentBytes": 16777216,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 2,
+          "readMs": 1,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 3,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 2,
+          "readMs": 1,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 3,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 2,
+          "readMs": 0,
+          "hits": 0,
+          "evictions": 2,
+          "peakResidentBytes": 17301504,
+          "peakPinnedBlocks": 2
+        }
+      ]
+    },
+    {
+      "query": "Q7",
+      "label": "plein texte, voisins à 2 sauts, 30 jours (sans vecteurs)",
+      "runs": 20,
+      "ms": [
+        137,
+        166,
+        155,
+        157,
+        145,
+        141,
+        143,
+        147,
+        144,
+        181,
+        141,
+        138,
+        166,
+        184,
+        165,
+        152,
+        162,
+        154,
+        154,
+        156
+      ],
+      "p50": 154,
+      "p95": 181,
+      "max": 184,
+      "counts": [
+        4,
+        10,
+        14,
+        23,
+        31,
+        29,
+        29,
+        29,
+        32,
+        37,
+        36,
+        42,
+        38,
+        33,
+        25,
+        29,
+        21,
+        258,
+        242,
+        246
+      ],
+      "hashes": [
+        "04d04bfe",
+        "ab40150b",
+        "34df3a5f",
+        "a5fac20c",
+        "3bfd0e85",
+        "0189c8c4",
+        "d1853c66",
+        "f6e9f682",
+        "fdb2b938",
+        "15b3890b",
+        "f5858616",
+        "1742781a",
+        "354ef5f0",
+        "7528aef8",
+        "52ae560b",
+        "9218c348",
+        "ec43a2ec",
+        "e6156315",
+        "e2708b9e",
+        "b59b1f51"
+      ],
+      "correct": true,
+      "notes": [],
+      "stats": [
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 245779,
+          "evictions": 0,
+          "peakResidentBytes": 16558360,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 15,
+          "bytesRead": 3932160,
+          "decryptMs": 9,
+          "readMs": 5,
+          "hits": 245770,
+          "evictions": 15,
+          "peakResidentBytes": 18131224,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 13,
+          "bytesRead": 3407872,
+          "decryptMs": 8,
+          "readMs": 3,
+          "hits": 245772,
+          "evictions": 13,
+          "peakResidentBytes": 17082648,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 13,
+          "bytesRead": 3407872,
+          "decryptMs": 8,
+          "readMs": 3,
+          "hits": 245772,
+          "evictions": 13,
+          "peakResidentBytes": 17082648,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 4,
+          "bytesRead": 1048576,
+          "decryptMs": 3,
+          "readMs": 0,
+          "hits": 245778,
+          "evictions": 4,
+          "peakResidentBytes": 17082648,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 245779,
+          "evictions": 0,
+          "peakResidentBytes": 16558360,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 245776,
+          "evictions": 0,
+          "peakResidentBytes": 16558360,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 245776,
+          "evictions": 0,
+          "peakResidentBytes": 16558360,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 3,
+          "readMs": 0,
+          "hits": 245773,
+          "evictions": 3,
+          "peakResidentBytes": 17344792,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 2,
+          "readMs": 44,
+          "hits": 245776,
+          "evictions": 3,
+          "peakResidentBytes": 17344792,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 245779,
+          "evictions": 0,
+          "peakResidentBytes": 16558360,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 3,
+          "bytesRead": 786432,
+          "decryptMs": 1,
+          "readMs": 1,
+          "hits": 245779,
+          "evictions": 3,
+          "peakResidentBytes": 17344792,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 11,
+          "bytesRead": 2883584,
+          "decryptMs": 12,
+          "readMs": 1,
+          "hits": 245774,
+          "evictions": 11,
+          "peakResidentBytes": 17082648,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 16,
+          "bytesRead": 4194304,
+          "decryptMs": 12,
+          "readMs": 25,
+          "hits": 245769,
+          "evictions": 16,
+          "peakResidentBytes": 17869080,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 2,
+          "bytesRead": 524288,
+          "decryptMs": 1,
+          "readMs": 0,
+          "hits": 245780,
+          "evictions": 2,
+          "peakResidentBytes": 17082648,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 0,
+          "bytesRead": 0,
+          "decryptMs": 0,
+          "readMs": 0,
+          "hits": 245782,
+          "evictions": 0,
+          "peakResidentBytes": 16558360,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 18,
+          "bytesRead": 4718592,
+          "decryptMs": 14,
+          "readMs": 2,
+          "hits": 245767,
+          "evictions": 18,
+          "peakResidentBytes": 18917656,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 19,
+          "bytesRead": 4980736,
+          "decryptMs": 14,
+          "readMs": 2,
+          "hits": 245772,
+          "evictions": 19,
+          "peakResidentBytes": 18655512,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 26,
+          "bytesRead": 6815744,
+          "decryptMs": 14,
+          "readMs": 4,
+          "hits": 245768,
+          "evictions": 26,
+          "peakResidentBytes": 19441944,
+          "peakPinnedBlocks": 40
+        },
+        {
+          "blocksRead": 23,
+          "bytesRead": 6029312,
+          "decryptMs": 13,
+          "readMs": 3,
+          "hits": 245768,
+          "evictions": 23,
+          "peakResidentBytes": 19441944,
+          "peakPinnedBlocks": 40
+        }
+      ]
+    },
+    {
+      "query": "Q8",
+      "label": "rectangle de 2 km × 2 km, toute la période",
+      "runs": 3,
+      "ms": [
+        46716,
+        24211,
+        22245
+      ],
+      "p50": 24211,
+      "p95": 46716,
+      "max": 46716,
+      "counts": [
+        35158,
+        19609,
+        18898
+      ],
+      "hashes": [
+        "18b21ff7",
+        "4bbc78dc",
+        "4aefad56"
+      ],
+      "correct": true,
+      "notes": [
+        "budget de 120 s dépassé : 3 cas sur 20"
+      ],
+      "stats": [
+        {
+          "blocksRead": 67672,
+          "bytesRead": 17482633786,
+          "decryptMs": 38917,
+          "readMs": 6151,
+          "hits": 222689,
+          "evictions": 67672,
+          "peakResidentBytes": 33197866,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 36449,
+          "bytesRead": 9403489884,
+          "decryptMs": 20245,
+          "readMs": 3126,
+          "hits": 127208,
+          "evictions": 36447,
+          "peakResidentBytes": 33197866,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 34540,
+          "bytesRead": 8926429088,
+          "decryptMs": 18547,
+          "readMs": 2895,
+          "hits": 124851,
+          "evictions": 34542,
+          "peakResidentBytes": 33197866,
+          "peakPinnedBlocks": 64
+        }
+      ]
+    },
+    {
+      "query": "Q8",
+      "label": "rectangle de 2 km × 2 km, 1000 premiers résultats",
+      "runs": 20,
+      "ms": [
+        1348,
+        812,
+        1359,
+        1131,
+        1083,
+        1119,
+        1601,
+        1641,
+        2127,
+        1314,
+        1564,
+        1242,
+        1628,
+        1540,
+        1604,
+        1657,
+        1671,
+        1494,
+        1186,
+        1103
+      ],
+      "p50": 1359,
+      "p95": 1671,
+      "max": 2127,
+      "counts": [
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000
+      ],
+      "hashes": [
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000",
+        "1000"
+      ],
+      "correct": true,
+      "notes": [],
+      "stats": [
+        {
+          "blocksRead": 2229,
+          "bytesRead": 577883330,
+          "decryptMs": 1102,
+          "readMs": 171,
+          "hits": 83184,
+          "evictions": 2229,
+          "peakResidentBytes": 31719424,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1367,
+          "bytesRead": 352061802,
+          "decryptMs": 667,
+          "readMs": 95,
+          "hits": 50636,
+          "evictions": 1367,
+          "peakResidentBytes": 32768000,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 2215,
+          "bytesRead": 574024470,
+          "decryptMs": 1096,
+          "readMs": 197,
+          "hits": 49788,
+          "evictions": 2217,
+          "peakResidentBytes": 32768000,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1856,
+          "bytesRead": 477740560,
+          "decryptMs": 925,
+          "readMs": 149,
+          "hits": 48091,
+          "evictions": 1856,
+          "peakResidentBytes": 32768000,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1810,
+          "bytesRead": 466795132,
+          "decryptMs": 889,
+          "readMs": 152,
+          "hits": 11900,
+          "evictions": 1808,
+          "peakResidentBytes": 33197866,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1824,
+          "bytesRead": 470601814,
+          "decryptMs": 920,
+          "readMs": 143,
+          "hits": 33217,
+          "evictions": 1826,
+          "peakResidentBytes": 29884416,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1861,
+          "bytesRead": 480994406,
+          "decryptMs": 1345,
+          "readMs": 190,
+          "hits": 23414,
+          "evictions": 1861,
+          "peakResidentBytes": 32768000,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1679,
+          "bytesRead": 433892974,
+          "decryptMs": 1334,
+          "readMs": 206,
+          "hits": 83477,
+          "evictions": 1679,
+          "peakResidentBytes": 30187550,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 2449,
+          "bytesRead": 630672360,
+          "decryptMs": 1737,
+          "readMs": 285,
+          "hits": 79880,
+          "evictions": 2449,
+          "peakResidentBytes": 29789994,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1868,
+          "bytesRead": 480886288,
+          "decryptMs": 1098,
+          "readMs": 143,
+          "hits": 64013,
+          "evictions": 1866,
+          "peakResidentBytes": 32505856,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 2183,
+          "bytesRead": 564207090,
+          "decryptMs": 1293,
+          "readMs": 196,
+          "hits": 49306,
+          "evictions": 2185,
+          "peakResidentBytes": 31625002,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1756,
+          "bytesRead": 451778370,
+          "decryptMs": 1050,
+          "readMs": 143,
+          "hits": 23776,
+          "evictions": 1756,
+          "peakResidentBytes": 31498270,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 2262,
+          "bytesRead": 581745854,
+          "decryptMs": 1354,
+          "readMs": 212,
+          "hits": 30466,
+          "evictions": 2262,
+          "peakResidentBytes": 32768000,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1750,
+          "bytesRead": 450740982,
+          "decryptMs": 1252,
+          "readMs": 204,
+          "hits": 65673,
+          "evictions": 1750,
+          "peakResidentBytes": 33197866,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 2067,
+          "bytesRead": 534439472,
+          "decryptMs": 1322,
+          "readMs": 209,
+          "hits": 47880,
+          "evictions": 2067,
+          "peakResidentBytes": 32284702,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 2116,
+          "bytesRead": 547473372,
+          "decryptMs": 1375,
+          "readMs": 201,
+          "hits": 43462,
+          "evictions": 2116,
+          "peakResidentBytes": 32284702,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 2108,
+          "bytesRead": 544956288,
+          "decryptMs": 1344,
+          "readMs": 226,
+          "hits": 78422,
+          "evictions": 2106,
+          "peakResidentBytes": 32284702,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 2043,
+          "bytesRead": 526520466,
+          "decryptMs": 1217,
+          "readMs": 204,
+          "hits": 35311,
+          "evictions": 2043,
+          "peakResidentBytes": 30449694,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1984,
+          "bytesRead": 510266284,
+          "decryptMs": 976,
+          "readMs": 156,
+          "hits": 24576,
+          "evictions": 1984,
+          "peakResidentBytes": 33197866,
+          "peakPinnedBlocks": 64
+        },
+        {
+          "blocksRead": 1859,
+          "bytesRead": 480060120,
+          "decryptMs": 909,
+          "readMs": 141,
+          "hits": 24187,
+          "evictions": 1861,
+          "peakResidentBytes": 33030144,
+          "peakPinnedBlocks": 64
+        }
+      ]
+    }
+  ],
+  "ops": [
+    {
+      "op": "ouverture + première lecture par id",
+      "ms": [
+        327,
+        273,
+        444
+      ],
+      "p50": 327,
+      "notes": "sans écriture préalable : moteur immuable après l'import"
+    }
+  ],
+  "wrongKey": "refusée",
+  "plaintext": [],
+  "cipherThroughput": [
+    {
+      "blockBytes": 65536,
+      "sealMBps": 352,
+      "openMBps": 339
+    },
+    {
+      "blockBytes": 262144,
+      "sealMBps": 390,
+      "openMBps": 395
+    },
+    {
+      "blockBytes": 1048576,
+      "sealMBps": 279,
+      "openMBps": 320
+    }
+  ],
+  "env": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64; rv:157.0) Gecko/20100101 Firefox/157.0",
+    "hardwareConcurrency": 12,
+    "deviceMemory": null
+  }
+}

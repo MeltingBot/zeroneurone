@@ -138,3 +138,40 @@ describe('Integrity check at the import of a ZN archive', () => {
     expect(result.warnings).toEqual([]);
   });
 });
+
+describe('Plugin import hooks', () => {
+  beforeEach(async () => {
+    await db.elements.clear();
+    await db.links.clear();
+    await db.dossiers.clear();
+  });
+  afterEach(() => clearAllPlugins());
+
+  it('get the old → new ids of what the import made, to rewire their data', async () => {
+    let given: { elements: ReadonlyMap<string, string> } | null = null;
+    registerPlugin('import:hooks', { name: 'p', onImport: async (_zip: JSZip, _d: string, ids) => { given = ids; } });
+    await importService.importFromZip(await toFile(await exportArchive()), 'd1');
+    const newId = given!.elements.get('a');
+    expect(newId).toBeTruthy();
+    expect(newId).not.toBe('a');
+    expect((await db.elements.get(newId!))?.label).toBe('A');
+  });
+});
+
+describe('Plugin export hooks with a box', () => {
+  afterEach(() => clearAllPlugins());
+
+  const files = async (options?: { optionalHooks?: Record<string, boolean> }) => {
+    const blob = await exportService.exportToZip(dossier, [element], [], [], undefined, undefined, undefined, undefined, undefined, undefined, options);
+    return Object.keys((await JSZip.loadAsync(await blob.arrayBuffer())).files).filter((n) => n.startsWith('plugins/') && !n.endsWith('/'));
+  };
+
+  it('run only when ticked in the export window, always elsewhere', async () => {
+    registerPlugin('export:hooks', { name: 'opt', option: { label: () => 'Opt' }, onExport: async (zip: JSZip) => { zip.file('plugins/opt.json', '{}'); } });
+    registerPlugin('export:hooks', { name: 'always', onExport: async (zip: JSZip) => { zip.file('plugins/always.json', '{}'); } });
+    expect(await files({ optionalHooks: { opt: false } })).toEqual(['plugins/always.json']);
+    expect((await files({ optionalHooks: { opt: true } })).sort()).toEqual(['plugins/always.json', 'plugins/opt.json']);
+    // A backup, the copy before a deletion: no choice given
+    expect((await files()).sort()).toEqual(['plugins/always.json', 'plugins/opt.json']);
+  });
+});

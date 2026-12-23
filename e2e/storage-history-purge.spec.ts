@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/test';
 import { ydocStorage } from './fixtures/ydoc-storage';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';

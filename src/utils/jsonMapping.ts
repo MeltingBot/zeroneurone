@@ -1,5 +1,7 @@
 import { parseFlexibleDate } from './index';
-import { parseLatLngPair } from './geo';
+import { dayStampOf } from './dayStamp';
+import { isValidLngLat, parseLatLngPair } from './geo';
+import { lambert93ToWgs84 } from './lambert93';
 import { fromZonedWallClock, isDayOnly, parseDateWithPrecision, toLocalDateKey, toLocalTimeKey } from './dates';
 import type { DatePrecision, DateRange, ElementEvent, GeoData, Property } from '../types';
 import { isNumericColumn, parseNumericText } from './numericText';
@@ -42,6 +44,9 @@ export type MappingTarget =
 
 export type CoordOrder = 'latlng' | 'lnglat';
 
+/** What the fields mapped as lat/lng hold: degrees, or the metres of a projection (Lambert 93, Web Mercator) */
+export type CoordCrs = 'wgs84' | 'lambert93' | 'webmercator';
+
 export interface FieldMapping {
   /** Whether this field is imported at all (unchecked = excluded). */
   enabled: boolean;
@@ -50,11 +55,16 @@ export interface FieldMapping {
   propKey: string;
   /** Coordinate order for 'polygon' targets. */
   coordOrder?: CoordOrder;
+  /** 'lat'/'lng' targets: the system of their values (absent: degrees) */
+  crs?: CoordCrs;
   /** 'ref' targets: key of the record source (table) the ids point into; absent = the same table. */
   refSource?: string;
   /** 'pivot' targets: field whose element the pivot links to (the link ends,
    *  the event's element or another pivot); absent = the record's element. */
   pivotOwner?: string;
+  /** 'pivot' targets, in a mass import: the property of the DataLake's elements the value is matched
+   *  against (one element: linked; none or several: no link); absent = by label, among the pivot's tag. */
+  pivotMatch?: string;
   /** Records as links: what takes the field, the link (absent) or one of its ends */
   holder?: 'link' | 'from' | 'to';
   /** A field put on a link end that also tells that end's elements apart:
@@ -107,6 +117,9 @@ export interface LinkMapping {
   endTimeField?: string;
   /** Time zone (IANA) the file writes its hours in; absent = the system one */
   timeZone?: string;
+  /** Tag of the elements each end makes; absent = the table's tag (templates made before) */
+  fromTag?: string;
+  toTag?: string;
 }
 
 export type FilterOp = 'contains' | 'equals' | 'nonempty';
@@ -143,6 +156,8 @@ export interface MappingConfig extends TableConfig {
   format?: 'json' | 'csv';
   /** Elements named like one of the dossier take its events and links instead of a copy */
   attachExisting?: boolean;
+  /** Zone (IANA) the hours of the file's dates are written in; absent = the browser's (older templates) */
+  timeZone?: string;
 }
 
 /** A saved, named mapping template, matched to incoming JSON by field signature. */
@@ -508,6 +523,28 @@ export function isIdAlias(records: Record<string, unknown>[], fieldKey: string, 
   return both > 0 && equal / both >= 0.95;
 }
 
+/**
+ * Field names that say a record points to another of its table (a parent, a
+ * manager, a reference…), whatever the language of the export.
+ */
+const SELF_REF_NAME = /(parent|ref|r[eé]f[eé]rence|manager|boss|chef|owner|propri[eé]taire|responsable|sup[eé]rieur|superior|reports?_?to|p[eè]re|m[eè]re|father|mother|lien|link|linked|related|reli[eé])/i;
+
+/**
+ * Whether ids are row numbers: whole numbers filling most of their range
+ * (1, 2, 3…). Any column of small whole numbers (a height, a department, a
+ * code) then lands among them by chance.
+ */
+function rowNumbers(ids: ReadonlySet<string>): boolean {
+  let min = Infinity, max = -Infinity;
+  for (const id of ids) {
+    if (!/^-?\d+$/.test(id)) return false;
+    const n = Number(id);
+    if (n < min) min = n;
+    if (n > max) max = n;
+  }
+  return max - min + 1 <= 2 * ids.size;
+}
+
 export function detectReferenceFields(
   records: Record<string, unknown>[],
   fields: FieldInfo[],
@@ -521,8 +558,11 @@ export function detectReferenceFields(
     if (!isBlank(v)) idSet.add(idKey(v));
   }
   if (idSet.size === 0) return refs;
+  // Ids that are row numbers tell nothing by value: the field's name must say it points to a record
+  const byName = rowNumbers(idSet);
   for (const f of fields) {
     if (f.key === idFieldKey || f.kind !== 'scalar' || isIdAlias(records, f.key, idFieldKey)) continue;
+    if (byName && !SELF_REF_NAME.test(lastSegment(f.key))) continue;
     let total = 0, match = 0;
     for (const r of records) {
       const v = r[f.key];
@@ -691,11 +731,48 @@ export function guessTarget(key: string): MappingTarget {
   const words = nameWords(key);
   if (words.some((w) => LAT_WORDS.has(w))) return 'lat';
   if (words.some((w) => LNG_WORDS.has(w))) return 'lng';
+  // The flag of a DataLake Parquet export (the row's date is a calendar day): read at the import, never a property
+  if (k === 'date_only') return 'ignore';
   if (/(date|birth.?date|naissance|dob|timestamp|datetime|(^|\.)(created|updated)(_?at)?$)/.test(k)) return 'date';
   if (/(country|pays|nationalit)/.test(k)) return 'country';
   if (/^id$/i.test(key)) return 'id'; // top-level record id → key for reference links
   if (/(^_|(^|\.)(id|score|offset|file|salt|hash|hashed_password|uid|vin)$)/.test(k)) return 'ignore';
   return 'property';
+}
+
+/** Names of a field that may be the record's own reference (besides "id"). */
+const ID_NAMES = /^(ref|reference|référence|identifiant|identifier)$/i;
+
+/**
+ * A field named like a reference (reference, ref, identifiant…): mapped as
+ * the id, it stays on the element too (a plain "id" or a field chosen by hand
+ * is only the element's id).
+ */
+export function isReferenceName(key: string): boolean {
+  return ID_NAMES.test(lastSegment(key));
+}
+
+/**
+ * The record's id field: a top-level "id", else a top-level field named like
+ * a reference (reference, ref, identifiant…) set and different on every one
+ * of `records` (raw or flattened: only top-level fields are tried). The name
+ * decides, the values only confirm: a "commune" unique by chance is never one.
+ */
+export function guessIdField(records: readonly Record<string, unknown>[], scalarFields: readonly FieldInfo[]): string | undefined {
+  const named = scalarFields.find((f) => guessTarget(f.key) === 'id')?.key;
+  if (named || records.length === 0) return named;
+  for (const f of scalarFields) {
+    if (f.key.includes('.') || !isReferenceName(f.key)) continue;
+    const seen = new Set<string>();
+    let unique = true;
+    for (const r of records) {
+      const k = idKey(r[f.key]);
+      if (!k || seen.has(k)) { unique = false; break; }
+      seen.add(k);
+    }
+    if (unique) return f.key;
+  }
+  return undefined;
 }
 
 /** Apply a `{path}` template against a flattened record. */
@@ -711,14 +788,18 @@ export function applyTemplate(template: string, flat: Record<string, unknown>): 
 export function coerceForTarget(
   value: unknown,
   target: MappingTarget,
+  /** Zone the hours of a date without zone are written in (see {@link inTimeZone}); absent = the system one */
+  timeZone?: string,
   dayOrder?: DayOrder | null,
 ): string | number | Date | null {
   if (isBlank(value)) return null;
   switch (target) {
     case 'date': {
       const s = valueToString(value);
-      if (dayOrder !== undefined && isNumericDate(s)) return dayOrder ? dateFromText(s, dayOrder) : null;
-      return parseFlexibleDate(s) ?? compactDate(s)?.date ?? null;
+      const d = dayOrder !== undefined && isNumericDate(s)
+        ? (dayOrder ? dateFromText(s, dayOrder) : null)
+        : parseFlexibleDate(s) ?? compactDate(s)?.date ?? null;
+      return d && timeZone ? inTimeZone({ date: d, approximate: false }, s, timeZone).date : d;
     }
     case 'country': {
       const s = valueToString(value).trim();
@@ -759,7 +840,7 @@ export function dateColumnsOf(records: Record<string, unknown>[], mapping: Recor
     const { order, assumed, conflict } = dayOrderOf(values.map((v) => (isBlank(v) ? v : valueToString(v))));
     const dayOrder = conflict ? null : (order ?? 'dmy');
     const timed = values.some((v) => {
-      const d = coerceForTarget(v, 'date', dayOrder);
+      const d = coerceForTarget(v, 'date', undefined, dayOrder);
       return d instanceof Date && !isDayOnly(d);
     });
     columns.set(key, { dayOrder, assumed: !!assumed, timed });
@@ -915,8 +996,10 @@ export function autoFieldMappings(
   scalarFields: FieldInfo[],
   childArrayFields: FieldInfo[],
   crossRefs: Map<string, string> = new Map(),
+  /** The id field, when told on more records than these (guessIdField) */
+  idField: string | undefined = guessIdField(records, scalarFields),
 ): { mapping: Record<string, FieldMapping>; childMappings: Record<string, ChildMapping>; labelTemplate: string } {
-  const idFieldKey = scalarFields.find((f) => guessTarget(f.key) === 'id')?.key;
+  const idFieldKey = idField;
   const refSet = detectReferenceFields(records, scalarFields, idFieldKey);
   const polySet = detectPolygonFields(records, scalarFields);
   const latlngSet = detectLatLngFields(records, scalarFields);
@@ -927,7 +1010,10 @@ export function autoFieldMappings(
     const crossTarget = crossRefs.get(f.key);
     // Every value a date, whatever the field's name: a date property
     const textType = g === 'property' ? textColumnType(records.map((r) => r[f.key])) : null;
-    if (polySet.has(f.key)) {
+    if (f.key === idFieldKey && g !== 'id') {
+      // A reference set and different on every record: the record's id (a second import finds it again)
+      mapping[f.key] = { enabled: true, target: 'id', propKey: lastSegment(f.key) };
+    } else if (polySet.has(f.key)) {
       mapping[f.key] = { enabled: true, target: 'polygon', propKey: lastSegment(f.key), coordOrder: guessCoordOrder(records, f.key) };
     } else if (latlngSet.has(f.key)) {
       // Single field holding "lat, lng" → geo point.
@@ -955,6 +1041,13 @@ export function autoFieldMappings(
       const empty = records.length > 0 && records.every((r) => isBlank(r[f.key]));
       mapping[f.key] = { enabled: g !== 'ignore' && !empty, target: g === 'ignore' ? 'property' : g, propKey: lastSegment(f.key) };
     }
+  }
+  // Coordinates in metres: a pair named x/y (x and y, coord_x and coord_y) or lat/lng whose values a projection places in France
+  for (const [yKey, xKey] of projectedPairs(scalarFields)) {
+    const crs = projectedCrs(records, yKey, xKey);
+    if (!crs) continue;
+    mapping[yKey] = { enabled: true, target: 'lat', propKey: lastSegment(yKey), crs };
+    mapping[xKey] = { enabled: true, target: 'lng', propKey: lastSegment(xKey), crs };
   }
   // Child (linked sub-element) config per array-of-objects field — disabled by default.
   const childMappings: Record<string, ChildMapping> = {};
@@ -1043,6 +1136,33 @@ export function compactDate(v: unknown): { date: Date; precision: DatePrecision;
 /** Date of a column chosen as a date: as {@link recordDate}, compact dates too */
 export function mappedDate(v: unknown): RecordDate | null {
   return recordDate(v) ?? compactDate(v);
+}
+
+/**
+ * A date of a DataLake column: a calendar day when the value has no time
+ * ("19/11/1987": `day`, "YYYY-MM-DD", no zone to apply), else an instant (a
+ * zone-less hour is read in `timeZone`, see {@link inTimeZone}). Null when
+ * the value is no date.
+ */
+export type LakeDate = { day: string } | { instant: Date };
+
+export function lakeDate(value: unknown, timeZone?: string): LakeDate | null {
+  if (isBlank(value)) return null;
+  const s = valueToString(value);
+  const d = coerceForTarget(s, 'date', timeZone);
+  if (!(d instanceof Date) || !Number.isFinite(d.getTime())) return null;
+  if (value instanceof Date || HAS_TIME_RE.test(s)) return { instant: d };
+  return { day: toLocalDateKey(d) };
+}
+
+/** The text a date is stored as in a row's properties: the day alone, or the ISO instant. */
+export function lakeDateText(d: LakeDate): string {
+  return 'day' in d ? d.day : d.instant.toISOString();
+}
+
+/** The time field (ms) of a date: the UTC midnight of a day (its day stamp, marked as a day beside it), the instant itself, exactly as given. */
+export function lakeDateTime(d: LakeDate): number {
+  return 'day' in d ? (dayStampOf(d.day) ?? NaN) : d.instant.getTime();
 }
 
 /** A record date; `zoned` when its hour was read in the file's time zone */
@@ -1177,4 +1297,94 @@ export function buildEvent(
   if (extra.geo) event.geo = extra.geo;
   if (extra.properties.length > 0) event.properties = extra.properties;
   return event;
+}
+
+/** Web Mercator metres (EPSG:3857) [x, y] → WGS 84 [lng, lat] degrees */
+export function webMercatorToWgs84([x, y]: [number, number]): [number, number] {
+  const R = 6378137;
+  return [(x / R) * (180 / Math.PI), (2 * Math.atan(Math.exp(y / R)) - Math.PI / 2) * (180 / Math.PI)];
+}
+
+/** A place from the values of the lat and lng fields read in `crs` (y and x for a projection); null when none */
+export function coordsToDegrees(lat: number, lng: number, crs: CoordCrs | undefined): { lat: number; lng: number } | null {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (crs === 'lambert93' || crs === 'webmercator') {
+    const [lo, la] = (crs === 'lambert93' ? lambert93ToWgs84 : webMercatorToWgs84)([lng, lat]);
+    return isValidLngLat(lo, la) ? { lat: la, lng: lo } : null;
+  }
+  return isValidLngLat(lng, lat) ? { lat, lng } : null;
+}
+
+// Where a projection's points are expected: metropolitan France (a rough outline: the two projections overlap
+// over a box of it), Corsica, and the overseas departments (Web Mercator)
+const METROPOLE: readonly [number, number][] = [
+  [-4.8, 48.4], [-1.8, 49.7], [1.6, 50.9], [2.6, 51.1], [4.2, 49.9], [6.4, 49.5], [8.2, 49.0], [7.6, 47.6], [6.8, 47.4], [6.0, 46.4],
+  [7.0, 45.9], [7.7, 44.2], [7.5, 43.7], [6.2, 43.0], [4.4, 43.4], [3.1, 42.4], [1.5, 42.4], [-1.8, 43.4], [-1.2, 44.6], [-1.2, 46.0],
+  [-2.2, 47.0], [-4.8, 47.8],
+];
+const BOXES: readonly [number, number, number, number][] = [
+  [41.3, 43.1, 8.5, 9.6], [15.8, 16.6, -61.9, -60.9], [14.3, 14.95, -61.3, -60.75], [2, 6, -54.7, -51.5], [-21.5, -20.8, 55.1, 55.9], [-13.1, -12.6, 44.9, 45.4],
+];
+const inOutline = (lng: number, lat: number) => {
+  let inside = false;
+  for (let i = 0, j = METROPOLE.length - 1; i < METROPOLE.length; j = i++) {
+    const [xi, yi] = METROPOLE[i]!;
+    const [xj, yj] = METROPOLE[j]!;
+    if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+const inFrance = (p: { lat: number; lng: number } | null) => !!p && (inOutline(p.lng, p.lat) || BOXES.some(([s, n, w, e]) => p.lat >= s && p.lat <= n && p.lng >= w && p.lng <= e));
+
+/**
+ * The system of the values of a lat and a lng field, read on a sample: degrees when they fit, else the projection
+ * that places most of them in France (Lambert 93 holds metropolitan France only), Web Mercator by default.
+ */
+export function guessCoordCrs(records: readonly Record<string, unknown>[], latKey: string, lngKey: string): CoordCrs {
+  const pairs: [number, number][] = [];
+  for (const r of records) {
+    const lat = parseFloat(valueToString(r[latKey]).replace(',', '.'));
+    const lng = parseFloat(valueToString(r[lngKey]).replace(',', '.'));
+    if (Number.isFinite(lat) && Number.isFinite(lng)) pairs.push([lat, lng]);
+    if (pairs.length >= 500) break;
+  }
+  if (pairs.length === 0 || pairs.every(([lat, lng]) => isValidLngLat(lng, lat))) return 'wgs84';
+  const hits = (crs: CoordCrs) => pairs.filter(([lat, lng]) => inFrance(coordsToDegrees(lat, lng, crs))).length;
+  // A tie: Lambert 93, the projection of French public data
+  return hits('lambert93') >= hits('webmercator') && hits('lambert93') > 0 ? 'lambert93' : 'webmercator';
+}
+
+/** Pairs of fields [y, x] that may hold projected coordinates: named the same but for x/y, or lat/lng */
+function projectedPairs(fields: readonly FieldInfo[]): [string, string][] {
+  const keys = fields.map((f) => f.key);
+  const pairs: [string, string][] = [];
+  for (const k of keys) {
+    const m = /^(.*?)(y)$/i.exec(k);
+    if (!m) continue;
+    const x = keys.find((o) => o.toLowerCase() === (m[1]! + 'x').toLowerCase());
+    if (x && (m[1] === '' || /[\s_\-.]$/.test(m[1]!))) pairs.push([k, x]);
+  }
+  const lat = fields.find((f) => guessTarget(f.key) === 'lat')?.key;
+  const lng = fields.find((f) => guessTarget(f.key) === 'lng')?.key;
+  if (lat && lng) pairs.push([lat, lng]);
+  return pairs;
+}
+
+/** The projection placing in France the most of a sample's pairs of metres, at least 4 in 5 (none for degrees, or no such) */
+function projectedCrs(records: readonly Record<string, unknown>[], yKey: string, xKey: string): CoordCrs | null {
+  const pairs: [number, number][] = [];
+  for (const r of records) {
+    if (isBlank(r[yKey]) || isBlank(r[xKey])) continue;
+    const y = parseFloat(valueToString(r[yKey]).replace(',', '.'));
+    const x = parseFloat(valueToString(r[xKey]).replace(',', '.'));
+    if (Number.isFinite(y) && Number.isFinite(x)) pairs.push([y, x]);
+    if (pairs.length >= 500) break;
+  }
+  if (pairs.length === 0 || pairs.every(([y, x]) => isValidLngLat(x, y))) return null;
+  // The two overlap over France: the one placing the most there, if it places nearly all
+  const hits = (crs: CoordCrs) => pairs.filter(([y, x]) => inFrance(coordsToDegrees(y, x, crs))).length;
+  const mercator = hits('webmercator');
+  const lambert = hits('lambert93');
+  const [crs, n] = lambert >= mercator ? (['lambert93', lambert] as const) : (['webmercator', mercator] as const);
+  return n * 5 >= pairs.length * 4 ? crs : null;
 }

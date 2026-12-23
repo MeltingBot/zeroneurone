@@ -9,6 +9,8 @@
  * - Sync state management
  */
 
+import { storage } from '../db/storage';
+import type { DossierId } from '../types';
 import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
 import { EncryptedIndexeddbPersistence } from './encryption/encryptedIndexeddbPersistence';
@@ -1078,6 +1080,7 @@ class SyncService {
   private async closeNow(): Promise<void> {
     // Suppress event handlers during teardown
     this.isClosing = true;
+    const closing = this.dossierId;
     this.clearFallbackTimer();
     await this.closeFiles();
 
@@ -1118,6 +1121,8 @@ class SyncService {
 
       this.setState({ ...DEFAULT_SYNC_STATE });
     }
+    // The dossier's storage closes once its last copy write is done
+    if (closing) await storage().unpin(closing as DossierId).catch((err) => console.warn('[SyncService] Storage close failed:', err));
   }
 
   // ============================================================================

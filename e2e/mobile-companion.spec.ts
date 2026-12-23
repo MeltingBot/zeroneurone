@@ -1,4 +1,4 @@
-import { test, expect, devices, type Browser, type Page } from '@playwright/test';
+import { test, expect, devices, type Browser, type Page } from './fixtures/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';

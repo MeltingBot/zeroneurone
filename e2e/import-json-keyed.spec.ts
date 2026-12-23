@@ -1,7 +1,8 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { setupCleanEnvironment } from './fixtures/test-utils';
+import { readStore } from './fixtures/stored-rows';
 
 // An xBRL-JSON report (OIM): facts keyed by id, periods as ISO intervals or
 // instants written at midnight of the next day
@@ -30,19 +31,6 @@ const TEMPLATE = {
   name: 'xBRL test', signature: [],
   config: { ...TABLE, format: 'json', ignoreEmpty: true, layout: 'grid', attachExisting: true, tables: { 'array:facts': TABLE }, included: ['array:facts'] },
 };
-
-/** Rows of a store of the app's IndexedDB */
-async function readStore<T>(page: Page, store: string): Promise<T[]> {
-  return page.evaluate((name) => new Promise<T[]>((resolve, reject) => {
-    const req = indexedDB.open('zeroneurone');
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      const all = req.result.transaction(name, 'readonly').objectStore(name).getAll();
-      all.onsuccess = () => resolve(all.result as T[]);
-      all.onerror = () => reject(all.error);
-    };
-  }), store);
-}
 
 /** Save a mapping template as the template manager would */
 async function seedTemplate(page: Page, tpl: { name: string; signature: string[]; config: unknown }) {

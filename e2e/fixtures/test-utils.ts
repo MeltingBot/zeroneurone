@@ -1,4 +1,4 @@
-import { Page, expect } from '@playwright/test';
+import { Page, Locator, expect } from '@playwright/test';
 
 /**
  * Clear all IndexedDB databases for a clean test state.
@@ -151,8 +151,10 @@ export async function setupCleanEnvironment(page: Page) {
   // stops at it the same way, and Chromium logs no failed load in the console
   await page.route('**/plugins/manifest.json', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"plugins":[]}' }));
 
-  // Navigate to the app
+  // Navigate to the app, started before the reload: WebKit reports the module imports a reload cuts as
+  // uncaught errors of the page
   await page.goto('/');
+  await waitForAppLoad(page);
 
   // Clear any existing data
   await clearIndexedDB(page);
@@ -174,6 +176,83 @@ export async function waitForToast(page: Page, textMatch?: string | RegExp) {
 }
 
 /**
+ * Waits until no tab holds a NeuroneDB base of the dossier (its Web Lock released): closing, the base
+ * writes its last manifest, which would overwrite damage done before it ends.
+ */
+export async function waitForDossierBaseClosed(page: Page, dossierId: string) {
+  await expect
+    .poll(
+      () => page.evaluate(async (id) => ((await navigator.locks.query()).held ?? []).some((l) => l.name?.startsWith(`neuronedb:zn-${id}`)), dossierId),
+      { timeout: 30_000 },
+    )
+    .toBe(false);
+}
+
+/**
+ * Opens the DataLakes tab of the home page: the tab when the list is shown, the button of the presentation
+ * otherwise (no dossier, or the link to the list not followed).
+ */
+export async function openDataLakes(page: Page) {
+  const tab = page.getByTestId('home-tab-datalakes');
+  const landing = page.getByTestId('referentials-button');
+  await expect(tab.or(landing)).toBeVisible();
+  if (await tab.isVisible()) await tab.click();
+  else await landing.click();
+  await expect(page.getByTestId('datalakes-tab')).toBeVisible();
+}
+
+/** The card of a DataLake by its name (all the cards without a name). */
+export function dataLakeCard(page: Page, name?: string) {
+  const cards = page.getByTestId('referential-row');
+  return name === undefined ? cards : cards.filter({ hasText: name });
+}
+
+/** The page of a DataLake, opened by a click on its card (the only one when no name). */
+export async function openDataLake(page: Page, name?: string) {
+  await dataLakeCard(page, name).getByTestId('referential-open').click();
+  await expect(page.getByTestId('datalake-page')).toBeVisible();
+}
+
+/** An action of a DataLake card's menu: `rename`, `reimport`, `export`, `merge` or `delete`. */
+export async function dataLakeAction(card: Locator, action: 'rename' | 'reimport' | 'export' | 'merge' | 'delete') {
+  await card.getByTestId('referential-card-menu').click();
+  await card.getByTestId(`referential-${action}`).click();
+}
+
+/**
+ * A DataLake made from the DataLakes tab: its name, then its file (`beforeImport` runs on the mapping, before
+ * the import). Resolves once its card is in the list.
+ */
+export async function createDataLake(
+  page: Page,
+  name: string,
+  file: { name: string; mimeType: string; buffer: Buffer },
+  beforeImport?: () => Promise<void>,
+) {
+  await page.getByTestId('new-datalake').click();
+  await page.getByTestId('referential-name').fill(name);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('referential-file').click();
+  await (await chooser).setFiles(file);
+  if (beforeImport) await beforeImport();
+  await page.getByTestId('json-mapping-import').click();
+  const card = dataLakeCard(page, name);
+  await expect(card).toHaveCount(1);
+  return card;
+}
+
+/**
+ * Runs the query typed on a DataLake: there it runs on demand (the run button), not while typed. Nothing when the
+ * button is absent (a query on the graph) or disabled (nothing new to run, a text that does not read).
+ */
+export async function runMassQuery(page: Page): Promise<void> {
+  const run = page.getByTestId('query-run');
+  // Shown once the panel knows the DataLake has rows, enabled once the text typed is read: a moment after the fill
+  const ready = await expect(run).toBeEnabled({ timeout: 2000 }).then(() => true, () => false);
+  if (ready) await run.click();
+}
+
+/**
  * After an import from the home page: the import window stays on the result
  * (warnings, SHA-256 of the file) and the dossier opens on demand. Formats
  * that open on the field mapping go to the dossier at once: nothing to click.
@@ -192,4 +271,17 @@ export async function closeImportFingerprint(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'SHA-256 fingerprint' });
   await dialog.waitFor({ timeout: 10_000 }).catch(() => {});
   if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+}
+
+/**
+ * The DataLake's views kept to these tags (none: every tag), from the tag filter of a dossier's DataLake
+ * (its list of checkboxes): every tag first, then each one checked, the list closed.
+ */
+export async function keepToTags(page: Page, tags: readonly string[]): Promise<void> {
+  const button = page.getByTestId('datalake-tag-filter').first();
+  await button.click();
+  await page.getByTestId('datalake-tag-all').click();
+  for (const tag of tags) await page.locator(`[data-testid="datalake-tag-option"][data-tag="${tag}"]`).click();
+  await button.click();
+  await expect(page.getByTestId('datalake-tag-all')).toHaveCount(0);
 }

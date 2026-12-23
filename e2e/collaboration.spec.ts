@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page } from '@playwright/test';
+import { test, expect, type Browser, type Page } from './fixtures/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
@@ -60,17 +60,17 @@ async function fingerprint(page: Page) {
   });
 }
 
-/** Rows of the local Dexie copy for the open dossier */
+/** Rows of the local copy (graph store: Dexie, or NeuroneDB) for the open dossier */
 async function dexieCounts(page: Page) {
   return page.evaluate(async () => {
     const d = (await import('/src/stores/dossierStore.ts')).useDossierStore.getState();
-    const { db } = await import('/src/db/database.ts');
+    const { storage } = await import('/src/db/storage.ts');
     const dossierId = d.currentDossier!.id;
     return {
       store: { elements: d.elements.length, links: d.links.length },
       dexie: {
-        elements: await db.elements.where({ dossierId }).count(),
-        links: await db.links.where({ dossierId }).count(),
+        elements: await storage().dossier(dossierId).elements.count(),
+        links: await storage().dossier(dossierId).links.count(),
       },
     };
   });

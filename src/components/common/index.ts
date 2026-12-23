@@ -17,7 +17,7 @@ export { MinResolutionGuard } from './MinResolutionGuard';
 export { IconPicker, IconPickerCompact } from './IconPicker';
 export { ResolvedIcon, iconNameResolves } from './ResolvedIcon';
 export { LanguageSwitcher } from './LanguageSwitcher';
-export { ErrorBoundary } from './ErrorBoundary';
+export { ErrorBoundary, ErrorDetails, type ErrorReport } from './ErrorBoundary';
 export { ProgressiveList } from './ProgressiveList';
 export { PdfPreview } from './PdfPreview';
 export { SafeHtml } from './SafeHtml';

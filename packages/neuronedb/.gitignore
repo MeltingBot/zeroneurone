@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+data/
+*.log
+.vite/
+test-results/
+playwright-report/
+rust/*/target/
+bench/results/*-comparaison*.json
+!bench/results/2026-11-07-large-firefox-comparaison-etape-colonnes.json
+*.whl

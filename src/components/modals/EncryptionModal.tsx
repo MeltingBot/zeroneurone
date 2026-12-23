@@ -17,6 +17,8 @@ import { changePassword } from '../../services/encryption/encryptionService';
 import type { WebAuthnCredentialEntry } from '../../services/encryption/encryptionService';
 import { isWebAuthnAvailable, registerWebAuthnCredential } from '../../services/encryption/webauthnService';
 import { db } from '../../db/database';
+import { finishEncryption, unfinishedEncryption } from '../../db/storageSelect';
+import { DossierBusyError, ReferentialBusyError, StorageFullError } from '../../db/neuronedbPool';
 import { useShallow } from 'zustand/react/shallow';
 
 interface EncryptionModalProps {
@@ -49,6 +51,43 @@ export function EncryptionModal({ isOpen, onClose }: EncryptionModalProps) {
   const [pendingLoss, setPendingLoss] = useState<
     { undecryptable: number; total: number; password: string } | null
   >(null);
+
+  /** Dossiers left in plaintext by an interrupted encryption, read at each opening and after each change. */
+  const [unfinished, setUnfinished] = useState<{ dossiers: number; referentials: number; largestBytes: number } | null>(null);
+  const [checked, setChecked] = useState(0);
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    void unfinishedEncryption()
+      .then((u) => {
+        if (!cancelled) setUnfinished(u);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isEnabled, checked]);
+
+  const finish = async () => {
+    setIsBusy(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      await finishEncryption();
+      setSuccess(t('encryption.finishDone'));
+    } catch (err) {
+      setError(err instanceof StorageFullError
+        ? t('encryption.finishNoRoom', { needed: Math.ceil(err.neededBytes / 2 ** 20), free: Math.floor(err.freeBytes / 2 ** 20) })
+        : err instanceof ReferentialBusyError
+          ? t('encryption.referentialBusy')
+          : err instanceof DossierBusyError
+            ? t('encryption.dossierBusy')
+            : t('encryption.finishFailed', { message: err instanceof Error ? err.message : String(err) }));
+    } finally {
+      setIsBusy(false);
+      setChecked((n) => n + 1);
+    }
+  };
 
   // Reset on open
   useEffect(() => {
@@ -85,7 +124,7 @@ export function EncryptionModal({ isOpen, onClose }: EncryptionModalProps) {
         // No data was touched: ask for explicit consent.
         setPendingLoss({ undecryptable: err.undecryptable, total: err.total, password });
       } else {
-        setError(err instanceof Error ? err.message : t('encryption.errorDeactivation'));
+        setError(err instanceof ReferentialBusyError ? t('encryption.referentialBusy') : err instanceof DossierBusyError ? t('encryption.dossierBusy') : err instanceof Error ? err.message : t('encryption.errorDeactivation'));
       }
     } finally {
       setIsBusy(false);
@@ -121,6 +160,9 @@ export function EncryptionModal({ isOpen, onClose }: EncryptionModalProps) {
           onChangePassword={() => { setError(null); setSuccess(null); setView('change-password'); }}
           onWebAuthn={() => { setError(null); setSuccess(null); setView('webauthn'); }}
           onLockSession={() => { lockStore(); onClose(); }}
+          unfinished={unfinished}
+          finishing={isBusy}
+          onFinish={finish}
         />
       )}
 
@@ -147,7 +189,7 @@ export function EncryptionModal({ isOpen, onClose }: EncryptionModalProps) {
                 setEnabled(true);
                 setView('main');
               }
-              setError(err instanceof Error ? err.message : t('encryption.errorActivation'));
+              setError(err instanceof ReferentialBusyError ? t('encryption.referentialBusy') : err instanceof DossierBusyError ? t('encryption.dossierBusy') : err instanceof Error ? err.message : t('encryption.errorActivation'));
             } finally {
               setIsBusy(false);
               setMigration(null);
@@ -226,6 +268,9 @@ function MainView({
   onChangePassword,
   onWebAuthn,
   onLockSession,
+  unfinished,
+  finishing,
+  onFinish,
 }: {
   isEnabled: boolean;
   hasDek: boolean;
@@ -238,6 +283,9 @@ function MainView({
   onChangePassword: () => void;
   onWebAuthn: () => void;
   onLockSession: () => void;
+  unfinished: { dossiers: number; referentials: number; largestBytes: number } | null;
+  finishing: boolean;
+  onFinish: () => void;
 }) {
   const { t } = useTranslation('modals');
 
@@ -278,6 +326,28 @@ function MainView({
           <AlertTriangle size={12} />
           {t('encryption.sessionLocked')}
         </p>
+      )}
+
+      {/* Encryption interrupted (storage full): dossiers still in plaintext on the disk */}
+      {isEnabled && unfinished && (
+        <div data-testid="encryption-unfinished" className="space-y-2 px-3 py-2 bg-warning/5 border border-warning/30 rounded">
+          <p className="text-xs text-warning flex items-start gap-1.5">
+            <AlertTriangle size={12} className="shrink-0 mt-0.5" />
+            <span>
+              {t('encryption.unfinished', { count: unfinished.dossiers, size: Math.ceil(unfinished.largestBytes / 2 ** 20) })}
+              {unfinished.referentials > 0 && ` ${t('encryption.unfinishedReferentials', { count: unfinished.referentials })}`}
+            </span>
+          </p>
+          <button
+            data-testid="finish-encryption-button"
+            onClick={onFinish}
+            disabled={!hasDek || finishing}
+            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-text-primary border border-border-default bg-bg-primary rounded hover:bg-bg-secondary disabled:opacity-40"
+          >
+            <Lock size={14} />
+            {finishing ? t('encryption.finishing') : t('encryption.finishButton')}
+          </button>
+        </div>
       )}
 
       {/* Messages */}

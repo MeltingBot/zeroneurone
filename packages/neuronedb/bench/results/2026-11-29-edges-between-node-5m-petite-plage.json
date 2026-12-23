@@ -1,0 +1,55 @@
+{
+ "date": "2026-11-29",
+ "machine": {
+  "cpu": "13th Gen Intel(R) Core(TM) i7-1365U",
+  "cores": 12,
+  "memoryGiB": 31,
+  "os": "linux 7.0.0-42-generic",
+  "node": "v24.22.3"
+ },
+ "versions": {
+  "neuronedb": "0.0.0"
+ },
+ "params": {
+  "edges": 5000000,
+  "peers": 5000,
+  "samples": 20,
+  "limit": 500
+ },
+ "notes": [
+  "Base chiffrée sur disque, cache par défaut (64 Mio). Un nœud dev porte toutes les arêtes ; trois arêtes par seconde.",
+  "old : la lecture de ZN avant le contrat 5 (edgesAmong sur des fenêtres coupées en deux), ids seulement ; edgesBetween : une page, ids et dates.",
+  "Temps en ms ; p50, p95 et max sur les échantillons."
+ ],
+ "cases": {
+  "loadMs": 27078,
+  "firstPage": {
+   "old": {
+    "p50": 1087.3,
+    "p95": 2289.6,
+    "max": 2289.6
+   },
+   "edgesBetween": {
+    "p50": 279.9,
+    "p95": 396.5,
+    "max": 396.5
+   }
+  },
+  "wholeThread": {
+   "edges": 1000,
+   "pages": 2,
+   "edgesBetween": {
+    "p50": 656.6,
+    "p95": 701.7,
+    "max": 701.7
+   }
+  },
+  "smallNodes": {
+   "edgesBetween": {
+    "p50": 0.7,
+    "p95": 4.3,
+    "max": 4.3
+   }
+  }
+ }
+}

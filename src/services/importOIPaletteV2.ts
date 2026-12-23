@@ -10,6 +10,7 @@ import type {
   PropertyType,
 } from '../types';
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { fileService } from './fileService';
 import { dataUrlToFile } from '../utils/dataUrl';
 import type { ImportResult } from './importService';
@@ -504,9 +505,8 @@ export async function importOIPaletteV2(
       }
     }
 
-    await db.elements.bulkAdd(elements);
+    await storage().insertByDossier({ elements: elements, links: links });
     result.elementsImported = elements.length;
-    await db.links.bulkAdd(links);
     result.linksImported = links.length;
 
     await db.dossiers.update(targetDossierId, { updatedAt: new Date() });

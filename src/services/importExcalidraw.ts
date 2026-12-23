@@ -12,7 +12,7 @@ import type {
   LinkDirection,
   LinkStyle,
 } from '../types';
-import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { fileService } from './fileService';
 import type { ImportResult } from './importService';
 import { dataUrlMimeType, dataUrlToFile } from '../utils/dataUrl';
@@ -408,15 +408,9 @@ export async function importExcalidraw(
     // ========================================================================
     // Save to database
     // ========================================================================
-    if (elements.length > 0) {
-      await db.elements.bulkAdd(elements);
-      result.elementsImported = elements.length;
-    }
-
-    if (links.length > 0) {
-      await db.links.bulkAdd(links);
-      result.linksImported = links.length;
-    }
+    await storage().insertByDossier({ elements: elements, links: links });
+    if (elements.length > 0) result.elementsImported = elements.length;
+    if (links.length > 0) result.linksImported = links.length;
 
     // Warnings
     const skippedArrows = arrows.length - links.length;

@@ -102,6 +102,15 @@ describe('autocomplete — value suggestions', () => {
     expect(vals.map(v => v.text)).toContain('"link"');
   });
 
+  it('quotes a value ZNQuery would not read back as the same number (a +, a leading zero)', async () => {
+    const { parseQuery } = await import('../parser');
+    const numbers = ['+33600000001', '0612345678', '42', '-3.5', '1e3'].map((label, i) => ({ ...elements[0]!, id: `n${i}`, label }) as Element);
+    const vals = getAutocompleteSuggestions('label = ', 8, numbers, links).filter((x) => x.type === 'value').map((v) => v.text);
+    expect(vals).toEqual(expect.arrayContaining(['"+33600000001"', '"0612345678"', '42', '-3.5', '"1e3"']));
+    // Each suggestion makes a query ZNQuery reads, with the value as written
+    for (const v of vals) expect(parseQuery(`label = ${v}`).error, v).toBeNull();
+  });
+
   it('suggests existing values for free properties', () => {
     const s = getAutocompleteSuggestions('ville = ', 8, elements, links);
     const vals = s.filter(x => x.type === 'value');

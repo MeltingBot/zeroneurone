@@ -39,7 +39,11 @@ Glissez-déposez la poignée à gauche de chaque section.
 
 ### Supprimer une section
 
-Cliquez sur l'icône de suppression dans l'en-tête de la section.
+Cliquez sur l'icône de suppression dans l'en-tête de la section, puis confirmez. Ctrl+Z la remet à sa place.
+
+### Supprimer le rapport
+
+L'icône de suppression à droite du titre du rapport supprime le rapport et toutes ses sections, après confirmation. C'est irréversible : la fenêtre de confirmation propose de l'exporter d'abord en Markdown. En collaboration, le rapport disparaît aussi chez les autres participants.
 
 ### Développer/Réduire
 
@@ -62,6 +66,8 @@ Chaque section dispose d'un bouton crayon/check :
 - **Mode écriture** : Éditez le contenu. Cliquez sur ✓ pour terminer, ou sur ✕ pour annuler et revenir au texte d'avant l'ouverture de la section.
 
 Quitter la section en cours d'écriture (par exemple pour aller copier un élément sur le canvas) enregistre le texte sans fermer l'éditeur : revenez coller, puis terminez avec ✓.
+
+Dans une longue section, les boutons ✓ et ✕ suivent le défilement : ils restent visibles en haut du panneau.
 
 ### Édition collaborative
 

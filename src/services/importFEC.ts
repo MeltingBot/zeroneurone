@@ -19,6 +19,7 @@
 
 import i18next from 'i18next';
 import { db } from '../db/database';
+import { storage } from '../db/storage';
 import { generateUUID } from '../utils';
 import type { DossierId, Element, Link, Property } from '../types';
 import { DEFAULT_ELEMENT_VISUAL, DEFAULT_LINK_VISUAL } from '../types';
@@ -687,8 +688,7 @@ export async function importFEC(
     const opts = options ?? DEFAULT_FEC_OPTIONS;
     const { elements, links, cappedAux } = buildFECGraph(agg, opts, targetDossierId);
 
-    await db.elements.bulkAdd(elements);
-    await db.links.bulkAdd(links);
+    await storage().insertByDossier({ elements: elements, links: links });
 
     // Curved auto-anchored links read much better on an aggregated flow graph.
     if (links.length > 0) {

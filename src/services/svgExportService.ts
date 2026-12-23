@@ -3,7 +3,7 @@ import { FONT_SIZE_PX, GROUP_TINT } from '../types';
 import { computeElementDimensions } from '../utils/elementDimensions';
 import { bundleLine, bundleLinks, type LinkBundle, type LinkMultiplicity } from '../utils/linkBundles';
 import { safeColor, escapeXml } from '../utils/escapeHtml';
-import { arrowPolygon, computeEdgeRoute, computeHandleSlots, withLineJumps, type EdgeRoute } from '../utils/edgeRouting';
+import { arrowPolygon, computeEdgeRoute, computeHandleSlots, withLineJumps, type EdgeRoute, type HandleSlots } from '../utils/edgeRouting';
 import { svgLabelTspans, wrapLabelLines } from '../utils/wrapLabel';
 import { isLightColor } from '../utils/themeColors';
 import { linkDatesLabel } from '../utils/linkDates';
@@ -30,12 +30,20 @@ interface SVGExportSettings {
   linkDatesLanguage?: string;
   /** Dossier legend drawn under the graph; entries without a label are left out */
   legend?: { title: string; entries: LegendEntry[] };
+  /** Drawn above the graph, each part when given: a title, a date, a note (its paragraphs wrapped to the drawing's width) */
+  header?: ExportHeader;
   /**
    * Display option "tag icons": the SVG of an element's icon, `size` px square,
    * or null when it is drawn as usual. The element is then drawn as its icon,
    * in place of its label or media, its name under it.
    */
   iconMarkup?: (element: Element, size: number) => string | null;
+  /**
+   * Whether an element is drawn as its media or icon: then it takes the
+   * square footprint of an image, as on the canvas. Default: its first file
+   * has an image in `assetDataUrls` and its media is not hidden.
+   */
+  drawnAsImage?: (element: Element) => boolean;
 }
 
 interface NodeDimensions {
@@ -98,11 +106,17 @@ const resolveColor = (color: string) => resolveExportColor(color);
 // ============================================================================
 
 /** Same footprint as the canvas draws (elementDimensions.ts), media aside */
-function computeNodeDimensions(element: Element): NodeDimensions {
+function computeNodeDimensions(element: Element, hasImage: boolean): NodeDimensions {
   // A size missing or unknown (older or hand-made archives) is the medium one, as before
   const { size } = element.visual;
   const known = typeof size === 'number' || size === 'small' || size === 'medium' || size === 'large';
-  return computeElementDimensions({ ...element.visual, size: known ? size : 'medium' }, element.label || 'Sans nom', false);
+  return computeElementDimensions({ ...element.visual, size: known ? size : 'medium' }, element.label || 'Sans nom', hasImage);
+}
+
+/** An element drawn as the image of its first file, as on the canvas: one is there and the media is shown */
+export function firstFileDrawn(element: Element, images: { has(assetId: string): boolean }): boolean {
+  const first = element.assetIds?.[0];
+  return !!first && images.has(first) && element.visual.hideMedia !== true;
 }
 
 /**
@@ -200,6 +214,53 @@ function legendSwatchSVG(entry: LegendEntry, x: number, cy: number): string {
     case 'diamond': return `<polygon points="${mx},${cy - 7} ${mx + 7},${cy} ${mx},${cy + 7} ${mx - 7},${cy}" ${c}/>`;
     default: return `<polygon points="${mx - 4},${cy - 6} ${mx + 4},${cy - 6} ${mx + 7},${cy} ${mx + 4},${cy + 6} ${mx - 4},${cy + 6} ${mx - 7},${cy}" ${c}/>`;
   }
+}
+
+/** What an export writes above the graph (buildHeaderSVG). */
+export interface ExportHeader {
+  title?: string;
+  date?: string;
+  note?: string;
+}
+
+const HEADER_TITLE_LINE = 26;
+const HEADER_DATE_LINE = 18;
+const HEADER_NOTE_LINE = 16;
+
+/** The header, its top-left corner at (x, y), `width` wide; null when it has nothing to write */
+export function buildHeaderSVG(header: ExportHeader, x: number, y: number, width: number): { svg: string; height: number } | null {
+  const title = header.title?.trim() ?? '';
+  const date = header.date?.trim() ?? '';
+  const paragraphs = (header.note ?? '').split('\n').map((l) => l.trim());
+  while (paragraphs.length > 0 && paragraphs[paragraphs.length - 1] === '') paragraphs.pop();
+  while (paragraphs.length > 0 && paragraphs[0] === '') paragraphs.shift();
+  if (!title && !date && paragraphs.length === 0) return null;
+  const parts = ['  <g id="header">'];
+  let at = y;
+  if (title) {
+    // Wrapped as the note, larger (about 11 px a character at 20 px)
+    for (const line of fitLabelLines(title, Math.max(1, Math.floor(width / 11)), Infinity)) {
+      parts.push(`    <text x="${x}" y="${at + 20}" font-size="20" font-weight="600" ${FONT} fill="#111827">${escapeXml(line)}</text>`);
+      at += HEADER_TITLE_LINE;
+    }
+  }
+  if (date) {
+    parts.push(`    <text x="${x}" y="${at + 13}" font-size="12" ${FONT} fill="#6b6560">${escapeXml(date)}</text>`);
+    at += HEADER_DATE_LINE;
+  }
+  if (paragraphs.length > 0) {
+    at += 4;
+    const maxChars = Math.max(1, Math.floor(width / 6.5));
+    for (const p of paragraphs) {
+      // An empty line keeps its space between two paragraphs
+      for (const line of p === '' ? [''] : fitLabelLines(p, maxChars, Infinity)) {
+        if (line) parts.push(`    <text x="${x}" y="${at + 12}" font-size="12" ${FONT} fill="#3d3833">${escapeXml(line)}</text>`);
+        at += HEADER_NOTE_LINE;
+      }
+    }
+  }
+  parts.push('  </g>');
+  return { svg: parts.join('\n'), height: at - y };
 }
 
 /** The legend alone as an SVG document (report under the graph image); null when no entry has a label */
@@ -425,6 +486,28 @@ function buildGroupSVG(element: Element, pos: Position, dims: NodeDimensions): s
   return `  <g id="group-${element.id}">\n    ${rectSvg}\n    ${textSvg}\n  </g>`;
 }
 
+/**
+ * A note's lines as the canvas shows them: each paragraph (markdown marks
+ * dropped, a list item as a bullet) wrapped to the note's width, as many
+ * lines as its height holds, an ellipsis on the last one when the text runs
+ * past it.
+ */
+export function annotationLines(paragraphs: readonly string[], dims: Pick<NodeDimensions, 'width' | 'height'>): string[] {
+  const maxChars = Math.max(1, Math.floor((dims.width - 16) / 6.5));
+  const maxLines = Math.max(1, Math.floor((dims.height - 12) / 16));
+  const wrapped = paragraphs.flatMap((line) => {
+    const bullet = /^[-*]\s+/.test(line);
+    const clean = line.replace(/^#{1,3}\s+/, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/^[-*]\s+/, '');
+    const rows = fitLabelLines(clean, bullet ? maxChars - 4 : maxChars, Infinity);
+    return bullet ? rows.map((r, i) => (i === 0 ? `  \u2022 ${r}` : `    ${r}`)) : rows;
+  });
+  if (wrapped.length <= maxLines) return wrapped;
+  const kept = wrapped.slice(0, maxLines);
+  const last = kept[maxLines - 1]!;
+  kept[maxLines - 1] = (last.length >= maxChars ? last.slice(0, maxChars - 1) : last) + '\u2026';
+  return kept;
+}
+
 function buildAnnotationSVG(element: Element, pos: Position, dims: NodeDimensions): string {
   const borderColor = resolveColor(element.visual.borderColor || '#e8e3db');
   const borderWidth = element.visual.borderWidth ?? 1;
@@ -441,14 +524,9 @@ function buildAnnotationSVG(element: Element, pos: Position, dims: NodeDimension
   const rectSvg = `<rect x="${pos.x}" y="${pos.y}" width="${dims.width}" height="${dims.height}" rx="3" fill="${bgColor}" stroke="${borderColor}" stroke-width="${borderWidth}"${dashArray}/>`;
 
   let textSvg = '';
-  if (lines.length > 0) {
-    const tspans = lines.slice(0, Math.floor((dims.height - 12) / 16)).map((line, i) => {
-      // Strip markdown formatting for plain text SVG
-      const clean = line.replace(/^#{1,3}\s+/, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/^[-*]\s+/, '  \u2022 ');
-      const maxChars = Math.floor((dims.width - 16) / 6.5);
-      const displayLine = clean.length > maxChars ? clean.slice(0, maxChars - 1) + '\u2026' : clean;
-      return `<tspan x="${pos.x + 8}" dy="${i === 0 ? 0 : 16}">${escapeXml(displayLine)}</tspan>`;
-    }).join('\n      ');
+  const shown = annotationLines(lines, dims);
+  if (shown.length > 0) {
+    const tspans = shown.map((line, i) => `<tspan x="${pos.x + 8}" dy="${i === 0 ? 0 : 16}">${escapeXml(line)}</tspan>`).join('\n      ');
     textSvg = `<text x="${pos.x + 8}" y="${pos.y + 16}" font-size="13" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" fill="#6b6560">\n      ${tspans}\n    </text>`;
   }
 
@@ -536,8 +614,11 @@ export interface NodeLayout {
   dimensions: Map<string, NodeDimensions>;
 }
 
-/** Absolute positions (groups resolved) and drawn sizes of the elements. */
-export function computeNodeLayout(elements: Element[]): NodeLayout {
+/**
+ * Absolute positions (groups resolved) and drawn sizes of the elements.
+ * `drawnAsImage`: the elements drawn as an image or icon, square as on the canvas.
+ */
+export function computeNodeLayout(elements: Element[], drawnAsImage: (element: Element) => boolean = () => false): NodeLayout {
   const elementsMap = new Map<string, Element>();
   for (const el of elements) elementsMap.set(el.id, el);
   const positions = new Map<string, Position>();
@@ -551,7 +632,7 @@ export function computeNodeLayout(elements: Element[]): NodeLayout {
     } else if (el.isAnnotation) {
       dimensions.set(el.id, { width: el.visual.customWidth || 160, height: el.visual.customHeight || 60 });
     } else {
-      dimensions.set(el.id, computeNodeDimensions(el));
+      dimensions.set(el.id, computeNodeDimensions(el, drawnAsImage(el)));
     }
   }
   return { positions, dimensions };
@@ -605,7 +686,7 @@ export function computeLinkRoutes(
   }
   // Links merged as in i2 leave a node side from one point (one line out, then branching off)
   const merged = settings.linkMultiplicity === 'single' || settings.linkMultiplicity === 'directed';
-  const handleSlots = merged ? new Map<string, { source: number; target: number }>() : computeHandleSlots(
+  const handleSlots = merged ? new Map<string, HandleSlots>() : computeHandleSlots(
     placed.map(r => ({
       id: r.link.id, fromId: r.link.fromId, toId: r.link.toId,
       sourceHandle: r.sourceHandle, targetHandle: r.targetHandle, tie: r.parallelIndex,
@@ -632,6 +713,9 @@ export function computeLinkRoutes(
       parallelCount,
       sourceSlot: slots?.source ?? 0,
       targetSlot: slots?.target ?? 0,
+      sourceLane: slots?.sourceLane,
+      targetLane: slots?.targetLane,
+      laneSpacing: slots?.laneSpacing,
       // Each route style keeps its own manual offset
       offset: (settings.linkCurveMode === 'orthogonal' ? link.orthogonalOffset : link.curveOffset) ?? { x: 0, y: 0 },
       bends: settings.linkCurveMode === 'orthogonal' ? link.orthogonalRoute : null,
@@ -664,7 +748,8 @@ export function buildSVGExport(
     else normalElements.push(el);
   }
 
-  const layout = computeNodeLayout(elements);
+  const drawnAsImage = settings.drawnAsImage ?? ((el: Element) => firstFileDrawn(el, settings.assetDataUrls ?? new Map()));
+  const layout = computeNodeLayout(elements, drawnAsImage);
   const positionsMap = layout.positions;
   const dimensionsMap = layout.dimensions;
 
@@ -679,7 +764,8 @@ export function buildSVGExport(
   const groupSvgs = groups.map(g => buildGroupSVG(g, positionsMap.get(g.id)!, dimensionsMap.get(g.id)!));
   const nodeSvgs = normalElements.map(el => {
     const firstAssetId = el.assetIds?.[0];
-    const imageDataUrl = firstAssetId && assetDataUrls ? assetDataUrls.get(firstAssetId) : undefined;
+    // A hidden media is not drawn, as on the canvas
+    const imageDataUrl = firstAssetId && assetDataUrls && el.visual.hideMedia !== true ? assetDataUrls.get(firstAssetId) : undefined;
     return buildNodeSVG(el, positionsMap.get(el.id)!, dimensionsMap.get(el.id)!, imageDataUrl, settings.iconMarkup);
   });
   const annotationSvgs = annotations.map(a => buildAnnotationSVG(a, positionsMap.get(a.id)!, dimensionsMap.get(a.id)!));
@@ -712,6 +798,18 @@ export function buildSVGExport(
   if (legend) {
     svgHeight += legend.height + padding / 2;
     svgWidth = Math.max(svgWidth, legend.width + padding * 2);
+  }
+
+  // Header above the graph, as wide as the drawing: the drawing grows upwards to hold it
+  const headerWidth = Math.max(240, svgWidth - padding * 2);
+  const headerDraft = settings.header ? buildHeaderSVG(settings.header, 0, 0, headerWidth) : null;
+  let header: { svg: string; height: number } | null = null;
+  if (headerDraft) {
+    const grow = headerDraft.height + padding / 2;
+    minY -= grow;
+    svgHeight += grow;
+    svgWidth = Math.max(svgWidth, headerWidth + padding * 2);
+    header = buildHeaderSVG(settings.header!, minX + padding, minY + padding, headerWidth);
   }
 
   // Assemble SVG
@@ -749,6 +847,7 @@ export function buildSVGExport(
   }
 
   if (legend) svgParts.push(legend.svg);
+  if (header) svgParts.push(header.svg);
 
   svgParts.push(`</svg>`);
 

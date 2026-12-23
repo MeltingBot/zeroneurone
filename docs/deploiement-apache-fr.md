@@ -46,9 +46,9 @@ plutôt les plugins déjà compilés (`*.js` + `manifest.json`) dans `plugins/` 
 répertoire servi.
 
 Les plugins externes (`plugins/*.js`) n'ont pas besoin d'être reconstruits pour
-chaque chemin : ZN leur transmet le chemin de base (`api.basePath`). Seul
-ForeNeurone lit un fichier de `plugins/` par lui-même (décodeur HEIC) : il faut
-une version construite après l'ajout de `api.basePath`.
+chaque chemin : ZN leur transmet le chemin de base (`api.basePath`). Un plugin
+qui lit lui-même un fichier de `plugins/` (un décodeur, par exemple) doit être
+construit après l'ajout de `api.basePath`.
 
 ## 2. Copie
 

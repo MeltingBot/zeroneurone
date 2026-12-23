@@ -13,7 +13,7 @@
  * Le webServer vite doit être en marche (playwright.config.ts gère ça).
  */
 
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { setupCleanEnvironment } from './fixtures/test-utils';
 
 const TEST_PASSWORD = 'MotDePasse123!';

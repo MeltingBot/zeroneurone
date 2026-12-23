@@ -1,0 +1,20 @@
+[package]
+name = "neuronedb-crypto"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+description = "XChaCha20-Poly1305 par bloc pour les bancs de NeuroneDB (BIGDATA.md §6 et §9, banc 4)"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+chacha20poly1305 = { version = "=0.10.1", default-features = false }
+zeroize = { version = "1.8", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

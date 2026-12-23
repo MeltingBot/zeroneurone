@@ -30,6 +30,8 @@ const slots: PluginSlots = {
   'export:hooks': [],
   'import:hooks': [],
   'source:scheme': [],
+  'datalake:rowActions': [],
+  'synthesis:parts': [],
 };
 
 // ─── Plugin ID tracking ─────────────────────────────────────
@@ -49,6 +51,11 @@ function resolvePluginId(ext: unknown): string | undefined {
     if ('name' in ext && 'description' in ext && 'icon' in ext && fields.id) return fields.id;
   }
   return undefined;
+}
+
+/** The plugin an extension belongs to: given at registration or carried by the extension */
+export function pluginIdOf(ext: unknown): string | undefined {
+  return resolvePluginId(ext);
 }
 
 // ─── Enabled plugins (opt-in: disabled by default) ─────────

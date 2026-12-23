@@ -5,7 +5,9 @@ import type { Asset, AssetId, DossierId } from '../types';
 import { useEncryptionStore } from '../stores/encryptionStore';
 import { encryptOpfsBuffer, decryptOpfsBuffer, isOpfsEncrypted } from './encryption/opfsEncryption';
 import { generateImageThumbnail } from '../utils/imageThumbnail';
+import { decodedForThumbnail, imageDecoderFor } from '../plugins/imageDecoders';
 import { ATTACHMENT_LIMITS } from '../utils/attachmentTypes';
+import { safeDataImageUrl } from '../utils/escapeHtml';
 
 import { loadPdfjs } from './pdfjsLoader';
 import { isEmlFile } from '../utils/fileTypes';
@@ -21,6 +23,20 @@ export class FileValidationError extends Error {
     super(message);
     this.name = 'FileValidationError';
   }
+}
+
+/** The browser refuses its file storage (OPFS), as Safari's and Firefox's private browsing do: no file kept. */
+export class FileStorageUnavailableError extends Error {
+  readonly code = 'NO_OPFS';
+  constructor() {
+    super('OPFS is not available in this browser session');
+    this.name = 'FileStorageUnavailableError';
+  }
+}
+
+/** Whether `err` says the browser refuses its file storage (said to the analyst in a short toast). */
+export function isFileStorageRefused(err: unknown): boolean {
+  return err instanceof FileStorageUnavailableError;
 }
 
 class FileService {
@@ -64,7 +80,7 @@ class FileService {
       this.initialized = true;
     } catch (error) {
       console.error('Failed to initialize OPFS:', error);
-      throw new Error('OPFS is not supported in this browser');
+      throw new FileStorageUnavailableError();
     }
   }
 
@@ -118,10 +134,16 @@ class FileService {
     }
   }
 
-  async saveAsset(dossierId: DossierId, file: File): Promise<Asset> {
+  /**
+   * @param options.thumbnailDataUrl thumbnail the caller made itself (a plugin
+   *   that can decode a format the browser cannot, e.g. HEIC), used only when
+   *   ZN cannot make one. Must be a data:image URL.
+   */
+  async saveAsset(dossierId: DossierId, file: File, options?: { thumbnailDataUrl?: string | null }): Promise<Asset> {
     await this.ensureInitialized();
 
     this.validateFile(file);
+    const suppliedThumbnail = safeDataImageUrl(options?.thumbnailDataUrl) || null;
 
     // 1. Calculate hash
     const arrayBuffer = await file.arrayBuffer();
@@ -136,7 +158,7 @@ class FileService {
     if (existing) {
       // If existing asset has no thumbnail, try to generate one now
       if (!existing.thumbnailDataUrl) {
-        const thumbnailDataUrl = await this.generateThumbnail(file, arrayBuffer);
+        const thumbnailDataUrl = (await this.generateThumbnail(file, arrayBuffer)) ?? suppliedThumbnail;
         if (thumbnailDataUrl) {
           await db.assets.update(existing.id, { thumbnailDataUrl });
           existing.thumbnailDataUrl = thumbnailDataUrl;
@@ -160,8 +182,8 @@ class FileService {
     await writable.write(bufferToWrite);
     await writable.close();
 
-    // 5. Generate thumbnail if image or PDF
-    const thumbnailDataUrl = await this.generateThumbnail(file, arrayBuffer);
+    // 5. Generate thumbnail if image or PDF, else the caller's
+    const thumbnailDataUrl = (await this.generateThumbnail(file, arrayBuffer)) ?? suppliedThumbnail;
 
     // 6. Extract text if possible
     const extractedText = await this.extractText(file, arrayBuffer);
@@ -213,6 +235,20 @@ class FileService {
     return new File([rawFile], asset.filename, { type: asset.mimeType || rawFile.type });
   }
 
+  /**
+   * A thumbnail made now, through a decoder a plugin lends, for a stored file
+   * ZN cannot draw and that has none (a HEIC imported with a dossier, or
+   * added before the plugin gave one). Saved with the asset; null when none
+   * can be made.
+   */
+  async makeMissingThumbnail(asset: Asset): Promise<string | null> {
+    if (asset.thumbnailDataUrl || !imageDecoderFor(asset.mimeType, asset.filename)) return null;
+    const decoded = await decodedForThumbnail(await this.getAssetFile(asset));
+    const thumbnailDataUrl = decoded ? await generateImageThumbnail(decoded) : null;
+    if (thumbnailDataUrl) await db.assets.update(asset.id, { thumbnailDataUrl });
+    return thumbnailDataUrl;
+  }
+
   async getAssetUrl(asset: Asset): Promise<string> {
     const file = await this.getAssetFile(asset);
     return URL.createObjectURL(file);
@@ -239,13 +275,22 @@ class FileService {
   }
 
   async deleteDossierAssets(dossierId: DossierId): Promise<void> {
-    // Without file storage (private browsing) no file was kept there: the rows still go
-    try {
-      await this.ensureInitialized();
-      const dossiers = await this.root!.getDirectoryHandle('dossiers');
-      await dossiers.removeEntry(dossierId, { recursive: true });
-    } catch (error) {
-      console.warn('Failed to delete dossier directory:', error);
+    // No file storage (private browsing): no file can have been kept there, its rows still go
+    const opfs = await this.ensureInitialized().then(
+      () => true,
+      (error: unknown) => {
+        if (error instanceof FileStorageUnavailableError) return false;
+        throw error;
+      },
+    );
+
+    if (opfs) {
+      try {
+        const dossiers = await this.root!.getDirectoryHandle('dossiers');
+        await dossiers.removeEntry(dossierId, { recursive: true });
+      } catch (error) {
+        console.warn('Failed to delete dossier directory:', error);
+      }
     }
 
     await db.assets.where({ dossierId }).delete();
@@ -341,15 +386,18 @@ class FileService {
   }
 
   private async generateThumbnail(file: File, arrayBuffer: ArrayBuffer): Promise<string | null> {
-    if (file.type.startsWith('image/')) {
-      return generateImageThumbnail(file);
-    }
-
     if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
       return this.generatePdfThumbnail(arrayBuffer);
     }
 
-    return null;
+    if (file.type.startsWith('image/')) {
+      const thumbnail = await generateImageThumbnail(file);
+      if (thumbnail) return thumbnail;
+    }
+
+    // An image the browser cannot draw (HEIC): a decoder a plugin lends
+    const decoded = await decodedForThumbnail(file);
+    return decoded ? generateImageThumbnail(decoded) : null;
   }
 
   private async generatePdfThumbnail(arrayBuffer: ArrayBuffer): Promise<string | null> {

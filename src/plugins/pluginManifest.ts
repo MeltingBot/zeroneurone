@@ -30,6 +30,9 @@ export type Permission =
   | 'pluginServices'
   // Who is in the shared dossier (names, colors, selections), read-only
   | 'collab:read'
+  // DataLake of a dossier (api.datalake): read rows, write and remove them
+  | 'datalake:read'
+  | 'datalake:write'
   // Events & notifications
   | 'events:subscribe'
   | 'toast'
@@ -122,4 +125,8 @@ export const SLOT_PERMISSION_MAP: Record<string, Permission> = {
   'keyboard:shortcuts': 'slots:keyboard',
   'export:hooks': 'slots:exportImport',
   'import:hooks': 'slots:exportImport',
+  // Writes out of the plugin's own data, as an export does
+  'synthesis:parts': 'slots:exportImport',
+  // Receives the row only: reading the DataLake is enough (datalake:write implies it)
+  'datalake:rowActions': 'datalake:read',
 };

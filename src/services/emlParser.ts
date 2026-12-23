@@ -6,11 +6,15 @@
 // dependency — covers what investigation work needs (headers, text body,
 // attachment list), not full MIME fidelity.
 
+import { ATTACHMENT_LIMITS } from '../utils/attachmentTypes';
+
 export interface EmlAttachment {
   filename: string;
   mimeType: string;
   /** Approximate decoded size in bytes (from base64 length when available). */
   size: number | null;
+  /** Its bytes, decoded when asked (a mail may carry large files). Throws when they cannot be read. */
+  bytes: () => Uint8Array;
 }
 
 export interface ParsedEml {
@@ -175,6 +179,25 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** The bytes of a part, its transfer encoding undone */
+function partBytes(part: MimePart): Uint8Array {
+  const encoding = (part.headers.map.get('content-transfer-encoding') || '').toLowerCase().trim();
+  if (encoding === 'base64') {
+    const bytes = decodeBase64(part.rawBody);
+    if (!bytes) throw new Error('Invalid base64 attachment');
+    return bytes;
+  }
+  if (encoding === 'quoted-printable') return decodeQuotedPrintable(part.rawBody);
+  return latin1ToBytes(part.rawBody);
+}
+
+/** File extension of the types a mail carries without naming them (inline images, PDF) */
+const EXTENSION_OF_MIME: Record<string, string> = {
+  'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/pjpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif',
+  'image/webp': 'webp', 'image/bmp': 'bmp', 'image/tiff': 'tif', 'image/heic': 'heic', 'image/heif': 'heif',
+  'application/pdf': 'pdf',
+};
+
 function decodePartBody(part: MimePart): string {
   const encoding = (part.headers.map.get('content-transfer-encoding') || '').toLowerCase().trim();
   const charset = headerParam(part.headers.map.get('content-type'), 'charset');
@@ -212,12 +235,14 @@ function walkPart(
   }
 
   const isAttachment = /^attachment/i.test(disposition) || (!!filename && !mime.startsWith('text/'));
-  if (isAttachment && filename) {
+  // An image or a PDF without a name (an inline picture, cid:) is a file of the mail too
+  const unnamed = !filename && EXTENSION_OF_MIME[mime] ? `${mime.startsWith('image/') ? 'image' : 'document'}-${out.attachments.length + 1}.${EXTENSION_OF_MIME[mime]}` : null;
+  if ((isAttachment && filename) || unnamed) {
     const encoding = (part.headers.map.get('content-transfer-encoding') || '').toLowerCase();
     const size = encoding.includes('base64')
       ? Math.floor((part.rawBody.replace(/\s/g, '').length * 3) / 4)
       : part.rawBody.length;
-    out.attachments.push({ filename: decodeEncodedWords(filename), mimeType: mime, size });
+    out.attachments.push({ filename: filename ? decodeEncodedWords(filename) : unnamed!, mimeType: mime, size, bytes: () => partBytes(part) });
     return;
   }
 
@@ -230,7 +255,7 @@ function walkPart(
     const { headerRaw, body } = splitHeadersBody(part.rawBody);
     walkPart({ headers: parseHeaders(headerRaw), rawBody: body }, out, depth + 1);
   } else if (filename) {
-    out.attachments.push({ filename: decodeEncodedWords(filename), mimeType: mime, size: null });
+    out.attachments.push({ filename: decodeEncodedWords(filename), mimeType: mime, size: null, bytes: () => partBytes(part) });
   }
 }
 
@@ -340,9 +365,47 @@ export function parseEml(rawLatin1: string): ParsedEml {
   };
 }
 
-/** Read a File as a latin1 string (1 byte ↔ 1 char, lossless for re-decoding). */
+/**
+ * Read a File as a latin1 string (1 byte ↔ 1 char, lossless for re-decoding).
+ * Not TextDecoder('latin1'): that label is windows-1252, which turns the bytes
+ * 0x80–0x9F into other characters (a UTF-8 « ’ » or an 8-bit attachment broken).
+ */
 export async function readFileAsLatin1(arrayBuffer: ArrayBuffer): Promise<string> {
-  return new TextDecoder('latin1').decode(new Uint8Array(arrayBuffer));
+  const bytes = new Uint8Array(arrayBuffer);
+  const parts: string[] = [];
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + CHUNK)));
+  }
+  return parts.join('');
+}
+
+/** Types by extension, for an attachment the mail declares vaguely (application/octet-stream) */
+const MIME_OF_EXTENSION: Record<string, string> = {
+  pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', jpe: 'image/jpeg', jfif: 'image/jpeg',
+  png: 'image/png', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', tif: 'image/tiff', tiff: 'image/tiff',
+  heic: 'image/heic', heif: 'image/heif', svg: 'image/svg+xml',
+  doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  odt: 'application/vnd.oasis.opendocument.text', txt: 'text/plain', csv: 'text/csv', eml: 'message/rfc822',
+  zip: 'application/zip', mp3: 'audio/mpeg', mp4: 'video/mp4', mov: 'video/quicktime',
+};
+
+/**
+ * The type a file of the mail is stored with: the declared one when ZN knows
+ * it, else the one of its extension ('' when unknown). The previews go by it.
+ */
+export function attachmentMimeType(filename: string, declared: string): string {
+  const mime = declared === 'image/jpg' || declared === 'image/pjpeg' ? 'image/jpeg' : declared;
+  if (mime && mime !== 'application/octet-stream' && ATTACHMENT_LIMITS.ALLOWED_MIME_TYPES.has(mime)) return mime;
+  const ext = filename.slice(filename.lastIndexOf('.') + 1).toLowerCase();
+  return filename.includes('.') ? MIME_OF_EXTENSION[ext] ?? '' : '';
+}
+
+/** A file of the mail, as if picked from the disk */
+export function attachmentFile(attachment: EmlAttachment): File {
+  const bytes = attachment.bytes();
+  return new File([bytes as BlobPart], attachment.filename, { type: attachmentMimeType(attachment.filename, attachment.mimeType) });
 }
 
 export { isEmlFile } from '../utils/fileTypes';

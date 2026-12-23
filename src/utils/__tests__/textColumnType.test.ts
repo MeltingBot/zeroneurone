@@ -199,9 +199,9 @@ describe('JSON mapping', () => {
 
   it('leaves unread the NN/NN/YYYY dates of a column telling both orders', async () => {
     const { coerceForTarget } = await import('../jsonMapping');
-    expect(coerceForTarget('15/03/2024', 'date', null)).toBeNull();
-    expect(ymd(coerceForTarget('2024-03-15', 'date', null) as Date)).toEqual([2024, 3, 15]);
-    expect(ymd(coerceForTarget('03/04/2024', 'date', 'mdy') as Date)).toEqual([2024, 3, 4]);
+    expect(coerceForTarget('15/03/2024', 'date', undefined, null)).toBeNull();
+    expect(ymd(coerceForTarget('2024-03-15', 'date', undefined, null) as Date)).toEqual([2024, 3, 15]);
+    expect(ymd(coerceForTarget('03/04/2024', 'date', undefined, 'mdy') as Date)).toEqual([2024, 3, 4]);
     // A field set to Date by hand, with no column decision, reads as before
     expect(ymd(coerceForTarget('03/04/2024', 'date') as Date)).toEqual([2024, 4, 3]);
   });

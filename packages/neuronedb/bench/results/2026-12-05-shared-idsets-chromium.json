@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-05",
+  "browser": "chromium chromium",
+  "machine": {
+    "cpu": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "cores": 16,
+    "memoryGiB": 29,
+    "os": "linux 7.0.0-44-generic",
+    "node": "v26.14.0"
+  },
+  "runs": [
+    {
+      "docs": 200000,
+      "size": 10000,
+      "roles": [
+        "leader",
+        "follower",
+        "follower",
+        "follower"
+      ],
+      "workerMiB": {
+        "base": 6.7,
+        "sets16": 20.4,
+        "sets32": 24.1,
+        "sets48": 26.9,
+        "sets64": 29.8,
+        "followersClosed": 20.4
+      }
+    },
+    {
+      "docs": 200000,
+      "size": 100000,
+      "roles": [
+        "leader",
+        "follower",
+        "follower",
+        "follower"
+      ],
+      "workerMiB": {
+        "base": 6.7,
+        "sets16": 39.3,
+        "sets32": 59.7,
+        "sets48": 80.1,
+        "sets64": 100.5,
+        "followersClosed": 39.3
+      }
+    }
+  ]
+}
