@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Element, Link } from '../types';
 import { DEFAULT_LINK_VISUAL } from '../types';
-import { annotationLines, buildSVGExport, computeNodeLayout, firstFileDrawn, fitLabelLines, resolveExportColor } from './svgExportService';
+import { annotationLines, buildHeaderSVG, buildSVGExport, computeNodeLayout, firstFileDrawn, fitLabelLines, resolveExportColor } from './svgExportService';
 
 function makeElement(id: string, color: string): Element {
   return {
@@ -239,5 +239,39 @@ describe('a note in the export', () => {
     expect(long).toHaveLength(4);
     expect(long[0]!.startsWith('  \u2022 ')).toBe(true);
     expect(long[3]!.endsWith('\u2026')).toBe(true);
+  });
+});
+
+describe('svgExportService header', () => {
+  it('writes nothing when the header is empty', () => {
+    expect(buildHeaderSVG({}, 0, 0, 400)).toBeNull();
+    expect(buildHeaderSVG({ title: '  ', note: '\n\n' }, 0, 0, 400)).toBeNull();
+  });
+
+  it('wraps the title and the note to the width, escaped', () => {
+    const header = buildHeaderSVG({
+      title: 'D <t> & co',
+      date: '23 décembre 2026',
+      note: 'mot '.repeat(60).trim(),
+    }, 10, 20, 200)!;
+    expect(header.svg).toContain('D &lt;t&gt; &amp; co');
+    expect(header.svg).toContain('23 décembre 2026');
+    const noteLines = [...header.svg.matchAll(/fill="#3d3833">([^<]*)</g)].map((m) => m[1]!);
+    expect(noteLines.length).toBeGreaterThan(1);
+    for (const line of noteLines) expect(line.length).toBeLessThanOrEqual(Math.floor(200 / 6.5));
+    expect(header.height).toBeGreaterThan(26 + 18 + 16 * noteLines.length - 1);
+  });
+
+  it('grows the drawing above the graph', () => {
+    const nodes = [makeElement('a', '#ff8800')];
+    const plain = buildSVGExport(nodes, [], SETTINGS);
+    const headed = buildSVGExport(nodes, [], { ...SETTINGS, header: { title: 'Mon dossier', date: '23/12/2026' } });
+    const box = (svg: string) => svg.match(/viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/)!.slice(1).map(Number);
+    const [, y0, , h0] = box(plain);
+    const [, y1, , h1] = box(headed);
+    expect(headed).toContain('<g id="header">');
+    expect(headed).toContain('Mon dossier');
+    expect(y1).toBeLessThan(y0!);
+    expect(h1).toBeGreaterThan(h0!);
   });
 });

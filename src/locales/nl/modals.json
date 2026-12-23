@@ -216,6 +216,13 @@
     "png": {
       "transparent": "Transparante achtergrond"
     },
+    "header": {
+      "title": "Titel, datum, notitie",
+      "titleOn": "Titel",
+      "date": "Exportdatum",
+      "legend": "Legenda",
+      "note": "Notitie onder de titel"
+    },
     "pdf": {
       "paper": "Papier",
       "orientation": "Oriëntatie",

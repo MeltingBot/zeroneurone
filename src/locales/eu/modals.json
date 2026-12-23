@@ -216,6 +216,13 @@
     "png": {
       "transparent": "Atzeko plano gardena"
     },
+    "header": {
+      "title": "Izenburua, data, oharra",
+      "titleOn": "Izenburua",
+      "date": "Esportazio-data",
+      "legend": "Legenda",
+      "note": "Oharra izenburuaren azpian"
+    },
     "pdf": {
       "paper": "Papera",
       "orientation": "Orientazioa",

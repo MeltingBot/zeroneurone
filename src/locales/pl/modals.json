@@ -220,6 +220,13 @@
     "png": {
       "transparent": "Przezroczyste tło"
     },
+    "header": {
+      "title": "Tytuł, data, notatka",
+      "titleOn": "Tytuł",
+      "date": "Data eksportu",
+      "legend": "Legenda",
+      "note": "Notatka pod tytułem"
+    },
     "pdf": {
       "paper": "Papier",
       "orientation": "Orientacja",
