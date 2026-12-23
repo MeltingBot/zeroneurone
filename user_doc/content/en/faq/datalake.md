@@ -51,6 +51,18 @@ Open its record (search, click on a point, matrix, timeline...), check the corre
 
 No. It stays in your browser, even in a shared session. What you add to the graph, though, goes into the collaboration like everything else. To hand them the DataLake: the dossier's ZIP export, it's inside.
 
+### I typed my query on the DataLake and nothing happens
+
+On the DataLake, a query waits to be run: **Execute** (the triangle at the top of the panel) or **Ctrl+Enter**. On the graph it applies as soon as it is valid; over hundreds of thousands of rows, nobody wants a full read at every keystroke.
+
+### I just want a number's calls in March, without learning the syntax
+
+**Guided** mode of the **Query** panel: **What** = Links, **Who** = the number, **When** = 1 to 31 March, then **Execute**. The query is written underneath; copy it if you want to touch it up in Text mode. See [Guided mode]({{< relref "/features/queries#guided-mode" >}}).
+
+### How many subscribers per operator?
+
+A query on the subscribers, then **Group by…** (the bar chart above the results) and the `operateur` field: one row per value, with its count. A click on a row narrows the query to that value. For sums or averages, take the DataLake out as Parquet.
+
 ### The first query is slow?
 
 The first one on a field, yes: ZeroNeurone builds its index ("Indexing" is shown). The next ones benefit from it. Orders of magnitude in [Limits and performance]({{< relref "/reference/performance" >}}).

@@ -70,7 +70,7 @@ Oui. Onglet **Rapport** du panneau latéral : des sections en Markdown, et `[[` 
 
 ### Les filtres ne suffisent plus, je fais comment ?
 
-**ZNQuery**, le langage de requêtes maison. Onglet **Requêtes** du panneau latéral, ou `?` dans la recherche (Ctrl+K). Du clic pour les timides, du texte pour les autres :
+**ZNQuery**, le langage de requêtes maison. Onglet **Requête** du panneau latéral, ou `?` dans la recherche (Ctrl+K). Du clic pour les timides, du texte pour les autres :
 
 ```
 tag = "personne" AND confidence > 70

@@ -16,13 +16,13 @@ After execution, two display modes are available (can be combined):
 | Mode | Icon | Description |
 |------|------|-------------|
 | **Canvas filter** | Funnel | Dims non-matching elements on the canvas, map, timeline and matrix |
-| **Table** | Grid | Shows results in a sortable table: the label, then the fields the query tests. The CSV export adds the other properties |
+| **Table** | Grid | Shows results in a sortable table: the type (element or link), the label, then the fields the query tests. The CSV export adds the other properties |
 
-Mode buttons are at the top of the queries panel, next to the results counter.
+Mode buttons are above the results, next to the counter ("3 elements, 0 links").
 
 When filters of the **Filters** panel are active too, the views show only the elements both keep: the counter says so ("18 elements, 0 links → 12 shown"). To hide the elements outside the filter instead of dimming them, use **Hide** in the Filters panel (see [Filters and Views]({{< relref "filters-views" >}})).
 
-When this panel is empty, the filters write their own query in it (`type = "element" AND tag = "Person"`): edit it to go further, it then takes over the filters it said (see [Filters and Views]({{< relref "filters-views" >}})).
+When this panel is empty, the filters write their own query in it (`type = "element" AND tag = "Personne"`): edit it to go further, it then takes over the filters it said (see [Filters and Views]({{< relref "filters-views" >}})).
 
 When the query finds links, the canvas filter keeps the elements at both ends of the found links highlighted and dims the rest.
 
@@ -47,13 +47,28 @@ In table mode, the **Group by** list groups the results by a field: `tag`, `in_g
 
 ### Automatic refresh
 
-The query automatically re-executes when dossier data changes (element/link additions, modifications, or deletions).
+On the graph, the query automatically re-executes when dossier data changes (element/link additions, modifications, or deletions).
+
+---
+
+## Results on the DataLake
+
+A query on the DataLake leaves the canvas alone: its result shows under the query.
+
+{{< screenshot "znquery-datalake.webp" "Query on the DataLake: 8,353 subscribers found, grouped by operator" 420 >}}
+
+- **Found: N** and the duration of the query. When a field of the query has no index yet, it is built first ("Indexing: …"); only the first time is slower.
+- **The list of elements or links found**, read page by page as you scroll. Check rows, or **Select all**, then **Add to graph (N)**: 500 elements at most per addition; those already in the graph are not taken again.
+- **Group by…** (bar chart icon): pick a field; the list gives its values, most frequent first, with the number of elements and the number of **Different values**. A click on a value narrows the query to that value.
+- **Edit the elements found** (pencil) and **Delete from the DataLake** (bin, irreversible) act on every element found: see [DataLake]({{< relref "../datalake#queries" >}}). These three buttons appear when the query finds elements (not links) and has run to the end; the bin does not exist on a shared DataLake.
+- **Scan**: when no index can help, the query reads the DataLake step by step ("Read: N / total"); **Stop** pauses it, **Continue** resumes.
+- **Messages in orange**: a condition not applicable to the DataLake ("Not applicable to the DataLake: …"), a refused `VIA`, too many pairs for `PATH`… The query is not run; the [reference]({{< relref "reference#queries-on-the-datalake" >}}) gives the rules.
 
 ---
 
 ## Query history
 
-The last 5 executed queries are remembered during the session. Click the clock icon to show the history and reapply a previous query.
+The last 5 queries of the dossier are remembered during the session. The clock icon, next to **Clear**, shows them; a click reruns one, on the DataLake as on the graph. **Clear history** removes them. **Clear** only empties the current query.
 
 ---
 
@@ -62,10 +77,10 @@ The last 5 executed queries are remembered during the session. Click the clock i
 Save frequently used queries for reuse:
 
 1. Build your query
-2. Click **Save** in the "Saved queries" section
-3. Name the query
+2. Open the **Saved queries** section, under the editor, and click **Save current query**
+3. Give it a name
 
-Saved queries are linked to the current dossier. When one is loaded, its text is rebuilt from its structure, groups in parentheses included.
+A click on its name reloads it; next to it, **Execute**, **Rename** and **Delete**. Saved queries are linked to the current dossier. When one is loaded, its text is rebuilt from its structure, groups in parentheses included.
 
 A **saved view** also keeps the canvas state: filters, query, fade or hide choice (see [Filters and views]({{< relref "filters-views" >}})).
 

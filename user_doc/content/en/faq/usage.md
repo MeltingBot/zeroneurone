@@ -70,7 +70,7 @@ Yes. **Report** tab in the side panel: Markdown sections, and `[[` to cite an el
 
 ### Filters aren't enough anymore, now what?
 
-**ZNQuery**, the home-grown query language. **Queries** tab in the side panel, or `?` in search (Ctrl+K). Clicks for the shy, text for everyone else:
+**ZNQuery**, the home-grown query language. **Query** tab in the side panel, or `?` in search (Ctrl+K). Clicks for the shy, text for everyone else:
 
 ```
 tag = "person" AND confidence > 70

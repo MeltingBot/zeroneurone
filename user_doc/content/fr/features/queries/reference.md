@@ -143,7 +143,7 @@ tag = "Personne" AND SHARES CONTACT WITH tag = "suspect" WITHIN 2d
 
 - Trouve les éléments qui ont un contact en commun avec un élément de la condition, à moins de l'écart donné : par exemple, ceux qui ont appelé le même numéro que A dans l'heure.
 - `FROM` : les deux liens partent d'eux vers le contact (ils l'ont appelé) ; `TO` : ils arrivent du contact ; `WITH` : peu importe le sens.
-- Écart en `min`, `h` ou `d`. La date d'un lien est sa date, à défaut le début de sa période ; un lien sans date ne compte pas.
+- Écart en `min` (ou `mn`), `h` ou `d`. La date d'un lien est sa date, à défaut le début de sa période ; un lien sans date ne compte pas.
 - Il faut **un lien daté par appel**. Un relevé d'appels importé avec le numéro appelé en *pivot* donne un seul lien par paire de numéros, sans date : `SHARES CONTACT` n'y trouve rien, et un `VIA` sur une date n'y suit aucun lien. Importez-la avec **Chaque ligne crée** = *un lien* (De, Vers, Date début).
 - Sous chaque élément trouvé, la liste du DataLake et la table des résultats disent pourquoi : le contact commun, les deux dates et leur écart (`via +33600000021 : +33600000001 12/03 18:00, +33600000023 12/03 18:20, écart 20 min`), les trois correspondances les plus serrées au plus.
 - Les liens des correspondances sont trouvés aussi. Ni le contact commun, ni l'élément de départ ne le sont ; le filtre du canevas, qui garde en évidence les deux extrémités des liens trouvés, les montre pourtant.
@@ -259,7 +259,7 @@ Une propriété qui s'appelle réellement « Téléphone.evaluation » reste pri
 | `CONTAINS` | Contient la sous-chaîne |
 | `STARTS` | Commence par |
 | `ENDS` | Termine par |
-| `LIKE` | Approché : casse et accents ignorés, chaque mot doit ressembler à un mot du champ (environ 1 faute pour 5 lettres, mots de 3 lettres ou moins exacts) |
+| `LIKE` | Approché : casse et accents ignorés, chaque mot doit ressembler à un mot du champ ou en être le début (environ 1 faute pour 5 lettres, mots de 3 lettres ou moins exacts) |
 | `MATCHES` | Expression régulière |
 
 ### Ensemble
@@ -298,7 +298,7 @@ geo INSIDE (48.85 2.35, 48.86 2.35, 48.86 2.36)
 
 ## Requêtes sur le DataLake
 
-Quand la requête vise le DataLake (bouton **DataLake** du panneau), elle porte sur ses éléments, ou sur ses
+Quand la requête vise le DataLake (bouton **DataLake** du panneau, puis **Exécuter** ou **Ctrl+Entrée**), elle porte sur ses éléments, ou sur ses
 liens avec `type = "link"`. Une requête de liens contient une période (`date`) ou un lieu (`NEAR`, `INSIDE`).
 
 - `label` lit le libellé ou le type du lien (`label = "message"`).
@@ -402,11 +402,13 @@ Quand la requête est invalide, le panneau affiche un message en anglais sous l'
 | Message | Cause habituelle |
 |---------|------------------|
 | `Expected value, got IDENTIFIER 'x'` | Valeur texte sans guillemets |
-| `Expected value, got EOF` | Requête arrêtée après l'opérateur |
-| `Expected operator after field 'x'` | Nom de champ inconnu ou opérateur oublié |
+| `Expected value, got EOF ''` | Requête arrêtée après l'opérateur |
+| `Expected field name, got EOF ''` | Requête arrêtée après `AND`, `OR` ou `NOT` |
+| `Expected operator after field 'x'` | Opérateur oublié ou mal écrit après le champ `x` |
 | `Unexpected character: '['` | `IN [...]` : les listes s'écrivent avec des parenthèses |
 | `Unterminated string` | Guillemet fermant manquant |
 | `Unexpected token ')'` | Parenthèse en trop ou mal placée |
+| `Expected a number of hops after WITHIN` | `WITHIN HOPS OF …` : il manque le nombre |
 | `Expected 'HOPS' after the hop count` | `WITHIN 2 OF …` : il manque `HOPS` |
 
 Un champ qui n'existe nulle part n'est pas une erreur : la requête est valide, elle ne trouve simplement rien. Une faute de frappe sur un nom de propriété donne donc zéro résultat sans message. L'autocomplétion évite l'écueil.
