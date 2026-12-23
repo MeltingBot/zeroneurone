@@ -169,6 +169,8 @@ interface UIState {
   mapHeatmapSource: 'elements' | 'events';
   /** Multiplier on the density points' weight, set from the map legend */
   mapHeatmapIntensity: number;
+  /** The density's colour ramp, chosen in the map legend (mapLayers.DENSITY_RAMPS) */
+  mapHeatmapRamp: 'violet' | 'plasma' | 'orange';
   /** Events density: an element's events weigh 1/sqrt(n) each, so that one
    *  very active element (thousands of GPS points) does not swamp the map */
   mapHeatmapPerElement: boolean;
@@ -320,6 +322,7 @@ export const useUIStore = create<UIState>()(
   mapHeatmap: false,
   mapHeatmapSource: 'elements',
   mapHeatmapIntensity: 1,
+  mapHeatmapRamp: 'violet',
   mapHeatmapPerElement: false,
   mapMarkerLabels: true,
   mapTagIcons: false,
@@ -529,7 +532,7 @@ export const useUIStore = create<UIState>()(
         return p as never;
       },
       // Only persist global preferences, NOT dossier-specific settings (hideMedia, anonymousMode)
-      partialize: (state) => ({ themePreference: state.themePreference, sidePanelTab: state.sidePanelTab, showCommentBadges: state.showCommentBadges, showMinimap: state.showMinimap, searchMode: state.searchMode, panelTabOrder: state.panelTabOrder, snapToGrid: state.snapToGrid, showAlignGuides: state.showAlignGuides, gridSize: state.gridSize, panelSide: state.panelSide === 'detached' ? 'right' : state.panelSide, mapBaseLayer: state.mapBaseLayer, mapOfmVariant: state.mapOfmVariant, map3D: state.map3D, map3DBuildings: state.map3DBuildings, mapHeatmap: state.mapHeatmap, mapHeatmapSource: state.mapHeatmapSource, mapHeatmapIntensity: state.mapHeatmapIntensity, mapHeatmapPerElement: state.mapHeatmapPerElement, mapMarkerLabels: state.mapMarkerLabels, mapLinks: state.mapLinks, mapLinkLabels: state.mapLinkLabels, mapTagIcons: state.mapTagIcons }),
+      partialize: (state) => ({ themePreference: state.themePreference, sidePanelTab: state.sidePanelTab, showCommentBadges: state.showCommentBadges, showMinimap: state.showMinimap, searchMode: state.searchMode, panelTabOrder: state.panelTabOrder, snapToGrid: state.snapToGrid, showAlignGuides: state.showAlignGuides, gridSize: state.gridSize, panelSide: state.panelSide === 'detached' ? 'right' : state.panelSide, mapBaseLayer: state.mapBaseLayer, mapOfmVariant: state.mapOfmVariant, map3D: state.map3D, map3DBuildings: state.map3DBuildings, mapHeatmap: state.mapHeatmap, mapHeatmapSource: state.mapHeatmapSource, mapHeatmapIntensity: state.mapHeatmapIntensity, mapHeatmapRamp: state.mapHeatmapRamp, mapHeatmapPerElement: state.mapHeatmapPerElement, mapMarkerLabels: state.mapMarkerLabels, mapLinks: state.mapLinks, mapLinkLabels: state.mapLinkLabels, mapTagIcons: state.mapTagIcons }),
       onRehydrateStorage: () => (state) => {
         // v2.76.2 saved this flag: drop what it stored, the default applies
         if (state) state.canvasOverviewLayer = CANVAS_OVERVIEW_DEFAULT;
