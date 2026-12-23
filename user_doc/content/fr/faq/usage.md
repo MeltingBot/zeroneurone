@@ -121,7 +121,15 @@ Un **tableur** de vos éléments. Touche **4** pour y accéder. Tri, filtrage pa
 
 ### Et la Timeline ?
 
-Vue chronologique de tous les éléments datés. Avec une **barre de densité** qui montre les périodes les plus chargées. Cliquez dessus pour filtrer par période.
+Touche **3**. Tout ce qui est daté, rangé dans le temps : événements, relations, propriétés de date. La **barre de densité** montre les périodes chargées (un clic filtre dessus), les **couloirs** répondent à « qui fait quoi, quand », et l'**histogramme d'activité** trahit les habitudes : appels du matin, connexions du dimanche. Détails dans [Timeline]({{< relref "/features/timeline" >}}).
+
+### Mon événement s'étire jusqu'à aujourd'hui, c'est normal ?
+
+Oui : pas de date de fin, donc fait en cours. Une location sans fin de bail, un compte jamais clos... Donnez-lui une fin dans sa fiche et la barre s'arrête. Pour un fait ponctuel, mettez la même date au début et à la fin.
+
+### Je ne vois pas mes relations dans les couloirs
+
+Masquées par défaut en mode couloirs, pour ne pas tout noyer. Bouton **Liens** dans la barre de la timeline.
 
 ### Il trouve des choses tout seul ?
 

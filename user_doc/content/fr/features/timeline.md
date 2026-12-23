@@ -5,239 +5,180 @@ weight: 6
 
 # Timeline
 
-Visualisez la dimension temporelle de vos données avec la vue chronologique.
+La timeline range dans le temps tout ce qui est daté dans le dossier : événements des éléments, relations datées, propriétés de date.
 
+{{< screenshot "timeline-view.webp" "Timeline en mode dispersion, la réunion sélectionnée" >}}
 
-{{< screenshot "timeline-view.webp" "Timeline en mode dispersion" >}}
-
-## Activer la timeline
+## Ouvrir la timeline
 
 | Méthode | Action |
 |---------|--------|
-| Touche **4** | Mode timeline |
-| Bouton vue | Clic sur l'icône timeline |
+| Touche **3** | Bascule sur la timeline |
+| Barre des vues | Bouton **Timeline** |
+
+Si le dossier ne contient aucune date, la vue affiche « Aucune donnée temporelle ».
+
+Les réglages de la timeline (mode, groupement, couloirs, boutons actifs) sont conservés quand on passe d'une vue à l'autre, puis remis à zéro à la fermeture du dossier. Les [vues sauvegardées]({{< relref "filters-views" >}}) ne les enregistrent pas.
 
 ---
 
-## Éléments sur la timeline
+## Ce qui apparaît
 
-### Éléments avec date
+| Source | Dessin |
+|--------|--------|
+| **Événement d'un élément** (section *Événements* de la fiche) | Barre du début à la fin ; sans fin, la barre court jusqu'à aujourd'hui (fait en cours) |
+| **Relation avec période** (début, et fin éventuelle) | Barre ; sans fin, jusqu'à aujourd'hui |
+| **Relation avec une date seule** | Point |
+| **Propriété de date** d'un élément | Point, ou barre si deux propriétés forment une période |
 
-Les éléments ayant une **date** apparaissent sur la timeline :
+Une fin saisie couvre toute sa précision : une fin « 2021 » va jusqu'au 31 décembre 2021.
 
-- **Point** : date unique
-- Position horizontale = moment dans le temps
+Pour les propriétés de date, le panneau **Filtres** → **Propriétés date** permet de décocher celles qui ne doivent pas compter (une date de naissance, par exemple) et de déclarer deux propriétés comme une **période** (« Début des faits → Fin des faits ») : l'élément s'affiche alors en barre de l'une à l'autre. Voir [Filtres et vues]({{< relref "filters-views" >}}).
 
-Les propriétés date des éléments apparaissent aussi. Dans le panneau **Filtres** → **Propriétés date**, décochez celles qui ne doivent pas compter (la date de naissance, par exemple), et déclarez deux propriétés comme une **période** (« Début des faits → Fin des faits ») : l'élément s'affiche alors comme une barre de l'une à l'autre. Voir [Filtres et vues]({{< relref "filters-views" >}}).
+### Libellés et infobulles
 
+Chaque ligne porte une vignette (forme, couleur et initiale de l'élément) et un libellé. Une relation s'écrit `Origine → libellé → Cible`, un événement `Élément: événement`. Quand une barre est trop courte, la vignette et le libellé s'affichent juste après.
 
-### Liens avec période
+Au survol, une infobulle donne les dates et les propriétés de l'événement. Une heure saisie dans un autre fuseau est suivie de l'heure d'origine : `02:12 (03:12 Beirut)`. Voir [Dates et fuseaux horaires]({{< relref "dates-timezones" >}}).
 
-Les liens ayant une **période** (date début/fin) apparaissent comme des **barres** :
+Un trait vertical marque la date du jour. Une pastille sur une ligne compte ses commentaires non résolus ; le bouton bulle de la barre d'outils masque ou affiche ces pastilles.
 
-- Longueur = durée
-- Position = période couverte
+### Positions GPS
 
-### Libellés
+Les points de localisation d'un appareil (une trace importée) sont des événements comme les autres, souvent par milliers. Quand le dossier en contient, le bouton **Positions** apparaît : en le désactivant, on les retire de la timeline sans les retirer de la carte.
 
-Quand une barre est trop courte, la vignette et le libellé s'affichent juste après. Les événements ponctuels ont leur libellé à droite.
+### Ajouts
 
-Au survol, une infobulle affiche les dates. Une heure saisie dans un autre fuseau est suivie de l'heure d'origine : `02:12 (03:12 Beirut)`. Voir [Dates et fuseaux horaires]({{< relref "dates-timezones" >}}).
-
+Le bouton **Ajouts** remplace la chronologie des faits par celle du dossier : chaque élément et chaque lien est placé à sa date d'ajout. Utile pour relire l'ordre dans lequel l'enquête s'est construite. Dans ce mode, les causalités ne sont pas proposées.
 
 ---
 
-## Modes d'affichage
+## Mode Dispersion
 
-La timeline propose deux modes via le toggle dans la barre d'outils :
+Le mode par défaut : une ligne par élément daté, triées dans le temps.
 
-### Mode Dispersion (par défaut)
+| Contrôle | Effet |
+|----------|-------|
+| **Ancien ↑ / Récent ↑** | Les plus anciens en haut, ou les plus récents |
+| **Causalités** | Relie les événements proches dans le temps d'éléments liés (voir plus bas) |
 
-Chaque élément occupe sa propre ligne. Adapté pour une vue d'ensemble de la chronologie.
+### Causalités
 
-| Contrôle | Fonction |
-|----------|----------|
-| **Ancien/Récent** | Inverser l'ordre vertical |
-| **Activité** | Histogramme de répartition par heure, jour ou mois (voir [Histogramme d'activité](#histogramme-dactivité)) |
-| **Causalité** | Signale les événements précédés ou suivis de près par un événement d'un élément lié (compteur) ; cliquer sur un événement affiche ses causes et conséquences potentielles, Échap pour revenir |
+Le bouton **Causalités** cherche, pour chaque événement, l'événement le plus proche qui le précède chez chaque élément relié. Les préréglages **30j**, **90j**, **1an** (par défaut) et **5ans** fixent l'écart maximal entre les deux.
 
-### Mode Couloirs (swimlanes)
+- Une pastille sur l'événement compte ses causes et conséquences potentielles.
+- Un clic sur l'événement affiche les flèches et estompe le reste. **Échap** revient à la vue complète.
+- La couleur de la flèche dit l'écart : vert jusqu'à 30 jours, orange jusqu'à 180 jours, rouge au-delà.
+- Le calcul ne se fait que lorsque 500 lignes au plus sont visibles : zoomez ou filtrez sur une grosse timeline.
 
-Les éléments sont regroupés en **bandes horizontales** par critère. Permet une lecture analytique "qui fait quoi quand" et la comparaison entre catégories.
+{{< hint warning >}}
+Une causalité *potentielle* n'est qu'une proximité dans le temps entre deux éléments reliés. C'est une piste à vérifier, pas une conclusion.
+{{< /hint >}}
 
-#### Critères de groupement
+---
 
-| Critère | Description |
-|---------|-------------|
-| **Tag** | Un couloir par tag (un élément avec plusieurs tags apparaît dans chaque couloir correspondant) |
-| **Source** | Un couloir par source |
-| **Propriété** | Un couloir par valeur distincte d'une propriété |
-| **Élément** | Un couloir par élément ; une relation datée apparaît dans le couloir de ses deux extrémités |
+## Mode Couloirs
 
-Seuls les critères ayant au moins 2 valeurs distinctes sont proposés (le critère Élément est toujours proposé).
+Les lignes sont regroupées en **bandes horizontales**, une par valeur du critère choisi dans **Grouper par**. Lecture « qui fait quoi, quand ».
 
-#### Choisir les couloirs
+| Critère | Un couloir par… |
+|---------|-----------------|
+| **Tag** | tag ; un élément à plusieurs tags apparaît dans chacun. Les éléments sans tag vont dans « Sans tag » |
+| **Source** | source ; les autres dans « Sans source » |
+| **Propriété** | valeur d'une propriété ; les autres dans « Non renseigné » |
+| **Élément** | élément (voir plus bas) |
 
-En groupement par élément, le sélecteur **Couloirs** choisit les tags des éléments qui ont un couloir (par exemple « Personne »). Un élément daté relié à l'un d'eux s'affiche dans son couloir : une réunion reliée à trois personnes apparaît dans les trois couloirs, au même instant, et la rencontre se lit d'un coup d'œil.
+Un critère n'est proposé que s'il donne au moins deux couloirs ; **Élément** l'est toujours.
 
-{{< screenshot "timeline-element-lanes.webp" "Couloirs par élément : la réunion apparaît chez les trois personnes reliées" >}}
+En couloirs, les relations sont masquées par défaut. Le bouton **Liens** (« Afficher les durées des liens ») les ajoute.
 
-- Les dates propres d'un élément de ces tags restent dans son couloir.
-- Une relation datée s'affiche dans le couloir de ses extrémités qui en ont un.
-- Ce qui n'est relié à aucun de ces éléments va dans un dernier couloir **Autres**.
-- Sans tag coché, chaque élément daté a son propre couloir.
-- Les couloirs qui partagent des éléments sont placés côte à côte : une réunion forme une colonne continue. Le glisser-déposer reste possible.
+### Couloirs par élément
 
-#### Filtrage des tags
+Chaque élément daté, ou au bout d'une relation datée, a son couloir. Le sélecteur **Couloirs** (« N/M tags ») limite les couloirs aux éléments de certains tags :
 
-En groupement par tag, un sélecteur permet de choisir quels tags afficher :
+{{< screenshot "timeline-lane-tags.webp" "Couloirs réservés aux comptes et aux sociétés" 760 >}}
 
-- **Tous** : tous les tags visibles (par défaut)
-- **Sélection** : cocher/décocher les tags individuellement
-- **Aucun** : décocher "Tous" pour tout masquer
+- Les dates propres d'un de ces éléments restent dans son couloir.
+- Un élément daté relié à l'un d'eux s'affiche dans son couloir : une réunion reliée à trois personnes apparaît dans les trois couloirs, au même instant.
+- Une relation datée s'affiche dans le couloir de chacune de ses extrémités qui en a un.
+- Le reste va dans un dernier couloir **Autres**.
+- Sans tag coché, chaque élément a son propre couloir.
 
-#### Réorganiser les couloirs
+{{< screenshot "timeline-element-lanes.webp" "Couloirs par élément, liens affichés : chaque virement apparaît chez les deux comptes, la réunion chez Horizon Holding" >}}
 
-Chaque couloir a une **poignée de glissement** (icône ⠿) à gauche du label, visible au survol. Glissez-déposez pour réordonner les couloirs.
+Les couloirs qui partagent des lignes sont placés côte à côte, pour qu'un même fait forme une colonne continue.
 
-L'ordre personnalisé est enregistré pour chaque dossier et chaque critère de groupement, dans ce navigateur : on le retrouve en revenant au même critère ou en rouvrant le dossier. Le bouton **Réinitialiser l'ordre** (icône ⇅), visible dans la barre une fois les couloirs déplacés, revient à l'ordre du critère.
+### Filtrer les tags
 
-#### Replier les couloirs
+En groupement par tag, le sélecteur « N/M tags » choisit les couloirs affichés ; **Tous les tags** revient à l'ensemble.
 
-Cliquez sur le **chevron** (▶/▼) à gauche du label pour replier/déplier un couloir. Un couloir replié affiche une barre fine avec le nom et le nombre d'éléments.
+### Réorganiser et replier
+
+- Chaque couloir a une poignée (⠿) à gauche de son nom, visible au survol : glissez-déposez pour réordonner. L'ordre est enregistré pour chaque dossier et chaque critère, dans ce navigateur. Le bouton **Réinitialiser l'ordre** (⇅) apparaît une fois un couloir déplacé.
+- Le chevron (▶/▼) replie un couloir en une barre fine avec son nom et son nombre de lignes. Les couloirs repliés ne sont pas mémorisés.
 
 ---
 
 ## Navigation
 
-### Zoom temporel
+| Action | Effet |
+|--------|-------|
+| **Molette** | Défilement vertical |
+| **Ctrl+molette** (ou Cmd) | Zoom autour du pointeur |
+| **Glisser** le fond | Déplacement dans le temps |
+| **Zoomer / Dézoomer** (loupes) | Zoom par paliers |
+| **Préréglages** | Siècle, 10 ans, 1 an, 6 mois, 1 mois, 1 sem., 6h, 1h, 15 min, 1 min |
+| **Auj.** | Centre sur aujourd'hui |
+| **Tout** | Ajuste le zoom pour voir toutes les lignes |
 
-| Action | Résultat |
-|--------|----------|
-| **Molette** | Zoom sur l'échelle de temps |
-| **Ctrl+molette** | Zoom fin |
-
-### Échelles de temps
-
-Le zoom ajuste automatiquement l'échelle :
-
-| Niveau | Affichage |
-|--------|-----------|
-| Années | Décennies, années |
-| Mois | Années, mois |
-| Semaines | Mois, semaines |
-| Jours | Semaines, jours |
-
-
-### Défilement
-
-| Action | Résultat |
-|--------|----------|
-| **Glisser** | Déplacer dans le temps |
-| **Clic axe** | Centrer sur cette date |
-
-### Raccourcis de zoom
-
-| Bouton | Résultat |
-|--------|----------|
-| **Auj.** | Centrer sur la date du jour |
-| **Tout** | Ajuster le zoom pour voir tous les éléments |
-| **Préréglages** | Siècle, Décennie, Année, Mois, Semaine, Jour, Heure |
-
----
-
-## Interactions
+L'axe adapte sa graduation au zoom, du siècle à la minute.
 
 ### Sélection
 
-| Action | Résultat |
-|--------|----------|
-| **Clic** | Sélectionne l'élément/lien et ouvre son détail dans le panneau |
-| **Ctrl+clic** | Ajoute à la sélection |
+Un clic sur une ligne sélectionne l'élément ou la relation et ouvre sa fiche dans le panneau latéral. La sélection est partagée avec les autres vues.
 
-La sélection est synchronisée avec le canvas : sélectionner sur la timeline sélectionne sur le canvas, et inversement.
-
-Si la sélection a changé dans une autre vue, la timeline défile jusqu'à la date et la ligne de l'élément sélectionné à votre retour. Une sélection inchangée conserve votre position.
+En revenant sur la timeline après avoir changé la sélection ailleurs (canvas, carte, recherche **Ctrl+K**), elle défile jusqu'à la date et la ligne de l'élément sélectionné. Une sélection inchangée conserve votre position.
 
 ---
 
 ## Barre de densité
 
-Une barre heatmap sous l'axe temporel montre la concentration des événements d'un coup d'oeil.
+Sous l'axe, une bande colorée montre où se concentrent les événements : plus la case est foncée, plus la période est chargée. Elle est affichée par défaut ; le bouton **Densité** la masque.
 
-### Affichage
-
-Cliquez sur le bouton **Densité** dans la barre d'outils pour afficher ou masquer la barre.
-
-### Lecture
-
-| Visuel | Signification |
-|--------|---------------|
-| **Cellule foncée** | Forte concentration d'événements |
-| **Cellule claire** | Peu d'événements |
-| **Cellule vide** | Aucun événement sur cette période |
-
-La taille des intervalles s'adapte automatiquement au niveau de zoom (7 jours, 14 jours, 1 mois, 3 mois ou 1 an).
-
-### Interaction
-
-**Cliquez** sur une cellule pour activer le filtre temporel sur cette période.
+La taille des cases suit le zoom : 7 jours, 14 jours, 1 mois, 3 mois, 1 an, 10 ans ou un siècle. Un **clic** sur une case active le filtre temporel sur cette période.
 
 ---
 
 ## Histogramme d'activité
 
-Le bouton **Activité** affiche, au-dessus de la timeline, la répartition des événements par **heure** de la journée, **jour** de la semaine ou **mois** de l'année. Il fait ressortir les habitudes : horaires d'appels, jours de connexion, saisonnalité.
+{{< screenshot "timeline-activity.webp" "Histogramme par heure ; trois dates sans heure ne sont pas comptées" >}}
 
-- Le comptage porte sur les événements affichés (filtre temporel compris), en heure locale.
-- Une date trop imprécise pour le découpage n'est pas comptée : une date sans heure en mode **Heure**, une date au mois près en mode **Jour**. Leur nombre est indiqué sous le sélecteur.
-- **Cliquez** sur une barre pour mettre en évidence les événements correspondants ; les autres sont estompés. Un second clic annule.
+Le bouton **Activité** affiche au-dessus de la timeline la répartition des événements par **Heure** de la journée, **Jour** de la semaine ou **Mois** de l'année : horaires d'appels, jours de connexion, saisonnalité.
+
+- Le comptage porte sur les lignes affichées (filtre temporel compris), en heure locale.
+- Une date trop imprécise pour le découpage n'est pas comptée : une date sans heure en mode Heure, une date au mois près en mode Jour. Leur nombre s'affiche sous le sélecteur (« Sans heure : 3 »).
+- Un clic sur une barre met en évidence les événements correspondants et estompe les autres ; un second clic annule.
 
 ---
 
 ## Filtre temporel
 
-Le filtre temporel permet de restreindre l'affichage à une période spécifique.
+{{< screenshot "timeline-filter.webp" "Période restreinte du 1er mars au 15 avril 2024" >}}
 
-### Activer le filtre
+Le bouton **Filtre** affiche la barre **Période** : seules les lignes qui **commencent** dans la période restent affichées.
 
-Cliquez sur le bouton **Filtre** dans la barre d'outils pour afficher le slider de dates.
+| Contrôle | Effet |
+|----------|-------|
+| **Poignées** | Début et fin de la période |
+| **Zone entre les poignées** | Glisser pour déplacer toute la période |
+| **Champs de date** | Dates précises |
+| **⏮ / ⏭** | Reculer d'un mois / Avancer d'un mois |
+| **▶** | Animer la période |
+| **✕** | Effacer le filtre |
 
-### Contrôles du filtre
+L'animation garde la durée de la période et l'avance d'un jour tous les dixièmes de seconde, jusqu'à la fin de la timeline.
 
-| Élément | Fonction |
-|---------|----------|
-| **Curseurs** | Glissez pour définir début/fin de période |
-| **Zone centrale** | Glissez pour déplacer toute la fenêtre |
-| **Champs date** | Saisissez des dates précises |
-| **Play/Pause** | Animation automatique dans le temps |
-| **Avance/Recul** | Décalage manuel de 30 jours |
-| **X** | Effacer le filtre |
-
-### Animation temporelle
-
-Le bouton **Play** anime la fenêtre de filtre à travers le temps :
-- Conserve la durée de la fenêtre sélectionnée
-- Avance d'un jour toutes les 100ms
-- S'arrête automatiquement en fin de timeline
-
-### Indicateur
-
-Quand un filtre est actif, le compteur affiche "X / Y événements" pour indiquer combien d'éléments sont visibles sur le total.
-
-
----
-
-## Cas d'usage
-
-| Scénario | Utilisation |
-|----------|-------------|
-| **Chronologie du dossier** | Visualiser la séquence des événements |
-| **Durée des relations** | Voir quand des liens existent |
-| **Patterns temporels** | Identifier des périodes d'activité |
-| **Analyse par acteur** | Couloirs par tag pour comparer l'activité de chaque catégorie |
-| **Comparaison de sources** | Couloirs par source pour évaluer la couverture temporelle |
-| **Présentation** | Raconter une histoire dans le temps |
+Ce filtre ne vaut que pour la timeline. Pour faire défiler le temps sur le canvas ou la carte, voir le [Mode temporel]({{< relref "temporal-mode" >}}).
 
 ---
 
@@ -247,14 +188,38 @@ L'icône d'export de la barre d'outils propose trois formats :
 
 | Choix | Résultat |
 |-------|----------|
-| **Exporter en CSV** | Les événements de la timeline, un par ligne (dates, type, libellé, couleur) |
+| **Exporter en CSV** | Une ligne par élément de la timeline : `date_debut, date_fin, type, label, sublabel, couleur` |
 | **SVG — plage visible** | La timeline dessinée telle qu'à l'écran, sur la période affichée |
-| **SVG — toute la période** | La timeline du premier au dernier événement, sur au moins 1 600 px de large |
+| **SVG — toute la période** | Du premier au dernier élément, sur au moins 1 600 px de large |
 
-Le filtre temporel est respecté : seuls les événements visibles sont exportés. Le SVG reprend le mode affiché (dispersion ou couloirs), l'ordre des couloirs et ceux qui sont repliés, toutes les lignes et tous les couloirs (pas seulement ceux à l'écran). C'est un dessin vectoriel, net à l'impression et modifiable dans Inkscape ou Illustrator. Les vignettes y sont dessinées en forme et initiale, sans les images. En mode anonyme, aucun libellé, initiale ni nom de couloir n'est écrit (à l'écran non plus).
+Le filtre temporel est respecté : seules les lignes visibles sont exportées. Le SVG reprend le mode affiché (dispersion ou couloirs), l'ordre des couloirs et ceux qui sont repliés, toutes les lignes et tous les couloirs (pas seulement ceux à l'écran). C'est un dessin vectoriel, net à l'impression et modifiable dans Inkscape ou Illustrator. Les vignettes y sont dessinées en forme et initiale, sans les images.
 
-Un événement sans date de fin court jusqu'à aujourd'hui : il apparaît donc dans toute plage postérieure à son début.
+En mode anonyme, le SVG n'écrit ni libellé, ni initiale, ni nom de couloir, comme à l'écran.
+
+{{< hint warning >}}
+L'export CSV, lui, écrit les libellés en clair même en mode anonyme. Ne vous fiez pas au mode anonyme pour un CSV destiné à circuler.
+{{< /hint >}}
 
 ---
 
-**Voir aussi** : [Mode temporel]({{< relref "temporal-mode" >}}) | [Vue carte]({{< relref "map-view" >}}) | [Fichiers joints]({{< relref "attachments" >}})
+## Timeline du DataLake
+
+En mode DataLake (bouton **DataLake** de la barre des onglets), la vue Timeline montre la chronologie des données importées : des histogrammes des éléments et des liens datés, puis leur liste quand la période est assez resserrée. Voir [DataLake › Chronologie]({{< relref "datalake#chronologie" >}}).
+
+---
+
+## Cas d'usage
+
+| Scénario | Utilisation |
+|----------|-------------|
+| **Chronologie du dossier** | Dispersion, ordre Ancien ↑ |
+| **Qui était où, quand** | Couloirs par élément, tags des personnes |
+| **Durée des relations** | Couloirs avec **Liens**, ou dispersion |
+| **Habitudes** | Histogramme d'activité par heure ou par jour |
+| **Pistes d'enchaînement** | Causalités, préréglage 30j |
+| **Couverture des sources** | Couloirs par source |
+| **Relecture de l'enquête** | **Ajouts** |
+
+---
+
+**Voir aussi** : [Mode temporel]({{< relref "temporal-mode" >}}) | [Vue carte]({{< relref "map-view" >}}) | [Dates et fuseaux horaires]({{< relref "dates-timezones" >}})

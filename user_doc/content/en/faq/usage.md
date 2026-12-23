@@ -121,7 +121,15 @@ A **spreadsheet** of your elements. Press **4** to access it. Sort, per-column f
 
 ### And the Timeline?
 
-Chronological view of all dated elements. With a **density heatmap** showing the busiest periods. Click on it to filter by time range.
+Key **3**. Everything dated, laid out in time: events, relationships, date properties. The **density bar** shows the busy periods (a click filters on them), **swimlanes** answer "who did what, when", and the **activity histogram** gives habits away: morning calls, Sunday logins. Details in [Timeline]({{< relref "/features/timeline" >}}).
+
+### My event stretches all the way to today, is that normal?
+
+Yes: no end date, so an ongoing fact. A lease with no end, an account never closed... Give it an end in its element and the bar stops. For a one-off fact, use the same date as start and end.
+
+### I can't see my relationships in the swimlanes
+
+Hidden by default in swimlanes mode, so as not to drown everything. **Links** button in the timeline toolbar.
 
 ### Does it find things on its own?
 
