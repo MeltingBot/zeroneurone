@@ -20,6 +20,7 @@ import {
   writeRows, type LakeElementRow, type LakeLinkRow, type RowBatches, type WriteRowsOptions, type WriteRowsProgress, type WriteRowsResult,
 } from '../services/dataLakeWrite';
 import { copyOriginOf, importedIdOf, promoteImported, type ImportedContact } from '../services/importedPromotion';
+import { readTagRenames, renamedTag } from '../services/dataLakeTagRenames';
 import { DOSSIER_LAKE, lakeKey, referentialOfLake, sameTarget, type DataLakeTarget } from '../utils/dataLakeTarget';
 import { pushLinkUpdates } from '../services/dataLakeHistory';
 import { onScopeChange, scopeNow, type DataLakeScope } from '../services/dataLakeScope';
@@ -198,7 +199,8 @@ function lakeReads(key: string, allowed: () => Promise<void>) {
   };
   return {
     count(sel: { scope?: string; kind?: string } = {}): Promise<{ elements: number; links: number }> {
-      return on({ elements: 0, links: 0 }, (base) => countRows(base, sel));
+      // A tag renamed in the DataLake: asked by its old name, read by the new one
+      return on({ elements: 0, links: 0 }, async (base) => countRows(base, sel.kind === undefined ? sel : { ...sel, kind: renamedTag(await readTagRenames(base), sel.kind) }));
     },
     linksBetween(a: string, b: string, o: { period?: Period; limit: number; types?: string[]; after?: LinkCursor }): Promise<{ links: LakeLinkRow[]; truncated: boolean; next: LinkCursor | null }> {
       return on({ links: [], truncated: false, next: null }, (base) => linksBetween(base, a, b, o));
@@ -215,7 +217,7 @@ function lakeReads(key: string, allowed: () => Promise<void>) {
       return on({ docs: [], truncated: false, next: null }, (base) => inPeriod(base, coll, span, o));
     },
     inArea(bbox: { minLng: number; minLat: number; maxLng: number; maxLat: number }, o: { limit: number; period?: Period; kind?: string }): Promise<{ docs: LakeElementRow[]; truncated: boolean }> {
-      return on({ docs: [], truncated: false }, (base) => inArea(base, bbox, o));
+      return on({ docs: [], truncated: false }, async (base) => inArea(base, bbox, o.kind === undefined ? o : { ...o, kind: renamedTag(await readTagRenames(base), o.kind) }));
     },
     search(text: string, o: { limit?: number; after?: string | null; in?: 'elements' | 'links' } = {}): Promise<{ hits: Array<LakeElementRow | LakeLinkRow>; next: string | null }> {
       return on({ hits: [], next: null }, (base) => searchRows(base, text, o));

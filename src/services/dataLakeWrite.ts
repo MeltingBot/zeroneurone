@@ -4,6 +4,7 @@ import { isValidLngLat } from '../utils/geo';
 import { ELEMENT_DAY_FIELD, LINK_DAY_FIELD } from '../utils/dayStamp';
 import { deleteByScope } from './dataLakeEmpty';
 import { keepCorrections, rewriteElements, type Doc } from './dataLakeEdit';
+import { readTagRenames, renamedTag } from './dataLakeTagRenames';
 import {
   blockOrigin, breathe, massExtent, MASS_SPACING, prepareMassElements, prepareMassLinks,
   saveTags, sinkFor, type MassBase, type Sink,
@@ -343,6 +344,10 @@ export async function writeRows(
   linkText.forEach(propertyOf);
   await prepareMassElements(base, elementText, () => progress('index', 0));
   for (const path of [SCOPE_FIELD, SHARED_FIELD, 'kind']) await base.ensureIndex(IMPORTED_ELEMENTS, path, { fold: false });
+  // A tag renamed in the DataLake: a row given under its old name takes the new one
+  const renames = await readTagRenames(base);
+  const named = (row: LakeElementRow): LakeElementRow =>
+    typeof row.kind === 'string' && renames[row.kind] !== undefined ? { ...row, kind: renamedTag(renames, row.kind) } : row;
 
   // Element ids this write made or found (link ends), and link ids it wrote: an id written twice is left out
   const elementIds = new Set<string>();
@@ -381,7 +386,7 @@ export async function writeRows(
             continue;
           }
           elementIds.add(row.id);
-          fresh.push(row);
+          fresh.push(named(row));
         }
         // The rows of the batch over those already there (none in a bulk load: the collection was empty)
         const build = (olds: (Doc | null)[]) => {

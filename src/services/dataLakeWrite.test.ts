@@ -11,6 +11,7 @@ import { MASS_SPACING } from './massImport';
 import { linkRowOf } from './dataLakeReads';
 import { importedLinksBetween, linkDocOf } from './importedPromotion';
 import { corrected, propertyField, tracesOf, type Doc } from './dataLakeEdit';
+import { readTagRenames, renamedTag, withRename, writeTagRenames } from './dataLakeTagRenames';
 
 const SOURCES = new URL('../../packages/neuronedb/src', import.meta.url).href;
 
@@ -466,6 +467,28 @@ describe('writeRows: contract 3 (an element\'s `of`, a link\'s `geo`)', () => {
       const over = await importedLinksBetween(base as never, 'tel', 'p', 50, null, [at, end]);
       expect(over.map((l) => l.id)).toEqual(['c1', 'c2']);
       expect(await importedLinksBetween(base as never, 'tel', 'p', 50)).toHaveLength(4);
+    });
+  });
+});
+
+describe('a tag renamed in the DataLake, as a rule', () => {
+  it('a row written after under the old name takes the new one; a rename back drops the rule', async () => {
+    await withBase(async (base) => {
+      await writeRows(base, { elements: [[{ id: 'a', label: 'A', kind: 'handle' }]] }, { scope: 's1' });
+      await writeTagRenames(base, withRename({}, 'handle', 'Compte'));
+      expect(await readTagRenames(base)).toEqual({ handle: 'Compte' });
+      // Another device, then a re-analysis of the first: the old name in, the new one written
+      await writeRows(base, { elements: [[{ id: 'b', label: 'B', kind: 'handle' }, { id: 'c', label: 'C', kind: 'app' }]] }, { scope: 's2' });
+      expect((await base.get(IMPORTED_ELEMENTS, 'b'))?.kind).toBe('Compte');
+      expect((await base.get(IMPORTED_ELEMENTS, 'c'))?.kind).toBe('app');
+      // Renamed again: the old name follows to the last one
+      const twice = withRename(await readTagRenames(base), 'Compte', 'Identifiant');
+      expect(twice).toEqual({ handle: 'Identifiant', Compte: 'Identifiant' });
+      // Renamed back to its first name: no loop, the writer's name kept
+      expect(withRename(twice, 'Identifiant', 'handle')).toEqual({ Compte: 'handle', Identifiant: 'handle' });
+      await writeTagRenames(base, {});
+      expect(await readTagRenames(base)).toEqual({});
+      expect(renamedTag({}, 'handle')).toBe('handle');
     });
   });
 });

@@ -83,6 +83,12 @@ export const STATS_DOC = 'stats';
 export const TAGS_DOC = 'tags';
 
 /**
+ * The document (IMPORTED_META) of the tags renamed in the DataLake (dataLakeTagRenames.ts): `map`, an old
+ * name to the name it took. A row written after under the old name takes the new one.
+ */
+export const TAG_RENAMES_DOC = 'tagRenames';
+
+/**
  * The document (IMPORTED_META) holding how a referential's table is shown (visible columns, their order and
  * widths, the page size: lakeTableDoc.ts). Kept in the base itself, encrypted with it: column names are data.
  * Not a write to the elements: it never marks the statistics stale.
