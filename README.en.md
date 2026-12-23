@@ -22,14 +22,14 @@ User documentation: [doc.zeroneurone.com](https://doc.zeroneurone.com)
 ## Philosophy
 
 - **The human stays in control** — no automatic actions, no artificial intelligence; suggestions only on demand.
-- **100% local by default** — IndexedDB + OPFS, works offline, data never leaves without an explicit action. Two exceptions, both triggered by the user: map tiles and place search (OpenStreetMap/Nominatim).
+- **100% local by default** — NeuroneDB and IndexedDB, in the browser; works offline, data never leaves without an explicit action. Two exceptions, both triggered by the user: map tiles and place search (OpenStreetMap/Nominatim).
 - **The visual is the analysis** — position, colours and shapes carry the meaning the user gives them.
 - **Zero imposed ontology** — users create their own concepts; no entity type is forced.
 
 > [!WARNING]
 > **Back up your data.** Everything is stored in the browser, and nowhere else. Clearing the site data, reinstalling the browser or losing its profile erases the dossiers. There is no copy on a server.
 >
-> - **Full backup**: home page > **Storage** > **Export all**. The archive holds every dossier in full (elements, links, groups, tabs, comments, queries, report, attached files, closure and retention), plus the tag sets, icons and import templates. **Import** restores it, adding to the existing dossiers.
+> - **Full backup**: home page > **Storage** > **Export all**. The archive holds every dossier in full (elements, links, groups, tabs, comments, queries, report, attached files, closure and retention), plus the tag sets, icons and import templates. Each dossier's DataLake is included; a shared DataLake is exported from its own window. **Import** restores it, adding to the existing dossiers.
 > - **One dossier**: in the dossier, **Export** > **Backup** > **ZIP**; or **Export ZIP** in the menu of its card on the home page.
 > - **Automatic**: the VaultNeurone extension sends encrypted backups to S3 or WebDAV.
 > - With encryption at rest, the data is lost without the password: there is no recovery.
@@ -49,11 +49,17 @@ User documentation: [doc.zeroneurone.com](https://doc.zeroneurone.com)
 ### Data
 - **Elements and links** with Markdown notes, tags, typed properties, source, dates, geolocation (point or area)
 - **Tag sets**: appearance and properties bound to a tag, exported with the dossier
-- **Attachments**: images, PDF, documents, EML emails, with preview and text and metadata extraction (EXIF, PDF/DOCX/XLSX, email headers)
+- **Attachments**: images (HEIC included), PDF, documents, EML emails and their attachments, with preview and text and metadata extraction (SHA-256, EXIF, PDF/DOCX/XLSX, email headers)
 - **Information evaluation**, chosen per dossier:
   - confidence from 0 to 100%;
   - Europol 4x4 grid (Article 29 of Regulation (EU) 2016/794): source reliability A/B/C/X and information accuracy 1 to 4;
   - NATO Admiralty 6x6 code.
+
+### DataLake
+- **Large volumes outside the graph**: bulk import of CSV, TSV, JSON, GeoJSON, XLSX, ODS and Parquet; beyond 100,000 rows, the data goes to the dossier's DataLake
+- **Exploration** in the panel, canvas, map, timeline and matrix; a row or a link is added to the graph on demand
+- **Tags**: views limited to the checked tags, colour and renaming of a tag
+- **Shared DataLakes** across dossiers, each with its page (graph, map, table, query editor)
 
 ### Views
 - **Canvas**: main graph
@@ -62,9 +68,9 @@ User documentation: [doc.zeroneurone.com](https://doc.zeroneurone.com)
 - **Matrix**: sortable, filterable and editable table, CSV export
 
 ### Search, filters and queries
-- Full-text search (`Ctrl+K`)
+- Full-text search (`Ctrl+K`) and search-and-replace, in plain text or as a regular expression
 - Filters by tags, properties, confidence or grading, dates; saved views
-- **ZNQuery**: structured query language (`tag = "person" AND confidence > 50`), with a visual builder and saved queries
+- **ZNQuery**: structured query language (`tag = "person" AND confidence > 50`), with a visual builder and saved queries, served by NeuroneDB indexes
 
 ### Graph analysis
 - Communities (Louvain), centrality (degree, betweenness), bridges between clusters
@@ -96,7 +102,7 @@ User documentation: [doc.zeroneurone.com](https://doc.zeroneurone.com)
 - Hashed room ID: the server cannot correlate sessions
 
 ### Security and retention
-- Optional **at-rest encryption** of all local data: XSalsa20-Poly1305 for records, AES-256-GCM for files, PBKDF2-SHA256 with 600,000 iterations. Session lock with `Alt+L`. Unrecoverable password, no back door. [Technical documentation](docs/encryption-en.md)
+- Optional **at-rest encryption** of all local data: AES-256-GCM for NeuroneDB bases and files, XSalsa20-Poly1305 for IndexedDB records, PBKDF2-SHA256 with 600,000 iterations. Session lock with `Alt+L`. Unrecoverable password, no back door. [Technical documentation](docs/encryption-en.md)
 - **Retention**: lifetime per dossier, with a warning, read-only, proposed deletion or redaction on expiry
 
 ### Extensions
@@ -114,11 +120,11 @@ Slot-based plugin system (menus, panels, header, shortcuts, report, import/expor
 |-------|------------|
 | Framework | React 19 + TypeScript + Vite |
 | State | Zustand |
-| Storage | Dexie.js (IndexedDB) + OPFS |
+| Storage | NeuroneDB (OPFS), Dexie.js (IndexedDB) |
 | Canvas | React Flow |
 | Map | MapLibre GL JS |
 | Analysis | Graphology |
-| Search | MiniSearch |
+| Search | MiniSearch (full text), NeuroneDB indexes (ZNQuery) |
 | Sync | Yjs + y-websocket |
 | Cryptography | Web Crypto API (AES-256-GCM), tweetnacl (XSalsa20-Poly1305) |
 | Style | Tailwind CSS |
@@ -185,7 +191,8 @@ npm run relay-server   # ws://localhost:4444
 ## Architecture
 
 ### Storage
-- **Metadata** (elements, links, views): IndexedDB via Dexie
+- **Dossiers** (elements, links, views, report, tabs, queries, comments) and **DataLake**: one NeuroneDB base per dossier, in OPFS ([`packages/neuronedb/`](packages/neuronedb/))
+- **Settings and indexes** (dossier list, tag sets, icons, import templates, file metadata): IndexedDB via Dexie. Without OPFS (private browsing in some browsers), dossiers stay in IndexedDB
 - **Files**: OPFS, deduplicated by SHA-256
 - **Sync**: Y.Doc with local IndexedDB persistence
 - **Search index**: MiniSearch, rebuilt on load

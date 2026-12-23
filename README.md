@@ -22,14 +22,14 @@ Documentation utilisateur : [doc.zeroneurone.com](https://doc.zeroneurone.com)
 ## Philosophie
 
 - **L'humain reste aux commandes** — aucune action automatique, aucune intelligence artificielle ; les suggestions ne viennent que sur demande.
-- **100 % local par défaut** — IndexedDB + OPFS, fonctionne hors ligne, les données ne partent jamais sans action explicite. Deux exceptions, toutes deux déclenchées par l'utilisateur : les tuiles de la carte et la recherche de lieu (OpenStreetMap/Nominatim).
+- **100 % local par défaut** — NeuroneDB et IndexedDB, dans le navigateur ; fonctionne hors ligne, les données ne partent jamais sans action explicite. Deux exceptions, toutes deux déclenchées par l'utilisateur : les tuiles de la carte et la recherche de lieu (OpenStreetMap/Nominatim).
 - **Le visuel est l'analyse** — position, couleurs et formes portent le sens que l'utilisateur leur donne.
 - **Zéro ontologie imposée** — l'utilisateur crée ses propres concepts ; aucun type d'entité n'est imposé.
 
 > [!WARNING]
 > **Sauvegardez vos données.** Tout est stocké dans le navigateur, et nulle part ailleurs. Vider les données du site, réinstaller le navigateur ou perdre son profil efface les dossiers. Il n'existe pas de copie sur un serveur.
 >
-> - **Sauvegarde complète** : page d'accueil > **Stockage** > **Exporter tout**. L'archive contient chaque dossier complet (éléments, liens, groupes, onglets, commentaires, requêtes, rapport, fichiers joints, clôture et rétention), ainsi que les jeux de tags, les icônes et les modèles d'import. **Importer** la restaure, en ajoutant aux dossiers existants.
+> - **Sauvegarde complète** : page d'accueil > **Stockage** > **Exporter tout**. L'archive contient chaque dossier complet (éléments, liens, groupes, onglets, commentaires, requêtes, rapport, fichiers joints, clôture et rétention), ainsi que les jeux de tags, les icônes et les modèles d'import. Le DataLake de chaque dossier y est ; un DataLake partagé s'exporte depuis sa propre fenêtre. **Importer** la restaure, en ajoutant aux dossiers existants.
 > - **Un dossier** : dans le dossier, **Exporter** > **Sauvegarde** > **ZIP** ; ou **Exporter ZIP** dans le menu de sa carte sur la page d'accueil.
 > - **Automatique** : l'extension VaultNeurone envoie des sauvegardes chiffrées vers S3 ou WebDAV.
 > - Avec le chiffrement au repos, sans le mot de passe, les données sont perdues : il n'y a pas de récupération.
@@ -49,11 +49,17 @@ Documentation utilisateur : [doc.zeroneurone.com](https://doc.zeroneurone.com)
 ### Données
 - **Éléments et liens** avec notes Markdown, tags, propriétés typées, source, dates, géolocalisation (point ou zone)
 - **Jeux de tags** : apparence et propriétés associées à un tag, exportés avec le dossier
-- **Pièces jointes** : images, PDF, documents, emails EML, avec aperçu et extraction de texte et de métadonnées (EXIF, PDF/DOCX/XLSX, en-têtes d'email)
+- **Pièces jointes** : images (HEIC compris), PDF, documents, emails EML et leurs pièces jointes, avec aperçu et extraction de texte et de métadonnées (SHA-256, EXIF, PDF/DOCX/XLSX, en-têtes d'email)
 - **Évaluation de l'information**, au choix par dossier :
   - confiance de 0 à 100 % ;
   - grille Europol 4x4 (article 29 du règlement (UE) 2016/794) : fiabilité de la source A/B/C/X et exactitude de l'information 1 à 4 ;
   - code de l'Amirauté / OTAN 6x6.
+
+### DataLake
+- **Gros volumes hors du graphe** : import en masse CSV, TSV, JSON, GeoJSON, XLSX, ODS et Parquet ; au-delà de 100 000 lignes, les données vont au DataLake du dossier
+- **Exploration** dans le panneau, le canvas, la carte, la chronologie et la matrice ; une ligne ou un lien s'ajoute au graphe à la demande
+- **Tags** : vues limitées aux tags cochés, couleur et renommage d'un tag
+- **DataLakes partagés** entre dossiers, avec leur page (graphe, carte, table, requêteur)
 
 ### Vues
 - **Canvas** : graphe principal
@@ -62,9 +68,9 @@ Documentation utilisateur : [doc.zeroneurone.com](https://doc.zeroneurone.com)
 - **Matrice** : vue tableau triable, filtrable et éditable, export CSV
 
 ### Recherche, filtres et requêtes
-- Recherche plein texte (`Ctrl+K`)
+- Recherche plein texte (`Ctrl+K`) et rechercher-remplacer, en texte simple ou en expression régulière
 - Filtres par tags, propriétés, confiance ou cotation, dates ; vues sauvegardées
-- **ZNQuery** : langage de requêtes structuré (`tag = "personne" AND confidence > 50`), avec constructeur visuel et requêtes sauvegardées
+- **ZNQuery** : langage de requêtes structuré (`tag = "personne" AND confidence > 50`), avec constructeur visuel et requêtes sauvegardées, servi par les index NeuroneDB
 
 ### Analyse de graphe
 - Communautés (Louvain), centralité (degré, intermédiarité), ponts entre clusters
@@ -96,7 +102,7 @@ Documentation utilisateur : [doc.zeroneurone.com](https://doc.zeroneurone.com)
 - Identifiant de salle haché : le serveur ne peut pas corréler les sessions
 
 ### Sécurité et conservation
-- **Chiffrement au repos** optionnel de toutes les données locales : XSalsa20-Poly1305 pour les enregistrements, AES-256-GCM pour les fichiers, PBKDF2-SHA256 600 000 itérations. Verrouillage de session avec `Alt+L`. Mot de passe irrécupérable, sans porte dérobée. [Documentation technique](docs/encryption-fr.md)
+- **Chiffrement au repos** optionnel de toutes les données locales : AES-256-GCM pour les bases NeuroneDB et les fichiers, XSalsa20-Poly1305 pour les enregistrements IndexedDB, PBKDF2-SHA256 600 000 itérations. Verrouillage de session avec `Alt+L`. Mot de passe irrécupérable, sans porte dérobée. [Documentation technique](docs/encryption-fr.md)
 - **Rétention** : durée de vie par dossier, avec avertissement, lecture seule, suppression proposée ou caviardage à l'expiration
 
 ### Extensions
@@ -114,11 +120,11 @@ Système de plugins par emplacements (menus, panneaux, en-tête, raccourcis, rap
 |--------|-------------|
 | Framework | React 19 + TypeScript + Vite |
 | État | Zustand |
-| Stockage | Dexie.js (IndexedDB) + OPFS |
+| Stockage | NeuroneDB (OPFS), Dexie.js (IndexedDB) |
 | Canvas | React Flow |
 | Carte | MapLibre GL JS |
 | Analyse | Graphology |
-| Recherche | MiniSearch |
+| Recherche | MiniSearch (plein texte), index NeuroneDB (ZNQuery) |
 | Synchronisation | Yjs + y-websocket |
 | Cryptographie | Web Crypto API (AES-256-GCM), tweetnacl (XSalsa20-Poly1305) |
 | Style | Tailwind CSS |
@@ -185,7 +191,8 @@ npm run relay-server   # ws://localhost:4444
 ## Architecture
 
 ### Stockage
-- **Métadonnées** (éléments, liens, vues) : IndexedDB via Dexie
+- **Dossiers** (éléments, liens, vues, rapport, onglets, requêtes, commentaires) et **DataLake** : une base NeuroneDB par dossier, dans OPFS ([`packages/neuronedb/`](packages/neuronedb/))
+- **Réglages et index** (liste des dossiers, jeux de tags, icônes, modèles d'import, métadonnées des fichiers) : IndexedDB via Dexie. Sans OPFS (navigation privée de certains navigateurs), les dossiers restent dans IndexedDB
 - **Fichiers** : OPFS, dédupliqués par SHA-256
 - **Synchronisation** : Y.Doc avec persistance IndexedDB locale
 - **Index de recherche** : MiniSearch, reconstruit au chargement
