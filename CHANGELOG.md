@@ -117,6 +117,9 @@ dossier reçoit un DataLake pour les gros volumes.
   carte, violet par défaut, mieux lisibles sur le fond OSM.
 - **Écran d'erreur** — détails techniques repliables et copiables
   (version, message, piles), en production aussi.
+- **En-tête de l'export SVG et PDF** — titre, date, note et légende au
+  choix, au-dessus du graphe. Le titre (nom du dossier) n'est jamais écrit
+  dans un export anonymisé.
 
 ### Plugins
 
