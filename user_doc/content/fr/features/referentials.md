@@ -56,7 +56,7 @@ Si la base du DataLake partagé est illisible, la page propose sa récupération
 
 Dès qu'un DataLake partagé existe, le bouton **DataLake** de la barre d'onglets ouvre un menu : **DataLake du dossier** (si le dossier en a un), puis les DataLakes partagés par leur nom. Le bouton affiche le nom du DataLake partagé ouvert.
 
-Le DataLake partagé s'utilise comme le DataLake du dossier : panneau DataLake, canevas, carte, chronologie, matrice et requêtes ZNQuery.
+Le DataLake partagé s'utilise comme le [DataLake du dossier]({{< relref "datalake" >}}) : panneau DataLake, canevas, carte, chronologie, matrice et requêtes ZNQuery.
 
 - **Ajouter au graphe** copie les lignes choisies dans le graphe du dossier. Une copie porte la propriété `DataLakeRef`, qui désigne son DataLake partagé.
 - **Corriger** une ligne (fiche, correction en masse depuis une requête) modifie le DataLake partagé pour tous les dossiers. La correction est reportée sur les copies du dossier ouvert.

@@ -271,6 +271,54 @@ Détails dans [Filtres et vues]({{< relref "features/filters-views" >}}).
 
 ---
 
+## DataLake
+
+### C'est quoi le DataLake ?
+
+Le coffre à données en vrac de votre dossier. Un relevé de 30 000 appels, un annuaire de 200 000 abonnés : ça ne va pas dans le graphe, ça va dans le DataLake. Les lignes restent sur le disque, vous cherchez dedans, et vous ne copiez dans le graphe que ce qui compte. Détails dans [DataLake]({{< relref "features/datalake" >}}).
+
+### Quand est-ce que je m'en sers ?
+
+Dès que le fichier est gros. Au-delà de 20 000 lignes, l'import propose **Destination** : *Canevas* ou *DataLake*. Le DataLake est conseillé à partir de là, et obligatoire au-delà de 100 000.
+
+### L'import ne me propose pas le DataLake
+
+Trois suspects :
+
+- moins de 20 000 lignes : le fichier va dans le graphe, tout simplement ;
+- le dossier est encore dans l'ancien stockage (une icône le signale sur sa carte) : acceptez la migration vers NeuroneDB que propose l'import ;
+- navigation privée : Safari et Firefox y refusent le stockage de fichiers, donc pas de DataLake.
+
+### J'ai importé l'annuaire puis les appels, et les numéros sont en double
+
+L'import des appels ne retrouve les numéros de l'annuaire que si l'annuaire les a déclarés comme **Identifiant**. À l'import de l'annuaire, réglez la colonne du numéro sur *Identifiant*, puis importez les appels : chaque appel se branche sur l'abonné.
+
+### Je me suis trompé d'import, Ctrl+Z ?
+
+Non : un import dans le DataLake ne s'annule pas. **Vider le DataLake** (la corbeille en haut du panneau DataLake) repart de zéro, puis réimportez. Votre graphe, lui, ne bouge pas.
+
+### Ctrl+K ne trouve pas mes lignes
+
+Normal : **Ctrl+K** cherche dans le graphe. Pour le DataLake, c'est le champ **Rechercher** du panneau DataLake, la matrice, ou une requête avec la cible **DataLake**.
+
+### Je vois des pâtés de couleur au lieu de points
+
+C'est la densité : au-delà de 4 000 points à l'écran, le canevas compte au lieu de dessiner. Zoomez, les points reviennent.
+
+### Comment je sors un numéro du DataLake ?
+
+Ouvrez sa fiche (recherche, clic sur un point, matrice, chronologie...), cochez les correspondants qui vous intéressent, **Ajouter au graphe**. Leurs liens suivent. Un **Ctrl+Z** annule tout l'ajout. 500 éléments au plus à la fois : le graphe reste un graphe d'analyse.
+
+### Mes collègues voient mon DataLake ?
+
+Non. Il reste dans votre navigateur, même en session partagée. Ce que vous ajoutez au graphe, en revanche, part en collab comme le reste. Pour leur passer le DataLake : export ZIP du dossier, il est dedans.
+
+### La première requête est lente ?
+
+La première sur un champ, oui : ZeroNeurone construit son index (« Indexation » s'affiche). Les suivantes en profitent. Ordres de grandeur dans [Limites et performances]({{< relref "reference/performance" >}}).
+
+---
+
 ## Import / Export
 
 ### Quel format pour sauvegarder ?

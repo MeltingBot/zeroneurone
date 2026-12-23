@@ -56,7 +56,7 @@ When the shared DataLake's database is unreadable, the page offers its recovery 
 
 As soon as a shared DataLake exists, the **DataLake** button of the tab bar opens a menu: **Dossier's DataLake** (when the dossier has one), then the shared DataLakes by name. The button shows the name of the open shared DataLake.
 
-A shared DataLake is used like the dossier's DataLake: DataLake panel, canvas, map, timeline, matrix and ZNQuery queries.
+A shared DataLake is used like the [dossier's DataLake]({{< relref "datalake" >}}): DataLake panel, canvas, map, timeline, matrix and ZNQuery queries.
 
 - **Add to graph** copies the chosen rows into the dossier's graph. A copy carries the `DataLakeRef` property, which names its shared DataLake.
 - **Correcting** a row (record, bulk correction from a query) changes the shared DataLake for every dossier. The correction is carried over to the copies of the open dossier.

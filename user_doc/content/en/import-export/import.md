@@ -213,7 +213,7 @@ The import happens as a single **undoable** batch (Ctrl+Z).
 
 Past 20,000 records, the **Destination** setting appears:
 - **Canvas**: elements of the working graph, as described above;
-- **DataLake**: the dossier's DataLake, apart from the graph. Its rows are searched (search, queries, map, timeline), then added to the graph on demand. The button becomes **Import in bulk**.
+- **DataLake**: the dossier's DataLake, apart from the graph. Its rows are searched (search, queries, map, timeline), then added to the graph on demand (see [DataLake]({{< relref "../features/datalake" >}})). The button becomes **Import in bulk**.
 
 The DataLake is advised past 20,000 records, and the only choice past 100,000. It exists only for a dossier migrated to NeuroneDB (see [Data storage]({{< relref "../reference/data-storage" >}})): for a dossier in the former storage, this choice is unavailable.
 
