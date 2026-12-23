@@ -121,6 +121,12 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
   // Redacted export: on by default while the dossier is shown anonymised
   const [redact, setRedact] = useState(() => useUIStore.getState().anonymousMode);
   const [confirmRedact, setConfirmRedact] = useState(false);
+  // Above the graph (SVG, PDF): its title (the dossier's name, none when redacted), the date, a note; the legend under it
+  const [headTitleOn, setHeadTitleOn] = useState(() => !useUIStore.getState().anonymousMode);
+  const [headTitle, setHeadTitle] = useState(() => useDossierStore.getState().currentDossier?.name ?? '');
+  const [headDateOn, setHeadDateOn] = useState(true);
+  const [headNote, setHeadNote] = useState('');
+  const [legendOn, setLegendOn] = useState(() => !!useDossierStore.getState().currentDossier?.options?.showLegend);
   // Fingerprint of the archive just downloaded, shown until closed
   const [exportedFile, setExportedFile] = useState<ExportedFile | null>(null);
   const [fingerprintCopied, setFingerprintCopied] = useState(false);
@@ -440,10 +446,15 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       // A redacted drawing writes no dates on the links, as the anonymous mode of the canvas
       linkDatesLanguage: settings?.showLinkDates && !redact ? i18n.language : undefined,
       background,
-      // As on the canvas: a hidden legend is not exported
-      legend: currentDossier.options?.showLegend && currentDossier.legend?.length
+      // The legend when asked (on by default when the canvas shows it)
+      legend: legendOn && currentDossier.legend?.length
         ? { title: i18n.t('pages:dossier.legend.title'), entries: currentDossier.legend }
         : undefined,
+      header: {
+        ...(headTitleOn && !redact && headTitle.trim() ? { title: headTitle.trim() } : {}),
+        ...(headDateOn ? { date: new Date().toLocaleString(i18n.language, { dateStyle: 'long', timeStyle: 'short' }) } : {}),
+        ...(headNote.trim() ? { note: headNote } : {}),
+      },
       // As on the canvas: elements drawn as their icon when the option is on
       iconMarkup: settings?.showTagIcons
         ? (el, size) => {
@@ -452,7 +463,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
         }
         : undefined,
     });
-  }, [currentDossier, elements, links, redact, i18n]);
+  }, [currentDossier, elements, links, redact, i18n, legendOn, headTitleOn, headTitle, headDateOn, headNote]);
 
   const handleExportSvg = useCallback(async () => {
     if (!currentDossier) return;
@@ -814,6 +825,35 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
               </div>
             )}
 
+            {(format === 'svg' || format === 'pdf') && (
+              <div className="space-y-2" data-testid="export-header-options">
+                <div className={sectionTitle}>{t('export.header.title')}</div>
+                <div className="flex items-center gap-2">
+                  {checkbox(headTitleOn, setHeadTitleOn, t('export.header.titleOn'))}
+                  <input
+                    type="text"
+                    value={headTitle}
+                    disabled={!headTitleOn}
+                    onChange={(e) => setHeadTitle(e.target.value)}
+                    aria-label={t('export.header.titleOn')}
+                    className="flex-1 min-w-0 px-2 py-1 text-sm bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent disabled:opacity-50"
+                    data-testid="export-header-title"
+                  />
+                </div>
+                {checkbox(headDateOn, setHeadDateOn, t('export.header.date'))}
+                {currentDossier?.legend?.some((e) => e.label) ? checkbox(legendOn, setLegendOn, t('export.header.legend')) : null}
+                <textarea
+                  value={headNote}
+                  onChange={(e) => setHeadNote(e.target.value)}
+                  rows={3}
+                  placeholder={t('export.header.note')}
+                  aria-label={t('export.header.note')}
+                  className="w-full px-2 py-1 text-sm bg-bg-primary border border-border-default rounded focus:outline-none focus:border-accent resize-y"
+                  data-testid="export-header-note"
+                />
+              </div>
+            )}
+
             {format === 'pdf' && (
               <div className="space-y-3">
                 <div className={sectionTitle}>{t('export.optionsTitle')}</div>
@@ -859,7 +899,11 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
 
         <div className="flex items-center gap-2 px-4 py-3 border-t border-border-default bg-bg-secondary">
           {/* Applies to every format, hence here rather than among the format options */}
-          <div className="mr-auto">{checkbox(redact, setRedact, t('export.redact'))}</div>
+          <div className="mr-auto">{checkbox(redact, (on) => {
+            setRedact(on);
+            // Redacted: the dossier's name is not written above the graph
+            if (on) setHeadTitleOn(false);
+          }, t('export.redact'))}</div>
           <button
             onClick={close}
             className="border border-border-default text-text-primary bg-bg-primary hover:bg-bg-secondary px-3 py-1.5 text-sm font-medium rounded sketchy-border"
