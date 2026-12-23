@@ -138,12 +138,12 @@ PATH FROM label = "A" TO label = "B" VIA (date >= 2024-03-01)
 SHARES CONTACT WITH label = "+33600000001" WITHIN 1h
 SHARES CONTACT FROM label = "+33600000001" WITHIN 1h
 SHARES CONTACT TO tag = "suspect" WITHIN 30min
-tag = "Person" AND SHARES CONTACT WITH tag = "suspect" WITHIN 2d
+tag = "Personne" AND SHARES CONTACT WITH tag = "suspect" WITHIN 2d
 ```
 
 - Finds the elements with a contact in common with an element of the condition, within the given gap: for instance, those who called the same number as A within the hour.
 - `FROM`: both links leave them towards the contact (they called it); `TO`: both come from the contact; `WITH`: whatever the direction.
-- Gap in `min`, `h` or `d`. A link's date is its date, otherwise the start of its period; an undated link does not count.
+- Gap in `min` (or `mn`), `h` or `d`. A link's date is its date, otherwise the start of its period; an undated link does not count.
 - It needs **one dated link per call**. Call records imported with the called number as a *pivot* give one undated link per pair of numbers: `SHARES CONTACT` finds nothing there, and a `VIA` on dates follows none of them. Import them with **Each row creates** = *a link* (From, To, Start date).
 - Under each element found, the DataLake list and the results table say why: the contact in common, the two dates and their gap (`via +33600000021: +33600000001 03/12 18:00, +33600000023 03/12 18:20, gap 20 min`), the three closest matches at most.
 - The links of the matches are found too. Neither the contact in common nor the starting element are; the canvas filter, which highlights both ends of the links found, shows them nonetheless.
@@ -259,7 +259,7 @@ A property actually named "Phone.evaluation" still wins over the suffix.
 | `CONTAINS` | Contains the substring |
 | `STARTS` | Starts with |
 | `ENDS` | Ends with |
-| `LIKE` | Approximate: case and accents ignored, each word must resemble a word of the field (about 1 typo per 5 letters, words of 3 letters or less exact) |
+| `LIKE` | Approximate: case and accents ignored, each word must resemble a word of the field or be its beginning (about 1 typo per 5 letters, words of 3 letters or less exact) |
 | `MATCHES` | Regular expression |
 
 ### Set membership
@@ -298,7 +298,7 @@ geo INSIDE (48.85 2.35, 48.86 2.35, 48.86 2.36)
 
 ## Queries on the DataLake
 
-When the query aims at the DataLake (the panel's **DataLake** button), it reads its elements, or its links
+When the query aims at the DataLake (the panel's **DataLake** button, then **Execute** or **Ctrl+Enter**), it reads its elements, or its links
 with `type = "link"`. A link query holds a period (`date`) or a place (`NEAR`, `INSIDE`).
 
 - `label` reads the link's label or its type (`label = "message"`).
@@ -402,11 +402,13 @@ When the query is invalid, the panel shows a message under the editor and **does
 | Message | Usual cause |
 |---------|-------------|
 | `Expected value, got IDENTIFIER 'x'` | Text value without quotes |
-| `Expected value, got EOF` | Query stopped after the operator |
-| `Expected operator after field 'x'` | Unknown field name or forgotten operator |
+| `Expected value, got EOF ''` | Query stopped after the operator |
+| `Expected field name, got EOF ''` | Query stopped after `AND`, `OR` or `NOT` |
+| `Expected operator after field 'x'` | Operator missing or misspelt after field `x` |
 | `Unexpected character: '['` | `IN [...]`: lists are written with parentheses |
 | `Unterminated string` | Closing quote missing |
 | `Unexpected token ')'` | Extra or misplaced parenthesis |
+| `Expected a number of hops after WITHIN` | `WITHIN HOPS OF …`: the number is missing |
 | `Expected 'HOPS' after the hop count` | `WITHIN 2 OF …`: `HOPS` is missing |
 
 A field that exists nowhere is not an error: the query is valid, it just finds nothing. A typo in a property name therefore gives zero results with no message. Autocompletion avoids the pitfall.

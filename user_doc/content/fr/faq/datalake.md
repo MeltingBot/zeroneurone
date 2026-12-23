@@ -51,6 +51,18 @@ Ouvrez sa fiche (recherche, clic sur un point, matrice, chronologie...), cochez 
 
 Non. Il reste dans votre navigateur, même en session partagée. Ce que vous ajoutez au graphe, en revanche, part en collab comme le reste. Pour leur passer le DataLake : export ZIP du dossier, il est dedans.
 
+### J'ai tapé ma requête sur le DataLake, il ne se passe rien
+
+Sur le DataLake, une requête attend qu'on la lance : **Exécuter** (le triangle en haut du panneau) ou **Ctrl+Entrée**. Sur le graphe, elle s'applique dès qu'elle est valide ; sur des centaines de milliers de lignes, on évite de tout relire à chaque lettre.
+
+### Je veux juste les appels d'un numéro en mars, sans apprendre la syntaxe
+
+Mode **Guidé** du panneau **Requête** : **Quoi** = Liens, **Qui** = le numéro, **Quand** = du 1er au 31 mars, puis **Exécuter**. La requête s'écrit en dessous ; copiez-la si vous voulez la retoucher en mode Texte. Voir [Mode Guidé]({{< relref "/features/queries#mode-guidé" >}}).
+
+### Combien d'abonnés par opérateur ?
+
+Une requête sur les abonnés, puis **Regrouper par…** (l'histogramme au-dessus des résultats) et le champ `operateur` : une ligne par valeur, avec son nombre. Un clic sur une ligne restreint la requête à cette valeur. Pour des sommes ou des moyennes, il faut sortir le DataLake en Parquet.
+
 ### La première requête est lente ?
 
 La première sur un champ, oui : ZeroNeurone construit son index (« Indexation » s'affiche). Les suivantes en profitent. Ordres de grandeur dans [Limites et performances]({{< relref "/reference/performance" >}}).
