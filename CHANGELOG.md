@@ -54,6 +54,21 @@ dossier reçoit un DataLake pour les gros volumes.
 - **Archive du dossier** — le ZIP contient le DataLake (sauf en export
   caviardé) ; le format **DataLake** l'exporte seul.
 - **Carte** — cadrée sur tous les points, le monde entier s'il le faut.
+- **Plusieurs tags à la fois** — les vues du DataLake d'un dossier
+  (canevas, carte et sa densité, matrice) et la page d'un DataLake partagé
+  se limitent aux tags cochés, 8 au plus.
+- **Couleur et renommage d'un tag** — depuis le sélecteur de tags. Un tag
+  renommé l'est sur toutes ses lignes, copies du graphe comprises, en une
+  étape d'annulation ; le renommage reste une règle : une ligne écrite
+  ensuite sous l'ancien nom prend le nouveau.
+- **Un lien seul au graphe** — un appel ou un message déplié dans le
+  panneau DataLake s'ajoute avec ses deux extrémités, sans leurs autres
+  liens ; une coche le marque dans le graphe. Un ajout entre dans l'onglet
+  d'où l'on vient et se place près du graphe.
+- **Liens qui durent** — une ligne de lien peut porter sa fin ; un bouton
+  ouvre l'autre extrémité sur sa période exacte.
+- **Onglet DataLake** — en bout de barre, à droite ; **Tous** redevient le
+  premier onglet.
 
 ### Requêtes
 
@@ -65,11 +80,49 @@ dossier reçoit un DataLake pour les gros volumes.
   charge : un tel motif est une erreur d'analyse.
 - **Grouper par** — comptes des lignes par valeur d'une propriété.
 
+### Recherche
+
+- **Rechercher-remplacer** — ligne **Remplacer par** dans la recherche
+  (Ctrl+K) : libellés, notes et propriétés texte des éléments et des liens,
+  dans la sélection ou tout le dossier. Mot entier et casse, ou expression
+  régulière avec `$1`, `$&` et `$<nom>`. Le nombre d'occurrences s'affiche
+  avant d'écrire ; Ctrl+Z annule tout d'un coup. Les propriétés qui
+  renvoient au DataLake ne sont pas touchées.
+
+### Fichiers et aperçu
+
+- **Pièces jointes d'un mail** — l'aperçu d'un `.eml` les liste, ouvre
+  chacune par-dessus le mail sans rien ajouter au dossier, et en joint une
+  à l'élément qui porte le mail.
+- **Métadonnées de tout fichier** — le bouton « i » de l'aperçu donne nom,
+  taille, type et SHA-256, puis l'EXIF d'une image, ou ce que l'import lit
+  d'un PDF, d'un document Office ou d'un mail.
+- **HEIC et HEIF** — acceptés en pièce jointe : ZN garde l'original et
+  affiche la vignette fournie par le plugin qui l'ajoute. Une vignette
+  manquante se refait dans le dossier ouvert.
+
+### Rapport
+
+- **Supprimer le rapport** — nouveau bouton ; la confirmation propose
+  d'abord l'export Markdown. Le rapport disparaît aussi chez les autres
+  participants. Supprimer une section demande confirmation.
+- **Boutons collants** — Valider et Annuler suivent le défilement d'une
+  longue section.
+
+### Vues
+
+- **Positions sur la chronologie** — un bouton masque les points GPS des
+  appareils (`kind = gps`) ; ils restent sur la carte. Le choix est gardé.
+- **Couleurs de la densité** — trois rampes au choix dans la légende de la
+  carte, violet par défaut, mieux lisibles sur le fond OSM.
+- **Écran d'erreur** — détails techniques repliables et copiables
+  (version, message, piles), en production aussi.
+
 ### Plugins
 
-- **`api.datalake`** (contrat 11) — lecture, requêtes, sélection dans les
-  vues, comptes par valeur, référentiels et actions sur les lignes. Voir la
-  doc des plugins.
+- **`api.datalake`** (contrat 12) — lecture, requêtes, sélection dans les
+  vues, comptes par valeur, référentiels, actions sur les lignes et fin
+  d'un lien (`end`). Voir la doc des plugins.
 - **`api.db`** — un plugin qui lit une table de dossier est averti : les
   données d'un dossier passé sont dans NeuroneDB.
 - **`importDossier({ replace: true })`** — l'archive remplace aussi le
@@ -89,6 +142,39 @@ dossier reçoit un DataLake pour les gros volumes.
   par un plugin dans un dossier encore sur l'ancien stockage n'abandonne plus
   son DataLake : ZN pose la question de sa fenêtre d'import, ou le plugin
   répond lui-même avec `askMove`.
+- **`ui.showPdf`** — ouvre le lecteur PDF de ZN sur les octets d'un
+  fichier (une iframe sur une URL `blob:` est bloquée par la CSP).
+- **`ui.registerImageDecoder`** — un plugin prête un décodeur pour les
+  images que le navigateur ne dessine pas ; l'aperçu les montre en taille
+  réelle. `addAsset` accepte une vignette (`options.thumbnailDataUrl`).
+- **`api.history.recordCreation` et `recordUpdate`** — un ajout ou une
+  modification faits par un plugin s'annulent par Ctrl+Z et se refont par
+  Ctrl+Y.
+- **Crochets d'import et d'export** — `onImport` reçoit en troisième
+  argument la correspondance des identifiants (éléments, liens, fichiers) ;
+  `ExportHook.option` ajoute une case, décochée par défaut, à la fenêtre
+  d'export.
+- **Sources** — une clé nue `schéma:valeur` d'un schéma enregistré devient
+  un lien ouvert par son plugin.
+
+### Correctifs
+
+- Canevas : le double-clic crée de nouveau un élément ; le texte d'un
+  libellé en édition se sélectionne ; un élément créé dans un onglet
+  apparaît sans attendre l'écriture ; une annotation dans un groupe reste
+  dans son cadre ; un élément dont le groupe n'est pas affiché est dessiné
+  seul ; le dossier s'ouvre cadré au milieu.
+- DataLake : index de tag qu'une synchronisation dépassée supprimait ;
+  carte d'un DataLake sans éléments du graphe étrangers ; dates des champs
+  en heure locale ; dispositions **Liens** et **Îlots** complètes ; bouton
+  **Ajouter au graphe** visible dans la fiche d'un élément.
+- Aperçu des vidéos et des sons ; rapport HTML : tableaux avec
+  références, images à la taille du canevas, valeurs longues contenues.
+- Annuler un import ne reste plus bloqué sur « Annulation… » ; options du
+  ZIP en cases à cocher ; une liste déroulante se ferme d'un clic sur le
+  canevas ; le texte d'une note se replie dans l'export SVG et PDF.
+- Un onglet ouvert pendant une mise à jour du site recharge au lieu de
+  planter.
 
 ## 2.99.3
 
