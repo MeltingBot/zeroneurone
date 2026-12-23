@@ -5,6 +5,12 @@ import type { CanvasTab } from '../types';
 const update = vi.fn(() => new Promise<void>(() => {}));
 vi.mock('../db/repositories/tabRepository', () => ({ tabRepository: { update: (...a: unknown[]) => update(...(a as [])) } }));
 vi.mock('../utils/dossierLock', () => ({ assertDossierWritable: () => {} }));
+// No Y.Doc shown: the Y.Doc write is a no-op. Stubbed so its lazy imports
+// (the whole storage graph) do not finish after the test environment is gone.
+vi.mock('../services/syncService', () => ({ syncService: {} }));
+vi.mock('../types/yjs', () => ({ getYMaps: () => ({}) }));
+vi.mock('./dossierStore', () => ({ setLocalOpPending: () => {}, currentDossierYDoc: () => null }));
+vi.mock('../services/yjs/tabMapper', () => ({ tabToYMap: () => ({}) }));
 
 const { useTabStore } = await import('./tabStore');
 
