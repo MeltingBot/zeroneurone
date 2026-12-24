@@ -1,5 +1,5 @@
 ==============================================================================
-ZeroNeurone 3.0.0 — Licences des composants tiers
+ZeroNeurone 3.0.1 — Licences des composants tiers
 ==============================================================================
 
 ZeroNeurone est distribué sous licence EUPL-1.2 (voir le fichier LICENSE).
