@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.1
+
+### Déploiement
+
+- **Service local** — la politique de sécurité (CSP) laisse ZeroNeurone
+  appeler un service lancé sur le poste de l'utilisateur
+  (`http://127.0.0.1:*`), par exemple RhinoTrack pour SpotNeurone. Si votre
+  serveur porte sa propre copie de la CSP, reprenez-la.
+
 ## 3.0.0
 
 Version majeure : les dossiers passent sur NeuroneDB, un moteur de stockage
