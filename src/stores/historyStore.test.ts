@@ -79,6 +79,22 @@ beforeEach(() => {
   useHistoryStore.setState({ past: [], future: [], maxHistory: 50 });
 });
 
+describe('dissolving a group', () => {
+  it('redone on a group in another group, puts its children back at their place', async () => {
+    const outer = { ...element('outer'), isGroup: true, position: { x: 1000, y: 2000 } };
+    const inner = { ...element('inner'), isGroup: true, position: { x: 100, y: 200 }, parentGroupId: 'outer', childIds: ['c'] };
+    dossierStore.elements = [outer, inner];
+    push({
+      type: 'dissolve-group',
+      undo: { elements: [inner], positions: [{ id: 'c', position: { x: 10, y: 20 } }] },
+      redo: { elementIds: ['inner'] },
+    });
+    await history().undo();
+    await history().redo();
+    expect(dossierStore.updateElement).toHaveBeenLastCalledWith('c', { parentGroupId: null, position: { x: 1110, y: 2220 } });
+  });
+});
+
 describe('history stack mechanics', () => {
   it('starts empty and reports nothing to undo or redo', () => {
     expect(history().canUndo()).toBe(false);

@@ -45,6 +45,29 @@ describe('overview scene', () => {
     expect(s.shape[s.indexById.get('g')!]).toBe(SHAPE_GROUP);
   });
 
+  it('adds up the groups above, whatever the order of the nodes', () => {
+    const group = (id: string, x: number, y: number, parentId?: string) =>
+      ({ id, type: 'groupFrame', position: { x, y }, data: { element: element(id, 'rectangle') }, parentId }) as Node;
+    const nodes = [
+      node('leaf', 1, 2, 'square', {}, { parentId: 'inner' }),
+      group('inner', 10, 20, 'middle'),
+      group('middle', 100, 200, 'outer'),
+      group('outer', 1000, 2000),
+    ];
+    const s = scene(nodes);
+    const at = (id: string) => { const i = s.indexById.get(id)!; return [s.x[i], s.y[i]]; };
+    expect(at('leaf')).toEqual([1111, 2222]);
+    expect(at('inner')).toEqual([1110, 2220]);
+    expect(at('middle')).toEqual([1100, 2200]);
+    expect(at('outer')).toEqual([1000, 2000]);
+  });
+
+  it('ends on groups in a loop', () => {
+    const loop = ['a', 'b'].map((id, i) =>
+      ({ id, type: 'groupFrame', position: { x: 1, y: 1 }, data: { element: element(id, 'rectangle') }, parentId: ['b', 'a'][i] }) as Node);
+    expect(computeAbsoluteNodePositions(loop).size).toBe(2);
+  });
+
   it('prefers the measured size to the estimate', () => {
     const s = scene([node('a', 0, 0, 'square', {}, { measured: { width: 33, height: 44 } })]);
     expect([s.w[0], s.h[0]]).toEqual([33, 44]);

@@ -22,20 +22,26 @@ import {
   type OverviewScene,
 } from './overviewTypes';
 
-/** Absolute position of every node: children of a group are relative to it. */
+/** Absolute position of every node: children of a group are relative to it, a group in a group too. */
 export function computeAbsoluteNodePositions(nodes: readonly Node[]): Map<string, { x: number; y: number }> {
   const positions = new Map<string, { x: number; y: number }>();
-  const parentPositions = new Map<string, { x: number; y: number }>();
+  const groups = new Map<string, Node>();
   for (const node of nodes) {
-    if (node.type === 'groupFrame') parentPositions.set(node.id, node.position);
+    if (node.type === 'groupFrame') groups.set(node.id, node);
   }
-  for (const node of nodes) {
-    const parentId = (node as { parentId?: string }).parentId;
-    const parentPos = parentId ? parentPositions.get(parentId) : undefined;
-    positions.set(node.id, parentPos
-      ? { x: node.position.x + parentPos.x, y: node.position.y + parentPos.y }
-      : node.position);
-  }
+  const place = (node: Node): { x: number; y: number } => {
+    const known = positions.get(node.id);
+    if (known) return known;
+    // Set before going up: groups in a loop stop here
+    positions.set(node.id, node.position);
+    const parent = node.parentId ? groups.get(node.parentId) : undefined;
+    if (!parent) return node.position;
+    const above = place(parent);
+    const position = { x: node.position.x + above.x, y: node.position.y + above.y };
+    positions.set(node.id, position);
+    return position;
+  };
+  for (const node of nodes) place(node);
   return positions;
 }
 

@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import * as Y from 'yjs';
 import { inCanonicalOrder } from '../utils/canonicalOrder';
 import { canvasMoves, followedRoutes } from '../utils/routeFollow';
+import { resolveAbsolutePosition } from '../utils/graphFormat';
 import type {
   Dossier,
   DossierId,
@@ -2527,10 +2528,11 @@ export const useDossierStore = create<DossierState>((set, get) => ({
 
     // Member positions are relative to the group; without a layout, the
     // elements join where they stand
+    const groupPos = resolveAbsolutePosition(group, new Map(elements.map(el => [el.id, el])));
     const childChanges = new Map<ElementId, { position: Position; parentGroupId: ElementId }>();
     for (const el of added) {
       const position = layout?.positions?.[el.id]
-        ?? { x: el.position.x - group.position.x, y: el.position.y - group.position.y };
+        ?? { x: el.position.x - groupPos.x, y: el.position.y - groupPos.y };
       childChanges.set(el.id, { position, parentGroupId: groupId });
     }
 
@@ -2574,6 +2576,8 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     const { elements, updateElement } = get();
     assertWritable(get);
 
+    const byId = new Map(elements.map(el => [el.id, el]));
+
     // Group children by their parent group to batch childIds updates
     const byGroup = new Map<string, { childUpdates: { id: string; absPos: Position }[]; group: Element }>();
 
@@ -2588,10 +2592,7 @@ export const useDossierStore = create<DossierState>((set, get) => ({
         }
         byGroup.get(group.id)!.childUpdates.push({
           id: elementId,
-          absPos: {
-            x: child.position.x + group.position.x,
-            y: child.position.y + group.position.y,
-          },
+          absPos: resolveAbsolutePosition(child, byId),
         });
       } else {
         // Group not found, just clear parentGroupId
@@ -2629,15 +2630,11 @@ export const useDossierStore = create<DossierState>((set, get) => ({
     const { elements: elementsMap } = getYMaps(ydoc);
 
     // Precompute absolute positions for all children
+    const byId = new Map(elements.map(el => [el.id, el]));
     const childAbsPositions = new Map<string, Position>();
     for (const childId of group.childIds) {
-      const child = elements.find(el => el.id === childId);
-      if (child) {
-        childAbsPositions.set(childId, {
-          x: child.position.x + group.position.x,
-          y: child.position.y + group.position.y,
-        });
-      }
+      const child = byId.get(childId);
+      if (child) childAbsPositions.set(childId, resolveAbsolutePosition(child, byId));
     }
 
     // Update Zustand FIRST for instant visual update (prevents frame gap

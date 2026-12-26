@@ -10,13 +10,19 @@ export function linkDirectionOf(link: Pick<Link, 'direction' | 'directed'>): Lin
   return link.direction ?? (link.directed ? 'forward' : 'none');
 }
 
-/** Position on the canvas: children of a group hold positions relative to their parent */
-export function resolveAbsolutePosition(element: Element, elementsMap: Map<string, Element>): Position {
-  if (!element.parentGroupId) return element.position;
-  const parent = elementsMap.get(element.parentGroupId);
-  if (!parent) return element.position;
-  const parentPos = resolveAbsolutePosition(parent, elementsMap);
-  return { x: parentPos.x + element.position.x, y: parentPos.y + element.position.y };
+/** Position on the canvas: children of a group hold positions relative to their parent, itself possibly in a group */
+export function resolveAbsolutePosition(element: Element, elementsMap: ReadonlyMap<string, Element>): Position {
+  let position = element.position;
+  // Groups in a loop (damaged data): each counted once
+  const seen = new Set([element.id]);
+  for (let id = element.parentGroupId; id && !seen.has(id);) {
+    seen.add(id);
+    const parent = elementsMap.get(id);
+    if (!parent) break;
+    position = { x: position.x + parent.position.x, y: position.y + parent.position.y };
+    id = parent.parentGroupId;
+  }
+  return position;
 }
 
 /** A number rounded to two decimals, '0' when not finite */

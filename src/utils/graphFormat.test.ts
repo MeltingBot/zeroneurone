@@ -22,6 +22,12 @@ describe('resolveAbsolutePosition', () => {
     expect(resolveAbsolutePosition(child, map)).toEqual({ x: 111, y: 222 });
   });
 
+  it('counts groups in a loop once', () => {
+    const a = el('a', 1, 2, 'b');
+    const b = el('b', 10, 20, 'a');
+    expect(resolveAbsolutePosition(a, new Map([a, b].map((e) => [e.id, e])))).toEqual({ x: 11, y: 22 });
+  });
+
   it('keeps the position when the parent is missing', () => {
     const child = el('c', 5, 6, 'gone');
     expect(resolveAbsolutePosition(child, new Map())).toEqual({ x: 5, y: 6 });
