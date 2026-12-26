@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.2
+
+### Corrections
+
+- **Groupes imbriqués** — un groupe placé dans un autre groupe s'affiche à sa
+  place et suit son parent, à tous les niveaux : canevas, vue d'ensemble,
+  minimap et liens. Dissoudre un sous-groupe, en retirer ou y ajouter un
+  élément, et aligner gardent les éléments à leur place.
+- **Flèches du clavier** — un élément sélectionné en même temps que son groupe
+  ne se déplace plus deux fois.
+
 ## 3.0.1
 
 ### Déploiement

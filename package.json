@@ -1,7 +1,7 @@
 {
   "name": "zeroneurone-app",
   "private": true,
-  "version": "3.0.1",
+  "version": "3.0.2",
   "license": "EUPL-1.2",
   "overrides": {
     "serialize-javascript": "7.1.4",
