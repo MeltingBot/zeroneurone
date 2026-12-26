@@ -22,6 +22,14 @@ describe('elementToNode, group members', () => {
     expect(el.parentId).toBe('g1');
   });
 
+  it('ties a group in a group to the outer frame, unless a ghost', () => {
+    const inner = element({ id: 'g2', isGroup: true, parentGroupId: 'g1' });
+    expect(elementToNode(inner, false, false, null)).toMatchObject({ type: 'groupFrame', parentId: 'g1', position: { x: 40, y: 60 } });
+    const ghost = elementToNode(inner, false, false, null,
+      undefined, false, undefined, undefined, undefined, 0, false, null, null, [], 'none', 'small', 'light', true);
+    expect(ghost.parentId).toBeUndefined();
+  });
+
   it('leaves a free or ghost annotation untied', () => {
     expect(elementToNode(element({ isAnnotation: true }), false, false, null).parentId).toBeUndefined();
     const ghost = elementToNode(element({ isAnnotation: true, parentGroupId: 'g1' }), false, false, null,

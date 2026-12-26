@@ -62,6 +62,7 @@ import type { Element, Link, OrthogonalRoute, Position, Asset } from '../../type
 import type { Point } from '../../utils/freeBends';
 import { CLEARED_ROUTE, routeFields } from '../../utils/routeFollow';
 import { computeElementDimensions } from '../../utils/elementDimensions';
+import { resolveAbsolutePosition } from '../../utils/graphFormat';
 import { buildDegreeMap, scaleByDegree, storedPosition } from '../../utils/degreeSize';
 import { AssetPreviewModal } from '../modals/AssetPreviewModal';
 import { hasFilePreview } from '../../utils/fileTypes';
@@ -85,6 +86,7 @@ import { LinkWidthScale } from './LinkWidthScale';
 import { LinkEndsTooltip } from './LinkEndsTooltip';
 import { CanvasCaptureHandler, CanvasZoomControls, RevealSelectionOnOpen, FitViewController } from './CanvasControllers';
 import { elementToNode, detachOrphanNodes } from './canvasConversion';
+import { hasAncestorIn, parentsFirst } from './groupNesting';
 import { useCanvasKeyboard } from './useCanvasKeyboard';
 import { useCanvasPaste } from './useCanvasPaste';
 import { useCanvasSelectionActions } from './useCanvasSelectionActions';
@@ -1111,13 +1113,9 @@ export function Canvas() {
       const isGhostNode = activeTabId !== null && !tabMemberSet.has(ns.el.id);
       // Ghost elements that are children of a group have relative positions
       // but their parent group may not be visible on this tab. Convert to absolute.
-      let el = ns.el;
-      if (isGhostNode && el.parentGroupId) {
-        const parentGroup = elementMap.get(el.parentGroupId);
-        if (parentGroup) {
-          el = { ...el, position: { x: el.position.x + parentGroup.position.x, y: el.position.y + parentGroup.position.y } };
-        }
-      }
+      const el = isGhostNode && ns.el.parentGroupId
+        ? { ...ns.el, position: resolveAbsolutePosition(ns.el, elementMap) }
+        : ns.el;
       const node = elementToNode(
         el,
         selectedElementIds.has(ns.el.id),
@@ -1336,9 +1334,13 @@ export function Canvas() {
     prevNodesRef.current = result;
     return result;
   }, [nodeStructures, selectedElementIds, dimmedElementIds, emphasizedElementIds, temporalEventSummaries, focusedElementId, editingElementId, stopEditing, confidenceDisplay, tagDisplayMode, tagDisplaySize, showTagIcons, themeMode, remoteUsersByElement, activeTabId, tabMemberSet, elementMap, linkedNodeIds]);
-  // A group not drawn (deleted, or hidden by a filter): its elements on their own
+  // A group not drawn (deleted, or hidden by a filter): its elements on their
+  // own. A group in another one comes after it, whatever changed since.
   const nodes = useMemo(
-    () => detachOrphanNodes(builtNodes, (id) => elementMap.get(id)?.position),
+    () => parentsFirst(detachOrphanNodes(builtNodes, (id) => {
+      const group = elementMap.get(id);
+      return group && resolveAbsolutePosition(group, elementMap);
+    })),
     [builtNodes, elementMap],
   );
 
@@ -1774,23 +1776,23 @@ export function Canvas() {
     const { elementMap: els } = overviewDragDepsRef.current;
 
     // What moves: the selection if the element is in it, else the element alone;
-    // never a locked element or a ghost, nor a child whose group moves too
+    // never a locked element or a ghost, nor what is inside a group that moves too
+    const parentOf = (id: string) => els.get(id)?.parentGroupId;
     const candidates = selected.has(hitId) ? [...selected] : [hitId];
     const candidateSet = new Set(candidates);
     const ids = candidates.filter((id) => {
       const el = els.get(id);
       const i = scene.indexById.get(id);
       if (!el || i === undefined || el.isPositionLocked || scene.flags[i] & NODE_GHOST) return false;
-      return !(el.parentGroupId && candidateSet.has(el.parentGroupId));
+      return !hasAncestorIn(id, candidateSet, parentOf);
     });
     if (ids.length === 0) return;
 
-    // Drawn nodes to offset: the moved ones and the children of moved groups
+    // Drawn nodes to offset: the moved ones and everything inside moved groups
     const moving = new Set(ids);
     const indices: number[] = [];
     for (let i = 0; i < scene.nodeCount; i++) {
-      const el = els.get(scene.ids[i]);
-      if (moving.has(scene.ids[i]) || (el?.parentGroupId && moving.has(el.parentGroupId))) indices.push(i);
+      if (moving.has(scene.ids[i]) || hasAncestorIn(scene.ids[i], moving, parentOf)) indices.push(i);
     }
 
     event.preventDefault(); // no compatibility mousedown: d3-zoom does not pan

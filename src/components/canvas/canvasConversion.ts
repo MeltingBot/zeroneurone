@@ -118,6 +118,8 @@ export function elementToNode(
     return {
       id: element.id,
       type: 'groupFrame',
+      // In another group, its position is relative to that frame (as for elements)
+      ...(element.parentGroupId && !isGhost ? { parentId: element.parentGroupId } : {}),
       position,
       draggable: !element.isPositionLocked && !isGhost,
       data: {
@@ -387,6 +389,7 @@ export function linkToEdge(
  * at their absolute place. React Flow places a child from its parent, and
  * without it warns at each render ("Parent node … not found") and leaves the
  * child where it was. The same array when every parent is drawn.
+ * `positionOf` gives the absolute position of a group, itself possibly in another.
  */
 export function detachOrphanNodes(
   nodes: Node[],

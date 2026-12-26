@@ -15,6 +15,7 @@ import { useStoreApi } from '@xyflow/react';
 import { Canvas2DOverviewRenderer, type OverviewRenderer, type OverviewTheme } from './overviewRenderer';
 import type { OverviewScene } from './overviewTypes';
 import { clampPixelRatio, registerExportLayer } from './exportLayers';
+import { hasAncestorIn } from '../groupNesting';
 
 interface LinksLayerProps {
   /** Links to draw, with every node as a possible end; null draws nothing. */
@@ -113,13 +114,14 @@ function LinksLayerComponent({ scene, themeMode }: LinksLayerProps) {
     if (s.nodes === prev.nodes) return;
     const sc = sceneRef.current;
     if (!sc) return;
-    // Dragged nodes, and the children of a dragged group (moved with it)
+    // Dragged nodes, and everything inside a dragged group (moved with it)
     const dragged = new Set<string>();
     for (const node of s.nodes) if (node.dragging) dragged.add(node.id);
     if (dragged.size === 0) return;
+    const parentOf = (id: string) => s.nodeLookup.get(id)?.parentId;
     let moved = false;
     for (const node of s.nodes) {
-      if (!dragged.has(node.id) && !(node.parentId && dragged.has(node.parentId))) continue;
+      if (!dragged.has(node.id) && !hasAncestorIn(node.id, dragged, parentOf)) continue;
       const i = sc.indexById.get(node.id);
       const pos = s.nodeLookup.get(node.id)?.internals.positionAbsolute;
       if (i === undefined || !pos) continue;

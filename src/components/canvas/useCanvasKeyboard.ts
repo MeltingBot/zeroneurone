@@ -6,6 +6,7 @@ import type { Element, Link } from '../../types';
 import { generateUUID } from '../../utils';
 import type { DeleteElementsWithHistory, DossierStore, HistoryStore, MousePosRef, SelectionStore, TabStore, WrapperRef, WriteClipboard } from './canvasHookTypes';
 import { routeOfCopiedLink } from '../../utils/routeFollow';
+import { hasAncestorIn } from './groupNesting';
 
 export interface CanvasKeyboardParams {
   reactFlowWrapper: WrapperRef;
@@ -93,7 +94,11 @@ export function useCanvasKeyboard({
         const step = event.shiftKey ? 10 : 1;
         const dx = event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
         const dy = event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
-        const movableEls = elements.filter(el => selectedEls.includes(el.id) && !el.isPositionLocked);
+        // What is inside a selected group moves with it
+        const selected = new Set(selectedEls);
+        const parents = new Map(elements.map(el => [el.id, el.parentGroupId]));
+        const movableEls = elements.filter(el => selected.has(el.id) && !el.isPositionLocked
+          && !hasAncestorIn(el.id, selected, id => parents.get(id)));
         if (movableEls.length === 0) return;
         const undoPositions = movableEls.map(el => ({ id: el.id, position: { ...el.position } }));
         const redoPositions = movableEls.map(el => ({

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { CanvasTab, Element, Link } from '../types';
 import { asUndo } from '../plugins/pluginEventBus';
+import { resolveAbsolutePosition } from '../utils/graphFormat';
 
 /**
  * Snapshot of a 'tab-membership' action: per tab, the elements it gained and
@@ -566,12 +567,14 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
         // Convert children to absolute positions and clear parentGroupId
         if (action.undo.positions && action.undo.elements?.[0]) {
           const group = action.undo.elements[0];
+          // Children kept their place relative to the group, itself possibly in another
+          const origin = resolveAbsolutePosition(group, new Map(store.elements.map((el) => [el.id, el])));
           for (const child of action.undo.positions) {
             await store.updateElement(child.id, {
               parentGroupId: null,
               position: {
-                x: child.position.x + group.position.x,
-                y: child.position.y + group.position.y,
+                x: child.position.x + origin.x,
+                y: child.position.y + origin.y,
               },
             });
           }

@@ -21,6 +21,7 @@ import { linksTouching } from './overview/overviewHitTest';
 import type { OverviewScene } from './overview/overviewTypes';
 import type { CanvasMenuPosition, ContextMenuState, PreviewState, DeleteElementsWithHistory, DossierStore, HistoryStore, SelectionStore, TabStore, UIStore, ViewStore, WriteClipboard } from './canvasHookTypes';
 import { routeOfCopiedLink } from '../../utils/routeFollow';
+import { resolveAbsolutePosition } from '../../utils/graphFormat';
 
 type InsightsStore = ReturnType<typeof useInsightsStore.getState>;
 
@@ -793,10 +794,7 @@ export function useCanvasSelectionActions({
     if (!group) return;
 
     const oldRelativePosition = { ...child.position };
-    const absolutePosition = {
-      x: child.position.x + group.position.x,
-      y: child.position.y + group.position.y,
-    };
+    const absolutePosition = resolveAbsolutePosition(child, elementMap);
 
     await removeFromGroup([contextMenu.elementId]);
 

@@ -17,6 +17,7 @@ import { useReactFlow } from '@xyflow/react';
 import { DropdownPortal } from '../common/DropdownPortal';
 import { useDossierStore, useHistoryStore, useSelectionStore } from '../../stores';
 import type { Position } from '../../types';
+import { resolveAbsolutePosition } from '../../utils/graphFormat';
 import { useShallow } from 'zustand/react/shallow';
 
 type AlignAction = 'left' | 'centerH' | 'right' | 'top' | 'centerV' | 'bottom' | 'distributeH' | 'distributeV';
@@ -148,28 +149,8 @@ export function AlignDropdown() {
 
     if (selectedEls.length < 2) return;
 
-    // Build a map of group positions for converting relative → absolute
-    const groupPositionMap = new Map<string, Position>();
-    for (const el of elements) {
-      if (el.isGroup) groupPositionMap.set(el.id, el.position);
-    }
-
-    // Convert positions to absolute for alignment computation
-    const toAbsolute = (el: { position: Position; parentGroupId?: string | null }): Position => {
-      if (el.parentGroupId) {
-        const gp = groupPositionMap.get(el.parentGroupId);
-        if (gp) return { x: el.position.x + gp.x, y: el.position.y + gp.y };
-      }
-      return el.position;
-    };
-
-    const toRelativeOffset = (el: { parentGroupId?: string | null }): Position => {
-      if (el.parentGroupId) {
-        const gp = groupPositionMap.get(el.parentGroupId);
-        if (gp) return gp;
-      }
-      return { x: 0, y: 0 };
-    };
+    // Positions are aligned as absolute, through every group above
+    const allById = new Map(elements.map((el) => [el.id, el]));
 
     // Get measured dimensions from React Flow nodes
     const rfNodes = getNodes();
@@ -191,13 +172,13 @@ export function AlignDropdown() {
     const selected = selectedEls.map(el => {
       const dims = nodeDims.get(el.id);
       const shift = drawnShift.get(el.id);
-      const absolute = toAbsolute(el);
+      const absolute = resolveAbsolutePosition(el, allById);
       return {
         id: el.id,
         position: shift ? { x: absolute.x - shift.x, y: absolute.y - shift.y } : absolute,
         width: dims?.width,
         height: dims?.height,
-        _offset: toRelativeOffset(el),
+        _offset: { x: absolute.x - el.position.x, y: absolute.y - el.position.y },
         _origPosition: { ...el.position },
       };
     });
