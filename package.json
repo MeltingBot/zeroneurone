@@ -81,7 +81,7 @@
     "lib0": "^0.2.119",
     "libphonenumber-js": "^1.13.15",
     "lucide-react": "^0.562.0",
-    "maplibre-gl": "^6.9.0",
+    "maplibre-gl": "^6.23.1",
     "marked": "^15.0.12",
     "minisearch": "^7.2.0",
     "pdfjs-dist": "^6.2.108",
