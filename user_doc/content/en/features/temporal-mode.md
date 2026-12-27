@@ -59,6 +59,8 @@ Positions do not change. An ongoing event (end date later) is active.
 | **Single date** | Each element at its last known position at that date, from the start of its first event to the end of its last; an event with no end date lasts |
 | **Period** | Only elements active in the period, at their last position in the period |
 
+From one date to the next, an element glides in a straight line to its new position, with its links. This path is an animation between two known positions, not a route; a map export always shows the known positions. Beyond 200 elements moving at once, or when the system asks for reduced motion, the change is immediate.
+
 Map-only buttons:
 
 | Button | Function |

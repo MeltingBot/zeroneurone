@@ -6,6 +6,7 @@ import type { GeoData, Link } from '../../types';
 import { safeColor } from '../../utils/escapeHtml';
 import { getGeoCenter, isGeoPolygon, closestPointOnPolygon, pointInPolygon } from '../../utils/geo';
 import { LINK_LINES_SOURCE, LINK_ARROWS_SOURCE, ensureLinkLayers, ensureArrowImage } from './mapLayers';
+import type { LngLatPair } from './mapGeometry';
 import type { ClusterState, MapGeoElement, MapRef, MarkerMapRef } from './mapHookTypes';
 
 type SelectionStore = ReturnType<typeof useSelectionStore.getState>;
@@ -32,10 +33,11 @@ export interface MapLinkLayersParams {
   /** Drawn with an accent outline */
   selectedLinkIds: ReadonlySet<string>;
   /**
-   * Set here, called while a marker is dragged: the element's links follow it
-   * (lines, arrows, labels) before its new position is saved on release
+   * Set here, called while a marker is dragged or glides to its next position
+   * (useMapGlide): the links of the elements given follow them (lines, arrows,
+   * labels), each shifted by [lng, lat] from where it was last drawn
    */
-  linkDragPreviewRef: RefObject<(elementId: string, dLng: number, dLat: number) => void>;
+  linkDragPreviewRef: RefObject<(shifts: ReadonlyMap<string, LngLatPair>) => void>;
 }
 
 /**
@@ -103,22 +105,21 @@ export function useMapLinkLayers({
 
   useEffect(() => { selectLinkRef.current = selectLink; }, [selectLink, selectLinkRef]);
 
-  // Drag preview: the ends on the dragged element shifted by the drag, the
-  // rest as last drawn (the whole layer is rebuilt once the drag is saved)
+  // Preview: the ends on a moving element shifted with it, the rest as last
+  // drawn (after a drag, the whole layer is rebuilt once it is saved)
   useEffect(() => {
-    linkDragPreviewRef.current = (elementId, dLng, dLat) => {
+    linkDragPreviewRef.current = (shifts) => {
       const map = mapRef.current;
       if (!map) return;
-      const shift = (p: GeoJSON.Position): [number, number] => [p[0] + dLng, p[1] + dLat];
+      const shifted = (p: GeoJSON.Position, by?: LngLatPair): LngLatPair => (by ? [p[0] + by[0], p[1] + by[1]] : [p[0], p[1]]);
       const moved = new Map<string, [[number, number], [number, number]]>();
       const lines = drawnRef.current.lines.map((f) => {
         const { from, to, linkId } = f.properties ?? {};
-        if (from !== elementId && to !== elementId) return f;
+        const byFrom = shifts.get(from);
+        const byTo = shifts.get(to);
+        if (!byFrom && !byTo) return f;
         const [a, b] = f.geometry.coordinates;
-        const ends: [[number, number], [number, number]] = [
-          from === elementId ? shift(a) : [a[0], a[1]],
-          to === elementId ? shift(b) : [b[0], b[1]],
-        ];
+        const ends: [LngLatPair, LngLatPair] = [shifted(a, byFrom), shifted(b, byTo)];
         moved.set(linkId, ends);
         return { ...f, geometry: { type: 'LineString' as const, coordinates: ends } };
       });
@@ -154,7 +155,7 @@ export function useMapLinkLayers({
 
     // Build element geo lookup for polygon edge snapping
     const elementGeoMap = new Map<string, GeoData>();
-    effectiveGeoElements.forEach(el => { if (el.geo) elementGeoMap.set(el.id, el.geo); });
+    effectiveGeoElements.forEach(el => { if (el.geo && !elementGeoMap.has(el.id)) elementGeoMap.set(el.id, el.geo); });
 
     const lineFeatures: GeoJSON.Feature<GeoJSON.LineString>[] = [];
     const arrowFeatures: GeoJSON.Feature<GeoJSON.Point>[] = [];

@@ -12,7 +12,7 @@ import { escapeHtml, safeColor, safeDataImageUrl } from '../../utils/escapeHtml'
 import { getGeoCenter, isGeoPolygon } from '../../utils/geo';
 import type { TemporalEventSummary } from '../../utils/temporalUtils';
 import { resolveCssColor } from './ZoneLayers';
-import { breadcrumbSize, computeSpiderfyOffsets, spreadAround } from './mapGeometry';
+import { breadcrumbSize, computeSpiderfyOffsets, spreadAround, type LngLatPair } from './mapGeometry';
 import type { ClusterMeta, ClusterState, EventPopoverHandlers, MapGeoElement, MapRef, MarkerMapRef } from './mapHookTypes';
 
 /** Side of a marker's shape, and of one holding the element's icon */
@@ -73,7 +73,7 @@ export interface MapMarkersParams {
   setClusteringVersion: Dispatch<SetStateAction<number>>;
   setDraggedPositions: Dispatch<SetStateAction<Map<string, GeoData>>>;
   /** Moves the dragged element's links along with its marker (see useMapLinkLayers) */
-  linkDragPreviewRef: RefObject<(elementId: string, dLng: number, dLat: number) => void>;
+  linkDragPreviewRef: RefObject<(shifts: ReadonlyMap<string, LngLatPair>) => void>;
   selectElement: SelectionStore['selectElement'];
   setFocusedEventId: SelectionStore['setFocusedEventId'];
   updateElement: DossierStore['updateElement'];
@@ -506,7 +506,7 @@ export function useMapMarkers({
           // The element's links follow the marker
           const startCenter = getGeoCenter(dragStart.geo);
           const now = marker.getLngLat();
-          linkDragPreviewRef.current(markerId, now.lng - startCenter.lng, now.lat - startCenter.lat);
+          linkDragPreviewRef.current(new Map([[markerId, [now.lng - startCenter.lng, now.lat - startCenter.lat]]]));
           // Live-update polygon zone directly on MapLibre source (bypasses React for smooth animation)
           if (!isGeoPolygon(dragStart.geo)) return;
           const startGeo = dragStart.geo;
@@ -651,7 +651,12 @@ export function useMapMarkers({
   // Get visible position for an element (considering clustering). Cluster state is keyed by
   // markerKey (one element can produce multiple markers for co-temporal events); we pick the
   // element's first/base marker as the representative for link layers.
-  const geoElementById = useMemo(() => new Map(effectiveGeoElements.map(el => [el.id, el])), [effectiveGeoElements]);
+  // The first entry of an element is where it stands: its trace and the other events of the minute follow.
+  const geoElementById = useMemo(() => {
+    const byId = new Map<string, MapGeoElement>();
+    for (const el of effectiveGeoElements) if (!byId.has(el.id)) byId.set(el.id, el);
+    return byId;
+  }, [effectiveGeoElements]);
 
   // Unlocated neighbours unfolded around their element: chips on a circle,
   // joined by dashed lines, in pixels so the spread holds on zoom. Rebuilt

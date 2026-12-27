@@ -102,3 +102,47 @@ function spreadCircle(count: number, cellH: number): [number, number][] {
   }
   return pts;
 }
+
+export type LngLatPair = [number, number];
+
+/** Where an element's main marker stands: its own position, and where it shows (its cluster's centre when gathered) */
+export interface MarkerPlace {
+  own: LngLatPair;
+  shown: LngLatPair;
+}
+
+// Beyond this many elements moving at one step, they jump: redrawing that many
+// DOM markers on every frame would be slower than what it shows
+export const MAX_GLIDES = 200;
+
+const sameSpot = (a: LngLatPair, b: LngLatPair) => Math.abs(a[0] - b[0]) < 1e-7 && Math.abs(a[1] - b[1]) < 1e-7;
+
+/**
+ * Elements to glide from one time step to the next, with the point each one
+ * leaves from. An element that only appears does not move, nor one whose own
+ * position is unchanged (its cluster's centre may shift around it).
+ */
+export function glideStarts(
+  before: ReadonlyMap<string, MarkerPlace>,
+  after: ReadonlyMap<string, MarkerPlace>,
+): Map<string, LngLatPair> {
+  const starts = new Map<string, LngLatPair>();
+  for (const [id, to] of after) {
+    const from = before.get(id);
+    if (!from || sameSpot(from.own, to.own) || sameSpot(from.shown, to.shown)) continue;
+    starts.set(id, from.shown);
+  }
+  return starts.size > MAX_GLIDES ? new Map() : starts;
+}
+
+const MAX_LAT = 85.051129;
+const mercatorY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (Math.max(-MAX_LAT, Math.min(MAX_LAT, lat)) * Math.PI) / 360));
+
+/** Point at `progress` (0 to 1) of a glide: straight on the map (Mercator), slower at both ends */
+export function glidePoint(from: LngLatPair, to: LngLatPair, progress: number): LngLatPair {
+  if (progress >= 1) return to;
+  if (progress <= 0) return from;
+  const eased = progress < 0.5 ? 4 * progress ** 3 : 1 - (2 - 2 * progress) ** 3 / 2;
+  const y = mercatorY(from[1]) + (mercatorY(to[1]) - mercatorY(from[1])) * eased;
+  return [from[0] + (to[0] - from[0]) * eased, (Math.atan(Math.sinh(y)) * 180) / Math.PI];
+}
