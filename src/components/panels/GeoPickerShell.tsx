@@ -1,15 +1,16 @@
 /** Shared dialog frame of GeoPicker and GeoRadiusPicker: title, place search, map, footer */
 
-import { useState, type ReactNode, type RefObject } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Search, Check } from 'lucide-react';
 import { geocodePlace } from '../../utils/geocode';
 import { DialogFrame } from '../common/DialogFrame';
+import { PickerMapView, type PickerMapViewProps } from './PickerMapView';
 
 interface GeoPickerShellProps {
   title: string;
   onCancel: () => void;
-  mapContainerRef: RefObject<HTMLDivElement | null>;
+  map: PickerMapViewProps;
   /** Called with the first match of a place search */
   onPlaceFound: (lat: number, lng: number) => void;
   initialQuery?: string;
@@ -17,7 +18,7 @@ interface GeoPickerShellProps {
 }
 
 /** Dialog frame: title, place search, map, footer. */
-export function GeoPickerShell({ title, onCancel, mapContainerRef, onPlaceFound, initialQuery, footer }: GeoPickerShellProps) {
+export function GeoPickerShell({ title, onCancel, map, onPlaceFound, initialQuery, footer }: GeoPickerShellProps) {
   const { t } = useTranslation('panels');
 
   const [searchQuery, setSearchQuery] = useState(initialQuery ?? '');
@@ -83,7 +84,7 @@ export function GeoPickerShell({ title, onCancel, mapContainerRef, onPlaceFound,
         {searchError && <p className="text-xs text-error mt-1">{searchError}</p>}
       </div>
 
-      <div ref={mapContainerRef} className="flex-1" />
+      <PickerMapView {...map} />
 
       <div className="px-4 py-3 border-t border-border-default flex items-center justify-between gap-3">
         {footer}

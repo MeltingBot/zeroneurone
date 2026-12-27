@@ -3,6 +3,7 @@
 import { useTranslation } from 'react-i18next';
 import { X, ExternalLink } from 'lucide-react';
 import { DialogFrame } from '../common/DialogFrame';
+import { PickerMapView } from './PickerMapView';
 import { usePickerMap } from '../../hooks/usePickerMap';
 
 interface LocationPreviewProps {
@@ -15,7 +16,7 @@ interface LocationPreviewProps {
 
 export function LocationPreview({ lat, lng, title, subtitle, onClose }: LocationPreviewProps) {
   const { t } = useTranslation('common');
-  const { containerRef } = usePickerMap({ initialLat: lat, initialLng: lng, initialZoom: 15, readOnly: true });
+  const { containerRef, zoomBy, resetView } = usePickerMap({ initialLat: lat, initialLng: lng, initialZoom: 15, readOnly: true });
 
   const coordinates = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
   const heading = title || coordinates;
@@ -57,7 +58,7 @@ export function LocationPreview({ lat, lng, title, subtitle, onClose }: Location
           </button>
         </div>
       </div>
-      <div ref={containerRef} className="flex-1" />
+      <PickerMapView containerRef={containerRef} zoomBy={zoomBy} resetView={resetView} />
     </DialogFrame>
   );
 }

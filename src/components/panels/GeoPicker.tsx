@@ -13,10 +13,11 @@ interface GeoPickerProps {
 
 export function GeoPicker({ initialLat, initialLng, initialQuery, onConfirm, onCancel }: GeoPickerProps) {
   const { t } = useTranslation('panels');
-  const { containerRef, mapRef, selectedLat, selectedLng, placeMarker } = usePickerMap({
+  const { containerRef, mapRef, selectedLat, selectedLng, placeMarker, zoomBy, resetView } = usePickerMap({
     initialLat,
     initialLng,
-    initialZoom: 12,
+    // Streets: a known position is opened to be adjusted
+    initialZoom: 16,
   });
 
   const handleConfirm = () => {
@@ -27,7 +28,7 @@ export function GeoPicker({ initialLat, initialLng, initialQuery, onConfirm, onC
     <GeoPickerShell
       title={t('detail.geoPicker.title')}
       onCancel={onCancel}
-      mapContainerRef={containerRef}
+      map={{ containerRef, zoomBy, resetView }}
       initialQuery={initialQuery}
       onPlaceFound={(lat, lng) => {
         placeMarker(lat, lng);
