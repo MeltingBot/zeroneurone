@@ -56,7 +56,7 @@ export function GeoRadiusPicker({
     });
   }, []);
 
-  const { containerRef, mapRef, selectedLat, selectedLng, placeMarker } = usePickerMap({
+  const { containerRef, mapRef, selectedLat, selectedLng, placeMarker, zoomBy, resetView } = usePickerMap({
     initialLat,
     initialLng,
     initialZoom: 10,
@@ -96,7 +96,7 @@ export function GeoRadiusPicker({
     <GeoPickerShell
       title={t('query.nearPickerTitle')}
       onCancel={onCancel}
-      mapContainerRef={containerRef}
+      map={{ containerRef, zoomBy, resetView }}
       onPlaceFound={(lat, lng) => {
         placeMarker(lat, lng);
         mapRef.current?.flyTo({ center: [lng, lat], zoom: 12 });

@@ -5,6 +5,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 const FRANCE_CENTER: [number, number] = [1.888334, 46.603354];
+const FRANCE_ZOOM = 6;
 
 const OSM_STYLE: maplibregl.StyleSpecification = {
   version: 8,
@@ -77,7 +78,7 @@ export function usePickerMap({ initialLat, initialLng, initialZoom, onLoad, read
       container: containerRef.current,
       style: OSM_STYLE,
       center: hasInitial ? [lng, lat] : FRANCE_CENTER,
-      zoom: hasInitial ? zoom : 6,
+      zoom: hasInitial ? zoom : FRANCE_ZOOM,
     });
     mapRef.current = map;
     if (hasInitial) placeMarker(lat, lng);
@@ -93,5 +94,22 @@ export function usePickerMap({ initialLat, initialLng, initialZoom, onLoad, read
     };
   }, [placeMarker]);
 
-  return { containerRef, mapRef, selectedLat, selectedLng, placeMarker };
+  const zoomBy = useCallback((by: 1 | -1) => {
+    const map = mapRef.current;
+    if (map) (by > 0 ? map.zoomIn : map.zoomOut).call(map, { duration: 200 });
+  }, []);
+
+  /** Back on the marker at the opening zoom, or on France without one; flat, north up. */
+  const resetView = useCallback(() => {
+    const marker = markerRef.current?.getLngLat();
+    mapRef.current?.easeTo({
+      center: marker ?? FRANCE_CENTER,
+      zoom: marker ? initialRef.current.initialZoom : FRANCE_ZOOM,
+      bearing: 0,
+      pitch: 0,
+      duration: 300,
+    });
+  }, []);
+
+  return { containerRef, mapRef, selectedLat, selectedLng, placeMarker, zoomBy, resetView };
 }

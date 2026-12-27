@@ -59,6 +59,8 @@ Les positions ne changent pas. Un événement en cours (date de fin postérieure
 | **Date unique** | Chaque élément à sa dernière position connue à cette date, du début de son premier événement à la fin de son dernier ; un événement sans date de fin dure |
 | **Période** | Seuls les éléments actifs dans la période, à leur dernière position de la période |
 
+D'une date à l'autre, un élément glisse en ligne droite vers sa nouvelle position, avec ses liens. Ce trajet est une animation entre deux positions connues, pas un itinéraire ; un export de la carte montre toujours les positions connues. Au-delà de 200 éléments déplacés d'un coup, ou si le système demande de réduire les animations, le passage est direct.
+
 Boutons propres à la carte :
 
 | Bouton | Fonction |

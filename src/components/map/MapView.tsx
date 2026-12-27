@@ -41,6 +41,7 @@ import { downloadBlob } from '../../utils/download';
 import { escapeCsvField } from '../../utils/csv';
 import { resolveLayerId, buildMapStyle, ensureTerrainSource, setBasemapBuildings, add3DBuildingsLayer } from './mapStyles';
 import { LINK_OUTLINE_LAYER, DENSITY_RAMP_IDS, densityColor, densityGradient, DENSITY_SOURCE, DENSITY_LAYER, DENSITY_INTENSITY, DENSITY_RADIUS, densityPointWeight, ensureDensityLayer } from './mapLayers';
+import { useMapGlide } from './useMapGlide';
 import { useMapTemporalGeo } from './useMapTemporalGeo';
 import { useMapMarkers } from './useMapMarkers';
 import { useMapLinkLayers } from './useMapLinkLayers';
@@ -622,8 +623,8 @@ export function MapView() {
   // Track drag start position for undo/redo
   const dragStartGeoRef = useRef<{ id: string; geo: import('../../types').GeoData } | null>(null);
   const isDraggingRef = useRef(false);
-  // Set by useMapLinkLayers, called by useMapMarkers while a marker is dragged
-  const linkDragPreviewRef = useRef((_elementId: string, _dLng: number, _dLat: number) => {});
+  // Set by useMapLinkLayers, called while a marker is dragged (useMapMarkers) or glides (useMapGlide)
+  const linkDragPreviewRef = useRef((_shifts: ReadonlyMap<string, [number, number]>) => {});
 
   // Clean up dragged positions when elements are removed
   useEffect(() => {
@@ -791,6 +792,21 @@ export function MapView() {
     selectLink,
     selectedLinkIds,
     linkDragPreviewRef,
+  });
+
+  // After the two hooks above, whose drawing it takes over while elements move
+  const withoutGlide = useMapGlide({
+    markersRef,
+    offMapMarkersRef,
+    clusterStateRef,
+    linkDragPreviewRef,
+    effectiveGeoElements,
+    clusteringVersion,
+    showDensity,
+    temporalMode,
+    selectedDate,
+    periodEnd,
+    temporalFollowCamera,
   });
 
   // Density overlay: rebuilt after a style change (clusteringVersion)
@@ -1191,18 +1207,18 @@ export function MapView() {
     const map = mapRef.current;
     if (!map) return;
     try {
-      const input = await captureMapSvgInput(
+      const input = await withoutGlide(() => captureMapSvgInput(
         map,
         { markers: markersRef.current, clusters: clusterMarkersRef.current, linkLabels: linkLabelMarkersRef.current },
         { anonymous: anonymousMode, hideMedia },
-      );
+      ));
       downloadBlob(new Blob([buildMapSVG({ ...input, legend: mapLegend() })], { type: 'image/svg+xml' }), `${mapExportBaseName()}.svg`);
       emitExport('map-svg');
     } catch (err) {
       console.error('Map SVG export failed:', err);
       toast.error(t('map.exportError'));
     }
-  }, [anonymousMode, hideMedia, mapExportBaseName, mapLegend, t]);
+  }, [anonymousMode, hideMedia, mapExportBaseName, mapLegend, t, withoutGlide]);
 
   // The synthesis captures the map in SVG, framed on the places shown (the
   // elements outside its scope are hidden by then, so these are its places),
@@ -1238,11 +1254,11 @@ export function MapView() {
       });
       await new Promise(resolve => setTimeout(resolve, 300));
       try {
-        const input = await captureMapSvgInput(
+        const input = await withoutGlide(() => captureMapSvgInput(
           map,
           { markers: markersRef.current, clusters: clusterMarkersRef.current, linkLabels: linkLabelMarkersRef.current },
           { anonymous: anonymousMode, hideMedia },
-        );
+        ));
         return { format: 'svg', data: buildMapSVG({ ...input, legend: mapLegend() }) };
       } catch (err) {
         console.warn('Map capture failed:', err);
@@ -1251,7 +1267,7 @@ export function MapView() {
         setCaptureUnclustered(false);
       }
     };
-  }, [geoElements, anonymousMode, hideMedia, mapLegend]);
+  }, [geoElements, anonymousMode, hideMedia, mapLegend, withoutGlide]);
   useEffect(() => {
     registerCaptureHandler('map', () => captureSvgRef.current());
     return () => unregisterCaptureHandler('map');
