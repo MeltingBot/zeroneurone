@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.0.3
+
+### Améliorations
+
+- **Carte, mode temporel** — d'une date à l'autre, un élément glisse vers sa
+  nouvelle position et ses liens le suivent. Au-delà de 200 déplacements, ou
+  si le système demande moins d'animations, le passage reste direct. Un
+  export montre toujours les positions connues.
+- **Sélecteurs de carte** — boutons **Zoom avant**, **Zoom arrière** et
+  **Réinitialiser la vue** pour choisir une position, un rayon, ou voir un
+  lieu. Une position connue s'ouvre à l'échelle de la rue.
+- **MapLibre 6.23.1** — les cartes fermées libèrent leur mémoire, et les
+  marqueurs ne flottent plus au-dessus du relief au passage du globe au plan.
+
+### Corrections
+
+- **Carte, trace** — avec **Trace**, les liens partent de la position actuelle
+  de l'élément, et non d'une position passée.
+
 ## 3.0.2
 
 ### Corrections
